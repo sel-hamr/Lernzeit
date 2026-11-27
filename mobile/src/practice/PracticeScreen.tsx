@@ -374,12 +374,7 @@ export function PracticeScreen() {
           <View style={{ paddingHorizontal: spacing.pageX, paddingBottom: Math.max(insets.bottom, spacing.md) + spacing.xs, gap: spacing.sm }}>
             {!revealed || leaving ? (
               // The same height as the ratings below, so the card keeps its size when it turns.
-              <View style={[styles.ask, { minHeight: typing ? undefined : RATINGS_HEIGHT, gap: spacing.sm }]}>
-                {progress.reviewed < 2 && !typing ? (
-                  <Text style={[type.small, styles.hint, { color: colors.muted }]} numberOfLines={2} maxFontSizeMultiplier={CHROME_FONT_SCALE}>
-                    Think of the answer, then turn the card. Rate it, or swipe it.
-                  </Text>
-                ) : null}
+              <View style={[styles.ask, { minHeight: typing ? undefined : RATINGS_HEIGHT }]}>
                 <Chunky label={typing ? 'Check' : 'Show answer'} bg={colors.primary} fg={colors.onPrimary} round onPress={flipToReveal} />
               </View>
             ) : (
@@ -400,7 +395,6 @@ export function PracticeScreen() {
                         edge={t.edge}
                         ring={suggested === g ? colors.ink : undefined}
                         height={56}
-                        flex
                         accessibilityLabel={`${GRADE_LABEL[g]}${caption ? `, ${caption}` : ''}`}
                         onPress={() => rateWith(g)}
                       />
@@ -902,7 +896,6 @@ const styles = StyleSheet.create({
   center: { textAlign: 'center' },
   position: { alignItems: 'center', justifyContent: 'center' },
   top: { height: 56, flexDirection: 'row', alignItems: 'center' },
-  hint: { textAlign: 'center', paddingHorizontal: 12 },
   ask: { justifyContent: 'flex-end' },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   cell: { flexBasis: '47%', flexGrow: 1 },
