@@ -371,7 +371,7 @@ export function PracticeScreen() {
             />
           </View>
 
-          <View style={{ paddingHorizontal: spacing.pageX, paddingBottom: Math.max(insets.bottom, spacing.md) + spacing.xs, gap: spacing.sm }}>
+          <View style={{ paddingHorizontal: spacing.pageX, paddingTop: spacing.lg, paddingBottom: Math.max(insets.bottom, spacing.md) + spacing.xs, gap: spacing.sm, zIndex: 1, elevation: 1 }}>
             {!revealed || leaving ? (
               // The same height as the ratings below, so the card keeps its size when it turns.
               <View style={[styles.ask, { minHeight: typing ? undefined : RATINGS_HEIGHT }]}>
