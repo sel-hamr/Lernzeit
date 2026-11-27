@@ -1,5 +1,6 @@
-/* The numbers around a practice round (pure, so they are tested): the side counters, "12 / 40", the end screen's ring and lines. */
+/* The numbers around a practice round (pure, so they are tested): the side counters, "12 done · 8 left", the end screen's ring and lines. */
 import { countRatings, type RoundRatings } from '@lernzeit/core/practice'
+import { count } from '@lernzeit/core/text'
 import { formatMinutesShort } from '@lernzeit/core/time'
 import type { Grade } from '@lernzeit/core/types'
 
@@ -15,10 +16,15 @@ export function gradeCounts(ratings: RoundRatings): Record<1 | 2 | 3 | 4, number
   return { 1: c[1], 2: c[2], 3: c[3], 4: c[4] }
 }
 
-/** "12 / 40": the card being shown out of the round, or the last one once the round is over. */
-export function positionLabel(reviewed: number, remaining: number): string {
-  const total = reviewed + remaining
-  return `${Math.min(reviewed + (remaining > 0 ? 1 : 0), total)} / ${total}`
+/** "12 done · 8 left", as the web's practice bar says it. Cards that come back count again, so this stays true when a rating requeues one. */
+export function progressLabel(reviewed: number, remaining: number): string {
+  return `${reviewed} done · ${remaining} left`
+}
+
+/** The end screen's line, as the web has it: "12 reviews in 4 min · 83% correct". */
+export function doneLine(reviewed: number, correct: number, activeMs: number): string {
+  const share = reviewed ? Math.round((correct / reviewed) * 100) : 0
+  return `${count(reviewed, 'review')} in ${practiceTime(activeMs)} · ${share}% correct`
 }
 
 /** "45 s" under a minute, then "4 min" or "1:05 h". */

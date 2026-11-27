@@ -2,11 +2,11 @@ import type { Grade } from '@lernzeit/core/types'
 import { forwardRef, useEffect, useImperativeHandle, useState, type ReactNode } from 'react'
 import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler'
-import Animated, { interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated'
+import Animated, { interpolate, useAnimatedReaction, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
 import { haptics, springs, timings } from '../motion'
 import { useTheme } from '../theme'
-import { FLING_SECONDS, flyDuration, flyTarget, leanFor, ratingForSwipe, tiltFor } from './swipe'
+import { FLING_SECONDS, flyDuration, flyTarget, leanFor, liftFor, ratingForSwipe, TAP_FLY_SPEED, tiltFor } from './swipe'
 
 export interface SwipeCardHandle {
   /** Sends the card off for this rating, then runs `then`. */
@@ -19,9 +19,16 @@ export interface SwipePull {
   good: SharedValue<number>
 }
 
-/** Room under the card for the two ghost cards of the stack. */
+/** One card of the stack: its faces, and a key that stays the same while it moves from next to top. */
+export interface StackCard {
+  key: string
+  front: ReactNode
+  back: ReactNode
+}
+
+/** Room under the card for the cards of the stack. */
 const STACK_ROOM = 24
-/** The ghost cards: a little smaller, lower and fainter each. */
+/** Where the cards behind rest: the next one a little smaller and lower, the plain one behind it more so. */
 const GHOSTS = [
   { scale: 0.95, drop: 12, opacity: 0.75 },
   { scale: 0.9, drop: 24, opacity: 0.45 },
@@ -33,26 +40,69 @@ const FLIP_DRAG = 28
 const RADIUS = 32
 
 /**
- * The practice card. It springs up from the stack when it arrives and turns over in 3D when
- * `flipped` becomes true. Before that a swipe only turns it (when `onFlip` is given), so every
- * rating comes after seeing the answer. Once turned it follows the finger, tilts up to 12°, its
- * edge tints and a stamp ("Good", "Again", "Easy") fades in; past the threshold it flies off with
- * the fling's speed and rates, short of it it springs back. With "remove animations" on it
- * cross-fades instead.
+ * The practice stack: the card on top, the next card under it with its real content (prompt,
+ * picture, colours), and a plain card behind that when more follow. The next card is mounted with
+ * the key it keeps as the top card, so when the top one flies off, the card underneath (already
+ * drawn, its picture loaded) simply becomes the top: no frame shows an empty card.
  */
-export const SwipeCard = forwardRef<
+export const CardStack = forwardRef<
   SwipeCardHandle,
-  { front: ReactNode; back: ReactNode; flipped: boolean; behind: number; onRate: (grade: Grade) => void; onFlip?: () => void; pull?: SwipePull }
->(function SwipeCard({ front, back, flipped, behind, onRate, onFlip, pull }, ref) {
+  { top: StackCard; next?: StackCard; flipped: boolean; more: boolean; onRate: (grade: Grade) => void; onFlip?: () => void; pull?: SwipePull }
+>(function CardStack({ top, next, flipped, more, onRate, onFlip, pull }, ref) {
+  const { colors, shadow } = useTheme()
+  // How far the top card has gone, 0..1: the cards behind grow into the place in front of them.
+  const lift = useSharedValue(0)
+  const plain = useAnimatedStyle(() => {
+    const a = GHOSTS[0]!
+    const b = GHOSTS[1]!
+    const p = lift.value
+    return { opacity: interpolate(p, [0, 1], [b.opacity, a.opacity]), transform: [{ translateY: interpolate(p, [0, 1], [b.drop, a.drop]) }, { scale: interpolate(p, [0, 1], [b.scale, a.scale]) }] }
+  })
+  const layers = [...(next ? [{ ...next, role: 'next' as const }] : []), { ...top, role: 'top' as const }]
+  return (
+    <View style={styles.area}>
+      {more ? <Animated.View pointerEvents="none" style={[styles.layer, styles.ghost, { backgroundColor: colors.card }, shadow.card, plain]} /> : null}
+      {layers.map((l) => (
+        <SwipeCard
+          key={l.key}
+          ref={l.role === 'top' ? ref : undefined}
+          role={l.role}
+          lift={lift}
+          front={l.front}
+          back={l.back}
+          flipped={l.role === 'top' && flipped}
+          onRate={onRate}
+          onFlip={onFlip}
+          pull={pull}
+        />
+      ))}
+    </View>
+  )
+})
+
+/**
+ * One card. On top it turns over in 3D when `flipped` becomes true. Before that a swipe only turns
+ * it (when `onFlip` is given), so every rating comes after seeing the answer. Once turned it follows
+ * the finger, tilts up to 12 degrees, its edge tints and a stamp ("Good", "Again", "Easy") fades in;
+ * past the threshold it flies off with the fling's speed and rates, short of it it springs back. As
+ * the next card it waits underneath and grows into place as the top one goes. With "remove
+ * animations" on it cross-fades instead.
+ */
+const SwipeCard = forwardRef<
+  SwipeCardHandle,
+  { role: 'top' | 'next'; lift: SharedValue<number>; front: ReactNode; back: ReactNode; flipped: boolean; onRate: (grade: Grade) => void; onFlip?: () => void; pull?: SwipePull }
+>(function SwipeCard({ role, lift, front, back, flipped, onRate, onFlip, pull }, ref) {
   const { colors, topics, shadow, fonts } = useTheme()
   const reduced = useReducedMotion()
   const { width, height } = useWindowDimensions()
+  const isTop = role === 'top'
   const thresholds = { x: Math.min(120, width * 0.28), y: 110 }
   const x = useSharedValue(0)
   const y = useSharedValue(0)
   const turn = useSharedValue(flipped ? 180 : 0)
   const open = useSharedValue(flipped ? 1 : 0)
-  const enter = useSharedValue(reduced ? 1 : 0)
+  // Only a card that starts on top (the round's first) rises from the stack; a next card is already in place.
+  const enter = useSharedValue(isTop && !reduced ? 0 : 1)
   const gone = useSharedValue(0)
   const armed = useSharedValue(0)
   const [boxes, setBoxes] = useState({ front: false, back: false })
@@ -60,8 +110,20 @@ export const SwipeCard = forwardRef<
   const scrollable = flipped ? boxes.back : boxes.front
 
   useEffect(() => {
-    enter.value = reduced ? withTiming(1, timings.fade) : withSpring(1, springs.card)
-  }, [reduced, enter])
+    if (enter.value < 1) enter.value = withSpring(1, springs.card)
+  }, [enter])
+
+  // A card that becomes the top lets the stack behind it settle back.
+  useEffect(() => {
+    if (isTop) lift.set(reduced ? 0 : withTiming(0, timings.fade))
+  }, [isTop, reduced, lift])
+
+  useAnimatedReaction(
+    () => liftFor(x.value, y.value, thresholds, gone.value),
+    (v, prev) => {
+      if (isTop && prev !== null && v !== prev) lift.set(v)
+    },
+  )
 
   useEffect(() => {
     open.value = flipped ? 1 : 0
@@ -81,20 +143,24 @@ export const SwipeCard = forwardRef<
     'worklet'
     settle()
     if (reduced) {
-      gone.value = withTiming(1, timings.fade, (done) => {
-        if (done) scheduleOnRN(then, grade)
-      })
+      gone.set(
+        withTiming(1, timings.fade, (done) => {
+          if (done) scheduleOnRN(then, grade)
+        }),
+      )
       return
     }
     const to = flyTarget(grade, width, height)
     const duration = flyDuration(Math.hypot(to.x - x.value, to.y - y.value), velocity)
     x.set(withTiming(to.x, { duration }))
-    y.value = withTiming(to.y, { duration }, (done) => {
-      if (done) scheduleOnRN(then, grade)
-    })
+    y.set(
+      withTiming(to.y, { duration }, (done) => {
+        if (done) scheduleOnRN(then, grade)
+      }),
+    )
   }
 
-  useImperativeHandle(ref, () => ({ fly: (grade, then) => send(grade, 0, () => then()) }))
+  useImperativeHandle(ref, () => ({ fly: (grade, then) => send(grade, TAP_FLY_SPEED, () => then()) }))
 
   const buzz = () => haptics.select()
   const rate = (grade: Grade) => onRate(grade)
@@ -102,6 +168,7 @@ export const SwipeCard = forwardRef<
   const canFlip = !!onFlip
 
   const pan = usePanGesture({
+    enabled: isTop,
     activeOffsetX: [-14, 14],
     activeOffsetY: scrollable ? undefined : VERTICAL,
     failOffsetY: scrollable ? VERTICAL : undefined,
@@ -147,15 +214,23 @@ export const SwipeCard = forwardRef<
     },
   })
 
-  const card = useAnimatedStyle(() => ({
-    opacity: interpolate(enter.value, [0, 1], [GHOSTS[0]!.opacity, 1]) * (1 - gone.value),
-    transform: [
-      { translateX: x.value },
-      { translateY: y.value + (1 - enter.value) * GHOSTS[0]!.drop },
-      { scale: interpolate(enter.value, [0, 1], [GHOSTS[0]!.scale, 1]) },
-      { rotateZ: `${reduced ? 0 : tiltFor(x.value, width)}deg` },
-    ],
-  }))
+  const card = useAnimatedStyle(() => {
+    const g = GHOSTS[0]!
+    if (!isTop) {
+      // Waiting underneath: fully drawn, it grows into the top card's place as that one goes.
+      const p = lift.value
+      return { opacity: 1, transform: [{ translateX: 0 }, { translateY: g.drop * (1 - p) }, { scale: interpolate(p, [0, 1], [g.scale, 1]) }, { rotateZ: '0deg' }] }
+    }
+    return {
+      opacity: interpolate(enter.value, [0, 1], [g.opacity, 1]) * (1 - gone.value),
+      transform: [
+        { translateX: x.value },
+        { translateY: y.value + (1 - enter.value) * g.drop },
+        { scale: interpolate(enter.value, [0, 1], [g.scale, 1]) },
+        { rotateZ: `${reduced ? 0 : tiltFor(x.value, width)}deg` },
+      ],
+    }
+  })
   // A real flip: each face turns on its own, its back hidden; the opacity switch at the edge keeps Android honest.
   const frontFace = useAnimatedStyle(() =>
     reduced ? { opacity: 1 - turn.value / 180 } : { opacity: turn.value < 90 ? 1 : 0, transform: [{ perspective: 1200 }, { rotateY: `${turn.value}deg` }] },
@@ -178,12 +253,6 @@ export const SwipeCard = forwardRef<
   const goodStamp = useAnimatedStyle(() => stamp('good', -10))
   const againStamp = useAnimatedStyle(() => stamp('again', 10))
   const easyStamp = useAnimatedStyle(() => stamp('easy', 0))
-  // The card behind comes forward as this one is dragged away.
-  const next = useAnimatedStyle(() => {
-    const p = Math.min(1, Math.max(Math.abs(x.value) / thresholds.x, -y.value / thresholds.y, gone.value, 0))
-    const g = GHOSTS[0]!
-    return { opacity: interpolate(p, [0, 1], [g.opacity, 1]), transform: [{ translateY: g.drop * (1 - p) }, { scale: interpolate(p, [0, 1], [g.scale, 1]) }] }
-  })
 
   const green = topics.sage
   const edge = (color: string, wash: string, style: object) => (
@@ -211,23 +280,17 @@ export const SwipeCard = forwardRef<
   )
 
   return (
-    <View style={styles.area}>
-      {GHOSTS.slice(0, Math.min(2, behind))
-        .map((g, i) => (
-          <Animated.View
-            key={i}
-            pointerEvents="none"
-            style={[styles.ghost, { backgroundColor: colors.card, opacity: g.opacity, transform: [{ translateY: g.drop }, { scale: g.scale }] }, shadow.card, i === 0 ? next : null]}
-          />
-        ))
-        .reverse()}
-      <GestureDetector gesture={pan}>
-        <Animated.View style={[styles.card, card]}>
-          {face('front', front, frontFace)}
-          {face('back', back, backFace)}
-        </Animated.View>
-      </GestureDetector>
-    </View>
+    <GestureDetector gesture={pan}>
+      <Animated.View
+        pointerEvents={isTop ? 'auto' : 'none'}
+        importantForAccessibility={isTop ? 'auto' : 'no-hide-descendants'}
+        accessibilityElementsHidden={!isTop}
+        style={[styles.layer, { zIndex: isTop ? 2 : 1, transformOrigin: isTop ? 'center' : 'bottom' }, card]}
+      >
+        {face('front', front, frontFace)}
+        {face('back', back, backFace)}
+      </Animated.View>
+    </GestureDetector>
   )
 })
 
@@ -255,8 +318,8 @@ function Face({ children, onScrollable }: { children: ReactNode; onScrollable: (
 
 const styles = StyleSheet.create({
   area: { flex: 1, marginBottom: STACK_ROOM },
-  ghost: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: RADIUS, transformOrigin: 'bottom' },
-  card: { flex: 1 },
+  layer: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
+  ghost: { borderRadius: RADIUS, transformOrigin: 'bottom', zIndex: 0 },
   face: { borderRadius: RADIUS, overflow: 'hidden', backfaceVisibility: 'hidden' },
   content: { flexGrow: 1, padding: 20 },
   edge: { borderRadius: RADIUS, borderWidth: 4, opacity: 0 },

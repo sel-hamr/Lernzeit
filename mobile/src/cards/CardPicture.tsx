@@ -25,7 +25,7 @@ export function CardPicture({ card, height = 120, style, emojiSize }: { card: Pi
   return (
     <View style={[{ height, borderRadius: 16, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: pastels[pastelIndex(card.id)] }, style]}>
       {file ? (
-        <Image source={{ uri: file.path }} accessibilityLabel={card.english} resizeMode={file.fit === 'cover' ? 'cover' : 'contain'} style={file.fit === 'cover' ? styles.fill : [styles.fill, { padding: 8 }]} />
+        <Image source={{ uri: file.path }} fadeDuration={0} accessibilityLabel={card.english} resizeMode={file.fit === 'cover' ? 'cover' : 'contain'} style={file.fit === 'cover' ? styles.fill : [styles.fill, { padding: 8 }]} />
       ) : card.emoji && !card.imageId ? (
         <Text accessibilityRole="image" accessibilityLabel={card.english} style={{ fontSize: size, lineHeight: size * 1.25 }}>
           {card.emoji}

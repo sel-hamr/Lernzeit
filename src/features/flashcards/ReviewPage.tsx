@@ -20,9 +20,9 @@ import { isTypingTarget } from '@/lib/browser'
 import { germanText, isPluralOnly, parseCloze, splitArticle, stripCloze, wordKind } from '@lernzeit/core/german'
 import { readPicked } from '@lernzeit/core/picked'
 import { addDeckTime, addRating, countRatings, inPlan, readPlan, type RoundRatings } from '@lernzeit/core/practice'
-import { buildPickedQueue, buildPracticeQueue, LEARN_AHEAD_MS, pickNextReview, PRACTICE_RETURN, requeueAfterRating, studiesAhead } from '@lernzeit/core/queue'
+import { buildPickedQueue, buildPracticeQueue, comesBackSoon, deckReturn, pickNextReview, requeueAfterRating, returnLabel, studiesAhead } from '@lernzeit/core/queue'
 import { prepareSpeech, speak, stopSpeaking, voiceOptions } from '@/data/voice'
-import { directionLabel, directionsFor, GRADE_LABEL, GRADES, State } from '@lernzeit/core/srs'
+import { directionLabel, directionsFor, GRADE_LABEL, GRADES } from '@lernzeit/core/srs'
 import { dateKey, MINUTE } from '@lernzeit/core/time'
 import { roundProgress } from './labels'
 
@@ -613,8 +613,7 @@ export default function ReviewPage() {
         let main = progress.main
         if (practisesDeck(progress.kind)) main = requeueAfterRating(main, review.id, g)
         else {
-          const relearn = result.next.state === State.Learning || result.next.state === State.Relearning
-          if (relearn && result.next.due - now <= LEARN_AHEAD_MS) learning.push({ id: review.id, due: result.next.due })
+          if (comesBackSoon(result.next, now)) learning.push({ id: review.id, due: result.next.due })
         }
         const next = {
           ...progress,
@@ -877,7 +876,7 @@ export default function ReviewPage() {
                         {GRADE_LABEL[g]}
                         <span className="hidden text-chip opacity-50 sm:inline">{g}</span>
                       </span>
-                      {practisesDeck(progress.kind) && <span className={clsx('text-chip', g === 3 ? 'opacity-70' : 'text-muted')}>{returnLabel(g)}</span>}
+                      {practisesDeck(progress.kind) && <span className={clsx('text-chip', g === 3 ? 'opacity-70' : 'text-muted')}>{returnLabel(deckReturn(progress.main, review.id, g))}</span>}
                     </button>
                   ))}
                 </div>
@@ -947,12 +946,6 @@ function Verdict({ check, typed }: { check: CheckResult; typed: string }) {
 
 /** Practising a deck or picked cards: a rating says when the card comes back in the session. */
 const practisesDeck = (kind: PracticeKind) => kind === 'all' || kind === 'picked'
-
-/** "in 3 cards" under Again, "done" under Good. */
-function returnLabel(g: Grade): string {
-  const gap = PRACTICE_RETURN[g]
-  return gap === null ? 'done' : `in ${gap} cards`
-}
 
 const RATING_COLOR: Record<Grade, string> = { 1: 'text-red-ink', 2: 'text-(--t-sand-ink)', 3: 'text-sage-ink', 4: 'text-blue-ink' }
 

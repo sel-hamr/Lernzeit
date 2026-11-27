@@ -31,6 +31,15 @@ export function flyTarget(grade: Grade, width: number, height: number): { x: num
   return { x: 0, y: height * 1.2 }
 }
 
+/** A card sent off by a rating button flies as if flung this fast (px/s): quick, so tapping through a deck stays brisk. */
+export const TAP_FLY_SPEED = 3200
+
+/** How far the card on top has gone, 0..1: the card under it grows into its place as this nears 1. */
+export function liftFor(dx: number, dy: number, thresholds: SwipeThresholds, faded = 0): number {
+  'worklet'
+  return Math.min(1, Math.max(Math.abs(dx) / thresholds.x, Math.abs(dy) / thresholds.y, faded, 0))
+}
+
 /** The most a dragged card tilts, in degrees. */
 export const MAX_TILT = 12
 

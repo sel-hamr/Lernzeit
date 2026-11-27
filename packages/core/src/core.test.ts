@@ -4,7 +4,7 @@ import { checkAnswer, diffChars } from './answer'
 import { germanText, parseCloze, splitArticle, wordKind } from './german'
 import { computeStreak, goalFor, indexMinutes, isGoalHit, topicStreak, uniformGoals, withGoalChange } from './goals'
 import { heatLevel, topicWeek, weekSummary } from './history'
-import { buildPickedQueue, buildPracticeQueue, buildQueue, pickNextReview, requeueAfterRating, studiesAhead, usageToday } from './queue'
+import { buildPickedQueue, buildPracticeQueue, buildQueue, comesBackSoon, deckReturn, pickNextReview, requeueAfterRating, returnLabel, studiesAhead, usageToday } from './queue'
 import { pickedState, readPicked } from './picked'
 import { splitAtMidnight } from './sessions'
 import { applyGrade, newFsrs, previewGrades, State } from './srs'
@@ -360,6 +360,44 @@ describe('practising a deck', () => {
     expect(requeueAfterRating(['b'], 'a', 2)).toEqual(['b', 'a'])
     expect(requeueAfterRating([], 'a', 1)).toEqual(['a'])
     expect(requeueAfterRating(['b', 'a', 'c'], 'a', 1)).toEqual(['b', 'c', 'a'])
+  })
+
+  it('says under each rating when the card comes back, the way the web does', () => {
+    const main = Array.from({ length: 20 }, (_, i) => `c${i}`)
+    expect(returnLabel(deckReturn(main, 'a', 1))).toBe('in 3 cards')
+    expect(returnLabel(deckReturn(main, 'a', 2))).toBe('in 8 cards')
+    expect(returnLabel(deckReturn(main, 'a', 3))).toBe('in 15 cards')
+    expect(returnLabel(deckReturn(main, 'a', 4))).toBe('done')
+    // Fewer cards left than the gap: it comes last, and the label counts what is really left.
+    expect(returnLabel(deckReturn(['b', 'c', 'd'], 'a', 2))).toBe('in 4 cards')
+    expect(returnLabel(deckReturn([], 'a', 1))).toBe('next')
+    expect(returnLabel('later')).toBe('later')
+  })
+
+  it('brings a rated card back after exactly the cards its label promised', () => {
+    const cardOf = (id: string) => id
+    for (const size of [0, 1, 2, 5, 7, 20]) {
+      for (const grade of [1, 2, 3] as const) {
+        const start = pickNextReview({ main: ['a', ...Array.from({ length: size }, (_, i) => `c${i}`)], learning: [] }, 0, cardOf)
+        expect(start.current).toBe('a')
+        const promised = deckReturn(start.main, 'a', grade)
+        let session = pickNextReview({ ...start, main: requeueAfterRating(start.main, 'a', grade) }, 0, cardOf, 'a')
+        let shown = 1
+        while (session.current !== 'a') {
+          session = pickNextReview(session, 0, cardOf, session.current)
+          shown++
+        }
+        expect(promised).toEqual({ cards: shown })
+      }
+    }
+  })
+
+  it('says later for a card still being learned and due soon, done for the rest', () => {
+    const now = 1_000_000
+    expect(comesBackSoon({ state: State.Learning, due: now + 60_000 }, now)).toBe(true)
+    expect(comesBackSoon({ state: State.Relearning, due: now + 10 * 60_000 }, now)).toBe(true)
+    expect(comesBackSoon({ state: State.Learning, due: now + 2 * 3_600_000 }, now)).toBe(false)
+    expect(comesBackSoon({ state: State.Review, due: now + 60_000 }, now)).toBe(false)
   })
 })
 
