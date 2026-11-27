@@ -47,8 +47,8 @@ const RADIUS = 32
  */
 export const CardStack = forwardRef<
   SwipeCardHandle,
-  { top: StackCard; next?: StackCard; flipped: boolean; more: boolean; onRate: (grade: Grade) => void; onFlip?: () => void; pull?: SwipePull }
->(function CardStack({ top, next, flipped, more, onRate, onFlip, pull }, ref) {
+  { top: StackCard; next?: StackCard; flipped: boolean; more: boolean; onRate: (grade: Grade) => void; onLeave?: (grade: Grade) => void; onFlip?: () => void; pull?: SwipePull }
+>(function CardStack({ top, next, flipped, more, onRate, onLeave, onFlip, pull }, ref) {
   const { colors, shadow } = useTheme()
   // How far the top card has gone, 0..1: the cards behind grow into the place in front of them.
   const lift = useSharedValue(0)
@@ -72,6 +72,7 @@ export const CardStack = forwardRef<
           back={l.back}
           flipped={l.role === 'top' && flipped}
           onRate={onRate}
+          onLeave={onLeave}
           onFlip={onFlip}
           pull={pull}
         />
@@ -90,8 +91,19 @@ export const CardStack = forwardRef<
  */
 const SwipeCard = forwardRef<
   SwipeCardHandle,
-  { role: 'top' | 'next'; lift: SharedValue<number>; front: ReactNode; back: ReactNode; flipped: boolean; onRate: (grade: Grade) => void; onFlip?: () => void; pull?: SwipePull }
->(function SwipeCard({ role, lift, front, back, flipped, onRate, onFlip, pull }, ref) {
+  {
+    role: 'top' | 'next'
+    lift: SharedValue<number>
+    front: ReactNode
+    back: ReactNode
+    flipped: boolean
+    onRate: (grade: Grade) => void
+    /** A swipe was let go past the line: the card starts flying off (it rates when it is gone). */
+    onLeave?: (grade: Grade) => void
+    onFlip?: () => void
+    pull?: SwipePull
+  }
+>(function SwipeCard({ role, lift, front, back, flipped, onRate, onLeave, onFlip, pull }, ref) {
   const { colors, topics, shadow, fonts } = useTheme()
   const reduced = useReducedMotion()
   const { width, height } = useWindowDimensions()
@@ -164,6 +176,7 @@ const SwipeCard = forwardRef<
 
   const buzz = () => haptics.select()
   const rate = (grade: Grade) => onRate(grade)
+  const leave = (grade: Grade) => onLeave?.(grade)
   const flip = () => onFlip?.()
   const canFlip = !!onFlip
 
@@ -210,6 +223,7 @@ const SwipeCard = forwardRef<
         y.set(withSpring(0, springs.card))
         return
       }
+      scheduleOnRN(leave, r)
       send(r, Math.hypot(e.velocityX, e.velocityY), rate)
     },
   })

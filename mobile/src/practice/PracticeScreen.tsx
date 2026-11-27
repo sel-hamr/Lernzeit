@@ -92,6 +92,8 @@ export function PracticeScreen() {
   })
   const [history, setHistory] = useState<HistoryEntry[]>([])
   const [revealed, setRevealed] = useState(false)
+  // The rated card is flying off: the footer is already back to "Show answer" for the next one.
+  const [leaving, setLeaving] = useState(false)
   const [typed, setTyped] = useState('')
   const [check, setCheck] = useState<CheckResult | null>(null)
   const [menu, setMenu] = useState(false)
@@ -135,6 +137,7 @@ export function PracticeScreen() {
   if (shownTurn !== turnKey) {
     setShownTurn(turnKey)
     setRevealed(false)
+    setLeaving(false)
     setTyped('')
     setCheck(null)
     setRateSelf(false)
@@ -252,6 +255,7 @@ export function PracticeScreen() {
   const rateWith = (g: Grade) => {
     if (!revealed || rating.current) return
     rating.current = true
+    setLeaving(true)
     haptics[ratingHaptic(g)]()
     if (cardRef.current) cardRef.current.fly(g, () => grade(g))
     else grade(g)
@@ -361,38 +365,46 @@ export function PracticeScreen() {
               more={remaining > 2}
               flipped={revealed}
               onRate={rateSwiped}
+              onLeave={() => setLeaving(true)}
               onFlip={typing ? undefined : flipToReveal}
               pull={{ again: pullAgain, good: pullGood }}
             />
           </View>
 
           <View style={{ paddingHorizontal: spacing.pageX, paddingBottom: Math.max(insets.bottom, spacing.md) + spacing.xs, gap: spacing.sm }}>
-            <Text style={[type.chip, styles.hint, { color: colors.muted }]} numberOfLines={1} maxFontSizeMultiplier={CHROME_FONT_SCALE}>
-              {revealed ? 'Swipe → Good · ← Again · ↑ Easy' : (deck?.name ?? '')}
-            </Text>
-            {!revealed ? (
-              <Chunky label={typing ? 'Check' : 'Show answer'} bg={colors.primary} fg={colors.onPrimary} round onPress={flipToReveal} />
+            {!revealed || leaving ? (
+              // The same height as the ratings below, so the card keeps its size when it turns.
+              <View style={[styles.ask, { minHeight: typing ? undefined : RATINGS_HEIGHT, gap: spacing.sm }]}>
+                {progress.reviewed < 2 && !typing ? (
+                  <Text style={[type.small, styles.hint, { color: colors.muted }]} numberOfLines={2} maxFontSizeMultiplier={CHROME_FONT_SCALE}>
+                    Think of the answer, then turn the card. Rate it, or swipe it.
+                  </Text>
+                ) : null}
+                <Chunky label={typing ? 'Check' : 'Show answer'} bg={colors.primary} fg={colors.onPrimary} round onPress={flipToReveal} />
+              </View>
             ) : (
-              <View style={[styles.row, { gap: spacing.sm }]}>
+              // Two by two, so each rating has room for its word and when the card comes back.
+              <View style={[styles.grid, { gap: spacing.sm }]}>
                 {GRADES.map((g) => {
                   const t = tones[g]
                   const back = returnOf(g)
                   const caption = back ? returnLabel(back) : undefined
                   return (
-                    <Chunky
-                      key={g}
-                      label={GRADE_LABEL[g]}
-                      caption={caption}
-                      bg={t.bg}
-                      fg={t.fg}
-                      sub={t.sub}
-                      edge={t.edge}
-                      ring={suggested === g ? colors.ink : undefined}
-                      height={64}
-                      flex
-                      accessibilityLabel={`${GRADE_LABEL[g]}${caption ? `, ${caption}` : ''}`}
-                      onPress={() => rateWith(g)}
-                    />
+                    <View key={g} style={styles.cell}>
+                      <Chunky
+                        label={GRADE_LABEL[g]}
+                        caption={caption ? captionText(caption) : undefined}
+                        bg={t.bg}
+                        fg={t.fg}
+                        sub={t.sub}
+                        edge={t.edge}
+                        ring={suggested === g ? colors.ink : undefined}
+                        height={56}
+                        flex
+                        accessibilityLabel={`${GRADE_LABEL[g]}${caption ? `, ${caption}` : ''}`}
+                        onPress={() => rateWith(g)}
+                      />
+                    </View>
                   )
                 })}
               </View>
@@ -458,6 +470,12 @@ export function PracticeScreen() {
 
 type Tone = { bg: string; fg: string; sub: string; edge?: string }
 
+/** A tile's second line, as a short sentence: "In 3 cards", "Next card", "Done". */
+function captionText(label: string): string {
+  if (label === 'next') return 'Next card'
+  return label.charAt(0).toUpperCase() + label.slice(1)
+}
+
 /** The rating tiles: Again soft red, Hard plain, Good black (a soft grey in dark mode, where lime is Easy's), Easy lime. */
 function rateTones(colors: ReturnType<typeof useTheme>['colors'], scheme: 'light' | 'dark'): Record<Grade, Tone> {
   const good = scheme === 'dark' ? { bg: colors.ink2, fg: colors.canvas } : { bg: colors.primary, fg: colors.onPrimary }
@@ -471,6 +489,8 @@ function rateTones(colors: ReturnType<typeof useTheme>['colors'], scheme: 'light
 
 /** The 4 px lip under a chunky button; it sinks into it while held. */
 const LIP = 4
+/** Two rows of 56 px rating tiles with their lips, 8 px apart. */
+const RATINGS_HEIGHT = 2 * (56 + LIP) + 8
 
 /**
  * A chunky button in the Duolingo way: a face on a darker lip that compresses on press. The lip is
@@ -506,7 +526,7 @@ function Chunky({
   const { type, fonts } = useTheme()
   const down = useSharedValue(0)
   const face = useAnimatedStyle(() => ({ transform: [{ translateY: down.value * LIP }] }))
-  const r = round ? height / 2 : 18
+  const r = round ? height / 2 : 16
   return (
     <RNPressable
       onPress={onPress}
@@ -525,7 +545,11 @@ function Chunky({
         <Text style={[type.button, { color: fg, fontFamily: fonts.semibold, fontSize: round ? 16 : 15 }]} numberOfLines={1} maxFontSizeMultiplier={CHROME_FONT_SCALE}>
           {label}
         </Text>
-        {caption ? <Text style={[type.chip, numbers, { color: sub ?? fg, opacity: 0.75 }]} maxFontSizeMultiplier={CHROME_FONT_SCALE}>{caption}</Text> : null}
+        {caption ? (
+          <Text style={[type.chip, numbers, { color: sub ?? fg, opacity: 0.75 }]} numberOfLines={1} maxFontSizeMultiplier={CHROME_FONT_SCALE}>
+            {caption}
+          </Text>
+        ) : null}
       </Animated.View>
     </RNPressable>
   )
@@ -878,7 +902,10 @@ const styles = StyleSheet.create({
   center: { textAlign: 'center' },
   position: { alignItems: 'center', justifyContent: 'center' },
   top: { height: 56, flexDirection: 'row', alignItems: 'center' },
-  hint: { height: 20, textAlign: 'center' },
+  hint: { textAlign: 'center', paddingHorizontal: 12 },
+  ask: { justifyContent: 'flex-end' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap' },
+  cell: { flexBasis: '47%', flexGrow: 1 },
   answerInput: { height: 56, textAlign: 'center' },
   placeholder: { alignItems: 'center', justifyContent: 'center' },
   listen: { width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center' },
