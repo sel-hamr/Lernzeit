@@ -2,21 +2,22 @@ import { germanText } from '@lernzeit/core/german'
 import { directionsFor } from '@lernzeit/core/srs'
 import { ALL_DIRECTIONS } from '@lernzeit/core/practice'
 import type { Card, Direction } from '@lernzeit/core/types'
-import { useRouter } from 'expo-router'
-import { Check, ChevronDown, ChevronRight, Copy, Ellipsis, History, Play, Plus, Search, SearchX, SlidersHorizontal, Upload, X } from 'lucide-react-native'
-import { memo, useCallback, useMemo, useState } from 'react'
+import { useLocalSearchParams, useRouter } from 'expo-router'
+import { Check, ChevronDown, ChevronRight, Copy, Ellipsis, FolderPlus, History, Play, Plus, Search, SearchX, SlidersHorizontal, Upload, X } from 'lucide-react-native'
+import { memo, useCallback, useMemo, useRef, useState, type ComponentRef } from 'react'
 import { count } from '@lernzeit/core/text'
 import { Platform, StyleSheet, Text, TextInput, View } from 'react-native'
 import Animated from 'react-native-reanimated'
-import { listEnter, listExit, listLayout, Pressable } from '../motion'
+import { haptics, listEnter, listExit, listLayout, Pressable } from '../motion'
 import { CardListSkeleton } from '../components/Skeletons'
+import { usePullToSync } from '../sync/PullToSync'
 import { useFirstSync } from '../sync/status'
 import { useTabBarSpace } from '../components/BottomBar'
 import { useLocalLibrary } from '../store/live'
-import { numbers, useTheme } from '../theme'
+import { CHROME_FONT_SCALE, numbers, useTheme } from '../theme'
 import { Button, Chip, EmptyState, Field, IconButton, OptionRow, Sheet, Tile } from '../ui'
 import { CardPicture, GermanLine } from './CardPicture'
-import { INCOMPLETE_TAG, quickAddCard, useCards, useDecks } from './data'
+import { createDeck, INCOMPLETE_TAG, quickAddCard, useCards, useDecks } from './data'
 import { cardMatches } from './search'
 
 type Filter = 'all' | 'incomplete' | 'nopicture'
@@ -43,7 +44,16 @@ export function CardsScreen() {
   const fabBottom = useTabBarSpace(spacing.lg)
   const decks = useDecks()
   const cards = useCards()
-  const [deckId, setDeckId] = useState('all')
+  // Today's carousel opens a deck here with `?deck=<id>`.
+  const { deck: deckParam } = useLocalSearchParams<{ deck?: string }>()
+  const [deckId, setDeckId] = useState(deckParam ?? 'all')
+  const [seenParam, setSeenParam] = useState(deckParam)
+  if (deckParam !== seenParam) {
+    setSeenParam(deckParam)
+    if (deckParam) setDeckId(deckParam)
+  }
+  const [newDeck, setNewDeck] = useState(false)
+  const refresh = usePullToSync()
   const [deckSheet, setDeckSheet] = useState(false)
   const [filterSheet, setFilterSheet] = useState(false)
   const [menu, setMenu] = useState(false)
@@ -166,15 +176,49 @@ export function CardsScreen() {
           ) : cards.length === 0 ? (
             <EmptyState
               icon={Copy}
-              title="No cards yet"
-              body={decks.length ? 'Add a card or import a CSV from the ⋯ menu.' : 'Make a deck on the web first, then add cards here.'}
-              action={decks.length ? <Button label="Import a CSV" variant="soft" size="sm" icon={<Upload size={15} color={colors.ink} />} onPress={() => router.push({ pathname: '/import-csv', params: { deckId: targetDeck } })} /> : undefined}
+              title={decks.length ? 'No cards yet' : 'No decks yet'}
+              body={decks.length ? 'Add your first word, or bring a list in from a CSV.' : 'A deck holds cards you practise together, like “Food” or “Verbs”.'}
+              action={
+                decks.length ? (
+                  <View style={[styles.row, { gap: spacing.sm }]}>
+                    <Button label="Add a card" size="sm" icon={<Plus size={15} strokeWidth={2} color={colors.onPrimary} />} onPress={() => setAdd(true)} />
+                    <Button label="Import a CSV" variant="soft" size="sm" icon={<Upload size={15} color={colors.ink} />} onPress={() => router.push({ pathname: '/import-csv', params: { deckId: targetDeck } })} />
+                  </View>
+                ) : (
+                  <Button label="New deck" size="sm" icon={<FolderPlus size={15} strokeWidth={1.8} color={colors.onPrimary} />} onPress={() => setNewDeck(true)} />
+                )
+              }
+            />
+          ) : total === 0 ? (
+            <EmptyState
+              icon={Copy}
+              title="This deck is empty"
+              body="Add its first card, or bring a list in from a CSV."
+              action={<Button label="Add a card" size="sm" icon={<Plus size={15} strokeWidth={2} color={colors.onPrimary} />} onPress={() => setAdd(true)} />}
             />
           ) : (
-            <EmptyState icon={SearchX} title="No cards match" body="Try another word, filter or deck." />
+            <EmptyState
+              icon={SearchX}
+              title="No cards match"
+              body="Try another word, filter or deck."
+              action={
+                search || filter !== 'all' ? (
+                  <Button
+                    label="Clear search and filter"
+                    variant="soft"
+                    size="sm"
+                    onPress={() => {
+                      setSearch('')
+                      setFilter('all')
+                    }}
+                  />
+                ) : undefined
+              }
+            />
           )
         }
         contentContainerStyle={{ paddingHorizontal: spacing.pageX, paddingTop: spacing.xs, paddingBottom: barSpace + sizes.fab }}
+        refreshControl={refresh}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         // A card added or deleted slides the rows around it; not while typing a search, where every key would reshuffle the list.
@@ -187,15 +231,18 @@ export function CardsScreen() {
       />
       <Pressable
         onPress={() => setPractise(true)}
-        disabled={cards.length === 0}
+        disabled={total === 0}
         haptic="tap"
         scaleTo={0.94}
         accessibilityRole="button"
         accessibilityLabel={`Practise ${deck?.name ?? 'all decks'}`}
-        style={[styles.fab, { backgroundColor: colors.accent, right: spacing.pageX, bottom: fabBottom, opacity: cards.length ? 1 : 0.4, gap: spacing.sm }, shadow.float]}
+        accessibilityState={{ disabled: total === 0 }}
+        style={[styles.fab, { height: sizes.fab, backgroundColor: colors.accent, right: spacing.pageX, bottom: fabBottom, opacity: total ? 1 : 0.4, gap: spacing.sm }, shadow.float]}
       >
         <Play size={18} color={colors.onAccent} fill={colors.onAccent} />
-        <Text style={[type.button, { color: colors.onAccent, fontFamily: fonts.semibold }]}>Practise</Text>
+        <Text style={[type.button, { color: colors.onAccent, fontFamily: fonts.semibold }]} maxFontSizeMultiplier={CHROME_FONT_SCALE}>
+          Practise
+        </Text>
       </Pressable>
 
       <Sheet open={deckSheet} onClose={() => setDeckSheet(false)} title="Deck">
@@ -263,6 +310,14 @@ export function CardsScreen() {
           }}
         />
         <MenuRow
+          icon={<FolderPlus size={20} strokeWidth={1.8} color={colors.ink} />}
+          label="New deck"
+          onPress={() => {
+            setMenu(false)
+            setNewDeck(true)
+          }}
+        />
+        <MenuRow
           icon={<History size={20} strokeWidth={1.8} color={colors.ink} />}
           label="Practice history"
           onPress={() => {
@@ -290,6 +345,15 @@ export function CardsScreen() {
               }
             : undefined
         }
+      />
+      <NewDeckSheet
+        open={newDeck}
+        onClose={() => setNewDeck(false)}
+        onCreate={(name) => {
+          const made = createDeck(library, { name })
+          setDeckId(made.id)
+          setNewDeck(false)
+        }}
       />
       <PractiseSheet open={practise} onClose={() => setPractise(false)} deckId={deck?.id} />
     </View>
@@ -350,12 +414,17 @@ function QuickAddSheet({ open, onClose, deckId, deckName, onAdd, onFull }: { ope
   // The last card added, so you see it went in while the fields clear for the next.
   const [added, setAdded] = useState<string>()
   if (!open && added) setAdded(undefined)
+  const englishRef = useRef<ComponentRef<typeof TextInput>>(null)
+  const germanRef = useRef<ComponentRef<typeof TextInput>>(null)
   const submit = () => {
     if (!deckId || !english.trim() || !german.trim()) return
     onAdd({ english, german, deckId })
+    haptics.success()
     setAdded(german.trim())
     setEnglish('')
     setGerman('')
+    // Straight on to the next word.
+    englishRef.current?.focus()
   }
   return (
     <Sheet
@@ -377,13 +446,33 @@ function QuickAddSheet({ open, onClose, deckId, deckName, onAdd, onFull }: { ope
             <Text style={[type.small, { color: colors.ink2, flexShrink: 1 }]} numberOfLines={1} accessibilityLiveRegion="polite">{`Added «${added}»`}</Text>
           </Animated.View>
         ) : null}
-        <Field label="English" value={english} onChangeText={setEnglish} autoCapitalize="none" autoFocus />
-        <Field label="German (with article if a noun)" value={german} onChangeText={setGerman} autoCapitalize="none" onSubmitEditing={submit} />
+        <Field ref={englishRef} label="English" value={english} onChangeText={setEnglish} autoCapitalize="none" autoFocus returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => germanRef.current?.focus()} />
+        <Field ref={germanRef} label="German (with article if a noun)" value={german} onChangeText={setGerman} autoCapitalize="none" returnKeyType="done" submitBehavior="submit" onSubmitEditing={submit} />
         {onFull ? (
           <Pressable onPress={onFull} scaleTo={0.97} accessibilityRole="button" accessibilityLabel="Open the full editor" hitSlop={8} style={{ alignSelf: 'flex-start' }}>
             <Text style={[type.small, { color: colors.ink2, textDecorationLine: 'underline' }]}>Need a picture or forms? Open the full editor</Text>
           </Pressable>
         ) : null}
+      </View>
+    </Sheet>
+  )
+}
+
+/** Name a new deck; it opens in the list right away. */
+function NewDeckSheet({ open, onClose, onCreate }: { open: boolean; onClose: () => void; onCreate: (name: string) => void }) {
+  const { spacing, colors, type } = useTheme()
+  const [name, setName] = useState('')
+  if (!open && name) setName('')
+  const create = () => {
+    if (!name.trim()) return
+    haptics.success()
+    onCreate(name.trim())
+  }
+  return (
+    <Sheet open={open} onClose={onClose} title="New deck" footer={<Button label="Create deck" size="lg" disabled={!name.trim()} onPress={create} />}>
+      <View style={{ gap: spacing.md, paddingHorizontal: spacing.md, paddingBottom: spacing.xs }}>
+        <Text style={[type.small, { color: colors.muted }]}>Practised from pictures and from English. Change the directions on the web.</Text>
+        <Field label="Name" value={name} onChangeText={setName} autoFocus returnKeyType="done" onSubmitEditing={create} maxLength={60} />
       </View>
     </Sheet>
   )
@@ -435,12 +524,12 @@ function PractiseSheet({ open, onClose, deckId }: { open: boolean; onClose: () =
 const styles = StyleSheet.create({
   grow: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center' },
-  deckCard: { flex: 1, height: 64, flexDirection: 'row', alignItems: 'center' },
+  deckCard: { flex: 1, minHeight: 64, flexDirection: 'row', alignItems: 'center' },
   search: { height: 48, flexDirection: 'row', alignItems: 'center' },
   clip: { overflow: 'hidden' },
   chipWrap: { alignSelf: 'flex-start' },
   chip: { height: 32, paddingLeft: 14, paddingRight: 10 },
   group: { paddingBottom: 4 },
   rowLine: { position: 'absolute', top: 0, right: 0, height: StyleSheet.hairlineWidth },
-  fab: { position: 'absolute', height: 56, paddingHorizontal: 24, borderRadius: 28, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  fab: { position: 'absolute', paddingHorizontal: 24, borderRadius: 28, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
 })

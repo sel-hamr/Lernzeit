@@ -47,7 +47,7 @@ export function TopBar() {
           </Pressable>
         ) : null}
         <FadeInUp key={title} style={styles.grow}>
-          <Text testID="page-title" accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={CHROME_FONT_SCALE} style={[today ? type.section : type.title, { color: colors.ink }, today && styles.greeting]}>
+          <Text testID="page-title" accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={CHROME_FONT_SCALE} style={[today ? type.pageTitle : type.title, { color: colors.ink }]}>
             {title}
           </Text>
           {today ? (
@@ -66,5 +66,4 @@ const styles = StyleSheet.create({
   row: { minHeight: 48, flexDirection: 'row', alignItems: 'center' },
   grow: { flex: 1 },
   avatar: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  greeting: { fontSize: 19, lineHeight: 25, letterSpacing: -0.3 },
 })

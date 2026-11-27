@@ -4,6 +4,7 @@ import { Camera, ImagePlus, Images, Trash2, X } from 'lucide-react-native'
 import { useState } from 'react'
 import { Alert, Image, StyleSheet, Text, View } from 'react-native'
 import { Screen } from '../components/Screen'
+import { useDiscardGuard } from '../components/useDiscardGuard'
 import { useLiveQuery, useLocalLibrary } from '../store/live'
 import type { ImageFile } from '../store/library'
 import { useTheme } from '../theme'
@@ -44,6 +45,9 @@ export function CardEditor() {
     tags: (existing?.tags ?? []).join(', '),
   }))
   const [image, setImage] = useState<ImageChange>({ kind: 'keep' })
+  // Back with unsaved changes asks first.
+  const [initial] = useState(form)
+  const leave = useDiscardGuard(image.kind !== 'keep' || JSON.stringify(form) !== JSON.stringify(initial))
   const [error, setError] = useState<string>()
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => setForm((f) => ({ ...f, [key]: value }))
   const currentFile = useLiveQuery(['imageFiles'], (l) => (existing?.imageId ? l.imageFile(existing.imageId) : undefined), [existing?.imageId])
@@ -82,7 +86,7 @@ export function CardEditor() {
       image,
       existing?.id,
     )
-    router.back()
+    leave(() => router.back())
   }
 
   const remove = () =>
@@ -93,7 +97,7 @@ export function CardEditor() {
         style: 'destructive',
         onPress: () => {
           if (existing) deleteCard(library, existing.id)
-          router.dismissTo('/flashcards')
+          leave(() => router.dismissTo('/flashcards'))
         },
       },
     ])

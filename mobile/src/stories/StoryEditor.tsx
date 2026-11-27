@@ -10,6 +10,7 @@ import { Trash2 } from 'lucide-react-native'
 import { useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { Screen } from '../components/Screen'
+import { useDiscardGuard } from '../components/useDiscardGuard'
 import { FadeInUp } from '../motion'
 import { confirmDelete, notice } from '../notice'
 import { useLocalLibrary } from '../store/live'
@@ -36,13 +37,15 @@ function StoryEditor({ story }: { story?: Story }) {
   const [translation, setTranslation] = useState(story?.translation ?? '')
   const [tags, setTags] = useState(story?.tags.join(', ') ?? '')
   const ready = !!title.trim() && !!text.trim()
+  const snapshot = JSON.stringify([title, level, topicId, text, translation, tags])
+  const [initial] = useState(snapshot)
+  const leave = useDiscardGuard(snapshot !== initial)
 
   const save = () => {
     if (!ready) return
     try {
       const saved = saveStory(library, { title, text, translation, level, topicId: topicId || undefined, tags: tags.split(','), words: story?.words }, story?.id)
-      if (story) router.back()
-      else router.replace(`/story/${saved.id}`)
+      leave(() => (story ? router.back() : router.replace(`/story/${saved.id}`)))
     } catch (err) {
       notice(err instanceof Error ? err.message : 'Could not save the story')
     }
@@ -51,7 +54,7 @@ function StoryEditor({ story }: { story?: Story }) {
   const remove = () =>
     confirmDelete('Delete this story?', 'Reading time already saved stays in History.', () => {
       if (story) deleteStory(library, story.id)
-      router.dismissTo('/stories')
+      leave(() => router.dismissTo('/stories'))
     })
 
   return (

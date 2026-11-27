@@ -5,6 +5,7 @@ import { Geist_600SemiBold } from '@expo-google-fonts/geist/600SemiBold'
 import { useFonts } from 'expo-font'
 import { Stack, type ErrorBoundaryProps } from 'expo-router'
 import * as SplashScreen from 'expo-splash-screen'
+import { NavigationBar } from 'expo-navigation-bar'
 import { StatusBar } from 'expo-status-bar'
 import * as SystemUI from 'expo-system-ui'
 import { useEffect, useState, type ReactNode } from 'react'
@@ -95,6 +96,8 @@ function Screens() {
   return (
     <>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+      {/* The system's back/home buttons follow the app's theme too, not only the phone's. */}
+      <NavigationBar style={scheme === 'dark' ? 'light' : 'dark'} />
       {/* Pages slide in from the right, practice and editors rise from the bottom, search fades (motion/transitions.ts). */}
       <Stack screenOptions={({ route }) => ({ headerShown: false, contentStyle: { backgroundColor: colors.canvas }, animation: stackAnimation(route.name, reduced) })}>
         <Stack.Protected guard={signedIn}>

@@ -73,6 +73,12 @@ subst L: /D
 If a build already failed, delete `mobile/node_modules/react-native-worklets/android/.cxx` and
 `mobile/node_modules/react-native-reanimated/android/.cxx` first.
 
+## Size
+
+The APK carries native code for `arm64-v8a` (every current Android phone) and `x86_64` (the
+emulator) only, set with `expo-build-properties` in `mobile/app.config.ts`. That is about half the
+size of a four-ABI APK. A 32-bit-only phone would need `armeabi-v7a` added back.
+
 ## Version
 
 The version comes from `mobile/package.json` (`version`). The Android `versionCode` is derived from

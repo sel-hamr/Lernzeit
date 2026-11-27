@@ -10,6 +10,7 @@ import { Trash2 } from 'lucide-react-native'
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { Screen } from '../components/Screen'
+import { useDiscardGuard } from '../components/useDiscardGuard'
 import { FadeInUp } from '../motion'
 import { confirmDelete, notice } from '../notice'
 import { useLocalLibrary } from '../store/live'
@@ -34,13 +35,15 @@ function DocEditor({ doc, folder }: { doc?: Doc; folder?: string }) {
   const [folderId, setFolderId] = useState(doc?.folderId ?? (folder && folders.some((f) => f.id === folder) ? folder : DOC_ROOT))
   const [tags, setTags] = useState(doc?.tags.join(', ') ?? '')
   const [preview, setPreview] = useState(false)
+  const snapshot = JSON.stringify([title, body, folderId, tags])
+  const [initial] = useState(snapshot)
+  const leave = useDiscardGuard(snapshot !== initial)
 
   const save = () => {
     if (!body.trim()) return
     try {
       const saved = saveDoc(library, { title, body, folderId, tags: parseTags(tags) }, doc?.id)
-      if (doc) router.back()
-      else router.replace(`/doc/${saved.id}`)
+      leave(() => (doc ? router.back() : router.replace(`/doc/${saved.id}`)))
     } catch (err) {
       notice(err instanceof Error ? err.message : 'Could not save the doc')
     }
@@ -48,7 +51,7 @@ function DocEditor({ doc, folder }: { doc?: Doc; folder?: string }) {
   const remove = () =>
     confirmDelete(`Delete "${doc?.title}"?`, 'This cannot be undone.', () => {
       if (doc) deleteDoc(library, doc.id)
-      router.dismissTo('/more/docs')
+      leave(() => router.dismissTo('/more/docs'))
     })
 
   return (

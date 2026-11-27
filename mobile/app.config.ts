@@ -54,6 +54,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     'expo-secure-store',
     'expo-sharing',
     'expo-notifications',
+    // 64-bit ARM phones, plus x86_64 for the emulator: about half the size of a four-ABI APK.
+    ['expo-build-properties', { android: { buildArchs: ['arm64-v8a', 'x86_64'] } }],
     [
       'expo-splash-screen',
       {

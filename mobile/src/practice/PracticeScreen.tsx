@@ -465,7 +465,7 @@ function rateTones(colors: ReturnType<typeof useTheme>['colors'], scheme: 'light
     1: { bg: colors.dangerSoft, fg: colors.dangerInk, sub: colors.dangerInk },
     2: { bg: colors.card, fg: colors.ink, sub: colors.muted, edge: colors.lineStrong },
     3: { ...good, sub: good.fg },
-    4: { bg: colors.accent, fg: colors.onAccent, sub: colors.onAccent, edge: '#A9C73A' },
+    4: { bg: colors.accent, fg: colors.onAccent, sub: colors.onAccent, edge: colors.heat[3] },
   }
 }
 
