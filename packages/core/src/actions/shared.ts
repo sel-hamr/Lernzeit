@@ -22,6 +22,15 @@ export const key = (text: string) => text.trim().toLowerCase()
 export const nameList = (items: { name: string }[]) => items.map((i) => i.name).join(', ') || 'none'
 export const invalid = (message: string) => new BridgeError('invalid_input', message)
 
+/** Checks a list call's limit and offset; returns them with the defaults filled in. */
+export function page(limit: number | undefined, offset: number | undefined, max: number): { limit: number; offset: number } {
+  const size = limit ?? max
+  const skip = offset ?? 0
+  if (!Number.isInteger(size) || size < 1 || size > max) throw invalid(`limit must be a whole number from 1 to ${max}.`)
+  if (!Number.isInteger(skip) || skip < 0) throw invalid('offset must be a whole number, 0 or more.')
+  return { limit: size, offset: skip }
+}
+
 /** Ids in the order the web app's database keeps them, so ties come out the same. */
 export const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
 export const byOrder = (a: { id: string; order: number }, b: { id: string; order: number }) => a.order - b.order || byId(a, b)

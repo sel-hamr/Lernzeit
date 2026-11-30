@@ -5,7 +5,7 @@ import { formatHM, formatTimer } from '@lernzeit/core/time'
 import { pastelIndex, type TodaySession, type TodayView, type TopicProgress } from '@lernzeit/core/today'
 import type { Card, TopicColor } from '@lernzeit/core/types'
 import { useRouter } from 'expo-router'
-import { BookOpen, Check, Clock3, Flame, Layers, Play, Target } from 'lucide-react-native'
+import { BookOpen, Check, Clock3, Flame, Layers, Play, Plus, Target } from 'lucide-react-native'
 import { useEffect, useMemo, useRef } from 'react'
 import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import Animated, { interpolate, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated'
@@ -15,6 +15,7 @@ import { useHiddenFeatures } from '../features'
 import { useTabBarSpace } from '../components/BottomBar'
 import { AnimatedBar, AnimatedRing, FadeInUp, GrowBar, haptics, Pressable, RollingNumber } from '../motion'
 import { DeckCarouselSkeleton } from '../components/Skeletons'
+import { usePullToSync } from '../sync/PullToSync'
 import { useFirstSync } from '../sync/status'
 import { numbers, useTheme } from '../theme'
 import { useActiveTimer, useNow } from '../timer/hooks'
@@ -28,8 +29,9 @@ export function TodayScreen() {
   const view = useTodayView()
   const { colors, spacing } = useTheme()
   const barSpace = useTabBarSpace()
+  const refresh = usePullToSync()
   return (
-    <ScrollView style={{ backgroundColor: colors.canvas }} contentContainerStyle={{ paddingHorizontal: spacing.pageX, paddingTop: spacing.xs, paddingBottom: barSpace, gap: spacing.cardGap }}>
+    <ScrollView style={{ backgroundColor: colors.canvas }} refreshControl={refresh} contentContainerStyle={{ paddingHorizontal: spacing.pageX, paddingTop: spacing.xs, paddingBottom: barSpace, gap: spacing.cardGap }}>
       <RunningTimer view={view} />
       <FadeInUp index={0}>
         <Hero view={view} />
@@ -97,7 +99,7 @@ function Hero({ view }: { view: TodayScreenView }) {
       <View style={styles.between}>
         <View style={{ gap: 2, flex: 1 }}>
           <View style={[styles.rowEnd, { gap: 4 }]}>
-            <RollingNumber value={formatHM(totalDone)} style={[type.hero, styles.big, { color: colors.ink }]} />
+            <RollingNumber value={formatHM(totalDone)} style={[type.display, { color: colors.ink }]} />
             <Text style={[type.section, { color: colors.muted, marginBottom: 9 }]}>h</Text>
           </View>
           <Text style={[type.small, numbers, { color: colors.muted }]}>{totalGoal ? `of ${formatHM(totalGoal)} h goal` : 'No goals today'}</Text>
@@ -180,7 +182,7 @@ function Decks({ today, lastPractised }: { today: string; lastPractised: Map<str
       {items.length === 0 && firstSync ? (
         <DeckCarouselSkeleton />
       ) : items.length === 0 ? (
-        <EmptyState icon={Layers} title="No decks yet" body="Make a deck on the web, then add cards in the Cards tab." />
+        <EmptyState icon={Layers} title="No decks yet" body="Make one in the Cards tab, or tap a word in a story and a deck is made for you." />
       ) : (
         <Animated.ScrollView
           horizontal
@@ -202,7 +204,9 @@ function Decks({ today, lastPractised }: { today: string; lastPractised: Map<str
               width={cardWidth}
               scrollX={scrollX}
               practised={practisedLabel(lastPractised.get(item.deck.id), today)}
-              onPress={() => router.push({ pathname: '/practice', params: { cards: 'all', decks: item.deck.id } })}
+              onPress={() =>
+                item.count === 0 ? router.navigate({ pathname: '/flashcards', params: { deck: item.deck.id } }) : router.push({ pathname: '/practice', params: { cards: 'all', decks: item.deck.id } })
+              }
             />
           ))}
         </Animated.ScrollView>
@@ -227,8 +231,9 @@ function DeckCard({ item, index, step, width, scrollX, practised, onPress }: { i
     <Animated.View style={[{ width }, scale]}>
       <Pressable
         onPress={onPress}
-        disabled={empty}
+        haptic="tap"
         accessibilityRole="button"
+        accessibilityHint={empty ? 'Opens the deck in Cards to add some' : undefined}
         accessibilityLabel={empty ? `${item.deck.name}, no cards yet` : `Practise ${item.deck.name}, ${count(item.count, 'card')}, ${practised.toLowerCase()}`}
         style={[styles.deck, { backgroundColor: lime ? colors.accent : colors.card, borderRadius: radius.block + 4, padding: spacing.lg }, !lime && shadow.card]}
       >
@@ -238,8 +243,12 @@ function DeckCard({ item, index, step, width, scrollX, practised, onPress }: { i
               {initial}
             </Text>
           </View>
-          {empty ? null : (
-            <View style={[styles.play, { backgroundColor: lime ? '#16181A' : colors.accent }]}>
+          {empty ? (
+            <View style={[styles.play, { backgroundColor: lime ? 'rgba(22, 24, 26, 0.08)' : colors.raised }]}>
+              <Plus size={18} strokeWidth={2} color={lime ? colors.onAccent : colors.ink2} />
+            </View>
+          ) : (
+            <View style={[styles.play, { backgroundColor: lime ? colors.onAccent : colors.accent }]}>
               <Play size={14} color={lime ? colors.accent : colors.onAccent} fill={lime ? colors.accent : colors.onAccent} style={{ marginLeft: 2 }} />
             </View>
           )}
@@ -249,7 +258,7 @@ function DeckCard({ item, index, step, width, scrollX, practised, onPress }: { i
             {item.deck.name}
           </Text>
           <Text style={[type.chip, numbers, lime ? { color: colors.onAccent, opacity: 0.7 } : { color: colors.muted }]} numberOfLines={1}>
-            {empty ? 'No cards yet' : `${count(item.count, 'card')} · ${practised}`}
+            {empty ? 'No cards yet · tap to add' : `${count(item.count, 'card')} · ${practised}`}
           </Text>
         </View>
       </Pressable>
@@ -417,12 +426,11 @@ const styles = StyleSheet.create({
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   row: { flexDirection: 'row', alignItems: 'center' },
   rowEnd: { flexDirection: 'row', alignItems: 'flex-end' },
-  big: { fontSize: 52, lineHeight: 58, letterSpacing: -2.2 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 5 },
   day: { flex: 1, alignItems: 'center', gap: 6 },
   dayTrack: { width: '100%', maxWidth: 28, height: 52, borderRadius: 8, overflow: 'hidden', justifyContent: 'flex-end' },
   goalTick: { position: 'absolute', left: 4, right: 4, height: 2, borderRadius: 1 },
-  deck: { height: 150, justifyContent: 'space-between' },
+  deck: { minHeight: 150, justifyContent: 'space-between', gap: 12 },
   initial: { width: 44, height: 44, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   play: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   mini: { width: 84, gap: 6 },

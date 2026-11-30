@@ -3,7 +3,7 @@
  * sheet, switches, white cards, grouped lists, empty states and badges. No emoji in the chrome.
  */
 import { Check, ChevronDown, ChevronRight, Minus, Plus, type LucideIcon } from 'lucide-react-native'
-import { Children, Fragment, isValidElement, useEffect, useState, type ReactNode } from 'react'
+import { Children, Fragment, isValidElement, useEffect, useState, type ComponentRef, type ReactNode, type Ref } from 'react'
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -54,7 +54,7 @@ export function Button({
   haptic?: HapticKind
   testID?: string
 }) {
-  const { colors, type, spacing, radius } = useTheme()
+  const { colors, type, spacing, radius, sizes } = useTheme()
   const tone = {
     primary: { bg: colors.primary, fg: colors.onPrimary },
     accent: { bg: colors.accent, fg: colors.onAccent },
@@ -63,7 +63,7 @@ export function Button({
     ghost: { bg: 'transparent', fg: colors.ink },
     danger: { bg: colors.dangerSoft, fg: colors.dangerInk },
   }[variant]
-  const height = size === 'lg' ? 56 : size === 'sm' ? 40 : 48
+  const height = size === 'lg' ? sizes.buttonLarge : size === 'sm' ? sizes.buttonSmall : sizes.button
   return (
     <Pressable
       testID={testID}
@@ -246,13 +246,14 @@ export function Badge({ label, tone = 'accent', icon }: { label: string; tone?: 
 }
 
 /** A text field: its label above, a soft rounded box that gets a dark edge while focused. */
-export function Field({ label, onCanvas, ...props }: TextInputProps & { label?: string; onCanvas?: boolean }) {
+export function Field({ label, onCanvas, ref, ...props }: TextInputProps & { label?: string; onCanvas?: boolean; ref?: Ref<ComponentRef<typeof TextInput>> }) {
   const { colors, type, spacing, radius } = useTheme()
   const [focused, setFocused] = useState(false)
   return (
     <View style={{ gap: spacing.xs + 2 }}>
       {label ? <Text style={[type.small, { color: colors.muted, paddingHorizontal: 4 }]}>{label}</Text> : null}
       <TextInput
+        ref={ref}
         accessibilityLabel={label}
         placeholderTextColor={colors.muted}
         selectionColor={colors.ink}

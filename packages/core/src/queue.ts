@@ -226,6 +226,33 @@ export function requeueAfterRating(main: string[], id: string, grade: Grade): st
   return [...rest.slice(0, gap - 1), id, ...rest.slice(gap - 1)]
 }
 
+/**
+ * When a rated card comes back in this round, as the rating buttons say it: so many cards on, later
+ * (a card still being learned, back when FSRS has it due), or done (it leaves the round).
+ */
+export type RoundReturn = { cards: number } | 'later' | 'done'
+
+/**
+ * Practising a deck: where `requeueAfterRating` puts the card, counted in cards from now. `main` is
+ * the rest of the round without the card being rated; with fewer left than the gap it comes last.
+ */
+export function deckReturn(main: string[], id: string, grade: Grade): RoundReturn {
+  const gap = PRACTICE_RETURN[grade]
+  if (gap === null) return 'done'
+  return { cards: Math.min(gap, main.filter((m) => m !== id).length + 1) }
+}
+
+/** Any other round: a card still being learned and due within the learn-ahead window comes back later in it. */
+export function comesBackSoon(next: { state: number; due: number }, now: number): boolean {
+  return (next.state === State.Learning || next.state === State.Relearning) && next.due - now <= LEARN_AHEAD_MS
+}
+
+/** "in 3 cards", "next", "later" or "done", under a rating button. */
+export function returnLabel(r: RoundReturn): string {
+  if (r === 'later' || r === 'done') return r
+  return r.cards <= 1 ? 'next' : `in ${r.cards} cards`
+}
+
 /** Keeps two directions of the same card from appearing back to back. */
 export function spreadSiblings(items: CardReview[]): CardReview[] {
   const firsts: CardReview[] = []

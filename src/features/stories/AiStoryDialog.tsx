@@ -1,20 +1,21 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import clsx from 'clsx'
-import { Check, ChevronDown, ChevronRight, Copy } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight, Copy, ExternalLink, Shuffle, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
 import { Field, Segmented, Select, Textarea } from '@/components/ui/form'
 import { useFeedback } from '@/components/ui/feedback'
 import { AI_TAG } from '@lernzeit/core/actions'
-import { useDecks, useLearningText, useStories } from '@/data/hooks'
+import { useDecks, useLearningText, useSettings, useStories } from '@/data/hooks'
 import { STORY_LEVELS } from '@/data/stories'
 import type { StoryLevel } from '@lernzeit/core/types'
 import { CLAUDE_ID } from '@/features/settings/ClaudeGroup'
 import { DeckPicker } from '@/features/flashcards/DeckPicker'
 import { storage } from '@/lib/browser'
 import { parseDeckIds } from '@lernzeit/core/deckPick'
-import { buildStoryPrompt, isPromptWord, pickPromptWords, storyWordCount, type StoryLength } from '@lernzeit/core/storyPrompt'
+import { buildStoryPrompt, chooseStoryWords, isPromptWord, pickPromptWords, practiceCount, storyChoices, storyWordCount, type StoryLength } from '@lernzeit/core/storyPrompt'
+import { listConnectedApps } from '@/sync/api'
 import { FEATURED_THEMES, pickTheme, STORY_THEMES, themeOf } from '@lernzeit/core/storyThemes'
 import { ThemeIdeasDialog } from './ThemeIdeasDialog'
 import { useVocabulary } from './vocabulary'
@@ -26,6 +27,21 @@ const LENGTHS: { value: StoryLength; label: string }[] = [
 ]
 /** The chosen deck ids as a JSON list; before several decks could be chosen it held one id. */
 const DECKS_KEY = 'lernzeit-ai-story-deck'
+/** The level and length chosen last time, as JSON. */
+const CHOICES_KEY = 'lernzeit-ai-story-choices'
+
+const newSeed = () => Math.floor(Math.random() * 2 ** 32)
+
+/** A new chat on claude.ai with the prompt already typed in, ready to send. */
+const claudeUrl = (prompt: string) => `https://claude.ai/new?q=${encodeURIComponent(prompt)}`
+
+function savedChoices(): unknown {
+  try {
+    return JSON.parse(storage.get(CHOICES_KEY) ?? 'null')
+  } catch {
+    return null
+  }
+}
 
 /**
  * Asks Claude for a story from the words of the decks you choose, or all of
@@ -55,8 +71,17 @@ function ThemeIdeas({ theme, onChange }: { theme: string; onChange: (theme: stri
   const [moreOpen, setMoreOpen] = useState(false)
   const picked = themeOf(theme)
   const ideas = picked && !FEATURED_THEMES.includes(picked) ? [...FEATURED_THEMES, picked] : FEATURED_THEMES
+  // A random idea other than the current one; it shows among the ideas, picked.
+  const surprise = () => {
+    const others = STORY_THEMES.filter((t) => t !== picked)
+    onChange(others[Math.floor(Math.random() * others.length)].scene)
+  }
   return (
     <div role="group" aria-label="Theme ideas" className="flex flex-wrap gap-1.5 pt-1">
+      <button type="button" onClick={surprise} className={clsx(ideaClass(false), 'flex items-center gap-1')}>
+        <Sparkles size={13} strokeWidth={2} aria-hidden />
+        Surprise me
+      </button>
       {ideas.map((idea) => (
         <button key={idea.name} type="button" aria-pressed={idea === picked} title={idea.scene} onClick={() => onChange(pickTheme(theme, idea.scene))} className={ideaClass(idea === picked)}>
           {idea.name}
@@ -76,15 +101,68 @@ function ThemeIdeas({ theme, onChange }: { theme: string; onChange: (theme: stri
   )
 }
 
-/** Where the story comes from: Claude, through the connector in Settings. */
+/**
+ * Whether Claude can save the story here: the apps connected to your cloud library. Without a
+ * connection the story never arrives, so that comes first, before you fill in anything.
+ */
 function ConnectionNote() {
+  const [apps, setApps] = useState<number | 'unknown'>()
+  useEffect(() => {
+    let current = true
+    listConnectedApps().then(
+      (list) => current && setApps(list.length),
+      () => current && setApps('unknown'),
+    )
+    return () => {
+      current = false
+    }
+  }, [])
+  const link = (text: string) => (
+    <Link to={`/settings#${CLAUDE_ID}`} className="font-medium text-sage-ink underline-offset-2 hover:underline">
+      {text}
+    </Link>
+  )
+  if (apps === 0)
+    return (
+      <p className="rounded-row border border-line bg-soft px-3 py-2 text-small text-ink-2">
+        Claude is not connected to your library yet, so it cannot save the story here. {link('Connect Claude')} first; it takes a minute.
+      </p>
+    )
+  if (typeof apps === 'number')
+    return (
+      <p className="flex items-center gap-1.5 text-small text-muted">
+        <Check size={14} strokeWidth={2.2} className="text-sage-ink" aria-hidden />
+        Claude is connected. The story shows up here as soon as it is saved.
+      </p>
+    )
   return (
     <p className="text-small text-muted">
-      Claude saves the story to your library through the Lernzeit connector, and it shows up here after the next sync.{' '}
-      <Link to={`/settings#${CLAUDE_ID}`} className="text-sage-ink underline-offset-2 hover:underline">
-        Connect Claude
-      </Link>
+      Claude saves the story to your library through the Lernzeit connector, and it shows up here after the next sync. {link('Connect Claude')}
     </p>
+  )
+}
+
+/** The practice words this story is built around, and a button for another mix. */
+function PracticeWords({ words, pick, onShuffle, canShuffle }: { words: string[]; pick: number; onShuffle: () => void; canShuffle: boolean }) {
+  const learning = useLearningText()
+  if (!words.length) return null
+  return (
+    <div className="flex flex-col gap-1.5 sm:col-span-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-small font-medium text-ink-2">
+          Practice words <span className="font-normal text-muted">· Claude uses the {Math.min(pick, words.length)} that fit the story best</span>
+        </span>
+        {canShuffle && (
+          <button type="button" onClick={onShuffle} className="flex items-center gap-1 text-small text-sage-ink transition-colors hover:text-ink">
+            <Shuffle size={13} strokeWidth={2} aria-hidden />
+            Other words
+          </button>
+        )}
+      </div>
+      <p {...learning} className="rounded-row bg-soft px-3 py-2 text-small leading-relaxed text-ink-2">
+        {words.join(', ')}
+      </p>
+    </div>
   )
 }
 
@@ -107,6 +185,7 @@ function Step({ n, done, children }: { n: number; done?: boolean; children: Reac
 
 function AiStoryForm({ onClose }: { onClose: () => void }) {
   const learning = useLearningText()
+  const settings = useSettings()
   const decks = useDecks()
   const vocabulary = useVocabulary()
   const stories = useStories()
@@ -114,19 +193,22 @@ function AiStoryForm({ onClose }: { onClose: () => void }) {
   const { toast } = useFeedback()
   const [openedAt] = useState(() => Date.now())
   const [deckIds, setDeckIds] = useState(() => parseDeckIds(storage.get(DECKS_KEY)))
-  const [level, setLevel] = useState<StoryLevel>('A1')
-  const [length, setLength] = useState<StoryLength>('short')
+  // Last time's level and length; the first time, the highest level you installed.
+  const [choices, setChoices] = useState(() => storyChoices(savedChoices(), settings.levels))
+  const { level, length } = choices
   const [theme, setTheme] = useState('')
+  const [seed, setSeed] = useState(newSeed)
   const [copied, setCopied] = useState(false)
   const [showPrompt, setShowPrompt] = useState(false)
 
   // Decks deleted since they were chosen drop out; none left means all decks.
   const chosen = useMemo(() => decks.filter((d) => deckIds.includes(d.id)), [decks, deckIds])
-  const words = useMemo(() => {
+  const all = useMemo(() => {
     const ids = new Set(chosen.map((d) => d.id))
     const cards = [...vocabulary.cards.values()].filter((c) => !ids.size || ids.has(c.deckId))
     return pickPromptWords(cards, (id) => vocabulary.knowledge.get(id))
   }, [vocabulary, chosen])
+  const words = useMemo(() => chooseStoryWords(all, level, seed), [all, level, seed])
   const deckOptions = useMemo(() => {
     const perDeck = new Map<string, number>()
     for (const card of vocabulary.cards.values()) if (isPromptWord(card)) perDeck.set(card.deckId, (perDeck.get(card.deckId) ?? 0) + 1)
@@ -135,6 +217,12 @@ function AiStoryForm({ onClose }: { onClose: () => void }) {
   const prompt = buildStoryPrompt({ level, length, theme, words })
   // The story Claude saved while this dialog was open.
   const arrived = stories?.find((s) => s.createdAt >= openedAt && s.tags.includes(AI_TAG))
+
+  const choose = (patch: Partial<typeof choices>) => {
+    const next = { ...choices, ...patch }
+    setChoices(next)
+    storage.set(CHOICES_KEY, JSON.stringify(next))
+  }
 
   const pickDecks = (ids: string[]) => {
     setDeckIds(ids)
@@ -151,6 +239,15 @@ function AiStoryForm({ onClose }: { onClose: () => void }) {
     }
   }
 
+  // Opens a new Claude chat with the prompt typed in. It is copied too, in case the chat opens empty
+  // (the Claude app, or a signed-out browser); the copy starts first, while this page has focus.
+  const openInClaude = () => {
+    const copying = navigator.clipboard?.writeText(prompt).catch(() => undefined)
+    window.open(claudeUrl(prompt), '_blank', 'noopener')
+    setCopied(true)
+    void copying?.then(() => toast('Claude is open with the prompt. It is copied too, in case the chat is empty.'))
+  }
+
   return (
     <div className="flex flex-col gap-5 pb-1">
       <ConnectionNote />
@@ -160,7 +257,7 @@ function AiStoryForm({ onClose }: { onClose: () => void }) {
           <DeckPicker id="ai-deck" decks={deckOptions} value={chosen.map((d) => d.id)} onChange={pickDecks} unit="word" />
         </Field>
         <Field label="Level" htmlFor="ai-level">
-          <Select id="ai-level" value={level} onChange={(e) => setLevel(e.target.value as StoryLevel)}>
+          <Select id="ai-level" value={level} onChange={(e) => choose({ level: e.target.value as StoryLevel })}>
             {STORY_LEVELS.map((l) => (
               <option key={l} value={l}>
                 {l}
@@ -171,7 +268,7 @@ function AiStoryForm({ onClose }: { onClose: () => void }) {
         <div className="flex flex-col gap-1.5">
           <span className="text-small font-medium text-ink-2">Length in words</span>
           {/* The level sets how long each length is: a short A1 story has 60 words, a short B1 story 150. */}
-          <Segmented label="Length" options={LENGTHS.map((l) => ({ ...l, count: storyWordCount(level, l.value) }))} value={length} onChange={setLength} />
+          <Segmented label="Length" options={LENGTHS.map((l) => ({ ...l, count: storyWordCount(level, l.value) }))} value={length} onChange={(value) => choose({ length: value })} />
         </div>
         <Field label="Theme (optional)" htmlFor="ai-theme" className="sm:col-span-2">
           <Textarea
@@ -184,13 +281,22 @@ function AiStoryForm({ onClose }: { onClose: () => void }) {
           />
           <ThemeIdeas theme={theme} onChange={setTheme} />
         </Field>
+        <PracticeWords
+          words={words.practice}
+          pick={practiceCount(level)}
+          canShuffle={all.learning.length > words.practice.length || all.known.length > words.known.length}
+          onShuffle={() => setSeed(newSeed())}
+        />
       </div>
 
       <ol className="flex flex-col gap-4 border-t border-line pt-5">
         <Step n={1} done={copied}>
-          <span>Copy the prompt.</span>
+          <span>Send the prompt to Claude.</span>
           <div className="flex flex-wrap items-center gap-3">
-            <Button variant="primary" icon={<Copy size={15} strokeWidth={1.8} />} onClick={() => void copyPrompt()}>
+            <Button variant="primary" icon={<ExternalLink size={15} strokeWidth={1.8} />} onClick={openInClaude}>
+              Open in Claude
+            </Button>
+            <Button icon={<Copy size={15} strokeWidth={1.8} />} onClick={() => void copyPrompt()}>
               Copy prompt
             </Button>
             <button
@@ -216,7 +322,7 @@ function AiStoryForm({ onClose }: { onClose: () => void }) {
             />
           )}
         </Step>
-        <Step n={2}>Paste it into Claude, and send it.</Step>
+        <Step n={2}>Send it in Claude (paste it first if the chat is empty). Writing the story and its notes takes Claude about a minute.</Step>
         <Step n={3} done={!!arrived}>
           {arrived ? (
             <div className="flex flex-wrap items-center justify-between gap-3">

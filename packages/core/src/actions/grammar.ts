@@ -1,14 +1,17 @@
 import { DEFAULT_GROUP, exerciseProblem, normalizeTopic, type TopicInput } from '../grammar'
 import {
+  BridgeError,
   MAX_GRAMMAR_EXAMPLES_PER_CALL,
   MAX_GRAMMAR_EXERCISES_PER_CALL,
   MAX_GRAMMAR_TEXT,
   MAX_RULE_CHARS,
   type AddGrammarParams,
   type AddGrammarResult,
+  type GrammarTopicDetails,
   type GrammarTopicSummary,
+  type ReadGrammarTopicParams,
 } from '../protocol'
-import type { GrammarTopic } from '../types'
+import type { ExerciseStat, GrammarTopic } from '../types'
 import { parseLevel } from '../stories'
 import { byId, invalid, key, type ActionContext } from './shared'
 
@@ -30,6 +33,28 @@ function describeTopic(topic: GrammarTopic): GrammarTopicSummary {
 
 export async function listGrammarTopics(_params: unknown, ctx: ActionContext): Promise<GrammarTopicSummary[]> {
   return (await ctx.store.list<GrammarTopic>('grammarTopics')).sort((a, b) => a.createdAt - b.createdAt || byId(a, b)).map(describeTopic)
+}
+
+export async function readGrammarTopic({ topic: ref }: ReadGrammarTopicParams, ctx: ActionContext): Promise<GrammarTopicDetails> {
+  if (!ref?.trim()) throw invalid('Name the topic: its id or title from list_grammar_topics.')
+  const topics = (await ctx.store.list<GrammarTopic>('grammarTopics')).sort(byId)
+  const topic =
+    topics.find((t) => t.id === ref.trim()) ?? topics.find((t) => key(t.title) === key(ref)) ?? topics.find((t) => !!t.english && key(t.english) === key(ref))
+  if (!topic) {
+    throw new BridgeError('grammar_topic_not_found', `There is no grammar topic "${ref}". Topics: ${topics.map((t) => t.title).join(', ') || 'none'}.`)
+  }
+  const stats = new Map((await ctx.store.list<ExerciseStat>('exerciseStats', { topicId: topic.id })).map((s) => [s.id, s]))
+  return {
+    ...describeTopic(topic),
+    summary: topic.summary || undefined,
+    rule: topic.rule,
+    examples: topic.examples.map(({ de, en }) => ({ de, en })),
+    exercises: topic.exercises.map(({ id, text, en, why }) => {
+      const stat = stats.get(id)
+      return { id, text, en, why, right: stat?.right, wrong: stat?.wrong }
+    }),
+    drill: topic.drill && { kind: topic.drill.kind, tense: topic.drill.tense },
+  }
 }
 
 /**

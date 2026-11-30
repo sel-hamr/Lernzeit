@@ -7,10 +7,12 @@ import { describeGoals, uniformGoals, withGoalChange } from '@lernzeit/core/goal
 import { formatHM, WEEKDAYS, WEEKDAY_LONG } from '@lernzeit/core/time'
 import type { Deck, EndSound, ThemePref, TimerMode, Topic, TopicColor, WeekGoals } from '@lernzeit/core/types'
 import * as Speech from 'expo-speech'
-import { Layers, Plus, Trash2, Volume2 } from 'lucide-react-native'
+import { Download, Layers, Plus, Trash2, Volume2 } from 'lucide-react-native'
 import { useEffect, useState } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
+import { Alert, StyleSheet, Text, View } from 'react-native'
 import { newId } from '../data/ids'
+import { confirmDelete, notice } from '../notice'
+import { sayOptions, speak } from '../speech'
 import { useToday } from '../data/useToday'
 import { useSaveSettings, useSettings } from '../data/settings'
 import { enabledFeatureIds, FEATURES } from '../features'
@@ -18,7 +20,11 @@ import { useLiveQuery, useLocalLibrary } from '../store/live'
 import { TOPIC_COLOR_KEYS, useTheme } from '../theme'
 import { setUpNotifications } from '../timer/notify'
 import { isTime, normalTime } from '../timer/reminders'
+import { cancelThorstenDownload, downloadThorsten, removeThorsten, THORSTEN_MB, thorstenStatus, useThorstenStatus } from '../voice/thorsten'
 import { Button, Chip, Field, IconButton, Row, Section, SelectRow, Sheet, Stepper, Tile, ToggleRow } from '../ui'
+
+/** The Thorsten choice in the German voice list (phone voices are listed by their identifier). */
+const THORSTEN = 'thorsten'
 
 /** A row that does something ("Add a topic"): a soft tile with its icon and the label. */
 export function ActionRow({ label, icon, onPress, tone = 'normal', busy, disabled }: { label: string; icon: typeof Plus; onPress: () => void; tone?: 'normal' | 'accent' | 'danger'; busy?: boolean; disabled?: boolean }) {
@@ -239,8 +245,10 @@ export function TimerGroup() {
 // ---------------------------------------------------------------- Audio
 
 export function AudioGroup() {
+  const { colors } = useTheme()
   const settings = useSettings()
   const save = useSaveSettings()
+  const thorsten = useThorstenStatus()
   const [voices, setVoices] = useState<{ identifier: string; name: string }[]>([])
   useEffect(() => {
     let live = true
@@ -251,20 +259,62 @@ export function AudioGroup() {
       live = false
     }
   }, [])
-  const current = voices.find((v) => v.identifier === settings.voiceURI)
+  const usingThorsten = settings.voiceEngine === 'thorsten'
+  const value = usingThorsten ? THORSTEN : (settings.voiceURI ?? '')
+  const display = usingThorsten ? 'Thorsten' : (voices.find((v) => v.identifier === settings.voiceURI)?.name ?? 'Phone default')
+
+  const download = async () => {
+    if (await downloadThorsten()) {
+      save({ voiceEngine: 'thorsten' })
+      notice('Thorsten is ready')
+    } else {
+      const now = thorstenStatus()
+      if (now.state === 'error') Alert.alert('The Thorsten voice did not download', `${now.message}
+
+The phone voice speaks until it does.`)
+    }
+  }
+  const choose = (v: string) => {
+    if (v !== THORSTEN) return save({ voiceEngine: 'browser', voiceURI: v || undefined })
+    if (thorsten.state === 'ready') return save({ voiceEngine: 'thorsten' })
+    if (thorsten.state === 'downloading') return
+    Alert.alert('Download the Thorsten voice?', `A natural German voice that works offline. It is ${THORSTEN_MB} MB, downloaded once; Wi-Fi is best.`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Download', onPress: () => void download() },
+    ])
+  }
+  const remove = () =>
+    confirmDelete('Remove the Thorsten voice?', 'The voice and its saved audio are deleted from this phone. The phone voice speaks instead.', () => {
+      save({ voiceEngine: 'browser' })
+      void removeThorsten()
+    })
+
   return (
-    <Section title="Audio" hint="German words are spoken with a voice on this phone.">
+    <Section title="Audio" hint="German is read aloud by Thorsten, an offline voice, or by a voice on this phone.">
       <SelectRow
         inline
         label="German voice"
-        value={settings.voiceURI ?? ''}
-        display={current?.name ?? 'Phone default'}
-        options={[{ value: '', label: 'Phone default' }, ...voices.map((v) => ({ value: v.identifier, label: v.name }))]}
-        onChange={(v) => save({ voiceURI: v || undefined })}
+        value={value}
+        display={display}
+        options={[{ value: THORSTEN, label: thorsten.state === 'ready' ? 'Thorsten' : `Thorsten (download, ${THORSTEN_MB} MB)` }, { value: '', label: 'Phone default' }, ...voices.map((v) => ({ value: v.identifier, label: v.name }))]}
+        onChange={choose}
       />
+      {thorsten.state === 'downloading' ? (
+        <Row
+          title={`Downloading Thorsten… ${Math.round(thorsten.progress * 100)}%`}
+          subtitle="The phone voice speaks until it is ready."
+          left={
+            <Tile bg={colors.accentSoft} size={36}>
+              <Download size={18} strokeWidth={1.8} color={colors.accentInk} />
+            </Tile>
+          }
+          right={<Button label="Cancel" variant="soft" size="sm" onPress={cancelThorstenDownload} />}
+        />
+      ) : null}
       <Stepper label="Speed" value={Math.round(settings.speechRate * 100)} step={5} min={50} max={150} unit="%" onChange={(v) => save({ speechRate: v / 100 })} />
       <ToggleRow label="Play audio on reveal" hint="Say the German word when the answer shows." value={settings.autoPlayAudio} onChange={(v) => save({ autoPlayAudio: v })} />
-      <ActionRow label="Test voice" icon={Volume2} onPress={() => Speech.speak('Guten Tag, wie geht es dir?', { language: 'de-DE', rate: settings.speechRate, voice: settings.voiceURI })} />
+      <ActionRow label="Test voice" icon={Volume2} onPress={() => speak('Guten Tag, wie geht es dir?', sayOptions(settings))} />
+      {thorsten.state === 'ready' ? <ActionRow label="Remove Thorsten voice" icon={Trash2} tone="danger" onPress={remove} /> : null}
     </Section>
   )
 }

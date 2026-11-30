@@ -23,3 +23,10 @@ jest.mock('expo-sharing', () => ({ shareAsync: jest.fn(), isAvailableAsync: jest
 
 // Gesture handler binds its gestures to the worklets UI runtime, which Jest does not have.
 jest.mock('react-native-worklets', () => ({ ...jest.requireActual('react-native-worklets'), getUIRuntimeHolder: () => ({}) }))
+
+// The Thorsten voice: sherpa-onnx and the audio player are native. Tests that speak with Thorsten set
+// their own behaviour on these mocks.
+jest.mock('react-native-sherpa-onnx', () => ({ fileModelPath: (path: string) => ({ type: 'file', path }) }))
+jest.mock('react-native-sherpa-onnx/tts', () => ({ createTTS: jest.fn(), saveAudioToFile: jest.fn(async () => '') }))
+jest.mock('react-native-sherpa-onnx/extraction', () => ({ extractArchive: jest.fn() }))
+jest.mock('expo-audio', () => ({ createAudioPlayer: jest.fn(() => ({ play: jest.fn(), pause: jest.fn(), remove: jest.fn(), addListener: jest.fn() })) }))

@@ -11,6 +11,7 @@ import { Trash2 } from 'lucide-react-native'
 import { useMemo, useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { Screen } from '../components/Screen'
+import { useDiscardGuard } from '../components/useDiscardGuard'
 import { newId } from '../data/ids'
 import { FadeInUp } from '../motion'
 import { confirmDelete, notice } from '../notice'
@@ -47,6 +48,9 @@ function TopicEditor({ topic }: { topic?: GrammarTopic }) {
     return bad < 0 ? undefined : `Line ${bad + 1}: ${exerciseProblem(lines[bad].de)}`
   }, [exercises])
   const ready = !!title.trim() && !exerciseError
+  const snapshot = JSON.stringify([title, english, group, level, summary, rule, examples, exercises, drill])
+  const [initial] = useState(snapshot)
+  const leave = useDiscardGuard(snapshot !== initial)
 
   const save = () => {
     if (!ready) return
@@ -66,8 +70,7 @@ function TopicEditor({ topic }: { topic?: GrammarTopic }) {
         },
         topic?.id,
       )
-      if (topic) router.back()
-      else router.replace(`/grammar/${saved.id}`)
+      leave(() => (topic ? router.back() : router.replace(`/grammar/${saved.id}`)))
     } catch (err) {
       notice(err instanceof Error ? err.message : 'Could not save the topic')
     }
@@ -76,7 +79,7 @@ function TopicEditor({ topic }: { topic?: GrammarTopic }) {
   const remove = () =>
     confirmDelete('Delete this topic?', 'Its exercises and their scores are deleted too.', () => {
       if (topic) deleteTopic(library, topic.id)
-      router.dismissTo('/more/grammar')
+      leave(() => router.dismissTo('/more/grammar'))
     })
 
   return (

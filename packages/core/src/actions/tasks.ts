@@ -1,8 +1,36 @@
-import type { CreateTaskParams, TaskSummary } from '../protocol'
-import type { Task } from '../types'
-import { findTopic, invalid, type ActionContext } from './shared'
+import { MAX_TASKS_PER_LIST, type CreateTaskParams, type ListTasksParams, type ListTasksResult, type TaskSummary } from '../protocol'
+import type { Task, TaskStatus, Topic } from '../types'
+import { byOrder, findTopic, invalid, localDateTime, page, type ActionContext } from './shared'
 
-const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/
+const COLUMNS: readonly TaskStatus[] = ['backlog', 'todo', 'doing', 'done']
+
+export async function listTasks({ status, topic, limit, offset }: ListTasksParams, ctx: ActionContext): Promise<ListTasksResult> {
+  const range = page(limit, offset, MAX_TASKS_PER_LIST)
+  if (status !== undefined && !COLUMNS.includes(status)) throw invalid('status must be backlog, todo, doing or done.')
+  const linked = topic ? await findTopic(ctx, topic) : undefined
+  const [tasks, topics] = await Promise.all([ctx.store.list<Task>('tasks', status ? { status } : undefined), ctx.store.list<Topic>('topics')])
+  const names = new Map(topics.map((t) => [t.id, t.name]))
+  const matches = tasks
+    .filter((t) => !linked || t.topicId === linked.id)
+    .sort((a, b) => COLUMNS.indexOf(a.status) - COLUMNS.indexOf(b.status) || byOrder(a, b))
+  return {
+    total: matches.length,
+    offset: range.offset,
+    tasks: matches.slice(range.offset, range.offset + range.limit).map((t) => ({
+      id: t.id,
+      title: t.title,
+      description: t.description,
+      status: t.status,
+      priority: t.priority,
+      dueDate: t.dueDate,
+      topic: t.topicId ? names.get(t.topicId) : undefined,
+      createdAt: localDateTime(ctx, t.createdAt),
+      doneAt: t.doneAt ? localDateTime(ctx, t.doneAt) : undefined,
+    })),
+  }
+}
+
+export const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/
 
 export async function createTask(
   { title, description, priority = 'medium', status = 'todo', dueDate, topic }: CreateTaskParams,

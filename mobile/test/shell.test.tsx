@@ -1,4 +1,4 @@
-import { fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library'
+import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library'
 import { Alert, type AlertButton } from 'react-native'
 import { createAccountService } from '../src/account'
 import { OfflineError } from '../src/api'
@@ -135,18 +135,20 @@ describe('the menu', () => {
 })
 
 describe('search', () => {
-  it('opens the search page and finds cards as you type', async () => {
+  it('opens the search page and finds cards and stories as you type', async () => {
     const { library } = useServices()
     library.put('decks', { id: 'd1', name: 'Animals', order: 0 })
     library.put('cards', { id: 'c1', deckId: 'd1', type: 'word', german: 'Hund', gender: 'der', english: 'dog', tags: [], createdAt: 1 })
     library.put('cards', { id: 'c2', deckId: 'd1', type: 'word', german: 'Katze', gender: 'die', english: 'cat', tags: [], createdAt: 2 })
+    library.put('stories', { id: 's1', title: 'Im Park', text: 'Der Hund spielt im Park.', translation: '', tags: [], words: [], readCount: 0, createdAt: 1 })
     await open()
     await fireEvent.press(await screen.findByRole('button', { name: 'Search' }))
-    expect(await screen.findByText('Search your cards')).toBeTruthy()
-    await fireEvent.changeText(screen.getByPlaceholderText('Search your cards'), 'hund')
-    expect(await screen.findByRole('button', { name: 'der Hund, dog' })).toBeTruthy()
+    expect(await screen.findByText('Search everything')).toBeTruthy()
+    await fireEvent.changeText(screen.getByLabelText('Search'), 'hund')
+    expect(await screen.findByRole('button', { name: 'Card: der Hund, dog' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Story: Im Park' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: /Katze/ })).toBeNull()
-    await fireEvent.changeText(screen.getByPlaceholderText('Search your cards'), 'zebra')
+    await fireEvent.changeText(screen.getByLabelText('Search'), 'zebra')
     expect(await screen.findByText('Nothing found')).toBeTruthy()
   })
 })
@@ -220,7 +222,7 @@ describe('Settings → Account', () => {
     await open()
     await goToSettings()
     await fireEvent.press(screen.getByRole('button', { name: 'Sign out' }))
-    expect(await screen.findByText('Welcome back')).toBeTruthy()
+    expect(await screen.findByText('Willkommen zurück')).toBeTruthy()
     expect(engine.syncNow).toHaveBeenCalledTimes(1 + STARTUP_SYNCS)
     expect(alert).not.toHaveBeenCalled()
     expect(library.getMeta('account')).toBeUndefined()
@@ -242,7 +244,7 @@ describe('Settings → Account', () => {
     expect(engine.syncNow).toHaveBeenCalledTimes(1 + STARTUP_SYNCS)
     expect(library.getMeta('account')).toEqual(ACCOUNT)
     expect(library.count('decks')).toBe(2)
-    expect(screen.queryByText('Welcome back')).toBeNull()
+    expect(screen.queryByText('Willkommen zurück')).toBeNull()
   })
 
   it('signs out anyway after the confirmation, removing the data', async () => {
@@ -252,7 +254,7 @@ describe('Settings → Account', () => {
     await goToSettings()
     const alert = answerAlert('Sign out anyway')
     await fireEvent.press(screen.getByRole('button', { name: 'Sign out' }))
-    expect(await screen.findByText('Welcome back')).toBeTruthy()
+    expect(await screen.findByText('Willkommen zurück')).toBeTruthy()
     expect(alert.mock.calls[0]?.slice(0, 2)).toEqual(['Sign out anyway?', '1 change is not uploaded yet.'])
     expect(api.logout).toHaveBeenCalled()
     expect(library.count('decks')).toBe(0)
@@ -270,8 +272,8 @@ describe('signing in as another account', () => {
     library.setMeta('lastAccount', 'a@b.c')
     library.put('decks', { id: 'd1', name: 'One' })
     await mockServices.account.signedOut()
-    await fireEvent.changeText(await screen.findByPlaceholderText('Email'), 'x@y.z')
-    await fireEvent.changeText(screen.getByPlaceholderText('Password'), 'pw')
+    await fireEvent.changeText(await screen.findByLabelText('Email'), 'x@y.z')
+    await fireEvent.changeText(screen.getByLabelText('Password'), 'pw')
     await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }))
     expect(await screen.findByText('This phone has data from a@b.c. Use “Remove this phone’s data” below to sign in with another account.')).toBeTruthy()
     expect(login).not.toHaveBeenCalled()
@@ -300,11 +302,58 @@ describe('the removal confirmation', () => {
     library.setMeta('lastAccount', 'a@b.c')
     library.put('decks', { id: 'd1', name: 'One' })
     await mockServices.account.signedOut()
-    await fireEvent.changeText(await screen.findByPlaceholderText('Email'), 'x@y.z')
-    await fireEvent.changeText(screen.getByPlaceholderText('Password'), 'pw')
+    await fireEvent.changeText(await screen.findByLabelText('Email'), 'x@y.z')
+    await fireEvent.changeText(screen.getByLabelText('Password'), 'pw')
     await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }))
     expect(await screen.findByRole('button', { name: 'Remove this phone’s data' })).toBeTruthy()
-    await fireEvent.changeText(screen.getByPlaceholderText('Email'), 'a@b.c')
+    await fireEvent.changeText(screen.getByLabelText('Email'), 'a@b.c')
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Remove this phone’s data' })).toBeNull())
+  })
+})
+
+describe('editors and empty states', () => {
+  afterEach(() => jest.restoreAllMocks())
+
+  it('asks before leaving the card editor with unsaved changes, and leaves on Discard', async () => {
+    const { library } = useServices()
+    library.put('decks', { id: 'd1', name: 'Animals', order: 0, newPerDay: 15, reviewsPerDay: 150, directions: { imageToDe: true, enToDe: true, deToEn: false }, createdAt: 1 })
+    const alert = jest.spyOn(Alert, 'alert')
+    await renderRouter(routes, { initialUrl: '/flashcards' })
+    await fireEvent.press(await screen.findByRole('button', { name: 'Add a card' }))
+    // The quick add sheet opened; go to the full editor instead.
+    await fireEvent.press(await screen.findByRole('button', { name: 'Open the full editor' }))
+    await fireEvent.changeText(await screen.findByLabelText('English'), 'dog')
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }))
+    await waitFor(() => expect(alert).toHaveBeenCalledWith('Discard your changes?', expect.any(String), expect.any(Array)))
+    expect(screen.getByText('New card')).toBeTruthy()
+    const asked = alert.mock.calls.find(([title]) => title === 'Discard your changes?')!
+    const discard = (asked[2] as AlertButton[]).find((b) => b.text === 'Discard')
+    await act(async () => discard?.onPress?.())
+    await waitFor(() => expect(screen.queryByText('New card')).toBeNull(), { timeout: 3000 })
+    expect(library.list('cards')).toHaveLength(0)
+  })
+
+  it('saves without asking', async () => {
+    const { library } = useServices()
+    library.put('decks', { id: 'd1', name: 'Animals', order: 0, newPerDay: 15, reviewsPerDay: 150, directions: { imageToDe: true, enToDe: true, deToEn: false }, createdAt: 1 })
+    const alert = jest.spyOn(Alert, 'alert')
+    await renderRouter(routes, { initialUrl: '/card/edit?deckId=d1' })
+    await fireEvent.changeText(await screen.findByLabelText('English'), 'dog')
+    await fireEvent.changeText(screen.getByLabelText('German (without article)'), 'Hund')
+    await fireEvent.press(screen.getByRole('button', { name: 'Save card' }))
+    await waitFor(() => expect(library.list('cards')).toHaveLength(1))
+    expect(alert).not.toHaveBeenCalled()
+  })
+
+  it('makes a deck from the empty Cards tab', async () => {
+    const { library } = useServices()
+    await renderRouter(routes, { initialUrl: '/flashcards' })
+    expect(await screen.findByText('No decks yet')).toBeTruthy()
+    await fireEvent.press(screen.getByRole('button', { name: 'New deck' }))
+    await fireEvent.changeText(await screen.findByLabelText('Name'), 'Food')
+    await fireEvent.press(screen.getByRole('button', { name: 'Create deck' }))
+    await waitFor(() => expect(library.list<{ name: string }>('decks').map((d) => d.name)).toEqual(['Food']))
+    expect(await screen.findByText('No cards yet')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Add a card' })).toBeTruthy()
   })
 })

@@ -77,12 +77,14 @@ The speaker plays the word as it stands in the story, and the two parts of a spl
 
 ## Write with AI
 
-Claude writes the story and saves it to your library through the connector ([mcp.md](mcp.md)). It cannot read your cards, so Lernzeit puts your deck's words into the prompt:
+Claude writes the story and saves it to your library through the connector ([mcp.md](mcp.md)). Lernzeit puts your words into the prompt, but only a few: a prompt that listed whole decks (800 words for an 80-word story) made Claude cram unrelated words into stilted sentences.
 
-1. Pick a deck (or all), a level, a length and a theme. The level drives the prompt: what Short, Medium and Long mean (60 to 130 words at A1, 150 to 350 at B1, up to 1,000 at C2), the sentence length and grammar, how strictly to keep to my words, and how many new words may come in (3 at A1, 8 at B1). The prompt lists every word of the deck: first the words you know or are learning (learning first), then the new words in deck order. With 30 or more studied words, the story keeps to them and brings in only as many new words as the level allows; with fewer, a story cannot be built from them alone, so it uses the whole deck and the studied words as often as it can.
-2. **Copy prompt**, paste it into Claude, and send it. **See the prompt** shows exactly what is sent.
-3. The prompt ends by asking Claude to save the story with `create_story` (title, level, German text, English translation, teaching notes). It asks for a note on every word you need help with. The story gets the tag `ai`.
-4. The dialog links to **Settings → Claude** if you have not connected it yet. When the story has synced here, step 3 shows its title and **Read it** opens it.
+1. Pick a level, a length, a theme and the decks (all by default). The level and length are remembered; the first time, the level is the highest one installed from the pack. The level drives the prompt: what Short, Medium and Long mean (80 to 170 words at A1, 150 to 350 at B1, up to 1,000 at C2), the sentence length and grammar, how many practice words the story uses (6 at A1, 10 at B1) and how many new words may come in (3 at A1, 8 at B1).
+2. The words (`chooseStoryWords`): a pool of 20 **practice words**, picked at random from the words you are learning and topped up with the next new words of the deck when few are being learned. Claude uses the ones that fit one story and leaves the rest. Then a sample of 60 known words to lean on, and the next few new words. **Other words** picks another mix. Without a theme, Claude chooses a situation that fits the practice words.
+3. The prompt asks for a story before the words: a named main character who wants something, a start in the middle of the action, a surprise and an ending that pays off, and no textbook openings or lists. Claude rereads it as a learner of the level, and writes it without asking questions first.
+4. **Open in Claude** (web) opens a new claude.ai chat with the prompt typed in, and copies it too, in case the chat opens empty. **Copy prompt** and **See the prompt** are next to it. The phone shares the prompt to the Claude app.
+5. The prompt ends by asking Claude to save the story with `create_story` (title, level, German text, English translation, teaching notes, full ones on every practice word it used) and to reply in two lines rather than repeat the story. The story gets the tag `ai`.
+6. On the web, the dialog says whether Claude is connected to your library and links to **Settings → Claude** if not. When the story has synced here, step 3 shows its title and **Read it** opens it.
 
 ## Reading time
 

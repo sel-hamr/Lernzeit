@@ -1,6 +1,7 @@
 import { markExample } from '../src/practice/example'
-import { flyDuration, leanFor, MAX_TILT, ratingHaptic, tiltFor } from '../src/practice/swipe'
-import { positionLabel, practiceTime, roundSummary, sideCounts } from '../src/practice/summary'
+import { flyDuration, leanFor, liftFor, MAX_TILT, ratingHaptic, TAP_FLY_SPEED, tiltFor } from '../src/practice/swipe'
+import { pictureHeights } from '../src/practice/layout'
+import { doneLine, progressLabel, practiceTime, roundSummary, sideCounts } from '../src/practice/summary'
 
 const t = { x: 120, y: 110 }
 
@@ -43,10 +44,11 @@ describe('the round numbers', () => {
   })
 
   it('shows the card being practised out of the round', () => {
-    expect(positionLabel(0, 40)).toBe('1 / 40')
-    expect(positionLabel(11, 29)).toBe('12 / 40')
-    expect(positionLabel(40, 0)).toBe('40 / 40')
-    expect(positionLabel(0, 0)).toBe('0 / 0')
+    expect(progressLabel(0, 40)).toBe('0 done · 40 left')
+    expect(progressLabel(11, 29)).toBe('11 done · 29 left')
+    expect(progressLabel(40, 0)).toBe('40 done · 0 left')
+    expect(doneLine(1, 1, 45_000)).toBe('1 review in 45 s · 100% correct')
+    expect(doneLine(12, 10, 4 * 60_000)).toMatch(/^12 reviews in .+ · 83% correct$/)
   })
 
   it('says the time in seconds under a minute, then minutes', () => {
@@ -95,5 +97,26 @@ describe('the example sentence', () => {
     const s = 'Wir essen Äpfel, oder?'
     expect(markExample(s, { german: 'Apfel', plural: 'Äpfel' }).map((p) => p.text).join('')).toBe(s)
     expect(hits('Das ist gut.', { german: 'Katze' })).toEqual([])
+  })
+})
+
+describe('the stack and the layout', () => {
+  it('lifts the next card as the top one goes, in any direction', () => {
+    expect(liftFor(0, 0, t)).toBe(0)
+    expect(liftFor(60, 0, t)).toBe(0.5)
+    expect(liftFor(0, -55, t)).toBe(0.5)
+    expect(liftFor(0, 600, t)).toBe(1)
+    expect(liftFor(0, 0, t, 0.4)).toBe(0.4)
+  })
+
+  it('flies a tapped rating off briskly', () => {
+    expect(flyDuration(600, TAP_FLY_SPEED)).toBeLessThan(200)
+  })
+
+  it('fits the picture to small phones and to typing', () => {
+    expect(pictureHeights(900, false)).toEqual({ large: 220, small: 170 })
+    expect(pictureHeights(640, false)).toEqual({ large: 173, small: 134 })
+    expect(pictureHeights(640, true).large).toBeLessThan(130)
+    expect(pictureHeights(400, true)).toEqual({ large: 120, small: 96 })
   })
 })

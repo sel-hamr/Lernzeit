@@ -1,8 +1,64 @@
-import { MAX_HINT_WORDS, MAX_QUESTION_CHARS, MAX_QUESTIONS_PER_CALL, MAX_SET_NAME, type CreateQuestionsParams, type CreateQuestionsResult } from '../protocol'
-import { normalizeQuestion } from '../questions'
-import type { Question } from '../types'
+import {
+  MAX_HINT_WORDS,
+  MAX_QUESTION_CHARS,
+  MAX_QUESTIONS_PER_CALL,
+  MAX_QUESTIONS_PER_LIST,
+  MAX_SET_NAME,
+  type CreateQuestionsParams,
+  type CreateQuestionsResult,
+  type ListQuestionsParams,
+  type ListQuestionsResult,
+  type QuestionDetails,
+} from '../protocol'
+import { groupBySet, normalizeQuestion } from '../questions'
+import { foldText } from '../text'
+import type { Question, QuestionResponse } from '../types'
 import { parseLevel } from '../stories'
-import { AI_TAG, byId, invalid, key, type ActionContext } from './shared'
+import { AI_TAG, byId, invalid, key, localDateTime, page, type ActionContext } from './shared'
+
+export async function listQuestions({ set, search, tag, limit, offset }: ListQuestionsParams, ctx: ActionContext): Promise<ListQuestionsResult> {
+  const range = page(limit, offset, MAX_QUESTIONS_PER_LIST)
+  const [all, responses] = await Promise.all([ctx.store.list<Question>('questions'), ctx.store.list<QuestionResponse>('responses')])
+  const groups = groupBySet(all.sort(byId))
+  const sets = groups.map((g) => ({ name: g.set, questions: g.questions.length }))
+  const inSet = set?.trim() ? groups.filter((g) => key(g.set) === key(set)) : groups
+  if (set?.trim() && !inSet.length) throw invalid(`There is no question set "${set}". Sets: ${sets.map((s) => s.name).join(', ') || 'none'}.`)
+
+  const query = foldText(search?.trim() ?? '')
+  const wanted = key(tag ?? '')
+  const matches = inSet
+    .flatMap((g) => g.questions)
+    .filter((q) => !wanted || q.tags.some((t) => key(t) === wanted))
+    .filter((q) => !query || foldText([q.question, q.english, q.myAnswer, q.suggested].filter(Boolean).join('\n')).includes(query))
+
+  const shown = matches.slice(range.offset, range.offset + range.limit)
+  const shownIds = new Set(shown.map((q) => q.id))
+  const practice = new Map<string, QuestionResponse[]>()
+  for (const r of responses) {
+    if (!shownIds.has(r.questionId)) continue
+    const list = practice.get(r.questionId)
+    if (list) list.push(r)
+    else practice.set(r.questionId, [r])
+  }
+  const describe = (q: Question): QuestionDetails => {
+    const typed = practice.get(q.id) ?? []
+    const last = typed.reduce<QuestionResponse | undefined>((latest, r) => (!latest || r.at > latest.at ? r : latest), undefined)
+    return {
+      id: q.id,
+      set: q.set,
+      question: q.question,
+      english: q.english,
+      myAnswer: q.myAnswer,
+      suggested: q.suggested,
+      words: q.words?.length ? q.words : undefined,
+      level: q.level,
+      tags: q.tags,
+      practised: typed.length,
+      lastPractice: last && { text: last.text, at: localDateTime(ctx, last.at) },
+    }
+  }
+  return { sets, total: matches.length, offset: range.offset, questions: shown.map(describe) }
+}
 
 export async function createQuestions({ set, questions }: CreateQuestionsParams, ctx: ActionContext): Promise<CreateQuestionsResult> {
   const name = set.trim().replace(/\s+/g, ' ')

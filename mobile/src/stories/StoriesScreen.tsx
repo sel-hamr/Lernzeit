@@ -7,6 +7,7 @@ import { FlatList, Platform, StyleSheet, Text, View } from 'react-native'
 import { FadeInUp, Pressable } from '../motion'
 import { useTabBarSpace } from '../components/BottomBar'
 import { StoryListSkeleton } from '../components/Skeletons'
+import { usePullToSync } from '../sync/PullToSync'
 import { useFirstSync } from '../sync/status'
 import { useStarterPart } from '../starter/useStarterPart'
 import { useTheme } from '../theme'
@@ -28,6 +29,7 @@ export function StoriesScreen() {
   const barSpace = useTabBarSpace()
   const read = stories.filter((s) => s.readCount > 0).length
   const firstSync = useFirstSync()
+  const refresh = usePullToSync()
   const openStory = useCallback((id: string) => router.push(`/story/${id}`), [router])
 
   const header = (
@@ -50,6 +52,7 @@ export function StoriesScreen() {
       <FlatList
         data={stories}
         keyExtractor={storyKey}
+        refreshControl={refresh}
         ListHeaderComponent={stories.length ? header : undefined}
         ListEmptyComponent={
           firstSync ? (

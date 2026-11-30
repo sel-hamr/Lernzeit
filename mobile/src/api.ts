@@ -52,6 +52,14 @@ export interface ApiImage {
   type: string
 }
 
+/** An app connected to the Lernzeit connector (/mcp), such as Claude. Only its name and date leave the cloud. */
+export interface ConnectedApp {
+  id: string
+  clientName: string
+  /** When it was connected, in ms. */
+  createdAt: number
+}
+
 export interface ApiOptions {
   /** The cloud's address, e.g. https://lernzeit.selhamr9.workers.dev. */
   baseUrl: string
@@ -78,6 +86,10 @@ export interface Api {
   getImage(id: string): Promise<ApiImage>
   /** Tombstones every record in the cloud and drops every image; resolves with the cloud's clock. */
   reset(): Promise<{ at: number }>
+  /** The connector address to add in Claude: the cloud's own address plus /mcp. */
+  mcpInfo(): Promise<{ url: string }>
+  /** The apps connected to the connector, newest first. */
+  connectedApps(): Promise<ConnectedApp[]>
 }
 
 type Read<T> = (response: Response) => Promise<T>
@@ -148,6 +160,8 @@ export function createApi({ baseUrl, getToken, onSignedOut, fetch: fetchImpl }: 
     },
     authStatus: () => request('/auth/status', {}, json<AuthStatus>),
     reset: () => post('/sync/reset', {}, json<{ at: number }>),
+    mcpInfo: () => request('/mcp/info', {}, json<{ url: string }>),
+    connectedApps: () => request('/mcp/grants', {}, json<ConnectedApp[]>),
     push: (changes) => post('/sync/push', { changes }, json<PushResponse>),
     pull: (cursor) => request(`/sync/pull?cursor=${encodeURIComponent(cursor)}`, {}, json<PullResponse>),
     putImage: (id, bytes, type) =>

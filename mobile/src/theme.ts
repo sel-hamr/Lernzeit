@@ -243,10 +243,16 @@ export const numbers: TextStyle = { fontVariant: ['tabular-nums'] }
 
 /** The Lime type scale; letter spacing in px. Numbers are always tabular. */
 export const type = {
+  /** The one huge number on Today ("2:10"). */
+  display: { fontFamily: fonts.semibold, fontSize: 52, lineHeight: 58, letterSpacing: -2.2, ...numbers },
   /** Big confident numbers ("2:10 h"). */
   hero: { fontFamily: fonts.semibold, fontSize: 40, lineHeight: 46, letterSpacing: -1.6, ...numbers },
   /** Screen titles ("Guten Morgen"). */
   title: { fontFamily: fonts.semibold, fontSize: 28, lineHeight: 34, letterSpacing: -0.7 },
+  /** Sheet and form headlines, a word on a card's back ("der Hund", "Willkommen zurück"). */
+  headline: { fontFamily: fonts.semibold, fontSize: 24, lineHeight: 30, letterSpacing: -0.6 },
+  /** The title of a pushed page next to its back button ("Edit card"). */
+  pageTitle: { fontFamily: fonts.semibold, fontSize: 20, lineHeight: 26, letterSpacing: -0.3 },
   /** "Lernzeit" next to the mark. */
   brand: { fontFamily: fonts.semibold, fontSize: 20, lineHeight: 26, letterSpacing: -0.3 },
   /** Figures in tiles ("12 min", "3 days"), shrunk to fit on one line. */
@@ -284,8 +290,8 @@ export const spacing = {
   cardGap: 12,
 } as const
 
-/** Pill buttons are 48 px tall (sm 40 with a slop to 48, lg 56), round icon buttons 44, the floating add button 60. */
-export const sizes = { button: 52, buttonSmall: 44, icon: 44, fab: 60 } as const
+/** Pill buttons are 48 px tall (sm 40 with a slop to 48, lg 56), round icon buttons 44, the floating Practise pill 56. */
+export const sizes = { button: 48, buttonSmall: 40, buttonLarge: 56, icon: 44, fab: 56 } as const
 
 /** Soft depth for light cards only (y 8, blur 24, about 6 % black); dark mode stays flat. */
 export type Shadows = { card: ViewStyle; float: ViewStyle; none: ViewStyle }

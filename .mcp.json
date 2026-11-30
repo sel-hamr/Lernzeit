@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "lernzeit": {
+      "type": "http",
+      "url": "https://lernzeit.selhamr9.workers.dev/mcp"
+    }
+  }
+}

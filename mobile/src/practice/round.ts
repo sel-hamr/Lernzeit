@@ -63,6 +63,18 @@ export function roundFor(plan: ReviewPlan, data: RoundData, cardId?: string): { 
 
 export { buildPickedQueue }
 
+/** The review ids of picked cards (a practice day's words), in each direction their deck practises. */
+export function pickedRound(cardIds: string[], data: Pick<RoundData, 'cards' | 'decks' | 'reviews'>): string[] {
+  const cardById = new Map(data.cards.map((c) => [c.id, c]))
+  const deckById = new Map(data.decks.map((d) => [d.id, d]))
+  const directions = (id: string) => {
+    const card = cardById.get(id)
+    const deck = card ? deckById.get(card.deckId) : undefined
+    return card && deck ? directionsFor(card, deck) : []
+  }
+  return buildPickedQueue({ reviews: data.reviews, cardIds, directions }).map((r) => r.id)
+}
+
 /** Expected typed answer for a review, and whether it is German. */
 export function expectedAnswer(card: Card, direction: Direction, listening: boolean): { text: string; german: boolean } {
   if (listening) return { text: germanText(card), german: true }

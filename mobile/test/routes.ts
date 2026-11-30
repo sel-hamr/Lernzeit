@@ -13,6 +13,8 @@ import ImportCsvPage from '../app/import-csv'
 import MenuPage from '../app/more/[id]'
 import PracticePage from '../app/practice'
 import PracticeHistoryPage from '../app/practice-history'
+import PracticeDaysPage from '../app/practice-days'
+import PracticeDayPage from '../app/practice-day'
 import RootLayout from '../app/_layout'
 import SearchPage from '../app/search'
 import SettingsPage from '../app/settings'
@@ -45,6 +47,8 @@ export const routes = {
   'card/edit': CardEditPage,
   practice: PracticePage,
   'practice-history': PracticeHistoryPage,
+  'practice-days': PracticeDaysPage,
+  'practice-day': PracticeDayPage,
   'import-csv': ImportCsvPage,
   search: SearchPage,
   settings: SettingsPage,

@@ -3,17 +3,15 @@
 import type { CheckResult } from '@lernzeit/core/answer'
 import { germanText, isPluralOnly, parseCloze, stripCloze, wordKind } from '@lernzeit/core/german'
 import { addDeckTime, addRating, readPlan, type ReviewPlan } from '@lernzeit/core/practice'
-import { LEARN_AHEAD_MS, pickNextReview, requeueAfterRating, studiesAhead } from '@lernzeit/core/queue'
-import { GRADE_LABEL, GRADES, previewGrades, State } from '@lernzeit/core/srs'
+import { comesBackSoon, deckReturn, pickNextReview, requeueAfterRating, returnLabel, studiesAhead, type RoundReturn } from '@lernzeit/core/queue'
+import { GRADE_LABEL, GRADES, previewGrades } from '@lernzeit/core/srs'
 import { dayKeyAt } from '@lernzeit/core/today'
-import { formatInterval, MINUTE } from '@lernzeit/core/time'
+import { MINUTE } from '@lernzeit/core/time'
 import type { Card, CardReview, Deck, Grade, PracticeRun, ReviewLog } from '@lernzeit/core/types'
-import * as Speech from 'expo-speech'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { CircleCheck, CircleX, Ellipsis, Layers, RotateCw, Undo2, Volume2, X } from 'lucide-react-native'
-import { count } from '@lernzeit/core/text'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { KeyboardAvoidingView, Pressable as RNPressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { KeyboardAvoidingView, Pressable as RNPressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native'
 import Animated, { FadeIn, SlideInDown, useAnimatedProps, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withSpring, withTiming, type SharedValue } from 'react-native-reanimated'
 import Svg, { Circle, G } from 'react-native-svg'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -21,17 +19,20 @@ import { CardPicture, GermanLine, germanWrap } from '../cards/CardPicture'
 import { gradeReview, recordReviewTime, removeReviewTime, savePracticeRun, undoGrade, useCards, useDecks, useReviews } from '../cards/data'
 import { useSaveSettings, useSettings } from '../data/settings'
 import { newId } from '../data/ids'
+import { prepareSpeech, sayOptions, speak as speakText, stopSpeaking } from '../speech'
 import { useLocalLibrary } from '../store/live'
 import { useActiveTimer } from '../timer/hooks'
 import { zoneOf } from '../timer/timerStore'
 import { AnimatedBar, AnimatedCheck, FadeInUp, haptics, Pressable, RollingNumber, springs, SWEEP_DELAY_MS, timings } from '../motion'
 import { CHROME_FONT_SCALE, numbers, useTheme } from '../theme'
 import { Button, Chip, EmptyState, IconButton, Sheet, ToggleRow } from '../ui'
-import { checkTyped, expectedAnswer, practisesDeck, roundFor, startRound, type Progress } from './round'
+import { checkTyped, expectedAnswer, pickedRound, practisesDeck, roundFor, startRound, type Progress } from './round'
+import { dayWords } from './days'
 import { markExample } from './example'
-import { gradeCounts, positionLabel, practiceTime, roundSummary, type RingSegment } from './summary'
+import { pictureHeights } from './layout'
+import { doneLine, gradeCounts, progressLabel, roundSummary, type RingSegment } from './summary'
 import { ratingHaptic } from './swipe'
-import { SwipeCard, type SwipeCardHandle } from './SwipeCard'
+import { CardStack, type SwipeCardHandle } from './SwipeCard'
 
 interface HistoryEntry {
   progress: Progress
@@ -46,12 +47,13 @@ const hasPicture = (c: Pick<Card, 'imageId' | 'emoji'>) => !!c.imageId || !!c.em
 
 /**
  * Practice, full screen (no tab bar), after the best flashcard apps: one card on a stack with the
- * Again and Good counters beside it (Quizlet). Show answer turns it over first, then the ratings
- * show with their intervals (Anki), on chunky tiles that press down (Duolingo). Once turned, the
+ * rating counters above it (Quizlet). Show answer turns it over first, then the ratings show when
+ * the card comes back in the round, as the web says it ("in 3 cards", "done"), on chunky tiles that press down (Duolingo). Once turned, the
  * card can be swiped too: right Good, left Again, up Easy. Before that a swipe only turns it.
  */
 export function PracticeScreen() {
-  const params = useLocalSearchParams<{ decks?: string; dirs?: string; cards?: string; card?: string }>()
+  // `day`: practise every word of that practice day again (Practice days).
+  const params = useLocalSearchParams<{ decks?: string; dirs?: string; cards?: string; card?: string; day?: string }>()
   const router = useRouter()
   const library = useLocalLibrary()
   const insets = useSafeAreaInsets()
@@ -69,6 +71,7 @@ export function PracticeScreen() {
     return readPlan(search)
   }, [params])
   const cardParam = params.card ? String(params.card) : undefined
+  const dayParam = params.day ? String(params.day) : undefined
 
   const cardById = useMemo(() => new Map(cards.map((c) => [c.id, c])), [cards])
   const deckById = useMemo(() => new Map(decks.map((d) => [d.id, d])), [decks])
@@ -80,9 +83,13 @@ export function PracticeScreen() {
     (scope: ReviewPlan['scope']) => {
       const now = Date.now()
       const today = dayKeyAt(now, zoneOf(library))
+      if (dayParam) {
+        const words = dayWords(library.list<ReviewLog>('reviewLogs', { day: dayParam }), cards)[0]?.words ?? []
+        return { ids: pickedRound(words.map((c) => c.id), { cards, decks, reviews }), kind: 'picked' as const }
+      }
       return roundFor({ ...plan, scope }, { cards, decks, reviews, logs: library.list<ReviewLog>('reviewLogs', { day: today }), today, now }, cardParam)
     },
-    [library, plan, cards, decks, reviews, cardParam],
+    [library, plan, cards, decks, reviews, cardParam, dayParam],
   )
 
   const [progress, setProgress] = useState<Progress | null>(() => {
@@ -92,6 +99,8 @@ export function PracticeScreen() {
   })
   const [history, setHistory] = useState<HistoryEntry[]>([])
   const [revealed, setRevealed] = useState(false)
+  // The rated card is flying off: the footer is already back to "Show answer" for the next one.
+  const [leaving, setLeaving] = useState(false)
   const [typed, setTyped] = useState('')
   const [check, setCheck] = useState<CheckResult | null>(null)
   const [menu, setMenu] = useState(false)
@@ -121,33 +130,46 @@ export function PracticeScreen() {
 
   const speak = useCallback(
     (text: string, rate = settings.speechRate) => {
-      Speech.stop()
-      Speech.speak(text, { language: 'de-DE', rate, voice: settings.voiceURI })
+      speakText(text, { ...sayOptions(settings), rate })
     },
-    [settings.speechRate, settings.voiceURI],
+    [settings],
   )
   const play = useCallback(() => card && speak(germanText(card)), [card, speak])
 
-  // A new card: reset, and in listening mode play it. Leaving a card stops its audio.
-  const currentId = progress?.current ?? null
-  useEffect(() => {
-    rating.current = false
-    shownAt.current = Date.now()
+  // A new card (or the same card back again): its turn in the round. The answer state resets while
+  // rendering, so the new card is never drawn turned over for a frame with the old card's state.
+  const turnKey = progress?.current ? `${progress.current}:${progress.reviewed}` : null
+  const [shownTurn, setShownTurn] = useState(turnKey)
+  if (shownTurn !== turnKey) {
+    setShownTurn(turnKey)
     setRevealed(false)
+    setLeaving(false)
     setTyped('')
     setCheck(null)
     setRateSelf(false)
-    const listen = currentId && listening ? setTimeout(play, 250) : undefined
+  }
+  // Then it can be rated, its time starts, and in listening mode it plays. Leaving a card stops its audio.
+  useEffect(() => {
+    rating.current = false
+    shownAt.current = Date.now()
+    // The Thorsten clip is made while the card is read, so it plays at once on reveal.
+    if (card) prepareSpeech(germanText(card), sayOptions(settings))
+    const listen = turnKey && listening ? setTimeout(play, 250) : undefined
     return () => {
       clearTimeout(listen)
-      Speech.stop()
+      stopSpeaking()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentId])
+  }, [turnKey])
 
   const reveal = () => {
     if (!card || !review || revealed) return
-    if (typing) setCheck(checkTyped(typed, expectedAnswer(card, review.direction, listening)))
+    if (typing) {
+      const result = checkTyped(typed, expectedAnswer(card, review.direction, listening))
+      setCheck(result)
+      if (result.verdict === 'wrong') haptics.warning()
+      else haptics.success()
+    } else haptics.select()
     setRevealed(true)
     if (settings.autoPlayAudio && !listening) play()
     inputRef.current?.blur()
@@ -182,10 +204,7 @@ export function PracticeScreen() {
     const learning = [...progress.learning]
     let main = progress.main
     if (practisesDeck(progress.kind)) main = requeueAfterRating(main, review.id, g)
-    else {
-      const relearn = result.next.state === State.Learning || result.next.state === State.Relearning
-      if (relearn && result.next.due - now <= LEARN_AHEAD_MS) learning.push({ id: review.id, due: result.next.due })
-    }
+    else if (comesBackSoon(result.next, now)) learning.push({ id: review.id, due: result.next.due })
     const next = {
       ...progress,
       main,
@@ -225,7 +244,7 @@ export function PracticeScreen() {
     saveRound(last.progress)
   }
 
-  const again = cardParam ? undefined : plan.scope === 'all' ? ('all' as const) : ('practice' as const)
+  const again = cardParam ? undefined : dayParam ? ('picked' as const) : plan.scope === 'all' ? ('all' as const) : ('practice' as const)
   const practiseMore = () => {
     const lastId = history.at(-1)?.previous.id
     setHistory([])
@@ -238,13 +257,13 @@ export function PracticeScreen() {
   // Turn the card over to the answer (the button, Enter, a tap or a swipe on the card).
   const flipToReveal = () => {
     if (!card || !review || revealed) return
-    haptics.select()
     reveal()
   }
   // Rate from a tile or Enter: the card flies off the way a swipe would send it, then it is rated.
   const rateWith = (g: Grade) => {
     if (!revealed || rating.current) return
     rating.current = true
+    setLeaving(true)
     haptics[ratingHaptic(g)]()
     if (cardRef.current) cardRef.current.fly(g, () => grade(g))
     else grade(g)
@@ -256,13 +275,68 @@ export function PracticeScreen() {
     grade(g)
   }
 
+  // A card's two faces. Only the top card's (`live`) has the answer field; the next one shows its shape.
+  const faces = (c: Card, r: CardReview, live: boolean) => {
+    const german = expectedAnswer(c, r.direction, listening).german
+    const placeholder = german ? 'Type in German, e.g. der Hund' : 'Type in English'
+    const field = { borderRadius: radius.row, backgroundColor: colors.raised }
+    return {
+      front: (
+        <Front card={c} review={r} listening={listening} typing={typing} onFlip={flipToReveal} onPlay={() => speak(germanText(c))}>
+          {typing ? (
+            <View style={{ gap: spacing.sm }}>
+              {live ? (
+                <TextInput
+                  ref={inputRef}
+                  value={typed}
+                  editable={!revealed}
+                  onChangeText={setTyped}
+                  onSubmitEditing={flipToReveal}
+                  placeholder={placeholder}
+                  placeholderTextColor={colors.muted}
+                  selectionColor={colors.ink}
+                  cursorColor={colors.ink}
+                  accessibilityLabel="Your answer"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  autoFocus
+                  returnKeyType="done"
+                  style={[type.section, styles.answerInput, field, { color: colors.ink }]}
+                />
+              ) : (
+                <View style={[styles.answerInput, field, styles.placeholder]}>
+                  <Text style={[type.section, { color: colors.muted }]} numberOfLines={1}>
+                    {placeholder}
+                  </Text>
+                </View>
+              )}
+              <View style={[styles.row, { justifyContent: 'center', gap: spacing.sm }]}>
+                {['ä', 'ö', 'ü', 'ß'].map((ch) => (
+                  <Chip key={ch} label={ch} onPress={() => (setTyped((t) => t + ch), inputRef.current?.focus())} />
+                ))}
+              </View>
+            </View>
+          ) : null}
+        </Front>
+      ),
+      back: <Back card={c} review={r} listening={listening} onSpeak={speak} onPlay={() => speak(germanText(c))} />,
+    }
+  }
+
   if (!progress) return null
   const remaining = (progress.current ? 1 : 0) + progress.main.length + progress.learning.length
   const total = progress.reviewed + remaining
   const pct = total ? progress.reviewed / total : 1
   const suggested: Grade | null = check ? (check.verdict === 'wrong' ? 1 : 3) : null
   const now = Date.now()
-  const preview = review && revealed ? previewGrades(review.fsrs, now, capped(review, now)) : undefined
+  const preview = review && revealed && !practisesDeck(progress.kind) ? previewGrades(review.fsrs, now, capped(review, now)) : undefined
+  // When each rating brings the card back in this round, as the web's buttons say it.
+  const returnOf = (g: Grade): RoundReturn | undefined =>
+    !review ? undefined : practisesDeck(progress.kind) ? deckReturn(progress.main, review.id, g) : preview ? (comesBackSoon(preview[g], now) ? 'later' : 'done') : undefined
+  // The card after this one, drawn under it already so it is ready the moment this one goes.
+  const peekId = progress.current ? pickNext(progress, now, progress.current).current : null
+  const peekReview = peekId ? reviewById.get(peekId) : undefined
+  const peekCard = peekReview ? cardById.get(peekReview.cardId) : undefined
   const graded = gradeCounts(progress.ratings)
   const over = !progress.current || !card || !review
   const feedback = !!check && revealed && !rateSelf
@@ -270,17 +344,19 @@ export function PracticeScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.canvas, paddingTop: insets.top }}>
-      <View style={[styles.top, { paddingHorizontal: spacing.pageX, gap: spacing.sm }]}>
-        <IconButton icon={X} label="End round" onPress={leave} />
-        <View style={[styles.grow, styles.position]} accessible accessibilityLabel={over ? 'Round done' : `Card ${positionLabel(progress.reviewed, remaining).replace(' / ', ' of ')}`}>
-          <RollingNumber value={over ? 'Done' : positionLabel(progress.reviewed, remaining)} style={[type.section, numbers, styles.center, { color: colors.ink }]} />
+      <View style={[styles.top, { paddingHorizontal: spacing.pageX, gap: spacing.xs }]}>
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.position]} accessible accessibilityLabel={over ? 'Round done' : progressLabel(progress.reviewed, remaining).replace(' · ', ', ')}>
+          <RollingNumber value={over ? 'Done' : progressLabel(progress.reviewed, remaining)} style={[type.bodyMedium, numbers, styles.center, { color: colors.ink2 }]} />
         </View>
+        <IconButton icon={X} label="End round" onPress={leave} />
+        <View style={styles.grow} />
+        {history.length > 0 && !over ? <IconButton icon={Undo2} label="Undo" onPress={undo} haptic="select" /> : null}
         <IconButton icon={Ellipsis} label="More" onPress={() => setMenu(true)} />
       </View>
       <AnimatedBar value={pct} height={4} color={colors.primary} track={colors.track} label="Round progress" style={{ marginHorizontal: spacing.pageX }} />
 
       {over ? (
-        <Done progress={progress} onUndo={history.length ? undo : undefined} onMore={again && buildIds(again === 'all' ? 'all' : 'due').ids.length > 0 ? practiseMore : undefined} onLeave={leave} />
+        <Done progress={progress} moreLabel={progress.kind === 'picked' || progress.kind === 'all' ? 'Practise again' : 'Practise more'} onUndo={history.length ? undo : undefined} onMore={again && buildIds(again === 'all' ? 'all' : 'due').ids.length > 0 ? practiseMore : undefined} onLeave={leave} />
       ) : (
         <KeyboardAvoidingView style={styles.grow} behavior="padding">
           <View style={[styles.row, { paddingHorizontal: spacing.pageX, paddingTop: spacing.md, gap: spacing.sm }]}>
@@ -290,77 +366,47 @@ export function PracticeScreen() {
             <Counter value={graded[4]} label="Easy" tone="easy" pull={pullNone} />
           </View>
           <View style={[styles.grow, { paddingHorizontal: spacing.pageX, paddingTop: spacing.lg }]}>
-            <SwipeCard
-              key={review.id + progress.reviewed}
+            <CardStack
               ref={cardRef}
+              top={{ key: turnKey!, ...faces(card, review, true) }}
+              next={peekReview && peekCard ? { key: `${peekReview.id}:${progress.reviewed + 1}`, ...faces(peekCard, peekReview, false) } : undefined}
+              more={remaining > 2}
               flipped={revealed}
-              behind={remaining - 1}
               onRate={rateSwiped}
+              onLeave={() => setLeaving(true)}
               onFlip={typing ? undefined : flipToReveal}
               pull={{ again: pullAgain, good: pullGood }}
-              front={
-                <Front card={card} review={review} listening={listening} typing={typing} onFlip={flipToReveal} onPlay={play}>
-                  {typing ? (
-                    <View style={{ gap: spacing.sm }}>
-                      <TextInput
-                        ref={inputRef}
-                        value={typed}
-                        editable={!revealed}
-                        onChangeText={setTyped}
-                        onSubmitEditing={flipToReveal}
-                        placeholder={expectedAnswer(card, review.direction, listening).german ? 'Type in German, e.g. der Hund' : 'Type in English'}
-                        placeholderTextColor={colors.muted}
-                        selectionColor={colors.ink}
-                        cursorColor={colors.ink}
-                        accessibilityLabel="Your answer"
-                        autoCapitalize="none"
-                        autoCorrect={false}
-                        autoFocus
-                        returnKeyType="done"
-                        style={[type.section, styles.answerInput, { color: colors.ink, borderRadius: radius.row, backgroundColor: colors.raised }]}
-                      />
-                      <View style={[styles.row, { justifyContent: 'center', gap: spacing.sm }]}>
-                        {['ä', 'ö', 'ü', 'ß'].map((ch) => (
-                          <Chip key={ch} label={ch} onPress={() => (setTyped((t) => t + ch), inputRef.current?.focus())} />
-                        ))}
-                      </View>
-                    </View>
-                  ) : null}
-                </Front>
-              }
-              back={<Back card={card} review={review} listening={listening} onSpeak={speak} onPlay={play} />}
             />
           </View>
 
-          <View style={{ paddingHorizontal: spacing.pageX, paddingBottom: Math.max(insets.bottom, spacing.md) + spacing.xs, gap: spacing.sm }}>
-            <View style={[styles.row, styles.tools, { gap: spacing.sm }]}>
-              {history.length > 0 ? <IconButton icon={Undo2} label="Undo" size={40} onPress={undo} haptic="select" /> : null}
-              <Text style={[type.chip, styles.grow, { color: colors.muted, textAlign: history.length ? 'left' : 'center' }]} numberOfLines={1}>
-                {revealed ? 'Swipe right for Good, left for Again, up for Easy' : typing ? 'Type your answer, then check it' : 'Swipe or tap the card to see the answer'}
-              </Text>
-            </View>
-            {!revealed ? (
-              <Chunky label={typing ? 'Check' : 'Show answer'} bg={colors.primary} fg={colors.onPrimary} round onPress={flipToReveal} />
+          <View style={{ paddingHorizontal: spacing.pageX, paddingTop: spacing.lg, paddingBottom: Math.max(insets.bottom, spacing.md) + spacing.xs, gap: spacing.sm, zIndex: 1, elevation: 1 }}>
+            {!revealed || leaving ? (
+              // The same height as the ratings below, so the card keeps its size when it turns.
+              <View style={[styles.ask, { minHeight: typing ? undefined : RATINGS_HEIGHT }]}>
+                <Chunky label={typing ? 'Check' : 'Show answer'} bg={colors.primary} fg={colors.onPrimary} round onPress={flipToReveal} />
+              </View>
             ) : (
-              <View style={[styles.row, { gap: spacing.sm }]}>
+              // Two by two, so each rating has room for its word and when the card comes back.
+              <View style={[styles.grid, { gap: spacing.sm }]}>
                 {GRADES.map((g) => {
                   const t = tones[g]
-                  const interval = preview ? formatInterval(Math.max(0, preview[g].due - now)) : undefined
+                  const back = returnOf(g)
+                  const caption = back ? returnLabel(back) : undefined
                   return (
-                    <Chunky
-                      key={g}
-                      label={GRADE_LABEL[g]}
-                      caption={interval}
-                      bg={t.bg}
-                      fg={t.fg}
-                      sub={t.sub}
-                      edge={t.edge}
-                      ring={suggested === g ? colors.ink : undefined}
-                      height={64}
-                      flex
-                      accessibilityLabel={`${GRADE_LABEL[g]}${interval ? `, ${interval}` : ''}`}
-                      onPress={() => rateWith(g)}
-                    />
+                    <View key={g} style={styles.cell}>
+                      <Chunky
+                        label={GRADE_LABEL[g]}
+                        caption={caption ? captionText(caption) : undefined}
+                        bg={t.bg}
+                        fg={t.fg}
+                        sub={t.sub}
+                        edge={t.edge}
+                        ring={suggested === g ? colors.ink : undefined}
+                        height={56}
+                        accessibilityLabel={`${GRADE_LABEL[g]}${caption ? `, ${caption}` : ''}`}
+                        onPress={() => rateWith(g)}
+                      />
+                    </View>
                   )
                 })}
               </View>
@@ -386,7 +432,7 @@ export function PracticeScreen() {
               hint="Read the answer aloud when the card turns"
               value={settings.autoPlayAudio}
               onChange={(v) => {
-                Speech.stop()
+                stopSpeaking()
                 saveSettings({ autoPlayAudio: v })
               }}
             />
@@ -426,6 +472,12 @@ export function PracticeScreen() {
 
 type Tone = { bg: string; fg: string; sub: string; edge?: string }
 
+/** A tile's second line, as a short sentence: "In 3 cards", "Next card", "Done". */
+function captionText(label: string): string {
+  if (label === 'next') return 'Next card'
+  return label.charAt(0).toUpperCase() + label.slice(1)
+}
+
 /** The rating tiles: Again soft red, Hard plain, Good black (a soft grey in dark mode, where lime is Easy's), Easy lime. */
 function rateTones(colors: ReturnType<typeof useTheme>['colors'], scheme: 'light' | 'dark'): Record<Grade, Tone> {
   const good = scheme === 'dark' ? { bg: colors.ink2, fg: colors.canvas } : { bg: colors.primary, fg: colors.onPrimary }
@@ -433,12 +485,14 @@ function rateTones(colors: ReturnType<typeof useTheme>['colors'], scheme: 'light
     1: { bg: colors.dangerSoft, fg: colors.dangerInk, sub: colors.dangerInk },
     2: { bg: colors.card, fg: colors.ink, sub: colors.muted, edge: colors.lineStrong },
     3: { ...good, sub: good.fg },
-    4: { bg: colors.accent, fg: colors.onAccent, sub: colors.onAccent, edge: '#A9C73A' },
+    4: { bg: colors.accent, fg: colors.onAccent, sub: colors.onAccent, edge: colors.heat[3] },
   }
 }
 
 /** The 4 px lip under a chunky button; it sinks into it while held. */
 const LIP = 4
+/** Two rows of 56 px rating tiles with their lips, 8 px apart. */
+const RATINGS_HEIGHT = 2 * (56 + LIP) + 8
 
 /**
  * A chunky button in the Duolingo way: a face on a darker lip that compresses on press. The lip is
@@ -474,7 +528,7 @@ function Chunky({
   const { type, fonts } = useTheme()
   const down = useSharedValue(0)
   const face = useAnimatedStyle(() => ({ transform: [{ translateY: down.value * LIP }] }))
-  const r = round ? height / 2 : 18
+  const r = round ? height / 2 : 16
   return (
     <RNPressable
       onPress={onPress}
@@ -493,7 +547,11 @@ function Chunky({
         <Text style={[type.button, { color: fg, fontFamily: fonts.semibold, fontSize: round ? 16 : 15 }]} numberOfLines={1} maxFontSizeMultiplier={CHROME_FONT_SCALE}>
           {label}
         </Text>
-        {caption ? <Text style={[type.chip, numbers, { color: sub ?? fg, opacity: 0.75 }]} maxFontSizeMultiplier={CHROME_FONT_SCALE}>{caption}</Text> : null}
+        {caption ? (
+          <Text style={[type.chip, numbers, { color: sub ?? fg, opacity: 0.75 }]} numberOfLines={1} maxFontSizeMultiplier={CHROME_FONT_SCALE}>
+            {caption}
+          </Text>
+        ) : null}
       </Animated.View>
     </RNPressable>
   )
@@ -531,7 +589,10 @@ const bigFor = (card: Card) => (card.type === 'word' ? { fontSize: 34, lineHeigh
 /** The front of the card: a big rounded picture when there is one, the prompt big in the middle, "Tap to flip" (or the answer field) at the bottom. */
 function Front({ card, review, listening, typing, onFlip, onPlay, children }: { card: Card; review: CardReview; listening: boolean; typing: boolean; onFlip: () => void; onPlay: () => void; children?: ReactNode }) {
   const { colors, type, spacing } = useTheme()
+  const { height } = useWindowDimensions()
   const [hint, setHint] = useState(false)
+  // Pictures fit the phone: smaller on a 640 dp screen, and with the answer field (and keyboard) below.
+  const sized = pictureHeights(height, typing)
   const big = { ...type.title, ...bigFor(card), textAlign: 'center' as const, color: colors.ink }
   const picture = (h: number) => <CardPicture card={card} height={h} emojiSize={Math.round(h * 0.45)} style={styles.picture} />
   let prompt: ReactNode
@@ -547,7 +608,7 @@ function Front({ card, review, listening, typing, onFlip, onPlay, children }: { 
   } else if (review.direction === 'imageToDe') {
     prompt = (
       <View style={{ gap: spacing.lg }}>
-        {picture(220)}
+        {picture(sized.large)}
         <View style={{ alignItems: 'center', gap: 6 }}>
           <Text style={[type.section, { color: colors.ink, textAlign: 'center' }]}>What is this in German?</Text>
           {hint ? (
@@ -563,7 +624,7 @@ function Front({ card, review, listening, typing, onFlip, onPlay, children }: { 
   } else if (review.direction === 'deToEn') {
     prompt = (
       <View style={{ alignItems: 'center', gap: spacing.sm }}>
-        {hasPicture(card) ? picture(170) : null}
+        {hasPicture(card) ? picture(sized.small) : null}
         <GermanLine card={card} style={big} />
         <Text style={[type.small, { color: colors.muted }]}>What does it mean?</Text>
       </View>
@@ -572,7 +633,7 @@ function Front({ card, review, listening, typing, onFlip, onPlay, children }: { 
     const cloze = review.direction === 'cloze'
     prompt = (
       <View style={{ gap: spacing.lg }}>
-        {hasPicture(card) && (cloze || card.type !== 'cloze') ? picture(170) : null}
+        {hasPicture(card) && (cloze || card.type !== 'cloze') ? picture(sized.small) : null}
         <View style={{ alignItems: 'center', gap: 6 }}>
           {cloze ? (
             <ClozeSentence text={card.german} reveal={false} style={big} />
@@ -779,7 +840,7 @@ function Donut({ segments, colorOf, size = 184, stroke = 16, label, children }: 
 }
 
 /** The end of a round: the ring of ratings sweeps in around a check that draws itself, then a headline, the numbers and what next. */
-function Done({ progress, onUndo, onMore, onLeave }: { progress: Progress; onUndo?: () => void; onMore?: () => void; onLeave: () => void }) {
+function Done({ progress, moreLabel, onUndo, onMore, onLeave }: { progress: Progress; moreLabel: string; onUndo?: () => void; onMore?: () => void; onLeave: () => void }) {
   const { colors, type, spacing, radius, shadow, scheme } = useTheme()
   const insets = useSafeAreaInsets()
   const summary = roundSummary(progress.ratings)
@@ -810,7 +871,7 @@ function Done({ progress, onUndo, onMore, onLeave }: { progress: Progress; onUnd
           <Text style={[type.title, { color: colors.ink, fontSize: 32, lineHeight: 38 }]} accessibilityRole="header">
             {summary.headline}
           </Text>
-          <Text style={[type.body, numbers, { color: colors.muted, textAlign: 'center' }]}>{`${count(summary.total, 'card')} practised in ${practiceTime(progress.activeMs)}`}</Text>
+          <Text style={[type.body, numbers, { color: colors.muted, textAlign: 'center' }]}>{doneLine(progress.reviewed, progress.correct, progress.activeMs)}</Text>
         </FadeInUp>
         <FadeInUp index={2} style={[styles.row, styles.legend, { backgroundColor: colors.card, borderRadius: radius.block + 4, paddingVertical: spacing.lg }, shadow.card]}>
           {legend.map(({ g, label, n }) => (
@@ -825,7 +886,7 @@ function Done({ progress, onUndo, onMore, onLeave }: { progress: Progress; onUnd
         </FadeInUp>
       </View>
       <FadeInUp index={3} style={{ gap: spacing.sm }}>
-        {onMore ? <Chunky label="Practise again" bg={colors.primary} fg={colors.onPrimary} round onPress={onMore} /> : null}
+        {onMore ? <Chunky label={moreLabel} bg={colors.primary} fg={colors.onPrimary} round onPress={onMore} /> : null}
         <View style={[styles.row, { gap: spacing.sm }]}>
           {onUndo ? <IconButton icon={Undo2} label="Undo the last rating" size={48} onPress={onUndo} haptic="select" /> : null}
           <View style={styles.grow}>
@@ -841,10 +902,13 @@ const styles = StyleSheet.create({
   grow: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center' },
   center: { textAlign: 'center' },
-  position: { alignItems: 'center' },
+  position: { alignItems: 'center', justifyContent: 'center' },
   top: { height: 56, flexDirection: 'row', alignItems: 'center' },
-  tools: { minHeight: 40 },
+  ask: { justifyContent: 'flex-end' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap' },
+  cell: { flexBasis: '47%', flexGrow: 1 },
   answerInput: { height: 56, textAlign: 'center' },
+  placeholder: { alignItems: 'center', justifyContent: 'center' },
   listen: { width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center' },
   check: { width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center' },
   picture: { borderRadius: 24, alignSelf: 'stretch' },

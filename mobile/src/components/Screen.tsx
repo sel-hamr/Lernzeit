@@ -19,7 +19,7 @@ export function Screen({ title, children, footer, right, scroll = true, onTouchS
     <KeyboardAvoidingView behavior="padding" onTouchStart={onTouchStart} style={[styles.page, { backgroundColor: colors.canvas, paddingTop: insets.top }]}>
       <View style={[styles.header, { paddingHorizontal: spacing.pageX - 4, gap: spacing.md }]}>
         <IconButton icon={ChevronLeft} label="Back" iconSize={22} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
-        <Text style={[type.section, styles.title, { color: colors.ink }]} accessibilityRole="header" numberOfLines={1}>
+        <Text style={[type.pageTitle, styles.title, { color: colors.ink }]} accessibilityRole="header" numberOfLines={1}>
           {title}
         </Text>
         {right}
@@ -42,5 +42,5 @@ export function Screen({ title, children, footer, right, scroll = true, onTouchS
 const styles = StyleSheet.create({
   page: { flex: 1 },
   header: { height: 64, flexDirection: 'row', alignItems: 'center' },
-  title: { flex: 1, fontSize: 20, lineHeight: 26 },
+  title: { flex: 1 },
 })
