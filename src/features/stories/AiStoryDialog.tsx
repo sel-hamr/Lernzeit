@@ -14,7 +14,7 @@ import { CLAUDE_ID } from '@/features/settings/ClaudeGroup'
 import { DeckPicker } from '@/features/flashcards/DeckPicker'
 import { storage } from '@/lib/browser'
 import { parseDeckIds } from '@lernzeit/core/deckPick'
-import { buildStoryPrompt, chooseStoryWords, isPromptWord, pickPromptWords, practiceCount, storyChoices, storyWordCount, type StoryLength } from '@lernzeit/core/storyPrompt'
+import { buildStoryPrompt, chooseDeckWords, chooseStoryWords, isPromptWord, pickPromptWords, practiceCount, storyChoices, storyWordCount, type StoryLength } from '@lernzeit/core/storyPrompt'
 import { listConnectedApps } from '@/sync/api'
 import { FEATURED_THEMES, pickTheme, STORY_THEMES, themeOf } from '@lernzeit/core/storyThemes'
 import { ThemeIdeasDialog } from './ThemeIdeasDialog'
@@ -142,15 +142,26 @@ function ConnectionNote() {
   )
 }
 
-/** The practice words this story is built around, and a button for another mix. */
-function PracticeWords({ words, pick, onShuffle, canShuffle }: { words: string[]; pick: number; onShuffle: () => void; canShuffle: boolean }) {
+/**
+ * The words this story is built around: every word of the decks you picked, or, from all decks, a
+ * mix of practice words with a button for another mix.
+ */
+function PracticeWords({ words, pick, all, onShuffle, canShuffle }: { words: string[]; pick: number; all: boolean; onShuffle: () => void; canShuffle: boolean }) {
   const learning = useLearningText()
   if (!words.length) return null
   return (
     <div className="flex flex-col gap-1.5 sm:col-span-2">
       <div className="flex items-center justify-between gap-2">
         <span className="text-small font-medium text-ink-2">
-          Practice words <span className="font-normal text-muted">· Claude uses the {Math.min(pick, words.length)} that fit the story best</span>
+          {all ? (
+            <>
+              Your words <span className="font-normal text-muted">· Claude uses all {words.length}</span>
+            </>
+          ) : (
+            <>
+              Practice words <span className="font-normal text-muted">· {words.length > pick ? `Claude uses as many as fit, at least ${pick}` : 'Claude uses all of them it can'}</span>
+            </>
+          )}
         </span>
         {canShuffle && (
           <button type="button" onClick={onShuffle} className="flex items-center gap-1 text-small text-sage-ink transition-colors hover:text-ink">
@@ -208,7 +219,10 @@ function AiStoryForm({ onClose }: { onClose: () => void }) {
     const cards = [...vocabulary.cards.values()].filter((c) => !ids.size || ids.has(c.deckId))
     return pickPromptWords(cards, (id) => vocabulary.knowledge.get(id))
   }, [vocabulary, chosen])
-  const words = useMemo(() => chooseStoryWords(all, level, seed), [all, level, seed])
+  // Decks you picked: the story uses every word of them. All decks: a mix of practice words.
+  const useAll = chosen.length > 0
+  const words = useMemo(() => (useAll ? chooseDeckWords(all) : chooseStoryWords(all, level, seed)), [useAll, all, level, seed])
+  const mustUse = useAll ? words.practice.length : 0
   const deckOptions = useMemo(() => {
     const perDeck = new Map<string, number>()
     for (const card of vocabulary.cards.values()) if (isPromptWord(card)) perDeck.set(card.deckId, (perDeck.get(card.deckId) ?? 0) + 1)
@@ -267,8 +281,8 @@ function AiStoryForm({ onClose }: { onClose: () => void }) {
         </Field>
         <div className="flex flex-col gap-1.5">
           <span className="text-small font-medium text-ink-2">Length in words</span>
-          {/* The level sets how long each length is: a short A1 story has 60 words, a short B1 story 150. */}
-          <Segmented label="Length" options={LENGTHS.map((l) => ({ ...l, count: storyWordCount(level, l.value) }))} value={length} onChange={(value) => choose({ length: value })} />
+          {/* The level sets how long each length is: a short A1 story has 80 words, a short B1 story 150. All the words of the decks you picked need room, so the story grows for them. */}
+          <Segmented label="Length" options={LENGTHS.map((l) => ({ ...l, count: storyWordCount(level, l.value, mustUse) }))} value={length} onChange={(value) => choose({ length: value })} />
         </div>
         <Field label="Theme (optional)" htmlFor="ai-theme" className="sm:col-span-2">
           <Textarea
@@ -284,7 +298,8 @@ function AiStoryForm({ onClose }: { onClose: () => void }) {
         <PracticeWords
           words={words.practice}
           pick={practiceCount(level)}
-          canShuffle={all.learning.length > words.practice.length || all.known.length > words.known.length}
+          all={useAll}
+          canShuffle={!useAll && (all.learning.length > words.practice.length || all.known.length > words.known.length)}
           onShuffle={() => setSeed(newSeed())}
         />
       </div>

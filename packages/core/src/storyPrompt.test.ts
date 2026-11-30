@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Card } from './types'
 import type { Knowledge } from './reader'
-import { buildStoryPrompt, chooseStoryWords, KNOWN_SAMPLE, PRACTICE_POOL, pickPromptWords, practiceCount, storyChoices, storyWordCount, themeLine } from './storyPrompt'
+import { buildStoryPrompt, chooseDeckWords, chooseStoryWords, KNOWN_SAMPLE, PRACTICE_POOL, pickPromptWords, practiceCount, storyChoices, storyWordCount, themeLine } from './storyPrompt'
 
 let order = 0
 function card(german: string, extra: Partial<Card> = {}): Card {
@@ -23,16 +23,54 @@ describe('pickPromptWords', () => {
 
   it('splits the words into learning, known and new, in deck order', () => {
     const knowledge: Record<string, Knowledge> = { gehen: 'known', Katze: 'learning' }
-    expect(pickPromptWords(cards, (id) => knowledge[id])).toEqual({ learning: ['die Katze'], known: ['gehen'], upcoming: ['der Hund', 'schön'] })
+    expect(pickPromptWords(cards, (id) => knowledge[id])).toEqual({
+      learning: ['die Katze'],
+      known: ['gehen'],
+      upcoming: ['der Hund', 'schön'],
+      all: ['der Hund', 'gehen', 'die Katze', 'schön'],
+    })
   })
 
   it('skips sentences and article lists', () => {
-    expect(pickPromptWords(cards, () => undefined)).toEqual({ learning: [], known: [], upcoming: ['der Hund', 'gehen', 'die Katze', 'schön'] })
+    expect(pickPromptWords(cards, () => undefined).upcoming).toEqual(['der Hund', 'gehen', 'die Katze', 'schön'])
+  })
+})
+
+describe('pickPromptWords with several decks', () => {
+  it('mixes the decks in turn in the list of every word', () => {
+    const two = [card('fahren', { deckId: 'a' }), card('laufen', { deckId: 'a' }), card('bringen', { deckId: 'a' }), card('kochen', { deckId: 'b' }), card('essen', { deckId: 'b' })]
+    expect(pickPromptWords(two, () => undefined).all).toEqual(['fahren', 'kochen', 'laufen', 'essen', 'bringen'])
+  })
+})
+
+describe('chooseDeckWords', () => {
+  const words = (n: number) => ({ learning: [], known: [], upcoming: range(n, 'W'), all: range(n, 'W') })
+
+  it('puts every word of the picked decks in the story, however many', () => {
+    const story = chooseDeckWords(words(120))
+    expect(story.practice).toEqual(range(120, 'W'))
+    expect(story.useAll).toBe(true)
+    expect(story.known).toEqual([])
+    expect(story.fresh).toEqual([])
+  })
+
+  it('asks Claude to use every word and makes the story long enough for them', () => {
+    const prompt = buildStoryPrompt({ level: 'A1', length: 'short', theme: '', words: chooseDeckWords(words(30)) })
+    expect(prompt).toContain('- The words of my decks, 30 in all: W0, W1')
+    expect(prompt).toContain('Use every one of them at least once')
+    expect(prompt).toContain('the story is not finished while one of these words is missing')
+    expect(prompt).toContain('check that each one is in the story')
+    expect(prompt).toContain('in which all of my words fit naturally')
+    expect(prompt).toContain('- About 240 words, long enough for all my words, in as many paragraphs as it needs')
+    expect(prompt).not.toContain('at least 6')
+    expect(storyWordCount('A1', 'short', 30)).toBe(240)
+    expect(storyWordCount('A1', 'long', 5)).toBe(170)
+    expect([storyWordCount('A1', 'medium', 50), storyWordCount('A1', 'long', 50)]).toEqual([500, 600])
   })
 })
 
 describe('chooseStoryWords', () => {
-  const big = { learning: range(100, 'L'), known: range(300, 'K'), upcoming: range(500, 'N') }
+  const big = { learning: range(100, 'L'), known: range(300, 'K'), upcoming: range(500, 'N'), all: [] }
 
   it('keeps a big library to a small pool, a sample of known words and the next few new words', () => {
     const words = chooseStoryWords(big, 'A1', 1)
@@ -48,7 +86,7 @@ describe('chooseStoryWords', () => {
   })
 
   it('fills the pool with the next new words while few are being learned', () => {
-    const words = chooseStoryWords({ learning: ['die Katze'], known: [], upcoming: range(40, 'N') }, 'A1', 3)
+    const words = chooseStoryWords({ learning: ['die Katze'], known: [], upcoming: range(40, 'N'), all: [] }, 'A1', 3)
     expect(words.practice).toEqual(['die Katze', ...range(19, 'N')])
     expect(words.practiceNew).toBe(19)
     expect(words.fresh).toEqual(['N19', 'N20', 'N21', 'N22', 'N23', 'N24'])
@@ -56,14 +94,14 @@ describe('chooseStoryWords', () => {
 
   it('says whether the practice words are being learned or come next in the deck', () => {
     const prompt = (learning: string[], upcoming: string[]) =>
-      buildStoryPrompt({ level: 'A1', length: 'short', theme: '', words: chooseStoryWords({ learning, known: [], upcoming }, 'A1', 1) })
+      buildStoryPrompt({ level: 'A1', length: 'short', theme: '', words: chooseStoryWords({ learning, known: [], upcoming, all: [] }, 'A1', 1) })
     expect(prompt(['die Katze'], [])).toContain('Practice words, the ones I am learning now: die Katze.')
     expect(prompt([], ['der Hund'])).toContain('Practice words, the next ones in my deck: der Hund.')
     expect(prompt(['die Katze'], ['der Hund'])).toContain('Practice words, the ones I am learning now and the next ones in my deck: die Katze, der Hund.')
   })
 
   it('works with nothing at all', () => {
-    expect(chooseStoryWords({ learning: [], known: [], upcoming: [] }, 'B1', 1)).toEqual({ practice: [], practiceNew: 0, known: [], fresh: [] })
+    expect(chooseStoryWords({ learning: [], known: [], upcoming: [], all: [] }, 'B1', 1)).toEqual({ practice: [], practiceNew: 0, known: [], fresh: [] })
   })
 })
 
@@ -77,7 +115,7 @@ describe('buildStoryPrompt', () => {
     expect(prompt).toContain('- Topic: the zoo.')
     expect(prompt).toContain('- About 80 words, in 3 to 5 short paragraphs, with a short German title.')
     expect(prompt).toContain('Practice words, the ones I am learning now: P0, P1')
-    expect(prompt).toContain('Choose the 6 that fit the story best')
+    expect(prompt).toContain('Use as many of them as you can, all of them if the story allows and at least 6.')
     expect(prompt).toContain('- Words I already know, use them freely: der Kaffee, gut.')
     expect(prompt).toContain('- You may bring in up to 3 of the next words in my deck: die Katze.')
     expect(prompt).toContain('Save the story with the Lernzeit create_story tool:\n- title: the German title\n- level: A1\n')
@@ -90,20 +128,20 @@ describe('buildStoryPrompt', () => {
     expect(prompt).toContain('Never open with an introduction')
     expect(prompt).toContain('spooky, never gory')
     expect(prompt).toContain('retold in your own words')
-    expect(prompt).toContain('never force a word in')
+    expect(prompt).toContain('leave out only the words that truly do not fit')
   })
 
   it('lets Claude pick a topic that fits the words when there is no theme', () => {
-    expect(buildStoryPrompt({ level: 'A2', length: 'short', theme: '', words })).toContain('in which several of my practice words fit naturally')
+    expect(buildStoryPrompt({ level: 'A2', length: 'short', theme: '', words })).toContain('in which many of my practice words fit naturally')
     const none = buildStoryPrompt({ level: 'A2', length: 'short', theme: '', words: { practice: [], practiceNew: 0, known: [], fresh: [] } })
     expect(none).toContain('- Topic: your choice. Pick one specific, fresh situation, not a generic daily routine.')
     expect(none).not.toContain('MY WORDS')
   })
 
-  it('asks Claude to use every practice word that fits when the pool is small', () => {
+  it('asks Claude to use every practice word when the pool is small', () => {
     const prompt = buildStoryPrompt({ level: 'B1', length: 'short', theme: '', words: { practice: ['der Hund', 'gehen'], practiceNew: 0, known: [], fresh: [] } })
-    expect(prompt).toContain('der Hund, gehen. Use each one that fits the story')
-    expect(prompt).not.toContain('Choose the')
+    expect(prompt).toContain('der Hund, gehen. Use all of them if you can')
+    expect(prompt).not.toContain('at least')
   })
 
   it('asks for teaching notes in English, full ones on the practice words, and a short reply', () => {
@@ -122,7 +160,7 @@ describe('buildStoryPrompt', () => {
     expect(a1).toContain('Present tense only.')
     expect(b1).toContain('About 250 words')
     expect(b1).toContain('Tell the story in Präteritum')
-    expect(b1).toContain('Choose the 10')
+    expect(b1).toContain('at least 10.')
     expect(b1).toContain('up to 8 of the next words')
     expect(c1).toContain('About 550 words')
     expect(c1).toContain('Konjunktiv I')
@@ -132,7 +170,7 @@ describe('buildStoryPrompt', () => {
   })
 
   it('stays short for a big library', () => {
-    const big = chooseStoryWords({ learning: range(400, 'Lernwort'), known: range(800, 'Kennwort'), upcoming: range(900, 'Neuwort') }, 'A1', 5)
+    const big = chooseStoryWords({ learning: range(400, 'Lernwort'), known: range(800, 'Kennwort'), upcoming: range(900, 'Neuwort'), all: [] }, 'A1', 5)
     expect(buildStoryPrompt({ level: 'A1', length: 'short', theme: '', words: big }).length).toBeLessThan(5000)
   })
 })
