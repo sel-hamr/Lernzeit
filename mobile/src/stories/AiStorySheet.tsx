@@ -11,6 +11,7 @@ import { AI_TAG } from '@lernzeit/core/actions'
 import { STORY_LEVELS } from '@lernzeit/core/stories'
 import {
   buildStoryPrompt,
+  chooseDeckWords,
   chooseStoryWords,
   isPromptWord,
   pickPromptWords,
@@ -52,7 +53,7 @@ const LENGTHS: { value: StoryLength; label: string }[] = [
   { value: 'long', label: 'Long' },
 ]
 
-const NO_WORDS: PromptWords = { learning: [], known: [], upcoming: [] }
+const NO_WORDS: PromptWords = { learning: [], known: [], upcoming: [], all: [] }
 
 /** The first theme tab: the featured ideas, a mix of genres and everyday scenes. */
 const POPULAR = 'Popular'
@@ -126,11 +127,14 @@ function AiStorySession({ open, onClose, onRead, connector }: { open: boolean; o
       (id) => vocabulary.knowledge.get(id),
     )
   }, [cards, chosen, vocabulary, open])
-  const words = useMemo(() => chooseStoryWords(all, level, seed), [all, level, seed])
+  // Decks you picked: the story uses every word of them. All decks: a mix of practice words.
+  const useAll = chosen.length > 0
+  const words = useMemo(() => (useAll ? chooseDeckWords(all) : chooseStoryWords(all, level, seed)), [useAll, all, level, seed])
+  const mustUse = useAll ? words.practice.length : 0
   const prompt = buildStoryPrompt({ level, length, theme, words })
   const arrived = stories.find((s) => s.createdAt >= openedAt && s.tags.includes(AI_TAG))
-  const wordCount = all.learning.length + all.known.length + all.upcoming.length
-  const canShuffle = all.learning.length > words.practice.length || all.known.length > words.known.length
+  const wordCount = all.all.length
+  const canShuffle = !useAll && (all.learning.length > words.practice.length || all.known.length > words.known.length)
   const chosenNames = decks.filter((d) => chosen.includes(d.id)).map((d) => d.name)
   const waiting = sharedAt !== undefined && !arrived
 
@@ -240,7 +244,7 @@ function AiStorySession({ open, onClose, onRead, connector }: { open: boolean; o
             {label('Length in words')}
             <View style={styles.wrap}>
               {LENGTHS.map((l) => (
-                <Chip key={l.value} label={`${l.label} · ${storyWordCount(level, l.value)}`} selected={length === l.value} onPress={() => choose({ length: l.value })} />
+                <Chip key={l.value} label={`${l.label} · ${storyWordCount(level, l.value, mustUse)}`} selected={length === l.value} onPress={() => choose({ length: l.value })} />
               ))}
             </View>
           </View>
@@ -261,7 +265,7 @@ function AiStorySession({ open, onClose, onRead, connector }: { open: boolean; o
           </View>
           <View style={{ gap: spacing.sm }}>
             <View style={[styles.row, { justifyContent: 'space-between', gap: spacing.sm }]}>
-              <View style={styles.grow}>{label(words.practice.length ? `Practice words · Claude uses the ${Math.min(practiceCount(level), words.practice.length)} that fit best` : 'Practice words')}</View>
+              <View style={styles.grow}>{label(useAll && words.practice.length ? `Your words · Claude uses all ${words.practice.length}` : words.practice.length ? `Practice words · ${words.practice.length > practiceCount(level) ? `Claude uses as many as fit, at least ${practiceCount(level)}` : 'Claude uses all it can'}` : 'Practice words')}</View>
               {canShuffle ? (
                 <Pressable onPress={() => setSeed(newSeed())} hitSlop={10} accessibilityRole="button" style={[styles.row, { gap: 4 }]} testID="ai-story-shuffle">
                   <Shuffle size={14} strokeWidth={2} color={colors.ink} />

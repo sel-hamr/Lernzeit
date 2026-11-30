@@ -50,6 +50,22 @@ describe('Write a story with AI', () => {
     expect(screen.getByTestId('ai-story-practice').props.children).toBe('Hund, Katze, Brot, gehen')
   })
 
+  it('uses every word of the decks you pick, from all of them', async () => {
+    const library = setup()
+    library.put('decks', { id: 'travel', name: 'Travel', createdAt: 2 })
+    for (const [i, german] of ['fahren', 'laufen', 'bringen'].entries())
+      library.put('cards', { id: `t${i}`, deckId: 'travel', type: 'word', english: german, german, tags: [], createdAt: 10 + i, updatedAt: 10 + i })
+    await open(library)
+    await fireEvent.press(screen.getByTestId('ai-story-decks'))
+    await fireEvent.press(screen.getByText('Food · 4'))
+    await fireEvent.press(screen.getByText('Travel · 3'))
+    expect(screen.getByText('Your words · Claude uses all 7')).toBeTruthy()
+    expect(screen.getByTestId('ai-story-practice').props.children).toBe('Hund, fahren, Katze, laufen, Brot, bringen, gehen')
+    expect(screen.queryByTestId('ai-story-shuffle')).toBeNull()
+    await fireEvent.press(screen.getByTestId('ai-story-see-prompt'))
+    expect(String(screen.getByTestId('ai-story-prompt').props.children)).toContain('- The words of my decks, 7 in all: Hund, fahren')
+  })
+
   it('shows how to connect Claude, with the address, when it is not connected', async () => {
     await open(setup(), [])
     expect(screen.getByText('Connect Claude first')).toBeTruthy()

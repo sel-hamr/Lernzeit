@@ -13,6 +13,9 @@ import { parseLevel, STORY_LEVELS } from './stories'
  * small pool of practice words, the words being learned now, and lets Claude pick the ones that
  * fit one situation; known words are a short sample to lean on, and only the next few new words
  * are offered.
+ *
+ * When you pick decks, though, the story is for those words: every word of the picked decks goes
+ * in, and Claude must use each one, however many there are. The story grows to make room for them.
  */
 
 /** Every word of the chosen decks, by how well you know it. */
@@ -23,6 +26,8 @@ export interface PromptWords {
   known: string[]
   /** Not studied yet, in deck order. */
   upcoming: string[]
+  /** Every word, the decks mixed in turn, so the list starts with words from every deck. */
+  all: string[]
 }
 
 /** The words that go into one prompt, chosen from PromptWords for a level. */
@@ -35,6 +40,8 @@ export interface StoryWords {
   known: string[]
   /** The next new words Claude may bring in, a few at most. */
   fresh: string[]
+  /** Claude must use every practice word: they are the words of the decks you picked. */
+  useAll?: boolean
 }
 
 /** Whether a card is a word for the prompt: not a sentence, cloze card or article list such as "der / die / das". */
@@ -46,18 +53,22 @@ export const isPromptWord = (card: Card): boolean => card.type === 'word' && !ca
  * are left out.
  */
 export function pickPromptWords(cards: Card[], knowledgeOf: (cardId: string) => Knowledge | undefined): PromptWords {
-  const words = cards
-    .filter(isPromptWord)
-    .sort((a, b) => a.createdAt - b.createdAt)
-    .map((card) => ({ text: germanText(card), knowledge: knowledgeOf(card.id) ?? 'new' }))
+  const sorted = cards.filter(isPromptWord).sort((a, b) => a.createdAt - b.createdAt)
+  const words = sorted.map((card) => ({ text: germanText(card), knowledge: knowledgeOf(card.id) ?? 'new' }))
   const of = (knowledge: Knowledge) => [...new Set(words.filter((w) => w.knowledge === knowledge).map((w) => w.text))]
   const learning = of('learning')
   const known = of('known').filter((w) => !learning.includes(w))
   const upcoming = of('new').filter((w) => !learning.includes(w) && !known.includes(w))
-  return { learning, known, upcoming }
+  // One word from each deck in turn, each deck in its own order.
+  const byDeck = new Map<string, string[]>()
+  for (const card of sorted) byDeck.set(card.deckId, [...(byDeck.get(card.deckId) ?? []), germanText(card)])
+  const lists = [...byDeck.values()]
+  const mixed: string[] = []
+  for (let i = 0; lists.some((l) => i < l.length); i++) for (const l of lists) if (i < l.length) mixed.push(l[i])
+  return { learning, known, upcoming, all: [...new Set(mixed)] }
 }
 
-/** How many practice words the prompt offers; Claude uses the level's `practice` count of them. */
+/** How many practice words the prompt offers; Claude uses as many as fit, at least the level's `practice` count. */
 export const PRACTICE_POOL = 20
 /** How many known words the prompt lists, so it stays short. */
 export const KNOWN_SAMPLE = 60
@@ -99,6 +110,14 @@ export function chooseStoryWords(words: PromptWords, level: StoryLevel, seed: nu
   return { practice, practiceNew: topUp.length, known, fresh }
 }
 
+/**
+ * The words of the decks you picked, for a story that uses every one of them. Known words outside
+ * the list are none here, since every word of the decks is in it.
+ */
+export function chooseDeckWords(words: PromptWords): StoryWords {
+  return { practice: [...words.all], practiceNew: 0, known: [], fresh: [], useAll: true }
+}
+
 export type StoryLength = 'short' | 'medium' | 'long'
 
 /** What a story at each CEFR level looks like. The level sets the length, the grammar and how many words to practise. */
@@ -108,10 +127,12 @@ interface LevelGuide {
   paragraphs: string
   plot: string
   rules: string[]
-  /** How many of the practice words the story is built around. */
+  /** The fewest practice words the story uses; Claude uses as many more as fit. */
   practice: number
   /** How many of the next new words the story may bring in. */
   newWords: number
+  /** About how many story words each word Claude must use needs, so the story does not turn into a list. */
+  room: number
   otherWords: string
 }
 
@@ -129,6 +150,7 @@ const LEVEL_GUIDE: Record<StoryLevel, LevelGuide> = {
       'Repeat key words instead of using synonyms.',
     ],
     practice: 6,
+    room: 8,
     newWords: 3,
     otherWords: 'Any other word must be one of the most common words of the language.',
   },
@@ -144,6 +166,7 @@ const LEVEL_GUIDE: Record<StoryLevel, LevelGuide> = {
       'Some simple dialogue.',
     ],
     practice: 8,
+    room: 9,
     newWords: 5,
     otherWords: 'Other words should be common and simple.',
   },
@@ -158,6 +181,7 @@ const LEVEL_GUIDE: Record<StoryLevel, LevelGuide> = {
       'Include some dialogue and some feelings and opinions.',
     ],
     practice: 10,
+    room: 10,
     newWords: 8,
     otherWords: 'Other words should suit level B1.',
   },
@@ -172,6 +196,7 @@ const LEVEL_GUIDE: Record<StoryLevel, LevelGuide> = {
       'A wider vocabulary, with some common idioms.',
     ],
     practice: 12,
+    room: 11,
     newWords: 12,
     otherWords: 'Other words should suit level B2.',
   },
@@ -186,6 +211,7 @@ const LEVEL_GUIDE: Record<StoryLevel, LevelGuide> = {
       'Precise, varied vocabulary, idioms and some figurative language.',
     ],
     practice: 12,
+    room: 11,
     newWords: 15,
     otherWords: 'Use any other words the story needs.',
   },
@@ -196,17 +222,26 @@ const LEVEL_GUIDE: Record<StoryLevel, LevelGuide> = {
     plot: 'A story worth reading for its own sake.',
     rules: ['Write like a skilled native author, in any style or register.', 'Nuanced vocabulary, idioms, wordplay and literary devices are welcome.'],
     practice: 12,
+    room: 11,
     newWords: 15,
     otherWords: 'Use any other words the story needs.',
   },
 }
 
-/** About how many words a story of this level and length has. */
-export function storyWordCount(level: StoryLevel, length: StoryLength): number {
-  return LEVEL_GUIDE[level].words[length]
+/**
+ * About how many words a story of this level and length has. With `mustUse` words that all have
+ * to be in it, the story grows to give each one room.
+ */
+export function storyWordCount(level: StoryLevel, length: StoryLength, mustUse = 0): number {
+  const guide = LEVEL_GUIDE[level]
+  // A longer story gives each word more room, so the three lengths stay apart.
+  const room = mustUse * guide.room * ROOM_BY_LENGTH[length]
+  return Math.max(guide.words[length], Math.ceil(room / 10) * 10)
 }
 
-/** How many of the practice words a story at this level is built around. */
+const ROOM_BY_LENGTH: Record<StoryLength, number> = { short: 1, medium: 1.25, long: 1.5 }
+
+/** The fewest practice words a story at this level uses; Claude uses as many more as fit. */
 export function practiceCount(level: StoryLevel): number {
   return LEVEL_GUIDE[level].practice
 }
@@ -251,15 +286,20 @@ export interface StoryPromptInput {
 export function buildStoryPrompt({ level, length, theme, words }: StoryPromptInput): string {
   const guide = LEVEL_GUIDE[level]
   const topic = themeLine(theme)
-  const { practice, practiceNew, known, fresh } = words
+  const { practice, practiceNew, known, fresh, useAll = false } = words
+  const mustUse = useAll && practice.length > 0
+  const total = storyWordCount(level, length, mustUse ? practice.length : 0)
+  const longer = total > guide.words[length]
   const lines = [
     `I am learning German at level ${level} (${guide.name}). Please write me a short story to read, and save it in Lernzeit. Write it right away, without asking me questions first.`,
     '',
     'THE STORY',
     topic
       ? `- Topic: ${topic}.`
-      : `- Topic: your choice. Pick one specific, fresh situation${practice.length ? ' in which several of my practice words fit naturally' : ''}, not a generic daily routine.`,
-    `- About ${guide.words[length]} words, in ${guide.paragraphs}, with a short German title.`,
+      : `- Topic: your choice. Pick one specific, fresh situation${practice.length ? ` in which ${mustUse ? 'all of my words' : 'many of my practice words'} fit naturally` : ''}, not a generic daily routine.`,
+    longer
+      ? `- About ${total} words, long enough for all my words, in as many paragraphs as it needs, with a short German title.`
+      : `- About ${total} words, in ${guide.paragraphs}, with a short German title.`,
     `- ${guide.plot}`,
     '',
     'MAKE IT A STORY, NOT A TEXTBOOK TEXT',
@@ -274,13 +314,17 @@ export function buildStoryPrompt({ level, length, theme, words }: StoryPromptInp
     ...guide.rules.map((rule) => `- ${rule}`),
   ]
   if (practice.length || known.length || fresh.length) lines.push('', 'MY WORDS')
-  if (practice.length) {
+  if (mustUse) {
+    lines.push(
+      `- The words of my decks, ${practice.length} in all: ${practice.join(', ')}. Use every one of them at least once, each in a sentence that makes its meaning clear. Change a word's form when the sentence needs it (conjugate a verb, decline a noun). This matters most: the story is not finished while one of these words is missing.`,
+    )
+  } else if (practice.length) {
     const count = Math.min(guide.practice, practice.length)
     const which = !practiceNew ? 'the ones I am learning now' : practiceNew === practice.length ? 'the next ones in my deck' : 'the ones I am learning now and the next ones in my deck'
     lines.push(
       practice.length > count
-        ? `- Practice words, ${which}: ${practice.join(', ')}. Choose the ${count} that fit the story best and use each at least once, twice if it is natural, in a sentence that makes its meaning clear. Leave the others out; never force a word in.`
-        : `- Practice words, ${which}: ${practice.join(', ')}. Use each one that fits the story, twice if it is natural, in a sentence that makes its meaning clear. Never force a word in.`,
+        ? `- Practice words, ${which}: ${practice.join(', ')}. Use as many of them as you can, all of them if the story allows and at least ${count}. Build the story around them, and use each in a sentence that makes its meaning clear, twice if it is natural. The story must still read naturally: leave out only the words that truly do not fit.`
+        : `- Practice words, ${which}: ${practice.join(', ')}. Use all of them if you can, each in a sentence that makes its meaning clear, twice if it is natural. The story must still read naturally: leave out only a word that truly does not fit.`,
     )
   }
   if (known.length) lines.push(`- Words I already know, use them freely: ${known.join(', ')}.`)
@@ -290,8 +334,9 @@ export function buildStoryPrompt({ level, length, theme, words }: StoryPromptInp
     '',
     'BEFORE YOU SAVE',
     `- Read the story again as a level ${level} learner. Make every sentence correct, natural German, and replace any word or grammar above the level.`,
+    ...(mustUse ? [`- Go through my ${practice.length} words one by one and check that each one is in the story. Work in any that is missing.`] : []),
     '- Write an English translation that matches the German paragraph by paragraph.',
-    `- Write a teaching note in English for every word I need help with, up to ${MAX_STORY_WORDS} notes, following the create_story tool: like a patient teacher, with very simple words. Every practice word you used and every hard word or word whose form changes gets a full note with grammar. Simple words that only need a translation get a short note. Skip names and words I surely know at this level.`,
+    `- Write a teaching note in English for every word I need help with, up to ${MAX_STORY_WORDS} notes, following the create_story tool: like a patient teacher, with very simple words. ${mustUse ? 'Every word of my list' : 'Every practice word you used'} and every hard word or word whose form changes gets a full note with grammar. Simple words that only need a translation get a short note. Skip names and words I surely know at this level.`,
     '',
     'SAVE IT IN LERNZEIT',
     'Save the story with the Lernzeit create_story tool:',
@@ -300,7 +345,9 @@ export function buildStoryPrompt({ level, length, theme, words }: StoryPromptInp
     '- text: the German story, with an empty line between paragraphs',
     '- translation: the English translation, with the same paragraphs',
     '- words: the teaching notes',
-    'Then reply in two short lines: the title, and which practice words you used. Do not repeat the story or the notes; I read them in Lernzeit.',
+    mustUse
+      ? 'Then reply in two short lines: the title, and that every one of my words is in the story. Do not repeat the story or the notes; I read them in Lernzeit.'
+      : 'Then reply in two short lines: the title, and which practice words you used. Do not repeat the story or the notes; I read them in Lernzeit.',
     'If the create_story tool is not available, show me the story and tell me to connect Lernzeit to Claude: Settings → Claude in Lernzeit on the web.',
   )
   return lines.join('\n')
