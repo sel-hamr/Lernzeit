@@ -1,12 +1,12 @@
 import { germanText } from '@lernzeit/core/german'
 import type { Card } from '@lernzeit/core/types'
-import * as Speech from 'expo-speech'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { Pencil, Play, SearchX, Volume2 } from 'lucide-react-native'
 import { StyleSheet, Text, View } from 'react-native'
 import { Screen } from '../components/Screen'
 import { useSettings } from '../data/settings'
 import { FadeInUp } from '../motion'
+import { sayOptions, speak as speakText } from '../speech'
 import { useLiveQuery } from '../store/live'
 import { useTheme } from '../theme'
 import { Badge, Button, EmptyState, IconButton } from '../ui'
@@ -28,7 +28,7 @@ export function CardDetail() {
       </Screen>
     )
   }
-  const speak = (text: string) => Speech.speak(text, { language: 'de-DE', rate: settings.speechRate, voice: settings.voiceURI })
+  const speak = (text: string) => speakText(text, sayOptions(settings))
   const lines = (
     [
       ['Plural', card.plural],

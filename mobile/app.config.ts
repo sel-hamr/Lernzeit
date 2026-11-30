@@ -47,6 +47,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   plugins: [
     './plugins/withReleaseSigning',
+    './plugins/withSherpaOnnx',
     'expo-router',
     'expo-font',
     'expo-status-bar',

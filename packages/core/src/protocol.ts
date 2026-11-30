@@ -2,7 +2,7 @@
  * What the AI's tools take and return, and the errors written for it to read. The Worker's MCP
  * server and the actions in `./actions` both use this file.
  */
-import type { CardType, Conjugation, DocStatus, Gender, Priority, StoryLevel, StoryWord, TaskStatus } from './types.ts'
+import type { CardType, Conjugation, DocStatus, DrillKind, Gender, Priority, StoryLevel, StoryWord, TaskStatus, Tense } from './types.ts'
 
 export const MAX_CARDS_PER_CALL = 100
 /** Most cards delete_deck deletes with the deck. A bigger deck is emptied with delete_cards first. */
@@ -34,6 +34,14 @@ export const MAX_DOC_TITLE = 200
 export const MAX_DOC_CHARS = 200_000
 /** Most docs list_docs returns at once; `offset` pages through the rest. */
 export const MAX_DOCS_PER_LIST = 200
+/** Most stories list_stories returns at once. */
+export const MAX_STORIES_PER_LIST = 100
+/** Most questions list_questions returns at once. */
+export const MAX_QUESTIONS_PER_LIST = 200
+/** Most tasks list_tasks returns at once. */
+export const MAX_TASKS_PER_LIST = 200
+/** Longest stretch get_study_time reads, in days. */
+export const MAX_STUDY_DAYS = 366
 
 /** Page origins the server always accepts: the Vite dev server and `vite preview`. */
 export const LOCAL_ORIGINS: readonly string[] = ['http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:4173', 'http://127.0.0.1:4173']
@@ -223,6 +231,52 @@ export interface CreateStoryResult {
   }
 }
 
+export interface ListStoriesParams {
+  /** Text to find in the title, text or translation, ignoring case and accents. */
+  search?: string
+  tag?: string
+  level?: StoryLevel
+  /** Defaults to MAX_STORIES_PER_LIST. */
+  limit?: number
+  offset?: number
+}
+
+/** A story in a list: what it is and how it has been read, without its text. */
+export interface StoryListItem extends StorySummary {
+  tags: string[]
+  /** Teaching notes on its words. */
+  notes: number
+  hasTranslation: boolean
+  /** Times it was marked as read. */
+  readCount: number
+  /** Local date and time it was last opened in the reader. */
+  lastOpened?: string
+  /** Local date and time. */
+  createdAt: string
+}
+
+export interface ListStoriesResult {
+  /** Stories that match, before limit and offset. */
+  total: number
+  offset: number
+  /** Newest first. */
+  stories: StoryListItem[]
+}
+
+export interface ReadStoryParams {
+  /** Story id or exact title. */
+  story: string
+  /** Also return the teaching notes. Defaults to false. */
+  withNotes?: boolean
+}
+
+export interface StoryDetails extends StoryListItem {
+  text: string
+  translation?: string
+  /** The teaching notes, when asked for with withNotes. */
+  wordNotes?: StoryWord[]
+}
+
 export interface NewQuestion {
   /** German question, e.g. "Was ist dein Beruf?" */
   question: string
@@ -248,6 +302,44 @@ export interface CreateQuestionsResult {
   skipped: string[]
 }
 
+export interface ListQuestionsParams {
+  /** Set name, ignoring case. Every set when left out. */
+  set?: string
+  /** Text to find in the question, the translation or the answers, ignoring case and accents. */
+  search?: string
+  tag?: string
+  /** Defaults to MAX_QUESTIONS_PER_LIST. */
+  limit?: number
+  offset?: number
+}
+
+export interface QuestionDetails {
+  id: string
+  set: string
+  question: string
+  english?: string
+  /** The user's own answer, written in the app. */
+  myAnswer?: string
+  suggested?: string
+  words?: string[]
+  level?: StoryLevel
+  tags: string[]
+  /** Times the user typed an answer in practice. */
+  practised: number
+  /** The answer the user typed last in practice, with its local date and time. */
+  lastPractice?: { text: string; at: string }
+}
+
+export interface ListQuestionsResult {
+  /** Every set with its number of questions, in the order the app shows them. */
+  sets: { name: string; questions: number }[]
+  /** Questions that match, before limit and offset. */
+  total: number
+  offset: number
+  /** By set, oldest first, as in the app. */
+  questions: QuestionDetails[]
+}
+
 export interface GrammarTopicSummary {
   id: string
   /** German name, e.g. "Der Dativ". */
@@ -257,6 +349,29 @@ export interface GrammarTopicSummary {
   /** Section on the Grammar page. */
   group: string
   exercises: number
+}
+
+export interface ReadGrammarTopicParams {
+  /** Topic id or title. */
+  topic: string
+}
+
+export interface GrammarTopicDetails extends Omit<GrammarTopicSummary, 'exercises'> {
+  summary?: string
+  /** The explanation, in the app's plain-text format. */
+  rule: string
+  examples: { de: string; en?: string }[]
+  exercises: {
+    id: string
+    text: string
+    en?: string
+    why?: string
+    /** How the user has done on it so far. Left out before the first answer. */
+    right?: number
+    wrong?: number
+  }[]
+  /** A card drill the topic also practises. */
+  drill?: { kind: DrillKind; tense?: Tense }
 }
 
 export interface NewGrammarExercise {
@@ -372,6 +487,54 @@ export interface TaskSummary {
   topic?: string
 }
 
+export interface ListTasksParams {
+  /** Only this board column. Every column when left out. */
+  status?: TaskStatus
+  /** Topic name or id. */
+  topic?: string
+  /** Defaults to MAX_TASKS_PER_LIST. */
+  limit?: number
+  offset?: number
+}
+
+export interface TaskDetails extends TaskSummary {
+  description?: string
+  /** Local date and time. */
+  createdAt: string
+  /** Local date and time it was done. */
+  doneAt?: string
+}
+
+export interface ListTasksResult {
+  total: number
+  offset: number
+  /** By column (backlog, todo, doing, done), in board order. */
+  tasks: TaskDetails[]
+}
+
+export interface GetStudyTimeParams {
+  /** First day, YYYY-MM-DD. Defaults to six days before `to`. */
+  from?: string
+  /** Last day, YYYY-MM-DD. Defaults to today. */
+  to?: string
+  /** Topic name or id. Every topic when left out. */
+  topic?: string
+}
+
+export interface StudyTimeResult {
+  from: string
+  to: string
+  /** Today in the user's time zone. */
+  today: string
+  totalMinutes: number
+  /** Each topic: minutes in the stretch, the goal over those days, and days the goal was met. */
+  topics: { topic: string; minutes: number; goalMinutes: number; daysGoalMet: number; daysWithGoal: number }[]
+  /** Every day of the stretch, oldest first, with minutes per topic. */
+  days: { date: string; minutes: number; goalMinutes: number; goalMet: boolean; topics: Record<string, number> }[]
+  /** Minutes by what the time was spent on: timer, flashcards, reading, questions, grammar. */
+  bySource: Record<string, number>
+}
+
 export interface LogStudyTimeParams {
   /** Topic name or id. */
   topic: string
@@ -401,14 +564,20 @@ export interface ActionMap {
   move_cards: { params: MoveCardsParams; result: MoveCardsResult }
   delete_cards: { params: DeleteCardsParams; result: DeleteCardsResult }
   delete_deck: { params: DeleteDeckParams; result: DeleteDeckResult }
+  list_stories: { params: ListStoriesParams; result: ListStoriesResult }
+  read_story: { params: ReadStoryParams; result: StoryDetails }
   create_story: { params: CreateStoryParams; result: CreateStoryResult }
+  list_questions: { params: ListQuestionsParams; result: ListQuestionsResult }
   create_questions: { params: CreateQuestionsParams; result: CreateQuestionsResult }
   list_grammar_topics: { params: NoParams; result: GrammarTopicSummary[] }
+  read_grammar_topic: { params: ReadGrammarTopicParams; result: GrammarTopicDetails }
   add_grammar: { params: AddGrammarParams; result: AddGrammarResult }
   list_docs: { params: ListDocsParams; result: ListDocsResult }
   read_doc: { params: ReadDocParams; result: DocDetails }
   create_doc: { params: CreateDocParams; result: CreateDocResult }
+  list_tasks: { params: ListTasksParams; result: ListTasksResult }
   create_task: { params: CreateTaskParams; result: TaskSummary }
+  get_study_time: { params: GetStudyTimeParams; result: StudyTimeResult }
   log_study_time: { params: LogStudyTimeParams; result: SessionSummary }
 }
 
@@ -422,6 +591,8 @@ export type BridgeErrorCode =
   | 'deck_not_found'
   | 'topic_not_found'
   | 'doc_not_found'
+  | 'story_not_found'
+  | 'grammar_topic_not_found'
   | 'folder_not_found'
   | 'invalid_input'
   | 'internal'

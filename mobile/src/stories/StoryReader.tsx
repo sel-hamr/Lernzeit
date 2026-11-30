@@ -9,7 +9,6 @@ import { readingMinutes, sentenceAt, splitParagraphs, type Piece } from '@lernze
 import { indexStoryWords, storyWordAt } from '@lernzeit/core/storyWords'
 import { count } from '@lernzeit/core/text'
 import type { Story } from '@lernzeit/core/types'
-import * as Speech from 'expo-speech'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { BookOpen, Check, ChevronLeft, Ellipsis, Highlighter, Languages, Pause, Pencil, Play, SkipBack, SkipForward } from 'lucide-react-native'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -19,7 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useSettings } from '../data/settings'
 import { FadeInUp, haptics, listEnter, listExit, Pressable } from '../motion'
 import { notice } from '../notice'
-import { useSay } from '../speech'
+import { prepareSpeech, sayOptions, speak, stopSpeaking, useSay } from '../speech'
 import { useLocalLibrary } from '../store/live'
 import { useActiveStudyTime } from '../study/studyTime'
 import { numbers, useTheme } from '../theme'
@@ -55,7 +54,7 @@ export function StoryReaderPage() {
  * play picks up there; a newer start (or a stop) makes the older run's callbacks do nothing.
  */
 function useStoryPlayer(paragraphs: string[]) {
-  const { speechRate, voiceURI } = useSettings()
+  const settings = useSettings()
   const [playing, setPlaying] = useState(false)
   const [current, setCurrent] = useState<number | null>(null)
   const [speed, setSpeed] = useState<(typeof SPEEDS)[number]>(1)
@@ -64,7 +63,9 @@ function useStoryPlayer(paragraphs: string[]) {
   const playFrom = useCallback(
     (start: number, at: number = speed) => {
       const token = ++run.current
-      Speech.stop()
+      stopSpeaking()
+      const voice = sayOptions(settings)
+      const rate = voice.rate * at
       const go = (k: number) => {
         if (token !== run.current) return
         if (k >= paragraphs.length) {
@@ -73,30 +74,31 @@ function useStoryPlayer(paragraphs: string[]) {
           return
         }
         setCurrent(k)
-        Speech.speak(paragraphs[k]!, {
-          language: 'de-DE',
-          rate: speechRate * at,
-          voice: voiceURI,
+        speak(paragraphs[k]!, {
+          ...voice,
+          rate,
           onDone: () => go(k + 1),
           onError: () => {
             if (token === run.current) setPlaying(false)
           },
         })
+        // The next paragraph is made while this one plays, so there is no gap between them.
+        if (k + 1 < paragraphs.length) prepareSpeech(paragraphs[k + 1]!, { ...voice, rate })
       }
       setPlaying(true)
       go(Math.max(0, Math.min(start, paragraphs.length - 1)))
     },
-    [paragraphs, speechRate, voiceURI, speed],
+    [paragraphs, settings, speed],
   )
   const pause = useCallback(() => {
     run.current++
-    Speech.stop()
+    stopSpeaking()
     setPlaying(false)
   }, [])
   useEffect(
     () => () => {
       run.current++
-      Speech.stop()
+      stopSpeaking()
     },
     [],
   )

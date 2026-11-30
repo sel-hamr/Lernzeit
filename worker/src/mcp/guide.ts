@@ -1,4 +1,16 @@
-import { MAX_CARDS_PER_CALL, MAX_DECK_DELETE_CARDS, MAX_CARDS_PER_LIST, MAX_GRAMMAR_EXERCISES_PER_CALL, MAX_QUESTIONS_PER_CALL, MAX_STORY_CHARS, MAX_STORY_WORDS, MAX_STUDY_MINUTES } from '@lernzeit/core/protocol'
+import {
+  MAX_CARDS_PER_CALL,
+  MAX_DECK_DELETE_CARDS,
+  MAX_CARDS_PER_LIST,
+  MAX_GRAMMAR_EXERCISES_PER_CALL,
+  MAX_QUESTIONS_PER_CALL,
+  MAX_QUESTIONS_PER_LIST,
+  MAX_STORIES_PER_LIST,
+  MAX_STORY_CHARS,
+  MAX_STORY_WORDS,
+  MAX_STUDY_DAYS,
+  MAX_STUDY_MINUTES,
+} from '@lernzeit/core/protocol'
 
 export const GUIDE_URI = 'lernzeit://guide'
 
@@ -11,7 +23,8 @@ Lernzeit is the user's study app for daily German and AI learning: flashcards wi
 
 The tools work on the user's Lernzeit cloud library. What they add or change reaches the user's devices on their next sync, so it can take a moment to show in the app.
 
-- The tools add things. Cards and decks are the exception: \`list_cards\` reads cards, \`move_cards\` and \`delete_cards\` change them, and \`delete_deck\` deletes a whole deck. Docs can be read too: \`list_docs\` and \`read_doc\`. Card fields and docs cannot be edited, and stories, questions, answers, review history and notes cannot be read.
+- Everything the user studies can be read: cards, stories with their notes, practice questions with the user's own answers, grammar topics with their exercises and scores, docs, tasks and study time. Read before you answer a question about the user's own material, and before you add to it.
+- The tools add things. Cards and decks are the exception: \`move_cards\` and \`delete_cards\` change cards, and \`delete_deck\` deletes a whole deck. Card fields, stories, questions, tasks and docs cannot be edited, and card review history cannot be read.
 
 ## Tools
 
@@ -25,14 +38,20 @@ The tools work on the user's Lernzeit cloud library. What they add or change rea
 | \`move_cards\` | Move cards to another deck, keeping their progress |
 | \`delete_cards\` | Delete cards from a deck, with their progress |
 | \`delete_deck\` | Delete a deck with all its cards and their progress |
+| \`list_stories\` | List the stories, newest first, with level, length, tags, note count and read count, up to ${MAX_STORIES_PER_LIST} at a time |
+| \`read_story\` | Read one story's text and translation, and its teaching notes with \`withNotes\` |
 | \`create_story\` | Add a German story to read, with its English translation and teaching notes on the words that need one |
+| \`list_questions\` | Read the practice questions by set, with the user's own answer, the suggested one and their last practice answer, up to ${MAX_QUESTIONS_PER_LIST} at a time |
 | \`create_questions\` | Add up to ${MAX_QUESTIONS_PER_CALL} German questions to practise answering, in a set |
 | \`list_grammar_topics\` | Get the grammar topics with their level and number of exercises |
+| \`read_grammar_topic\` | Read one grammar topic: rule, examples, exercises and how often the user got each right and wrong |
 | \`add_grammar\` | Add up to ${MAX_GRAMMAR_EXERCISES_PER_CALL} exercises and examples to a grammar topic, or start a new topic |
 | \`list_docs\` | List the folders and docs on the Docs page, without their text |
 | \`read_doc\` | Read one doc's Markdown text |
 | \`create_doc\` | Save Markdown text to the Docs page, in a folder |
+| \`list_tasks\` | Read the tasks on the board, by column |
 | \`create_task\` | Add a task to the board |
+| \`get_study_time\` | Read study minutes per day and topic against the daily goals, up to ${MAX_STUDY_DAYS} days at once |
 | \`log_study_time\` | Save study time done away from the timer |
 
 Look before you add: call \`list_decks\` before \`create_cards\`, and \`list_topics\` before naming a topic.
@@ -65,6 +84,14 @@ Look before you add: call \`list_decks\` before \`create_cards\`, and \`list_top
 - \`delete_cards\` removes the cards with their review history, and it cannot be undone. Only delete cards the user asked you to remove, and name them back to the user before you call it.
 - Cards that match nothing come back under "notFound". Tell the user; that is not an error.
 - \`delete_deck\` deletes a deck with every card in it and their review history, and it cannot be undone. Only delete a deck the user asked you to remove. Call \`list_decks\` first, tell the user the deck's name and how many cards it has, and pass that number as \`cardCount\`. When the deck has a different number of cards, nothing is deleted: tell the user the real number and ask again. A deck with more than ${MAX_DECK_DELETE_CARDS} cards is refused: empty it with \`delete_cards\` first, then delete the deck.
+
+## Reading the user's material
+
+- \`list_stories\` and \`read_story\`: talk about a story the user read, ask them questions about it, explain a sentence, or turn its new words into cards. \`read_story\` takes an id or the exact title. Notes are only returned with \`withNotes: true\`, since they are long. To improve a story's notes, send its exact text to \`create_story\` with the full new list of notes.
+- \`list_questions\`: \`myAnswer\` is the answer the user wrote about their own life, and \`lastPractice\` the one they typed from memory last. Correct them kindly when asked: point out each mistake, give the right sentence, and explain the rule in a line. You cannot change \`myAnswer\`; the user edits it in the app.
+- \`read_grammar_topic\`: exercises with many \`wrong\` answers show what the user finds hard. Explain that point, and add new exercises on it with \`add_grammar\` instead of repeating the ones the topic has.
+- \`get_study_time\`: answer "how much did I study this week?", find streaks and gaps, and compare topics. Minutes are rounded. \`today\` is the user's date.
+- \`list_tasks\`: check the board before adding tasks, so you do not add one twice.
 
 ## Writing stories
 
@@ -117,7 +144,8 @@ Every error ends with a code in brackets, and its message says what to do.
 
 | Code | Meaning |
 |---|---|
-| deck_not_found / topic_not_found | The message lists the real names |
+| deck_not_found / topic_not_found / grammar_topic_not_found | The message lists the real names |
+| story_not_found / doc_not_found | Call \`list_stories\` or \`list_docs\` to find it |
 | invalid_input | Fix the input as the message says |
 | too_large | The request was too big to save; send fewer cards or shorter texts per call |
 | internal | Lernzeit could not save it; try again |

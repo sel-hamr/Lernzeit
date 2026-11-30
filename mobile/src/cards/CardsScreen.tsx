@@ -3,7 +3,7 @@ import { directionsFor } from '@lernzeit/core/srs'
 import { ALL_DIRECTIONS } from '@lernzeit/core/practice'
 import type { Card, Direction } from '@lernzeit/core/types'
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { Check, ChevronDown, ChevronRight, Copy, Ellipsis, FolderPlus, History, Play, Plus, Search, SearchX, SlidersHorizontal, Upload, X } from 'lucide-react-native'
+import { CalendarDays, Check, ChevronDown, ChevronRight, Copy, Ellipsis, FolderPlus, History, Play, Plus, Search, SearchX, SlidersHorizontal, Upload, X } from 'lucide-react-native'
 import { memo, useCallback, useMemo, useRef, useState, type ComponentRef } from 'react'
 import { count } from '@lernzeit/core/text'
 import { Platform, StyleSheet, Text, TextInput, View } from 'react-native'
@@ -315,6 +315,14 @@ export function CardsScreen() {
           onPress={() => {
             setMenu(false)
             setNewDeck(true)
+          }}
+        />
+        <MenuRow
+          icon={<CalendarDays size={20} strokeWidth={1.8} color={colors.ink} />}
+          label="Practice days"
+          onPress={() => {
+            setMenu(false)
+            router.push('/practice-days')
           }}
         />
         <MenuRow

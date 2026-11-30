@@ -13,5 +13,7 @@ export const flashcardsPlugin = definePlugin({
   routes: [
     { path: '/flashcards', page: LibraryPage },
     { path: '/flashcards/review', page: lazy(() => import('./ReviewPage')) },
+    { path: '/flashcards/days', page: lazy(() => import('./PracticeDaysPage')) },
+    { path: '/flashcards/days/:day', page: lazy(() => import('./PracticeDayPage')) },
   ],
 })

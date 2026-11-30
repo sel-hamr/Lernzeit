@@ -5,15 +5,15 @@
  */
 import { stageWrites, type LibraryStore } from '../library'
 import type { ActionName, ActionParams, ActionResult } from '../protocol'
-import { addGrammar, listGrammarTopics } from './grammar'
+import { addGrammar, listGrammarTopics, readGrammarTopic } from './grammar'
 import { createCards, deleteCards, listCards, moveCards } from './cards'
 import { createDeck, deleteDeck, listDecks } from './decks'
 import { createDoc, listDocs, readDoc } from './docs'
-import { createQuestions } from './questions'
-import { createStory } from './stories'
+import { createQuestions, listQuestions } from './questions'
+import { createStory, listStories, readStory } from './stories'
 import { invalid, type Handler } from './shared'
-import { createTask } from './tasks'
-import { logStudyTime } from './time'
+import { createTask, listTasks } from './tasks'
+import { getStudyTime, logStudyTime } from './time'
 import { listTopics } from './topics'
 
 export { AI_TAG } from './shared'
@@ -27,14 +27,20 @@ const handlers: { [A in ActionName]: Handler<A> } = {
   move_cards: moveCards,
   delete_cards: deleteCards,
   delete_deck: deleteDeck,
+  list_stories: listStories,
+  read_story: readStory,
   create_story: createStory,
+  list_questions: listQuestions,
   create_questions: createQuestions,
   list_grammar_topics: listGrammarTopics,
+  read_grammar_topic: readGrammarTopic,
   add_grammar: addGrammar,
   list_docs: listDocs,
   read_doc: readDoc,
   create_doc: createDoc,
+  list_tasks: listTasks,
   create_task: createTask,
+  get_study_time: getStudyTime,
   log_study_time: logStudyTime,
 }
 

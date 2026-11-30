@@ -97,6 +97,10 @@ Everything also works without AI. You can type your own cards, stories, question
 | "Explain *weil* and *dass* and give me exercises" | A new grammar topic, or more exercises in the one you have |
 | "Give me 10 speaking questions about work" | A question set to practise in Questions |
 | "Which of my nouns have no plural? Move all food words to a *Food* deck" | Reads your cards and moves them, with their progress kept |
+| "Quiz me on the story I read yesterday" | Reads the story and asks you questions about it |
+| "Check my answers in the *Arbeit* set" | Reads your own answers and corrects the mistakes |
+| "What do I keep getting wrong in *Dativ*?" | Reads your exercise scores, explains the hard part and adds new exercises |
+| "How much did I study this week?" | Reads your study time per day and topic against your goals |
 | "Plan my next month for the A2 exam" | Small tasks on the Board, with due dates |
 | "Save this explanation as a doc" | A page on Docs to read later |
 | "I studied 40 minutes with my teacher today" | Logs the time toward today's goal |

@@ -13,14 +13,18 @@ import {
   MAX_HINT_WORDS,
   MAX_QUESTION_CHARS,
   MAX_QUESTIONS_PER_CALL,
+  MAX_QUESTIONS_PER_LIST,
   MAX_RULE_CHARS,
   MAX_SET_NAME,
+  MAX_STORIES_PER_LIST,
   MAX_STORY_CHARS,
   MAX_STORY_SENTENCE,
   MAX_STORY_TITLE,
   MAX_STORY_WORD_TEXT,
   MAX_STORY_WORDS,
+  MAX_STUDY_DAYS,
   MAX_STUDY_MINUTES,
+  MAX_TASKS_PER_LIST,
   BridgeError,
   toErrorBody,
   type ActionName,
@@ -358,6 +362,39 @@ export function registerTools(server: McpServer, env: Env, ownerId: string) {
   )
 
   server.registerTool(
+    'list_stories',
+    {
+      title: 'List stories',
+      description: `Lists the stories on the Stories page, newest first, up to ${MAX_STORIES_PER_LIST} at a time, without their text: title, level, length, tags, how many teaching notes they have, and how often the user read them. "total" says how many match; pass offset for the next page. Call read_story for the text.`,
+      inputSchema: z.object({
+        search: z.string().min(1).optional().describe('Text in the title, the story or its translation, ignoring case and accents.'),
+        tag: z.string().min(1).optional().describe('Only stories with this tag, e.g. "ai".'),
+        level: storyLevel.optional(),
+        limit: z.number().int().min(1).max(MAX_STORIES_PER_LIST).optional().describe(`Defaults to ${MAX_STORIES_PER_LIST}.`),
+        offset: z.number().int().min(0).optional().describe('Stories to skip, for the next page. Defaults to 0.'),
+      }),
+      annotations: look,
+    },
+    (params) => run('list_stories', params),
+  )
+
+  server.registerTool(
+    'read_story',
+    {
+      title: 'Read a story',
+      description:
+        'Returns one story with its text and translation. Use it to talk about a story with the user, quiz them on it, explain its grammar, or pick its words for cards. ' +
+        'With withNotes it also returns the teaching notes; to improve them, send the same text to create_story with the new notes.',
+      inputSchema: z.object({
+        story: z.string().min(1).describe('Story id from list_stories, or its exact title.'),
+        withNotes: z.boolean().optional().describe('Also return the teaching notes on its words. Defaults to false.'),
+      }),
+      annotations: look,
+    },
+    (params) => run('read_story', params),
+  )
+
+  server.registerTool(
     'create_story',
     {
       title: 'Add a story',
@@ -378,6 +415,23 @@ export function registerTools(server: McpServer, env: Env, ownerId: string) {
       annotations: { ...add, idempotentHint: true },
     },
     (params) => run('create_story', params),
+  )
+
+  server.registerTool(
+    'list_questions',
+    {
+      title: 'List practice questions',
+      description: `Reads the practice questions, by set, up to ${MAX_QUESTIONS_PER_LIST} at a time, with the user's own answer (myAnswer), the suggested answer, the hint words, and the answer the user typed last in practice. "sets" lists every set. Use it to check the user's German, help them improve their answers, or see which sets exist before create_questions.`,
+      inputSchema: z.object({
+        set: z.string().min(1).optional().describe('Set name, ignoring case. Leave it out for every set.'),
+        search: z.string().min(1).optional().describe('Text in the question, its translation or the answers, ignoring case and accents.'),
+        tag: z.string().min(1).optional(),
+        limit: z.number().int().min(1).max(MAX_QUESTIONS_PER_LIST).optional().describe(`Defaults to ${MAX_QUESTIONS_PER_LIST}.`),
+        offset: z.number().int().min(0).optional(),
+      }),
+      annotations: look,
+    },
+    (params) => run('list_questions', params),
   )
 
   server.registerTool(
@@ -402,6 +456,21 @@ export function registerTools(server: McpServer, env: Env, ownerId: string) {
             annotations: look,
     },
     () => run('list_grammar_topics', {}),
+  )
+
+  server.registerTool(
+    'read_grammar_topic',
+    {
+      title: 'Read a grammar topic',
+      description:
+        'Returns one grammar topic with its rule, examples and every exercise, and for each exercise how often the user got it right and wrong. ' +
+        'Use it to explain the topic, quiz the user, see what they get wrong, or avoid sending exercises it already has.',
+      inputSchema: z.object({
+        topic: z.string().min(1).describe('Title, English name or id from list_grammar_topics, e.g. "Dativ".'),
+      }),
+      annotations: look,
+    },
+    (params) => run('read_grammar_topic', params),
   )
 
   server.registerTool(
@@ -478,6 +547,22 @@ export function registerTools(server: McpServer, env: Env, ownerId: string) {
   )
 
   server.registerTool(
+    'list_tasks',
+    {
+      title: 'List tasks',
+      description: `Lists the tasks on the Lernzeit board by column (backlog, todo, doing, done) in board order, up to ${MAX_TASKS_PER_LIST} at a time, with their description, priority, due date and topic.`,
+      inputSchema: z.object({
+        status: z.enum(['backlog', 'todo', 'doing', 'done']).optional().describe('Only this column. Leave it out for every column.'),
+        topic: topicField.optional(),
+        limit: z.number().int().min(1).max(MAX_TASKS_PER_LIST).optional().describe(`Defaults to ${MAX_TASKS_PER_LIST}.`),
+        offset: z.number().int().min(0).optional(),
+      }),
+      annotations: look,
+    },
+    (params) => run('list_tasks', params),
+  )
+
+  server.registerTool(
     'create_task',
     {
       title: 'Add a task',
@@ -493,6 +578,21 @@ export function registerTools(server: McpServer, env: Env, ownerId: string) {
       annotations: add,
     },
     (params) => run('create_task', params),
+  )
+
+  server.registerTool(
+    'get_study_time',
+    {
+      title: 'Get study time',
+      description: `Reads how much the user studied, per day and topic, against their daily goals, as History shows it: totals per topic with the days the goal was met, every day of the stretch, and the minutes by source (timer, flashcards, reading, questions, grammar). Defaults to the last 7 days up to today; at most ${MAX_STUDY_DAYS} days at once.`,
+      inputSchema: z.object({
+        from: z.iso.date().optional().describe('First day, YYYY-MM-DD. Defaults to six days before to.'),
+        to: z.iso.date().optional().describe("Last day, YYYY-MM-DD. Defaults to today in the user's time zone."),
+        topic: topicField.optional().describe('Only this topic. Leave it out for every topic.'),
+      }),
+      annotations: look,
+    },
+    (params) => run('get_study_time', params),
   )
 
   server.registerTool(

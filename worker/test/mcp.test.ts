@@ -47,7 +47,7 @@ describe('the MCP endpoint', () => {
     expect(result.instructions).not.toMatch(/browser|AI connection/i)
   })
 
-  it('offers the seventeen tools, none with a browser field', async () => {
+  it('offers the twenty-three tools, none with a browser field', async () => {
     const { tools } = await rpc('tools/list')
     expect(tools.map((t: { name: string }) => t.name)).toEqual([
       'list_topics',
@@ -58,14 +58,20 @@ describe('the MCP endpoint', () => {
       'move_cards',
       'delete_cards',
       'delete_deck',
+      'list_stories',
+      'read_story',
       'create_story',
+      'list_questions',
       'create_questions',
       'list_grammar_topics',
+      'read_grammar_topic',
       'add_grammar',
       'list_docs',
       'read_doc',
       'create_doc',
+      'list_tasks',
       'create_task',
+      'get_study_time',
       'log_study_time',
     ])
     expect(JSON.stringify(tools)).not.toMatch(/browser/i)

@@ -1,7 +1,7 @@
 import { useDeferredValue, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import clsx from 'clsx'
-import { Check, Copy, FolderPlus, History, ListChecks, Plus, Search, Settings2, Upload, Volume2 } from 'lucide-react'
+import { CalendarDays, Check, Copy, FolderPlus, History, ListChecks, Plus, Search, Settings2, Upload, Volume2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Chip, EmptyState, PageHeader } from '@/components/ui/primitives'
 import { TextSelect } from '@/components/ui/form'
@@ -265,6 +265,9 @@ export function LibraryPage() {
             </Button>
             <Button variant="ghost" iconOnly aria-label="Practice history" title="Practice history" onClick={() => setHistoryOpen(true)}>
               <History size={18} strokeWidth={1.7} />
+            </Button>
+            <Button variant="ghost" iconOnly aria-label="Practice days" title="Practice days: the words of each day" onClick={() => navigate('/flashcards/days')}>
+              <CalendarDays size={18} strokeWidth={1.7} />
             </Button>
             <Button variant="soft" icon={<Plus size={16} strokeWidth={1.8} />} onClick={() => openCardEditor({ deckId: deck?.id })}>
               Add card

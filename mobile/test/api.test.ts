@@ -101,6 +101,15 @@ describe('the API client', () => {
     expect(await image).toBeInstanceOf(OfflineError)
   })
 
+  it('asks for the connector address and the connected apps, with the token', async () => {
+    const { api, fetch } = setup((url) => (url.endsWith('/mcp/info') ? reply(200, { url: 'https://cloud.test/mcp' }) : reply(200, [{ id: 'g1', clientName: 'Claude', createdAt: 5 }])))
+    await expect(api.mcpInfo()).resolves.toEqual({ url: 'https://cloud.test/mcp' })
+    await expect(api.connectedApps()).resolves.toEqual([{ id: 'g1', clientName: 'Claude', createdAt: 5 }])
+    const calls = fetch.mock.calls as [string, RequestInit][]
+    expect(calls.map(([url]) => url)).toEqual(['https://cloud.test/api/mcp/info', 'https://cloud.test/api/mcp/grants'])
+    expect(header(calls[1][1], 'Authorization')).toBe('Bearer tok')
+  })
+
   it('logs out with the token', async () => {
     const { api, fetch } = setup(() => new Response(null, { status: 200 }))
     await api.logout()

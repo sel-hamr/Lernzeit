@@ -8,7 +8,6 @@ import { GRADE_LABEL, GRADES, previewGrades } from '@lernzeit/core/srs'
 import { dayKeyAt } from '@lernzeit/core/today'
 import { MINUTE } from '@lernzeit/core/time'
 import type { Card, CardReview, Deck, Grade, PracticeRun, ReviewLog } from '@lernzeit/core/types'
-import * as Speech from 'expo-speech'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { CircleCheck, CircleX, Ellipsis, Layers, RotateCw, Undo2, Volume2, X } from 'lucide-react-native'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -20,13 +19,15 @@ import { CardPicture, GermanLine, germanWrap } from '../cards/CardPicture'
 import { gradeReview, recordReviewTime, removeReviewTime, savePracticeRun, undoGrade, useCards, useDecks, useReviews } from '../cards/data'
 import { useSaveSettings, useSettings } from '../data/settings'
 import { newId } from '../data/ids'
+import { prepareSpeech, sayOptions, speak as speakText, stopSpeaking } from '../speech'
 import { useLocalLibrary } from '../store/live'
 import { useActiveTimer } from '../timer/hooks'
 import { zoneOf } from '../timer/timerStore'
 import { AnimatedBar, AnimatedCheck, FadeInUp, haptics, Pressable, RollingNumber, springs, SWEEP_DELAY_MS, timings } from '../motion'
 import { CHROME_FONT_SCALE, numbers, useTheme } from '../theme'
 import { Button, Chip, EmptyState, IconButton, Sheet, ToggleRow } from '../ui'
-import { checkTyped, expectedAnswer, practisesDeck, roundFor, startRound, type Progress } from './round'
+import { checkTyped, expectedAnswer, pickedRound, practisesDeck, roundFor, startRound, type Progress } from './round'
+import { dayWords } from './days'
 import { markExample } from './example'
 import { pictureHeights } from './layout'
 import { doneLine, gradeCounts, progressLabel, roundSummary, type RingSegment } from './summary'
@@ -51,7 +52,8 @@ const hasPicture = (c: Pick<Card, 'imageId' | 'emoji'>) => !!c.imageId || !!c.em
  * card can be swiped too: right Good, left Again, up Easy. Before that a swipe only turns it.
  */
 export function PracticeScreen() {
-  const params = useLocalSearchParams<{ decks?: string; dirs?: string; cards?: string; card?: string }>()
+  // `day`: practise every word of that practice day again (Practice days).
+  const params = useLocalSearchParams<{ decks?: string; dirs?: string; cards?: string; card?: string; day?: string }>()
   const router = useRouter()
   const library = useLocalLibrary()
   const insets = useSafeAreaInsets()
@@ -69,6 +71,7 @@ export function PracticeScreen() {
     return readPlan(search)
   }, [params])
   const cardParam = params.card ? String(params.card) : undefined
+  const dayParam = params.day ? String(params.day) : undefined
 
   const cardById = useMemo(() => new Map(cards.map((c) => [c.id, c])), [cards])
   const deckById = useMemo(() => new Map(decks.map((d) => [d.id, d])), [decks])
@@ -80,9 +83,13 @@ export function PracticeScreen() {
     (scope: ReviewPlan['scope']) => {
       const now = Date.now()
       const today = dayKeyAt(now, zoneOf(library))
+      if (dayParam) {
+        const words = dayWords(library.list<ReviewLog>('reviewLogs', { day: dayParam }), cards)[0]?.words ?? []
+        return { ids: pickedRound(words.map((c) => c.id), { cards, decks, reviews }), kind: 'picked' as const }
+      }
       return roundFor({ ...plan, scope }, { cards, decks, reviews, logs: library.list<ReviewLog>('reviewLogs', { day: today }), today, now }, cardParam)
     },
-    [library, plan, cards, decks, reviews, cardParam],
+    [library, plan, cards, decks, reviews, cardParam, dayParam],
   )
 
   const [progress, setProgress] = useState<Progress | null>(() => {
@@ -123,10 +130,9 @@ export function PracticeScreen() {
 
   const speak = useCallback(
     (text: string, rate = settings.speechRate) => {
-      Speech.stop()
-      Speech.speak(text, { language: 'de-DE', rate, voice: settings.voiceURI })
+      speakText(text, { ...sayOptions(settings), rate })
     },
-    [settings.speechRate, settings.voiceURI],
+    [settings],
   )
   const play = useCallback(() => card && speak(germanText(card)), [card, speak])
 
@@ -146,10 +152,12 @@ export function PracticeScreen() {
   useEffect(() => {
     rating.current = false
     shownAt.current = Date.now()
+    // The Thorsten clip is made while the card is read, so it plays at once on reveal.
+    if (card) prepareSpeech(germanText(card), sayOptions(settings))
     const listen = turnKey && listening ? setTimeout(play, 250) : undefined
     return () => {
       clearTimeout(listen)
-      Speech.stop()
+      stopSpeaking()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [turnKey])
@@ -236,7 +244,7 @@ export function PracticeScreen() {
     saveRound(last.progress)
   }
 
-  const again = cardParam ? undefined : plan.scope === 'all' ? ('all' as const) : ('practice' as const)
+  const again = cardParam ? undefined : dayParam ? ('picked' as const) : plan.scope === 'all' ? ('all' as const) : ('practice' as const)
   const practiseMore = () => {
     const lastId = history.at(-1)?.previous.id
     setHistory([])
@@ -424,7 +432,7 @@ export function PracticeScreen() {
               hint="Read the answer aloud when the card turns"
               value={settings.autoPlayAudio}
               onChange={(v) => {
-                Speech.stop()
+                stopSpeaking()
                 saveSettings({ autoPlayAudio: v })
               }}
             />

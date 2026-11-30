@@ -108,6 +108,8 @@ function Screens() {
           <Stack.Screen name="card/edit" />
           <Stack.Screen name="practice" />
           <Stack.Screen name="practice-history" />
+          <Stack.Screen name="practice-days" />
+          <Stack.Screen name="practice-day" />
           <Stack.Screen name="import-csv" />
           <Stack.Screen name="settings" />
           <Stack.Screen name="story/[id]" />

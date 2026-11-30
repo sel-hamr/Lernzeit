@@ -1,6 +1,6 @@
 # Claude and MCP
 
-Lets Claude (on your phone, claude.ai, Claude Desktop or Claude Code) add cards, decks, stories, practice questions, grammar, docs, tasks and study time to Lernzeit, read and move cards, and delete the cards or decks you name.
+Lets Claude (on your phone, claude.ai, Claude Desktop or Claude Code) add cards, decks, stories, practice questions, grammar, docs, tasks and study time to Lernzeit, read your whole library (cards, stories, questions with your answers, grammar with your scores, tasks and study time), move cards, and delete the cards or decks you name.
 
 Claude talks to your own Lernzeit Worker. The Worker serves an [MCP](https://modelcontextprotocol.io) endpoint at `/mcp`, behind a sign-in with your Lernzeit password, and saves into the same cloud database the app syncs with ([cloud.md](cloud.md)). Nothing runs on your computer and no browser tab has to stay open.
 
@@ -45,11 +45,15 @@ Examples are in the [README](../README.md#what-you-can-ask-claude). Behind them 
 |---|---|
 | `list_topics`, `list_decks`, `list_grammar_topics` | Look before adding |
 | `create_deck`, `create_cards` | Add decks and cards, tagged `ai`; a German word already in the deck is skipped. Up to 100 cards per call |
-| `list_cards`, `move_cards` | Read cards (never review progress or your answers) and move them to another deck with their progress |
+| `list_cards`, `move_cards` | Read cards (never their review progress) and move them to another deck with their progress |
 | `delete_cards`, `delete_deck` | Delete the cards or the deck you name. They cannot be undone, so Claude names them back to you first |
+| `list_stories`, `read_story` | List stories and read one with its translation and, if asked, its word notes |
+| `list_questions` | Read practice questions with your own answer, the suggested one and the answer you typed last in practice |
+| `read_grammar_topic` | Read a grammar topic's rule, examples and exercises, with how often you got each right and wrong |
 | `create_story`, `create_questions`, `add_grammar` | Add stories with word notes, speaking questions, and grammar topics or exercises |
 | `list_docs`, `read_doc`, `create_doc` | Read and save Markdown on the Docs page |
-| `create_task`, `log_study_time` | Add a task to the Board, log study time done away from the timer |
+| `list_tasks`, `create_task` | Read the Board and add a task to it |
+| `get_study_time`, `log_study_time` | Read your study minutes per day and topic against your goals (up to a year at once), and log time done away from the timer |
 
 Details worth knowing:
 

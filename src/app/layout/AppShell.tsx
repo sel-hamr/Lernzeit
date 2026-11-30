@@ -1,19 +1,17 @@
-import { useRef, useState, type ReactNode } from 'react'
-import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router'
+import { useMemo, useState, type ReactNode } from 'react'
+import { Link, NavLink, useLocation } from 'react-router'
 import clsx from 'clsx'
 import { ChevronRight, Menu, Plus, Search, Settings } from 'lucide-react'
 import { Logo, LogoMark } from '@/components/Logo'
 import { Dot, GroupLabel } from '@/components/ui/primitives'
 import { Dialog } from '@/components/ui/Dialog'
-import { useCards, useDecks, usePracticeRuns, useTopics } from '@/data/hooks'
+import { useCards, usePracticeDays, useToday, useTopics } from '@/data/hooks'
 import { useTodayProgress } from '@/data/progress'
 import { goalFor } from '@lernzeit/core/goals'
-import { formatPracticeTime, practiceTotals } from '@lernzeit/core/practice'
-import { capList } from '@lernzeit/core/tabs'
+import { formatPracticeDay, livingCards, wordCount } from '@lernzeit/core/practiceDays'
 import { formatHM } from '@lernzeit/core/time'
 import { useUI } from '@/app/ui'
 import { useFeatures } from '@/app/plugins'
-import { DeckMenu } from '@/features/flashcards/DeckMenu'
 import { SearchBox } from './Search'
 import { SidebarVoiceSelect } from './VoiceSelect'
 import { SyncRow } from './SyncRow'
@@ -48,66 +46,36 @@ function GoalsToday() {
   )
 }
 
-/** "52 cards · 12 min practised"; the time once the deck has been practised. */
-function deckLine(cards: number, practisedMs: number): string {
-  return practisedMs ? `${cards} cards · ${formatPracticeTime(practisedMs)} practised` : `${cards} cards`
-}
+/** How many days the sidebar lists before the rest go behind "All practice days". */
+const SIDEBAR_DAYS = 5
 
-/** How many decks the sidebar lists before the rest go behind "More decks". */
-const SIDEBAR_DECKS = 5
-
-function DecksList() {
-  const decks = useDecks()
-  const topics = useTopics(true)
+/** The words practised each day, newest first; each opens its day's page. */
+function PracticeDaysList() {
+  const days = usePracticeDays()
   const cards = useCards()
-  const runs = usePracticeRuns()
-  const [params] = useSearchParams()
-  const navigate = useNavigate()
-  const moreRef = useRef<HTMLButtonElement>(null)
-  const [moreOpen, setMoreOpen] = useState(false)
-  const colorOf = (topicId?: string) => topics.find((t) => t.id === topicId)?.color
-  const cardCount = (deckId: string) => cards?.filter((c) => c.deckId === deckId).length ?? 0
-  // The open deck always shows, so the list never hides where you are.
-  const shown = capList(decks.length, SIDEBAR_DECKS, decks.findIndex((d) => d.id === params.get('deck')))
-  const hidden = decks.filter((_, i) => !shown.includes(i))
+  const today = useToday()
+  const { pathname } = useLocation()
+  const open = pathname.startsWith('/flashcards/days/') ? pathname.slice('/flashcards/days/'.length) : ''
+  const ids = useMemo(() => new Set(cards?.map((c) => c.id)), [cards])
+  const list = (days ?? []).map((d) => ({ day: d.day, words: livingCards(d, (id) => ids.has(id)).length })).filter((d) => d.words)
   return (
     <div className="flex flex-col gap-3 px-3">
-      <GroupLabel aside={decks.length}>Decks</GroupLabel>
-      {shown.map((i) => {
-        const deck = decks[i]
-        return (
-          <Link key={deck.id} to={`/flashcards?deck=${deck.id}`} title={deck.name} className="group flex min-w-0 gap-2.5">
-            <Dot color={colorOf(deck.topicId)} className="mt-1.25" />
-            <div className="flex min-w-0 flex-col gap-px">
-              <span className="truncate text-small font-medium group-hover:underline">{deck.name}</span>
-              <span className="text-chip text-muted tabular-nums">{deckLine(cardCount(deck.id), practiceTotals(runs ?? [], deck.id).ms)}</span>
-            </div>
-          </Link>
-        )
-      })}
-      {hidden.length > 0 && (
-        <button
-          ref={moreRef}
-          type="button"
-          aria-haspopup="dialog"
-          aria-expanded={moreOpen}
-          onClick={() => setMoreOpen(true)}
-          className="group flex items-center gap-1 self-start text-small text-muted transition-colors hover:text-ink"
-        >
-          {hidden.length} more decks
+      <GroupLabel aside={list.length || undefined}>Practice days</GroupLabel>
+      {days && !list.length && <span className="text-chip text-pretty text-muted">The words you practise show up here, grouped by day.</span>}
+      {list.slice(0, SIDEBAR_DAYS).map((d) => (
+        <Link key={d.day} to={`/flashcards/days/${d.day}`} aria-current={open === d.day ? 'page' : undefined} className="group flex min-w-0 gap-2.5">
+          <span aria-hidden className={clsx('mt-1.25 inline-block size-2 shrink-0 rounded-full', d.day === today ? 'bg-sage-dot' : 'bg-line-strong')} />
+          <div className="flex min-w-0 flex-col gap-px">
+            <span className={clsx('truncate text-small group-hover:underline', open === d.day ? 'font-semibold' : 'font-medium')}>{formatPracticeDay(d.day, today)}</span>
+            <span className="text-chip text-muted tabular-nums">{wordCount(d.words)}</span>
+          </div>
+        </Link>
+      ))}
+      {list.length > 0 && (
+        <Link to="/flashcards/days" className="group flex items-center gap-1 self-start text-small text-muted transition-colors hover:text-ink">
+          {list.length > SIDEBAR_DAYS ? `All ${list.length} days` : 'All practice days'}
           <ChevronRight size={14} strokeWidth={1.8} aria-hidden className="transition-transform group-hover:translate-x-0.5" />
-        </button>
-      )}
-      {moreOpen && hidden.length > 0 && (
-        <DeckMenu
-          decks={hidden.map((d) => ({ value: d.id, label: d.name, count: cardCount(d.id) }))}
-          anchor={moreRef}
-          onPick={(id) => {
-            setMoreOpen(false)
-            navigate(`/flashcards?deck=${id}`)
-          }}
-          onClose={() => setMoreOpen(false)}
-        />
+        </Link>
       )}
     </div>
   )
@@ -180,7 +148,7 @@ function Sidebar() {
           </NavLink>
         ))}
       </nav>
-      {onFlashcards ? <DecksList /> : <GoalsToday />}
+      {onFlashcards ? <PracticeDaysList /> : <GoalsToday />}
       <div className="mt-auto flex flex-col gap-2">
         <SidebarVoiceSelect />
         <SyncRow />

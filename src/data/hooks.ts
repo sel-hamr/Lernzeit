@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, KV_KEYS, mergeSettings } from '@/db/db'
 import type { ActiveTimer, Card, CardReview, Deck, Doc, DocFolder, DrillStat, ExerciseStat, GrammarTopic, ImageFit, PracticeRun, Question, QuestionResponse, ReviewLog, Session, Settings, Story, Task, Topic } from '@lernzeit/core/types'
 import { buildQueue, usageToday } from '@lernzeit/core/queue'
+import { practiceDays, type PracticeDay } from '@lernzeit/core/practiceDays'
 import { onVoicesChanged, voicesFor } from '@/lib/speech'
 import { dateKey, nextMidnightMs } from '@lernzeit/core/time'
 import { hasLearningData, LANGUAGE, type Language } from './languages'
@@ -84,6 +85,12 @@ export function useLogsForCard(cardId: string | undefined): ReviewLog[] {
 
 export function useLogsSince(day: string): ReviewLog[] {
   return useLiveQuery(() => db.reviewLogs.where('day').aboveOrEqual(day).toArray(), [day]) ?? EMPTY
+}
+
+/** Flashcard practice per day, newest first, from every review log. */
+export function usePracticeDays(): PracticeDay[] | undefined {
+  const logs = useLiveQuery(() => db.reviewLogs.toArray(), [])
+  return useMemo(() => logs && practiceDays(logs), [logs])
 }
 
 /** Review sessions, newest first. */
