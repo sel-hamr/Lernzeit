@@ -79,7 +79,18 @@ Sign-in is rate limited: after 10 failed tries from one address, it refuses for 
 
 ## Restore and reset
 
-**Restore backup** (Settings → Your data) and **Delete all data** apply to every device: the other devices get the restored or emptied library on their next sync. Delete all data needs you to type `reset`.
+Settings → Your data has three ways to start over. Each needs a sign-in and the cloud, asks first, and reaches every device at its next sync.
+
+| | Who sees it | The Library | Your Progress | Other Users' Progress |
+| --- | --- | --- | --- | --- |
+| **Restore backup** | Admins | Replaced by the backup's | Replaced by the backup's | Kept, except on cards the backup does not have |
+| **Delete all data** | Admins | Deleted | Deleted | Kept, except on cards (all of them are deleted) |
+| **Reset my Progress** | Every User | Kept | Deleted | Kept |
+
+- **Restore backup** and **Delete all data** act on the shared Library, so only Admins have them, and the cloud refuses them from a Normal user (`POST /api/sync/reset` answers 403). Delete all data needs you to type `reset`. Deleting a card deletes every User's Progress on it (its reviews, review logs and drill scores), as it does when an Admin deletes one card. A restore tells the cloud which cards its backup has, so everyone keeps their Progress on those cards; it goes only for cards the backup does not have. The rest of the other Users' Progress (Study sessions, Goals, Tasks, answers, scores, settings) is theirs and is never touched.
+- **Reset my Progress** (`POST /api/sync/reset-progress`) deletes only your own Progress: card ratings, answers, scores, Study sessions, Goals, Tasks and settings. The Library and everyone else stay as they are. Your devices make fresh reviews for the Library's cards at their next sync, so every card starts new.
+
+Local-only use (never signed in) is as before: it shows Restore backup and Delete all data, which ask you to sign in first, and no Reset my Progress.
 
 After a reset, the tour state and the speech-clip cache stay on each device, because they are not part of the library.
 

@@ -6,7 +6,9 @@ import * as Sharing from 'expo-sharing'
 import { Compass, Download, RotateCcw, Trash2, Upload } from 'lucide-react-native'
 import { useState } from 'react'
 import { Alert, Text, View } from 'react-native'
-import { exportBackup, resetAllData, restoreBackup } from '../data/backup'
+import { exportBackup, resetAllData, resetMyProgress, restoreBackup } from '../data/backup'
+import { useAccount } from '../account'
+import { useCanEditLibrary } from '../libraryAccess'
 import { createServices } from '../services'
 import { useLocalLibrary } from '../store/live'
 import { expoImageFiles } from '../sync/expoFiles'
@@ -22,16 +24,23 @@ const confirm = (title: string, message: string, action: string) =>
     ], { cancelable: true, onDismiss: () => resolve(false) }),
   )
 
-/** Your data: a JSON backup you can share, restore from a file, and reset everything. */
+/**
+ * Your data: a JSON backup you can share, restore from a file, reset everything, and reset your own
+ * Progress. Restoring and deleting act on the shared Library, so only those who change it see them
+ * (an Admin); every signed-in User can reset their Progress. The cloud refuses a Normal user's
+ * restore or delete either way (docs/cloud.md).
+ */
 export function DataGroup() {
   const library = useLocalLibrary()
   const { colors, type, spacing, radius } = useTheme()
-  const [busy, setBusy] = useState<'export' | 'restore' | 'reset'>()
+  const canEdit = useCanEditLibrary()
+  const signedIn = !!useAccount()
+  const [busy, setBusy] = useState<'export' | 'restore' | 'reset' | 'progress'>()
   const [message, setMessage] = useState<{ text: string; error?: boolean }>()
   const [resetOpen, setResetOpen] = useState(false)
   const [typed, setTyped] = useState('')
 
-  const run = async (kind: 'export' | 'restore' | 'reset', work: () => Promise<string | undefined>) => {
+  const run = async (kind: 'export' | 'restore' | 'reset' | 'progress', work: () => Promise<string | undefined>) => {
     setBusy(kind)
     setMessage(undefined)
     try {
@@ -66,7 +75,7 @@ export function DataGroup() {
       } catch {
         throw new Error('That file is not a Lernzeit backup.')
       }
-      const ok = await confirm('Restore this backup?', 'It replaces your whole library on every device, this phone included. Your cloud library is emptied first.', 'Restore')
+      const ok = await confirm('Restore this backup?', 'It replaces the Library with the backup on every User’s devices, and your own Progress with the one in it. Everyone keeps their Progress on the cards the backup has.', 'Restore')
       if (!ok) return undefined
       const { api } = createServices()
       if (!api) throw new Error('Sign in to restore a backup.')
@@ -86,11 +95,23 @@ export function DataGroup() {
       return 'Your library was deleted on every device.'
     })
 
+  const resetProgressIt = () =>
+    run('progress', async () => {
+      const ok = await confirm('Reset your Progress?', 'This deletes your Progress on every device: card ratings, answers, scores, study sessions, goals, tasks and settings. The Library stays as it is.', 'Reset')
+      if (!ok) return undefined
+      const { api } = createServices()
+      if (!api) throw new Error('Sign in to reset your Progress.')
+      await resetMyProgress(library, api)
+      createServices().engine?.syncNow().catch(() => {})
+      return 'Your Progress was reset on every device.'
+    })
+
   return (
     <>
       <Section title="Your data" hint="A backup is one file with everything, pictures included. It also opens in the web app.">
         <ActionRow label="Export a backup" icon={Download} busy={busy === 'export'} disabled={!!busy} onPress={() => void exportIt()} />
-        <ActionRow label="Restore from a backup" icon={Upload} busy={busy === 'restore'} disabled={!!busy} onPress={() => void restoreIt()} />
+        {canEdit ? <ActionRow label="Restore from a backup" icon={Upload} busy={busy === 'restore'} disabled={!!busy} onPress={() => void restoreIt()} /> : null}
+        {signedIn ? <ActionRow label="Reset my Progress" icon={RotateCcw} busy={busy === 'progress'} disabled={!!busy} onPress={() => void resetProgressIt()} /> : null}
       </Section>
       {message ? (
         <View style={{ backgroundColor: message.error ? colors.dangerSoft : colors.accentSoft, borderRadius: radius.row, padding: spacing.lg }}>
@@ -99,9 +120,11 @@ export function DataGroup() {
           </Text>
         </View>
       ) : null}
-      <Section title="Danger zone" hint="Deletes your library everywhere. Export a backup first.">
-        <ActionRow label="Delete all data" icon={Trash2} tone="danger" disabled={!!busy} onPress={() => setResetOpen(true)} />
-      </Section>
+      {canEdit ? (
+        <Section title="Danger zone" hint="Deletes the Library everywhere. Export a backup first.">
+          <ActionRow label="Delete all data" icon={Trash2} tone="danger" disabled={!!busy} onPress={() => setResetOpen(true)} />
+        </Section>
+      ) : null}
       <Sheet
         open={resetOpen}
         onClose={() => (busy ? undefined : setResetOpen(false))}
@@ -116,7 +139,7 @@ export function DataGroup() {
         <View style={{ gap: spacing.md, paddingHorizontal: spacing.md, paddingBottom: spacing.md }}>
           <View style={{ backgroundColor: colors.dangerSoft, borderRadius: radius.row, padding: spacing.lg }}>
             <Text style={[type.body, { color: colors.dangerInk }]}>
-              This deletes your whole library in the cloud and on every device you use, this phone included: topics, sessions, cards, stories, everything. It cannot be undone. Export a backup first if you might want it back.
+              This deletes the Library in the cloud and on every User’s devices, this phone included: topics, decks, cards, stories, questions, grammar and docs, with everyone’s Progress on its cards, and all of your own Progress. It cannot be undone. Export a backup first if you might want it back.
             </Text>
           </View>
           <Field label={'Type "reset" to confirm'} value={typed} onChangeText={setTyped} autoCapitalize="none" autoCorrect={false} />

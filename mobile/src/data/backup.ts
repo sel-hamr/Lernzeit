@@ -3,13 +3,15 @@
  * (images as data URLs); a restore or reset empties the cloud first (so it affects every device),
  * then this phone's library, as one change that is not recorded for upload, and the new rows wait in
  * the outbox, stamped after the cloud's reset. If the cloud cannot be reset nothing changes here.
+ * Reset my Progress does the same for the User's own Progress only and leaves the Library alone.
  */
 import { assertBackup, assertUniqueIds, type Backup } from '@lernzeit/core/backup'
 import { splitPersonalState, withPersonalState } from '@lernzeit/core/personal'
-import { isSynced, SYNC_TABLES, splitSettings } from '@lernzeit/core/sync'
+import { isLibraryTable, isSynced, SYNC_TABLES, splitSettings } from '@lernzeit/core/sync'
 import type { StoredImage } from '@lernzeit/core/types'
 import { OfflineError, SignedOutError, type Api } from '../api'
 import { ACCOUNT_KEY, type LocalLibrary, type OutboxEntry } from '../store/library'
+import { REVIEWS_CURSOR_KEY } from '../sync/engine'
 import { MISSING_IMAGES_KEY } from '../sync/shared'
 import type { ImageFiles } from '../sync/imageFiles'
 import { withSyncLock } from '../sync/lock'
@@ -105,9 +107,10 @@ function queueAll(library: LocalLibrary, at: number) {
 /**
  * Empties the cloud, then this phone, under the sync lock (so no sync pushes the old library back in
  * between); `write` adds the new library in the same local transaction. Kept: the device id, the
- * account, and every kv key that does not sync (this phone's settings, its walkthrough).
+ * account, and every kv key that does not sync (this phone's settings, its walkthrough). A restore
+ * names the backup's cards in `keepCards`, so every User's Progress on them stays in the cloud.
  */
-async function replaceLibrary(library: LocalLibrary, api: Api, task: string, failed: string, write?: () => void): Promise<void> {
+async function replaceLibrary(library: LocalLibrary, api: Api, task: string, failed: string, write?: () => void, keepCards?: string[]): Promise<void> {
   if (library.getMeta(ACCOUNT_KEY) === undefined) throw new Error(`Sign in to ${task}.`)
   if (replacing) throw new Error('A restore or reset is already running.')
   replacing = true
@@ -115,7 +118,7 @@ async function replaceLibrary(library: LocalLibrary, api: Api, task: string, fai
     await withSyncLock(async () => {
       let resetAt: number
       try {
-        resetAt = (await api.reset()).at
+        resetAt = (await api.reset(keepCards)).at
       } catch (error) {
         throw cloudFailure(error, task)
       }
@@ -194,7 +197,7 @@ export async function restoreBackup(library: LocalLibrary, api: Api, files: Imag
       // Device settings belong to the device: a backup only seeds them where there are none.
       if (Object.keys(device).length && library.get('kv', 'deviceSettings') === undefined) library.put('kv', { key: 'deviceSettings', value: device })
     }
-  })
+  }, backup.cards.map((card) => card.id))
   // Emptying the library deleted the files of its pictures, those of the same ids too: write them again.
   for (const p of pictures) await files.write(files.pathFor(p.img.id), p.bytes)
   return { cards: backup.cards.length, sessions: backup.sessions.length, tasks: backup.tasks.length }
@@ -205,3 +208,41 @@ export async function resetAllData(library: LocalLibrary, api: Api): Promise<voi
   await replaceLibrary(library, api, 'reset your library', 'Reset failed.')
 }
 
+
+/**
+ * Resets the signed-in User's Progress on every device and leaves the Library alone: the cloud
+ * empties their Progress first, then this phone deletes its copy, as one change that is not recorded
+ * for upload (their other devices pull the deletes). Library edits still waiting to go up stay. The
+ * next sync makes fresh review records for the Library's cards. If the cloud cannot be reset nothing
+ * changes here.
+ */
+export async function resetMyProgress(library: LocalLibrary, api: Api): Promise<void> {
+  const task = 'reset your Progress'
+  if (library.getMeta(ACCOUNT_KEY) === undefined) throw new Error(`Sign in to ${task}.`)
+  if (replacing) throw new Error('A restore or reset is already running.')
+  replacing = true
+  try {
+    await withSyncLock(async () => {
+      let resetAt: number
+      try {
+        resetAt = (await api.resetProgress()).at
+      } catch (error) {
+        throw cloudFailure(error, task)
+      }
+      const progress = SYNC_TABLES.filter((tbl) => !isLibraryTable(tbl))
+      library.applyRemote((remote) => {
+        for (const tbl of progress) {
+          for (const id of library.listIds(tbl)) {
+            if (isSynced(tbl, id)) remote.apply({ tbl, id, data: null, updatedAt: resetAt, deleted: true })
+          }
+        }
+        for (const entry of library.outbox()) if (!isLibraryTable(entry.tbl)) library.removeOutboxEntry(entry.tbl, entry.id)
+        library.removeMeta(REVIEWS_CURSOR_KEY)
+      })
+    })
+  } finally {
+    replacing = false
+  }
+  // The reset removed `kv/timeZone` (it syncs); put it back so it goes up again.
+  recordTimeZone(library, deviceTimeZone())
+}

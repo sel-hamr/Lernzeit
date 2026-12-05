@@ -1,5 +1,5 @@
 /*
- * The Worker's sync API in memory, for tests: push, pull, reset, images and sign-in, with the same
+ * The Worker's sync API in memory, for tests: push, pull, the two resets, images and sign-in, with the same
  * rules as worker/src/sync.ts. Newest `updatedAt` wins (a tie goes to the later arrival), each push
  * takes one `seq` for every record it changes, and pulling walks `(seq, tbl, id)` from a cursor. A
  * cursor the database went back past (`timeTravel`) is answered with 409 `{ resync: true }`.
@@ -25,6 +25,7 @@ import {
   type SyncTable,
 } from '@lernzeit/core/sync'
 import { withoutPersonalFields } from '@lernzeit/core/personal'
+import { CARD_PROGRESS_TABLES } from '@lernzeit/core/cardPack'
 
 export interface ServerRecord {
   /** The partition: LIBRARY for a Library record, the User's id for their Progress. */
@@ -79,8 +80,15 @@ export interface TestServer {
   user: string
   /** Signs in as another User (a Normal user unless `role` says): the next requests push and pull as them. */
   signInAs(user: string, role?: 'admin' | 'normal'): void
-  /** Tombstones every record and drops every image, as `POST /api/sync/reset` does. */
-  reset(): number
+  /**
+   * As an Admin's `POST /api/sync/reset`: tombstones the Library with its image bytes and the Admin's
+   * own Progress, and every other User's Progress on the deleted cards except those in `keepCards`.
+   */
+  reset(keepCards?: readonly string[]): number
+  /** The body of each `POST /api/sync/reset`, in order. */
+  resets: unknown[]
+  /** Tombstones every Progress record and keeps the Library, as `POST /api/sync/reset-progress` does. */
+  resetProgress(): number
   /** The records, image bytes and counter as they are now. */
   snapshot(): ServerSnapshot
   /** Puts records, image bytes and the counter back to `snapshot`, as a D1 Time Travel restore does. */
@@ -89,12 +97,16 @@ export interface TestServer {
   signIn(): void
   /** The record as the signed-in User sees it: the Library's, or their own Progress. */
   record(tbl: SyncTable, id: string): ServerRecord | undefined
+  /** Stores `record` as it is, in the Library or the signed-in User's Progress, as though it had been pushed. */
+  put(record: Omit<ServerRecord, 'owner'>): void
 }
 
 /** The partition of the Library, as on the Worker. */
 export const LIBRARY = '*library'
 
 const tables = new Set<string>(SYNC_TABLES)
+/** The Progress on a card, which goes with it (worker/src/reset.ts). */
+const CARD_PROGRESS = new Set<string>(CARD_PROGRESS_TABLES)
 const encoder = new TextEncoder()
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -145,17 +157,17 @@ export function createTestServer(): TestServer {
       server.role = role
       signedIn = true
     },
-    reset() {
-      const at = Date.now() + server.clockOffset
-      seq++
-      // As the Worker: the User's Progress, and for an Admin the Library with its image bytes.
-      const admin = server.role === 'admin'
-      for (const record of server.records.values()) {
-        const theirs = record.owner === server.user || (admin && record.owner === LIBRARY)
-        if (theirs && !record.deleted) Object.assign(record, { data: null, deleted: true, updatedAt: at, seq })
-      }
-      if (admin) server.blobs.clear()
+    resets: [],
+    reset(keepCards = []) {
+      const kept = new Set(keepCards)
+      const onDeletedCard = (record: ServerRecord) =>
+        CARD_PROGRESS.has(record.tbl) && !kept.has(String((record.data as { cardId?: unknown } | null)?.cardId))
+      const at = tombstone((record) => record.owner === LIBRARY || record.owner === server.user || onDeletedCard(record))
+      server.blobs.clear()
       return at
+    },
+    resetProgress() {
+      return tombstone((record) => record.owner === server.user)
     },
     snapshot() {
       return { records: structuredClone(server.records), blobs: new Map(server.blobs), seq }
@@ -174,6 +186,10 @@ export function createTestServer(): TestServer {
     record(tbl, id) {
       return server.records.get(keyOf(partitionOf(tbl, server.user), tbl, id))
     },
+    put(record) {
+      const owner = partitionOf(record.tbl, server.user)
+      server.records.set(keyOf(owner, record.tbl, record.id), { ...record, owner })
+    },
     fetch: async (input, init) => {
       if (server.offline) throw new TypeError('fetch failed')
       const request = new Request(new URL(input instanceof Request ? input.url : String(input), 'http://lernzeit.test'), init)
@@ -183,6 +199,16 @@ export function createTestServer(): TestServer {
       server.statuses.push(response.status)
       return response
     },
+  }
+
+  /** Tombstones the live records `which` picks, with one new seq. Returns the server's time. */
+  function tombstone(which: (record: ServerRecord) => boolean): number {
+    const at = Date.now() + server.clockOffset
+    seq++
+    for (const record of server.records.values()) {
+      if (!record.deleted && which(record)) Object.assign(record, { data: null, deleted: true, updatedAt: at, seq })
+    }
+    return at
   }
 
   async function handle(request: Request, url: URL): Promise<Response> {
@@ -210,7 +236,14 @@ export function createTestServer(): TestServer {
     if (route === 'GET /api/sync/pull') return pull(url)
     if (route === 'POST /api/sync/reset') {
       if (!isJson(request)) return json({ error: 'Send JSON (Content-Type: application/json).' }, 415)
-      return json({ at: server.reset() })
+      if (server.role === 'normal') return json({ error: 'Only an Admin can restore or delete the Library.' }, 403)
+      const body = (await request.json()) as { keepCards?: string[] }
+      server.resets.push(body)
+      return json({ at: server.reset(body?.keepCards) })
+    }
+    if (route === 'POST /api/sync/reset-progress') {
+      if (!isJson(request)) return json({ error: 'Send JSON (Content-Type: application/json).' }, 415)
+      return json({ at: server.resetProgress() })
     }
     const image = /^\/api\/images\/([^/]+)$/.exec(url.pathname)
     if (image && request.method === 'PUT') {
@@ -283,7 +316,7 @@ export function createTestServer(): TestServer {
     const page = rest.slice(0, limit)
     const last = page.at(-1)
     const response: PullResponse = {
-      changes: page.map(({ tbl, id, data, updatedAt, deleted }) => ({ tbl, id, data: structuredClone(data), updatedAt, deleted })),
+      changes: page.map(({ tbl, id, data, updatedAt, deleted, seq }) => ({ tbl, id, data: structuredClone(data), updatedAt, deleted, seq })),
       cursor: last ? encodeCursor([last.seq, last.tbl, last.id]) : given,
       more: rest.length > limit,
     }

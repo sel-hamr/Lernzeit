@@ -30,14 +30,11 @@ import {
   type SyncTable,
 } from '@lernzeit/core/sync'
 import { requireOwner } from './auth.ts'
-import { BUMP_COUNTER, CURRENT_SEQ, ChangeError, applyChanges, validateChanges } from './changes.ts'
+import { CURRENT_SEQ, ChangeError, applyChanges, validateChanges } from './changes.ts'
 import type { AppEnv } from './env.ts'
 import { requireJson } from './http.ts'
+import { parseKeepCards, resetLibrary, resetProgress } from './reset.ts'
 import { LIBRARY, partitionOf } from './partition.ts'
-
-/** Tombstones every live record of the partition ?1. */
-const TOMBSTONE_ALL = `UPDATE records SET data = NULL, deleted = 1, updated_at = ?2, seq = ${CURRENT_SEQ}
-WHERE owner = ?1 AND deleted = 0`
 
 /** The counter and the `seq` of the record a cursor points at (in its partition ?1); either is null when missing. */
 const CURSOR_CHECK = `SELECT ${CURRENT_SEQ} AS counter, (SELECT seq FROM records WHERE owner = ?1 AND tbl = ?2 AND id = ?3) AS at`
@@ -147,14 +144,17 @@ sync.get('/pull', async (c) => {
 })
 
 /**
- * Starts the cloud copy over: every record of the User's Progress becomes a tombstone, and for an
- * Admin the Library's too, with every image's bytes.
+ * Delete all data, and the first step of a restore: empties the Library (reset.ts). Only an Admin
+ * may, so a Normal user's is refused with 403. A restore sends `{ keepCards }`, the ids of the
+ * backup's cards, so everyone's Progress on them stays.
  */
 sync.post('/reset', requireJson, async (c) => {
-  const db = c.env.DB
-  const owner = c.get('ownerId')
-  const at = Date.now()
-  const library = c.get('role') === 'admin' ? [db.prepare(TOMBSTONE_ALL).bind(LIBRARY, at), db.prepare('DELETE FROM blobs WHERE owner = ?1').bind(LIBRARY)] : []
-  await db.batch([db.prepare(BUMP_COUNTER), db.prepare(TOMBSTONE_ALL).bind(owner, at), ...library])
-  return c.json({ at })
+  if (c.get('role') !== 'admin') return c.json({ error: 'Only an Admin can restore or delete the Library.' }, 403)
+  const keepCards = parseKeepCards(await c.req.json().catch(() => Promise.reject(new BadRequest('That is not valid JSON.'))))
+  return c.json({ at: await resetLibrary(c.env.DB, c.get('ownerId'), keepCards) })
+})
+
+/** Reset my Progress, for every User: empties their own Progress and leaves the Library alone (reset.ts). */
+sync.post('/reset-progress', requireJson, async (c) => {
+  return c.json({ at: await resetProgress(c.env.DB, c.get('ownerId')) })
 })

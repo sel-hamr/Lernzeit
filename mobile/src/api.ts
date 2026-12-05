@@ -88,8 +88,13 @@ export interface Api {
   pull(cursor: string): Promise<PullResponse>
   putImage(id: string, bytes: Uint8Array | ArrayBuffer, type: string): Promise<void>
   getImage(id: string): Promise<ApiImage>
-  /** Tombstones every record in the cloud and drops every image; resolves with the cloud's clock. */
-  reset(): Promise<{ at: number }>
+  /**
+   * Empties the cloud's Library and this User's Progress, with every image (Admins only); resolves
+   * with the cloud's clock. A restore names the backup's cards in `keepCards`, so everyone's Progress on them stays.
+   */
+  reset(keepCards?: string[]): Promise<{ at: number }>
+  /** Empties this User's Progress in the cloud and leaves the Library alone; resolves with the cloud's clock. */
+  resetProgress(): Promise<{ at: number }>
   /** The connector address to add in Claude: the cloud's own address plus /mcp. */
   mcpInfo(): Promise<{ url: string }>
   /** The apps connected to the connector, newest first. */
@@ -163,7 +168,8 @@ export function createApi({ baseUrl, getToken, onSignedOut, fetch: fetchImpl }: 
       await request('/auth/logout', { method: 'POST' }, nothing)
     },
     authStatus: () => request('/auth/status', {}, json<AuthStatus>),
-    reset: () => post('/sync/reset', {}, json<{ at: number }>),
+    reset: (keepCards) => post('/sync/reset', keepCards ? { keepCards } : {}, json<{ at: number }>),
+    resetProgress: () => post('/sync/reset-progress', {}, json<{ at: number }>),
     mcpInfo: () => request('/mcp/info', {}, json<{ url: string }>),
     connectedApps: () => request('/mcp/grants', {}, json<ConnectedApp[]>),
     push: (changes) => post('/sync/push', { changes }, json<PushResponse>),

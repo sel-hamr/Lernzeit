@@ -136,9 +136,17 @@ export function getImage(id: string): Promise<Blob> {
   return request(`/images/${encodeURIComponent(id)}`, {}, (response) => response.blob(), IMAGE_TIMEOUT)
 }
 
-/** Tombstones every record in the cloud and drops every image. */
-export function resetCloud(): Promise<{ at: number }> {
-  return sendJson('/sync/reset', {}, json<{ at: number }>)
+/**
+ * Empties the cloud's Library and this User's Progress, with every image (Admins only). A restore
+ * names the backup's cards in `keepCards`, so everyone's Progress on them stays.
+ */
+export function resetCloud(keepCards?: string[]): Promise<{ at: number }> {
+  return sendJson('/sync/reset', keepCards ? { keepCards } : {}, json<{ at: number }>)
+}
+
+/** Empties this User's Progress in the cloud and leaves the Library alone. */
+export function resetProgressCloud(): Promise<{ at: number }> {
+  return sendJson('/sync/reset-progress', {}, json<{ at: number }>)
 }
 
 export function authStatus(): Promise<AuthStatus> {
