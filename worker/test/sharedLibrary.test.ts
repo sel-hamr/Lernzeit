@@ -122,3 +122,59 @@ describe('Claude (MCP) writes', () => {
     expect(await pulled(admin)).toEqual(['cards/der-loeffel', 'reviews/der-loeffel:enToDe'])
   })
 })
+
+describe('deleting a Library card', () => {
+  const progress = (tbl: 'reviews' | 'reviewLogs' | 'drillStats', id: string, cardId: string): SyncChange => ({ tbl, id, data: { id, cardId }, updatedAt: 1, deleted: false })
+  const progressOn = (cardId: string) => [progress('reviews', `${cardId}:enToDe`, cardId), progress('reviewLogs', `log-${cardId}`, cardId), progress('drillStats', `drill-${cardId}`, cardId)]
+  const progressIds = (cardId: string) => [`drillStats/drill-${cardId}`, `reviewLogs/log-${cardId}`, `reviews/${cardId}:enToDe`]
+  const tombstone = (id: string, updatedAt = 2): SyncChange => ({ tbl: 'cards', id, data: null, updatedAt, deleted: true })
+
+  /** The changes the User pulls after `cursor` (one page), and the cursor after them. */
+  async function changesAfter(cursor: string, as: string): Promise<{ changes: PullResponse['changes']; cursor: string }> {
+    const response = await SELF.fetch(`https://x/api/sync/pull?cursor=${cursor}`, { headers: { Authorization: `Bearer ${as}` } })
+    const page = await response.json<PullResponse>()
+    return { changes: page.changes, cursor: page.cursor }
+  }
+
+  /** The User's live records, as "tbl/id". */
+  async function live(as: string): Promise<string[]> {
+    const { changes } = await changesAfter('', as)
+    return changes
+      .filter((change) => !change.deleted)
+      .map((change) => `${change.tbl}/${change.id}`)
+      .sort()
+  }
+
+  beforeEach(async () => {
+    await push([card('c1'), card('c2')], admin)
+    await push([...progressOn('c1'), ...progressOn('c2')], admin)
+    await push([...progressOn('c1'), ...progressOn('c2')], sam)
+  })
+
+  it("deletes every User's reviews, review logs and drill scores on it in the same write, so each device pulls the deletes", async () => {
+    const before = await changesAfter('', sam)
+
+    expect((await push([tombstone('c1')], admin)).status).toBe(200)
+
+    const { changes } = await changesAfter(before.cursor, sam)
+    expect(changes.map((change) => `${change.tbl}/${change.id}`).sort()).toEqual(['cards/c1', ...progressIds('c1')])
+    expect(changes.every((change) => change.deleted && change.data === null && change.seq === changes[0].seq)).toBe(true)
+    expect(await live(sam)).toEqual(['cards/c2', ...progressIds('c2')])
+    expect(await live(admin)).toEqual(['cards/c2', ...progressIds('c2')])
+  })
+
+  it("editing a card keeps everyone's Progress, and so does a delete older than the card's last edit", async () => {
+    expect((await push([{ ...card('c1', 3), data: { id: 'c1', deckId: 'd2', german: 'der Topf' } }], admin)).status).toBe(200)
+    expect((await push([tombstone('c1', 2)], admin)).status).toBe(200)
+    expect(await live(sam)).toEqual(['cards/c1', 'cards/c2', ...progressIds('c1'), ...progressIds('c2')].sort())
+    expect(await live(admin)).toEqual(['cards/c1', 'cards/c2', ...progressIds('c1'), ...progressIds('c2')].sort())
+  })
+
+  it("an Admin's Claude deleting a card deletes every User's Progress on it too", async () => {
+    const store = await createD1Store(env.DB, 'owner')
+    store.remove('cards', 'c2')
+    await store.commit()
+    expect(await live(sam)).toEqual(['cards/c1', ...progressIds('c1')])
+    expect(await live(lea)).toEqual(['cards/c1'])
+  })
+})

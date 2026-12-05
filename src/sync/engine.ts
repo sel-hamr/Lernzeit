@@ -3,10 +3,12 @@
  * cursor. Newest `updatedAt` wins per record on both sides: the server keeps the newer of what it
  * has and what is pushed, and a pulled change never replaces a local edit that is still waiting in
  * the outbox with a later `at`.
+ * After the pull, the browser makes the User's own review records for Library cards that have none.
  *
  * One sync runs at a time per browser: in this tab by a queue, across tabs by the Web Locks API.
  */
 import { db, type LernzeitDB, type OutboxEntry } from '@/db/db'
+import { reviewsToWrite } from '@lernzeit/core/cardProgress'
 import { MAX_PUSH_BYTES, MAX_PUSH_CHANGES, SYNC_TABLES, imageMeta, type ImageMeta, type PullResponse, type SyncChange, type SyncTable } from '@lernzeit/core/sync'
 import { acceptablePulled, batchChanges, changeBytes, pendingNewer, refusal, splitOnRefusal } from '@lernzeit/core/syncRules'
 import type { StoredImage } from '@lernzeit/core/types'
@@ -31,6 +33,8 @@ export const CURSOR_KEY = 'cursor'
  * the id, which stays as it is.
  */
 export const MISSING_IMAGES_KEY = 'missingImages'
+/** `meta` key of the cursor at which this device last made the User's missing review records. */
+export const REVIEWS_CURSOR_KEY = 'reviewsCursor'
 export type MissingImage = ImageMeta | string
 const missingId = (image: MissingImage) => (typeof image === 'string' ? image : image.id)
 /** A sync starts this long after the last local change, so a burst of edits goes up together. */
@@ -282,6 +286,25 @@ function applyPage(database: LernzeitDB, page: PullResponse, blobs: Map<string, 
   })
 }
 
+// ---- Card Progress ----
+
+/**
+ * After a pull that moved the cursor: makes the User's review records that are missing for the
+ * Library's cards (cards pulled from the cloud, directions an Admin turned on), and moves their
+ * reviews along with cards an Admin moved (core's `reviewsToWrite`). They are written as the pull's
+ * writes are, so they stay on this device until the User practises them: a fresh review pushed from
+ * here could otherwise replace one the User practised on another device that has not synced yet.
+ */
+function makeMissingReviews(database: LernzeitDB): Promise<void> {
+  return applyRemote(database, async () => {
+    const cursor = (await database.meta.get(CURSOR_KEY))?.value
+    if (cursor === (await database.meta.get(REVIEWS_CURSOR_KEY))?.value) return
+    const [cards, decks, reviews] = await Promise.all([database.cards.toArray(), database.decks.toArray(), database.reviews.toArray()])
+    await database.reviews.bulkPut(reviewsToWrite({ cards, decks, reviews, now: Date.now() }))
+    await database.meta.put({ key: REVIEWS_CURSOR_KEY, value: cursor })
+  })
+}
+
 // ---- Once per start ----
 
 /**
@@ -364,6 +387,7 @@ async function run(database: LernzeitDB): Promise<SyncResult> {
       pushFailure = error ?? new Error('The push failed.')
     }
     const pulled = await pullAll(database).catch((error) => (error instanceof ResyncNeededError ? resync(database) : Promise.reject(error)))
+    await makeMissingReviews(database)
     if (first) {
       try {
         await retryMissingImages(database)

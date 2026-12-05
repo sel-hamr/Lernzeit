@@ -147,7 +147,8 @@ describe('mergeIntoCloud', () => {
     const expected = { ...review('cA1', 'dA', 3, 5_000) }
     expect(server.record('reviews', 'cA1:enToDe')).toMatchObject({ data: expected, updatedAt: 9_000 })
     for (const database of [a, b]) {
-      expect(await database.reviews.toArray()).toEqual([expected])
+      // A synced browser also has its own new review for the deck's other direction.
+      expect(await database.reviews.get('cA1:enToDe')).toEqual(expected)
       const kept = await database.reviewLogs.toArray()
       expect(kept).toHaveLength(4)
       expect(kept.every((l) => l.cardId === 'cA1' && l.reviewId === 'cA1:enToDe')).toBe(true)
@@ -176,7 +177,7 @@ describe('mergeIntoCloud', () => {
     expect(await b.reviewLogs.count()).toBe(5)
     expect(mergeSummaryText(summary)).toBe('Added this browser’s practice progress.')
     await syncNow(a)
-    expect(await a.reviews.toArray()).toEqual([practised])
+    expect(await a.reviews.get('c1:enToDe')).toEqual(practised)
   })
 
   it('after a cloud reset, a first sign-in keeps the starter decks, cards, reviews and images here and in the cloud', async () => {

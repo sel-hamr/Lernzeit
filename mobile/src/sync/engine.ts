@@ -10,12 +10,15 @@
  * are in files: a phone killed mid-pull resumes from the last page it applied. A failed download
  * stops the pull before its page; an image the cloud no longer has (404) is skipped and noted in
  * `meta.missingImages`. A 409 resync forgets the cursor and merges this phone's library in again.
+ * After the pull, the phone makes the User's own review records for Library cards that have none.
  *
  * One sync runs at a time in this process (a module-level lock), and the app makes one engine.
  * The first sync of an engine (once per app start) also unparks the refused changes and fetches the
  * noted images again.
  */
+import { reviewsToWrite } from '@lernzeit/core/cardProgress'
 import { MAX_PUSH_BYTES, MAX_PUSH_CHANGES, type ImageMeta, type PullResponse, type SyncChange } from '@lernzeit/core/sync'
+import type { Card, CardReview, Deck } from '@lernzeit/core/types'
 import { acceptablePulled, batchChanges, changeBytes, pendingNewer, refusal, splitOnRefusal } from '@lernzeit/core/syncRules'
 import { OfflineError, ResyncNeededError, SignedOutError } from '../api'
 import { ACCOUNT_KEY, type ImageFile, type LocalLibrary, type OutboxEntry } from '../store/library'
@@ -238,6 +241,29 @@ function applyPage(library: LocalLibrary, files: ImageFiles, page: PullResponse,
   })
 }
 
+// ---- Card Progress ----
+
+/** `meta` key of the cursor at which this phone last made the User's missing review records. */
+export const REVIEWS_CURSOR_KEY = 'reviewsCursor'
+
+/**
+ * After a pull that moved the cursor: makes the User's review records that are missing for the
+ * Library's cards (cards pulled from the cloud, directions an Admin turned on), and moves their
+ * reviews along with cards an Admin moved (core's `reviewsToWrite`), as the web does. They are
+ * written as the pull's writes are, so they stay on this phone until the User practises them: a
+ * fresh review pushed from here could otherwise replace one practised on another device.
+ */
+function makeMissingReviews(library: LocalLibrary): void {
+  library.applyRemote(() => {
+    assertSignedIn(library)
+    const cursor = library.getMeta<string>(CURSOR_KEY)
+    if (cursor === library.getMeta<string>(REVIEWS_CURSOR_KEY)) return
+    const made = reviewsToWrite({ cards: library.list<Card>('cards'), decks: library.list<Deck>('decks'), reviews: library.list<CardReview>('reviews'), now: library.now() })
+    for (const review of made) library.put('reviews', review)
+    library.setMeta(REVIEWS_CURSOR_KEY, cursor)
+  })
+}
+
 // ---- Once per start ----
 
 /**
@@ -336,6 +362,7 @@ export function createSyncEngine({ library, api, files, timeZone = platformTimeZ
         pushFailure = error ?? new Error('The push failed.')
       }
       const pulled = await pullAll(context).catch((error) => (error instanceof ResyncNeededError ? resync(context) : Promise.reject(error)))
+      makeMissingReviews(library)
       if (missingImagesDue) {
         await retryMissingImages(context)
         missingImagesDue = false
