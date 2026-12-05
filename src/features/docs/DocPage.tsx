@@ -4,6 +4,7 @@ import clsx from 'clsx'
 import { Check, ChevronLeft, Copy, FolderInput, Pencil, Pin, PinOff, RotateCcw, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { useFeedback } from '@/components/ui/feedback'
+import { useCanEditLibrary } from '@/app/libraryAccess'
 import { Chip, EmptyState, PageHeader, Section } from '@/components/ui/primitives'
 import { deleteDoc, markDocOpened, moveDoc, setDocPinned, setDocPosition, setDocStatus } from '@/data/docs'
 import { useDoc, useDocFolders } from '@/data/hooks'
@@ -58,9 +59,11 @@ function Contents({ headings }: { headings: DocHeading[] }) {
   )
 }
 
-function DocReader({ doc, folders, onEdit }: { doc: Doc; folders: DocFolder[]; onEdit: () => void }) {
+/** A doc to read. Pin, Copy and Mark as read are for everyone; Move, Delete and Edit (`onEdit`) only for those who change the Library. */
+function DocReader({ doc, folders, onEdit }: { doc: Doc; folders: DocFolder[]; onEdit?: () => void }) {
   const navigate = useNavigate()
   const { confirm, toast } = useFeedback()
+  const canEdit = useCanEditLibrary()
   const [moving, setMoving] = useState(false)
   const headings = useMemo(() => docHeadings(doc.body), [doc.body])
   const words = useMemo(() => countWords(doc.body), [doc.body])
@@ -125,15 +128,21 @@ function DocReader({ doc, folders, onEdit }: { doc: Doc; folders: DocFolder[]; o
                   onClick={() => void setDocPinned(doc.id, !doc.pinned)}
                 />
                 <Button variant="ghost" iconOnly aria-label="Copy Markdown" title="Copy Markdown" icon={<Copy size={16} strokeWidth={1.8} />} onClick={() => void copy()} />
-                <Button variant="ghost" iconOnly aria-label="Move doc" title="Move doc" icon={<FolderInput size={16} strokeWidth={1.8} />} onClick={() => setMoving(true)} />
-                <Button variant="ghost" iconOnly aria-label="Delete doc" title="Delete doc" icon={<Trash2 size={16} strokeWidth={1.8} />} onClick={() => void remove()} />
+                {canEdit && (
+                  <>
+                    <Button variant="ghost" iconOnly aria-label="Move doc" title="Move doc" icon={<FolderInput size={16} strokeWidth={1.8} />} onClick={() => setMoving(true)} />
+                    <Button variant="ghost" iconOnly aria-label="Delete doc" title="Delete doc" icon={<Trash2 size={16} strokeWidth={1.8} />} onClick={() => void remove()} />
+                  </>
+                )}
               </div>
               <Button icon={isRead ? <RotateCcw size={15} strokeWidth={1.8} /> : <Check size={15} strokeWidth={2} />} onClick={() => void setDocStatus(doc.id, isRead ? 'toRead' : 'read')}>
                 {isRead ? 'Mark to read' : 'Mark as read'}
               </Button>
-              <Button icon={<Pencil size={15} strokeWidth={1.8} />} onClick={onEdit}>
-                Edit
-              </Button>
+              {onEdit && (
+                <Button icon={<Pencil size={15} strokeWidth={1.8} />} onClick={onEdit}>
+                  Edit
+                </Button>
+              )}
             </>
           }
         />
@@ -162,15 +171,16 @@ function DocReader({ doc, folders, onEdit }: { doc: Doc; folders: DocFolder[]; o
         )}
       </div>
 
-      {moving && <MoveDialog title={`Move "${doc.title}"`} folders={folders} current={doc.folderId} onClose={() => setMoving(false)} onMove={(target) => moveDoc(doc.id, target)} />}
+      {canEdit && moving && <MoveDialog title={`Move "${doc.title}"`} folders={folders} current={doc.folderId} onClose={() => setMoving(false)} onMove={(target) => moveDoc(doc.id, target)} />}
     </div>
   )
 }
 
 function DocView({ doc, folders }: { doc: Doc; folders: DocFolder[] }) {
   const [editing, setEditing] = useState(false)
-  if (editing) return <DocEditor doc={doc} folderId={doc.folderId} folders={folders} onCancel={() => setEditing(false)} onSaved={() => setEditing(false)} />
-  return <DocReader doc={doc} folders={folders} onEdit={() => setEditing(true)} />
+  const canEdit = useCanEditLibrary()
+  if (canEdit && editing) return <DocEditor doc={doc} folderId={doc.folderId} folders={folders} onCancel={() => setEditing(false)} onSaved={() => setEditing(false)} />
+  return <DocReader doc={doc} folders={folders} onEdit={canEdit ? () => setEditing(true) : undefined} />
 }
 
 export function DocPage() {

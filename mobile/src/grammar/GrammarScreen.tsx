@@ -14,6 +14,7 @@ import { Screen } from '../components/Screen'
 import { AnimatedBar, AnimatedRing, FadeInUp, RollingNumber } from '../motion'
 import { useStarterPart } from '../starter/useStarterPart'
 import { useNow } from '../timer/hooks'
+import { useCanEditLibrary } from '../libraryAccess'
 import { numbers, useTheme } from '../theme'
 import { Badge, Button, Card, EmptyState, GroupedList, IconButton, OptionRow, Row, SectionHeader, Segmented, Sheet, Tile } from '../ui'
 import { useExerciseStats, useGrammarTopics } from './data'
@@ -25,6 +26,7 @@ export function GrammarScreen() {
   const stats = useExerciseStats()
   const [bySection, setBySection] = useState(false)
   const [menu, setMenu] = useState(false)
+  const canEdit = useCanEditLibrary()
   const starter = useStarterPart('grammarTopics', ['topic', 'topics'])
   const statsById = useMemo(() => new Map(stats.map((s) => [s.id, s])), [stats])
   const progress = useMemo(() => new Map(topics.map((t) => [t.id, topicProgress(t, statsById)])), [topics, statsById])
@@ -32,12 +34,12 @@ export function GrammarScreen() {
   const groups = useMemo(() => (bySection ? groupTopics(topics) : levelGroups(topics)), [topics, bySection])
   const mastered = [...progress.values()].filter((p) => p.status === 'mastered').length
 
-  const right = (
+  const right = canEdit ? (
     <View style={[styles.row, { gap: spacing.sm }]}>
       <IconButton icon={Plus} label="New topic" onPress={() => router.push('/grammar/edit')} />
       <IconButton icon={Ellipsis} label="More" onPress={() => setMenu(true)} />
     </View>
-  )
+  ) : undefined
 
   return (
     <Screen title="Grammar" right={right}>
@@ -46,12 +48,14 @@ export function GrammarScreen() {
           <EmptyState
             icon={BookA}
             title="No grammar topics yet"
-            body="Each topic has the rule, examples and exercises. The starter topics cover A1 to B1."
+            body={canEdit ? 'Each topic has the rule, examples and exercises. The starter topics cover A1 to B1.' : 'An Admin adds the topics. Each has the rule, examples and exercises.'}
             action={
-              <View style={{ gap: spacing.sm, alignItems: 'center' }}>
-                <Button label="Add starter topics" icon={<Sparkles size={15} strokeWidth={1.8} color={colors.onPrimary} />} busy={starter.busy} onPress={starter.install} />
-                <Button label="Write a topic" variant="soft" size="sm" onPress={() => router.push('/grammar/edit')} />
-              </View>
+              canEdit ? (
+                <View style={{ gap: spacing.sm, alignItems: 'center' }}>
+                  <Button label="Add starter topics" icon={<Sparkles size={15} strokeWidth={1.8} color={colors.onPrimary} />} busy={starter.busy} onPress={starter.install} />
+                  <Button label="Write a topic" variant="soft" size="sm" onPress={() => router.push('/grammar/edit')} />
+                </View>
+              ) : undefined
             }
           />
         </FadeInUp>
@@ -80,7 +84,7 @@ export function GrammarScreen() {
           ))}
         </>
       )}
-      <Sheet open={menu} onClose={() => setMenu(false)} title="Grammar">
+      <Sheet open={canEdit && menu} onClose={() => setMenu(false)} title="Grammar">
         <OptionRow
           label={starter.busy ? 'Adding starter topics…' : 'Add starter topics'}
           detail="The ones you do not have yet"

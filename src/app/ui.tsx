@@ -4,6 +4,7 @@ import { CardEditorDialog } from '@/features/flashcards/CardEditor'
 import { QuickAddDialog } from '@/features/flashcards/QuickAdd'
 import { TaskEditorDialog } from '@/features/board/TaskEditor'
 import { LogTimeDialog } from '@/features/today/LogTimeDialog'
+import { useCanEditLibrary } from './libraryAccess'
 
 export interface CardEditorRequest {
   cardId?: string
@@ -27,8 +28,12 @@ interface UIContextValue {
 
 const UIContext = createContext<UIContextValue | null>(null)
 
-/** Owns the dialogs that can be opened from anywhere (header buttons, the "+" button, search). */
+/**
+ * Owns the dialogs that can be opened from anywhere (header buttons, the "+" button, search). The
+ * card editors are there only for those who may change the Library (libraryAccess.tsx).
+ */
 export function UIProvider({ children }: { children: ReactNode }) {
+  const canEdit = useCanEditLibrary()
   const [cardEditor, setCardEditor] = useState<CardEditorRequest | null>(null)
   const [quickAdd, setQuickAdd] = useState(false)
   const [taskEditor, setTaskEditor] = useState<TaskEditorRequest | null>(null)
@@ -47,15 +52,19 @@ export function UIProvider({ children }: { children: ReactNode }) {
   return (
     <UIContext.Provider value={value}>
       {children}
-      <CardEditorDialog request={cardEditor} onClose={() => setCardEditor(null)} />
-      <QuickAddDialog
-        open={quickAdd}
-        onClose={() => setQuickAdd(false)}
-        onMore={(deckId) => {
-          setQuickAdd(false)
-          setCardEditor({ deckId })
-        }}
-      />
+      {canEdit && (
+        <>
+          <CardEditorDialog request={cardEditor} onClose={() => setCardEditor(null)} />
+          <QuickAddDialog
+            open={quickAdd}
+            onClose={() => setQuickAdd(false)}
+            onMore={(deckId) => {
+              setQuickAdd(false)
+              setCardEditor({ deckId })
+            }}
+          />
+        </>
+      )}
       <TaskEditorDialog request={taskEditor} onClose={() => setTaskEditor(null)} />
       <LogTimeDialog request={logTime} onClose={() => setLogTime(null)} />
     </UIContext.Provider>

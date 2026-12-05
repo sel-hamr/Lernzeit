@@ -11,6 +11,7 @@ import { useLiveQuery } from '../store/live'
 import { useTheme } from '../theme'
 import { Badge, Button, EmptyState, IconButton } from '../ui'
 import { CardPicture, GermanLine } from './CardPicture'
+import { useCanEditLibrary } from '../libraryAccess'
 import { useDecks } from './data'
 
 /** One card: picture, German with its article, English, forms and examples. */
@@ -20,6 +21,7 @@ export function CardDetail() {
   const decks = useDecks()
   const settings = useSettings()
   const router = useRouter()
+  const canEdit = useCanEditLibrary()
   const { colors, type, spacing, radius, shadow, fonts } = useTheme()
   if (!card) {
     return (
@@ -45,7 +47,7 @@ export function CardDetail() {
   return (
     <Screen
       title="Card"
-      right={<IconButton icon={Pencil} label="Edit" iconSize={18} onPress={() => router.push({ pathname: '/card/edit', params: { id: card.id } })} />}
+      right={canEdit ? <IconButton icon={Pencil} label="Edit" iconSize={18} onPress={() => router.push({ pathname: '/card/edit', params: { id: card.id } })} /> : undefined}
       footer={
         <View style={[styles.row, { gap: spacing.sm }]}>
           <Button label="Listen" variant="soft" icon={<Volume2 size={17} color={colors.ink} />} onPress={() => speak(germanText(card))} style={styles.grow} />

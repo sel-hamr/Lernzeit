@@ -7,6 +7,7 @@ import { FlatList, Platform, StyleSheet, Text, View } from 'react-native'
 import { FadeInUp, Pressable } from '../motion'
 import { useTabBarSpace } from '../components/BottomBar'
 import { StoryListSkeleton } from '../components/Skeletons'
+import { useCanEditLibrary } from '../libraryAccess'
 import { usePullToSync } from '../sync/PullToSync'
 import { useFirstSync } from '../sync/status'
 import { useStarterPart } from '../starter/useStarterPart'
@@ -25,6 +26,7 @@ export function StoriesScreen() {
   const vocabulary = useVocabulary()
   const [ai, setAi] = useState(false)
   const [menu, setMenu] = useState(false)
+  const canEdit = useCanEditLibrary()
   const starter = useStarterPart('stories', ['story', 'stories'])
   const barSpace = useTabBarSpace()
   const read = stories.filter((s) => s.readCount > 0).length
@@ -38,12 +40,14 @@ export function StoriesScreen() {
         <Text style={[type.small, styles.grow, { color: colors.muted, paddingHorizontal: 4 }]} numberOfLines={1}>
           {`${count(stories.length, 'story', 'stories')} · ${read} read · tap any word while you read`}
         </Text>
-        <IconButton icon={Ellipsis} label="More" onPress={() => setMenu(true)} />
+        {canEdit ? <IconButton icon={Ellipsis} label="More" onPress={() => setMenu(true)} /> : null}
       </View>
-      <View style={[styles.row, { gap: spacing.sm }]}>
-        <Button label="Write with AI" icon={<WandSparkles size={16} strokeWidth={1.8} color={colors.onPrimary} />} onPress={() => setAi(true)} style={styles.grow} />
-        <Button label="New story" variant="soft" icon={<Plus size={17} strokeWidth={2} color={colors.ink} />} onPress={() => router.push('/story/edit')} style={styles.grow} />
-      </View>
+      {canEdit ? (
+        <View style={[styles.row, { gap: spacing.sm }]}>
+          <Button label="Write with AI" icon={<WandSparkles size={16} strokeWidth={1.8} color={colors.onPrimary} />} onPress={() => setAi(true)} style={styles.grow} />
+          <Button label="New story" variant="soft" icon={<Plus size={17} strokeWidth={2} color={colors.ink} />} onPress={() => router.push('/story/edit')} style={styles.grow} />
+        </View>
+      ) : null}
     </View>
   )
 
@@ -62,15 +66,17 @@ export function StoriesScreen() {
             <EmptyState
               icon={BookOpen}
               title="No stories yet"
-              body="Read short German stories with your decks. Words you are learning light up, and any word can become a card."
+              body={canEdit ? 'Read short German stories with your decks. Words you are learning light up, and any word can become a card.' : 'An Admin adds the stories. Words you are learning light up as you read.'}
               action={
-                <View style={{ gap: spacing.sm, alignItems: 'center' }}>
-                  <Button label="Add starter stories" icon={<Sparkles size={15} strokeWidth={1.8} color={colors.onPrimary} />} busy={starter.busy} onPress={starter.install} />
-                  <View style={[styles.row, { gap: spacing.sm }]}>
-                    <Button label="Write with AI" variant="soft" size="sm" onPress={() => setAi(true)} />
-                    <Button label="Write a story" variant="soft" size="sm" onPress={() => router.push('/story/edit')} />
+                canEdit ? (
+                  <View style={{ gap: spacing.sm, alignItems: 'center' }}>
+                    <Button label="Add starter stories" icon={<Sparkles size={15} strokeWidth={1.8} color={colors.onPrimary} />} busy={starter.busy} onPress={starter.install} />
+                    <View style={[styles.row, { gap: spacing.sm }]}>
+                      <Button label="Write with AI" variant="soft" size="sm" onPress={() => setAi(true)} />
+                      <Button label="Write a story" variant="soft" size="sm" onPress={() => router.push('/story/edit')} />
+                    </View>
                   </View>
-                </View>
+                ) : undefined
               }
             />
           </FadeInUp>
@@ -86,7 +92,7 @@ export function StoriesScreen() {
           return index < 6 ? <FadeInUp index={index}>{tile}</FadeInUp> : tile
         }}
       />
-      <Sheet open={menu} onClose={() => setMenu(false)} title="Stories">
+      <Sheet open={canEdit && menu} onClose={() => setMenu(false)} title="Stories">
         <OptionRow
           label={starter.busy ? 'Adding starter stories…' : 'Add starter stories'}
           detail="The ones you do not have yet"
@@ -101,7 +107,7 @@ export function StoriesScreen() {
           }}
         />
       </Sheet>
-      <AiStorySheet open={ai} onClose={() => setAi(false)} onRead={(id) => router.push(`/story/${id}`)} />
+      <AiStorySheet open={canEdit && ai} onClose={() => setAi(false)} onRead={(id) => router.push(`/story/${id}`)} />
     </View>
   )
 }

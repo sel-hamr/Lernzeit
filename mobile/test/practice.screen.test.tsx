@@ -17,7 +17,7 @@ function useServices() {
   library.put('kv', { key: 'starterOffer', value: 'done' })
   library.put('kv', { key: 'timeZone', value: 'Europe/Berlin' })
   const tokens = { get: async () => 'tok', set: async () => {}, clear: async () => {} }
-  const api = { login: jest.fn(), logout: jest.fn(async () => {}) }
+  const api = { login: jest.fn(), logout: jest.fn(async () => {}), authStatus: jest.fn(async () => ({ signedIn: false })) }
   mockServices = { library, account: createAccountService({ library, api, tokens }), engine: undefined }
   return library
 }

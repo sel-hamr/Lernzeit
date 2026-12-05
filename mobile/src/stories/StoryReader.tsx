@@ -19,6 +19,7 @@ import { useSettings } from '../data/settings'
 import { FadeInUp, haptics, listEnter, listExit, Pressable } from '../motion'
 import { notice } from '../notice'
 import { prepareSpeech, sayOptions, speak, stopSpeaking, useSay } from '../speech'
+import { useCanEditLibrary } from '../libraryAccess'
 import { useLocalLibrary } from '../store/live'
 import { useActiveStudyTime } from '../study/studyTime'
 import { numbers, useTheme } from '../theme'
@@ -124,6 +125,7 @@ function Reader({ story }: { story: Story }) {
   const [highlights, setHighlights] = useState(true)
   const [translation, setTranslation] = useState(false)
   const [menu, setMenu] = useState(false)
+  const canEdit = useCanEditLibrary()
   const [compact, setCompact] = useState(false)
   const [selected, setSelected] = useState<{ paragraph: number; start: number } | null>(null)
 
@@ -280,18 +282,20 @@ function Reader({ story }: { story: Story }) {
           {story.translation ? <ToggleRow label="Translation" hint="Under each paragraph" value={translation} onChange={setTranslation} /> : null}
           <HighlightKey />
         </View>
-        <OptionRow
-          label="Edit story"
-          icon={
-            <Tile bg={colors.raised}>
-              <Pencil size={18} strokeWidth={1.8} color={colors.ink} />
-            </Tile>
-          }
-          onPress={() => {
-            setMenu(false)
-            router.push({ pathname: '/story/edit', params: { id: story.id } })
-          }}
-        />
+        {canEdit ? (
+          <OptionRow
+            label="Edit story"
+            icon={
+              <Tile bg={colors.raised}>
+                <Pencil size={18} strokeWidth={1.8} color={colors.ink} />
+              </Tile>
+            }
+            onPress={() => {
+              setMenu(false)
+              router.push({ pathname: '/story/edit', params: { id: story.id } })
+            }}
+          />
+        ) : null}
       </Sheet>
     </View>
   )

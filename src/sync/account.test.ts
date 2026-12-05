@@ -5,9 +5,10 @@ import { SYNC_TABLES } from '@lernzeit/core/sync'
 import type { Card } from '@lernzeit/core/types'
 import { createTestServer, type TestServer } from '@/test/syncServer'
 import { ApiError, setFetch } from './api'
-import { cancelSignIn, fetchRole, finishMerge, getMergeProgress, opensApp, readAccount, runMerge, signIn, signOut, startAccountSync, stopAccountSync, continueOffline } from './account'
+import { cancelSignIn, finishMerge, getMergeProgress, opensApp, readAccount, runMerge, signIn, signOut, startAccountSync, stopAccountSync, continueOffline } from './account'
 import { syncNow } from './engine'
 import { getSyncStatus } from './status'
+import { fetchRole } from './role'
 
 let server: TestServer
 let database: LernzeitDB
@@ -43,7 +44,7 @@ describe('signIn', () => {
   it('signs in, merges this browser into the cloud and starts syncing', async () => {
     await database.cards.put(card('c1'))
     await signIn(` ${server.email.toUpperCase()} `, server.password, database)
-    expect(await readAccount(database)).toEqual({ email: server.email, merged: true })
+    expect(await readAccount(database)).toEqual({ email: server.email, merged: true, role: 'admin' })
     expect(server.record('cards', 'c1')?.deleted).toBe(false)
     expect(getMergeProgress()).toMatchObject({ state: 'done', summary: { added: { cards: 1 } } })
 
@@ -75,12 +76,12 @@ describe('signIn', () => {
       if (method === 'POST' && path === '/api/sync/push') return new Response(JSON.stringify({ error: 'D1 is down' }), { status: 500 })
     }
     await signIn(server.email, server.password, database)
-    expect(await readAccount(database)).toEqual({ email: server.email, merged: false })
+    expect(await readAccount(database)).toEqual({ email: server.email, merged: false, role: 'admin' })
     expect(getMergeProgress()).toMatchObject({ state: 'failed', error: 'D1 is down' })
 
     server.beforeRequest = undefined
     expect(await runMerge(database)).toBe(true)
-    expect(await readAccount(database)).toEqual({ email: server.email, merged: true })
+    expect(await readAccount(database)).toEqual({ email: server.email, merged: true, role: 'admin' })
 
     await database.meta.delete('merged')
     await cancelSignIn(database)
@@ -117,7 +118,7 @@ describe('a merge that cannot reach the cloud', () => {
     expect(getMergeProgress().state).toBe('running')
     expect(opensApp(account, getMergeProgress())).toBe(false)
     await vi.waitFor(() => expect(getMergeProgress().state).toBe('done'))
-    expect(await readAccount(database)).toEqual({ email: server.email, merged: true })
+    expect(await readAccount(database)).toEqual({ email: server.email, merged: true, role: 'admin' })
   })
 
   it('a merge that failed for another reason is not offered offline', async () => {
@@ -128,8 +129,8 @@ describe('a merge that cannot reach the cloud', () => {
   })
 
   it('the app opens only when merged with no merge to show, or with the merge put off', () => {
-    const merged = { email: server.email, merged: true }
-    const unmerged = { email: server.email, merged: false }
+    const merged = { email: server.email, role: 'admin' as const, merged: true }
+    const unmerged = { email: server.email, role: 'admin' as const, merged: false }
     expect(opensApp(merged, { state: 'idle' })).toBe(true)
     expect(opensApp(merged, { state: 'done' })).toBe(false)
     expect(opensApp(unmerged, { state: 'idle' })).toBe(false)
@@ -147,7 +148,7 @@ describe('signOut', () => {
     expect(await signOut({}, database)).toBe('unsynced')
     expect(await database.cards.count()).toBe(1)
     expect(await database.outbox.count()).toBe(1)
-    expect(await readAccount(database)).toEqual({ email: server.email, merged: true })
+    expect(await readAccount(database)).toEqual({ email: server.email, merged: true, role: 'admin' })
   })
 
   it('syncs before signing out, so nothing is left to ask about', async () => {
@@ -194,7 +195,7 @@ describe('the account while syncing', () => {
     // Signing in again pushes what waited, without merging again.
     await signIn(server.email, server.password, database)
     await vi.waitFor(() => expect(server.record('cards', 'c1')?.deleted).toBe(false))
-    expect(await readAccount(database)).toEqual({ email: server.email, merged: true })
+    expect(await readAccount(database)).toEqual({ email: server.email, merged: true, role: 'admin' })
   })
 
   it('with an account and no network the app state is signed in', async () => {
@@ -204,7 +205,7 @@ describe('the account while syncing', () => {
     startAccountSync(database)
     await vi.waitFor(() => expect(getSyncStatus().state).toBe('offline'))
     // Reading the account asks no server.
-    expect(await readAccount(database)).toEqual({ email: server.email, merged: true })
+    expect(await readAccount(database)).toEqual({ email: server.email, merged: true, role: 'admin' })
     expect(server.requests).toEqual([])
     expect(await database.cards.count()).toBe(1)
 
@@ -229,5 +230,37 @@ describe('the role', () => {
     server.signIn()
     server.offline = true
     expect(await fetchRole()).toBeUndefined()
+  })
+
+  it('is kept from signing in, so this browser knows it offline and after a restart', async () => {
+    server.role = 'normal'
+    await signIn(server.email, server.password, database)
+    stopAccountSync()
+    server.offline = true
+    expect(await readAccount(database)).toEqual({ email: server.email, merged: true, role: 'normal' })
+  })
+
+  it('is refreshed on sync, so a role an Admin changed shows at the next sync', async () => {
+    await signIn(server.email, server.password, database)
+    expect((await readAccount(database))?.role).toBe('admin')
+    server.role = 'normal'
+    await syncNow(database)
+    await vi.waitFor(async () => expect((await readAccount(database))?.role).toBe('normal'))
+    server.role = 'admin'
+    await syncNow(database)
+    await vi.waitFor(async () => expect((await readAccount(database))?.role).toBe('admin'))
+  })
+
+  it('stays as it was while the cloud cannot be reached', async () => {
+    server.role = 'normal'
+    await signIn(server.email, server.password, database)
+    server.offline = true
+    await syncNow(database).catch(() => {})
+    expect((await readAccount(database))?.role).toBe('normal')
+  })
+
+  it('reads as Admin for an account kept from before roles: that was the owner', async () => {
+    await signedIn(database)
+    expect((await readAccount(database))?.role).toBe('admin')
   })
 })

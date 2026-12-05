@@ -16,6 +16,7 @@ import { sayOptions, speak } from '../speech'
 import { useToday } from '../data/useToday'
 import { useSaveSettings, useSettings } from '../data/settings'
 import { enabledFeatureIds, FEATURES } from '../features'
+import { useCanEditLibrary } from '../libraryAccess'
 import { useLiveQuery, useLocalLibrary } from '../store/live'
 import { TOPIC_COLOR_KEYS, useTheme } from '../theme'
 import { setUpNotifications } from '../timer/notify'
@@ -60,6 +61,7 @@ export function TopicsGroup() {
   const today = useToday()
   const topics = useLiveQuery(['topics'], (l) => l.list<Topic>('topics').sort((a, b) => a.order - b.order), [])
   const [editing, setEditing] = useState<Topic | 'new'>()
+  const canEdit = useCanEditLibrary()
   const fmt = (m: number) => formatHM(m)
   return (
     <>
@@ -73,21 +75,24 @@ export function TopicsGroup() {
                 left={<View style={[styles.dot, { backgroundColor: (palettes[t.color] ?? palettes.stone).dot }]} />}
                 chevron
                 onPress={() => setEditing(t)}
-                accessibilityLabel={`Edit ${t.name}`}
+                accessibilityLabel={canEdit ? `Edit ${t.name}` : `Daily goal for ${t.name}`}
               />
             </View>
           )),
-          <ActionRow key="add" label="Add a topic" icon={Plus} tone="accent" onPress={() => setEditing('new')} />,
+          ...(canEdit ? [<ActionRow key="add" label="Add a topic" icon={Plus} tone="accent" onPress={() => setEditing('new')} />] : []),
         ]}
       </Section>
       {editing ? (
         <TopicSheet
           topic={editing === 'new' ? undefined : editing}
+          goalOnly={!canEdit}
           onClose={() => setEditing(undefined)}
           onSave={(input) => {
             if (editing === 'new') {
               const order = Math.max(-1, ...topics.map((t) => t.order)) + 1
               library.put('topics', { id: newId(), name: input.name, color: input.color, goalMinutes: input.goals, goalHistory: [{ since: today, goals: input.goals }], archived: false, order, createdAt: Date.now() } satisfies Topic)
+            } else if (!canEdit) {
+              library.put('topics', withGoalChange(editing, input.goals, today))
             } else {
               let next: Topic = { ...editing, name: input.name || editing.name, color: input.color, archived: input.archived }
               next = withGoalChange(next, input.goals, today)
@@ -101,7 +106,8 @@ export function TopicsGroup() {
   )
 }
 
-function TopicSheet({ topic, onClose, onSave }: { topic?: Topic; onClose: () => void; onSave: (input: { name: string; color: TopicColor; goals: WeekGoals; archived: boolean }) => void }) {
+/** Adds or edits a topic. `goalOnly`: a Normal user's, who sets the daily goals and leaves the rest as it is. */
+function TopicSheet({ topic, goalOnly, onClose, onSave }: { topic?: Topic; goalOnly?: boolean; onClose: () => void; onSave: (input: { name: string; color: TopicColor; goals: WeekGoals; archived: boolean }) => void }) {
   const { colors, type, spacing, radius, topics: palettes } = useTheme()
   const [name, setName] = useState(topic?.name ?? '')
   const [color, setColor] = useState<TopicColor>(topic?.color ?? 'sage')
@@ -111,7 +117,7 @@ function TopicSheet({ topic, onClose, onSave }: { topic?: Topic; onClose: () => 
     <Sheet
       open
       onClose={onClose}
-      title={topic ? 'Edit topic' : 'New topic'}
+      title={goalOnly && topic ? `Daily goal for ${topic.name}` : topic ? 'Edit topic' : 'New topic'}
       footer={
         <View style={[styles.row, { gap: spacing.sm }]}>
           <Button label="Cancel" variant="soft" onPress={onClose} style={styles.grow} />
@@ -120,12 +126,16 @@ function TopicSheet({ topic, onClose, onSave }: { topic?: Topic; onClose: () => 
       }
     >
       <View style={{ gap: spacing.md, paddingHorizontal: spacing.md, paddingBottom: spacing.md }}>
-        <Field label="Name" value={name} onChangeText={setName} placeholder="German" />
-        <View style={[styles.wrap, { gap: spacing.sm }]}>
-          {TOPIC_COLOR_KEYS.map((c) => (
-            <Chip key={c} label={c} selected={color === c} color={palettes[c].dot} onPress={() => setColor(c)} />
-          ))}
-        </View>
+        {goalOnly ? null : (
+          <>
+            <Field label="Name" value={name} onChangeText={setName} placeholder="German" />
+            <View style={[styles.wrap, { gap: spacing.sm }]}>
+              {TOPIC_COLOR_KEYS.map((c) => (
+                <Chip key={c} label={c} selected={color === c} color={palettes[c].dot} onPress={() => setColor(c)} />
+              ))}
+            </View>
+          </>
+        )}
         <Text style={[type.small, { color: colors.muted, paddingHorizontal: 4 }]}>Daily goal per weekday</Text>
         <View style={{ backgroundColor: colors.raised, borderRadius: radius.block, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs }}>
           {WEEKDAYS.map((d) => (
@@ -133,7 +143,7 @@ function TopicSheet({ topic, onClose, onSave }: { topic?: Topic; onClose: () => 
           ))}
         </View>
         <Button label="Same as Monday every day" variant="soft" size="sm" onPress={() => setGoals(uniformGoals(goals.mon))} />
-        {topic ? <ToggleRow label="Archived" hint="Leaves Today and the timer; its history stays." value={archived} onChange={setArchived} /> : null}
+        {topic && !goalOnly ? <ToggleRow label="Archived" hint="Leaves Today and the timer; its history stays." value={archived} onChange={setArchived} /> : null}
       </View>
     </Sheet>
   )
@@ -146,6 +156,7 @@ export function DecksGroup() {
   const { colors } = useTheme()
   const decks = useLiveQuery(['decks'], (l) => l.list<Deck>('decks').sort((a, b) => a.order - b.order), [])
   const [editing, setEditing] = useState<Deck>()
+  const canEdit = useCanEditLibrary()
   if (decks.length === 0) return null
   return (
     <>
@@ -160,13 +171,13 @@ export function DecksGroup() {
                 <Layers size={18} strokeWidth={1.8} color={colors.ink} />
               </Tile>
             }
-            chevron
-            onPress={() => setEditing(d)}
-            accessibilityLabel={`Edit deck ${d.name}`}
+            chevron={canEdit}
+            onPress={canEdit ? () => setEditing(d) : undefined}
+            accessibilityLabel={canEdit ? `Edit deck ${d.name}` : undefined}
           />
         ))}
       </Section>
-      {editing ? <DeckSheet deck={editing} onClose={() => setEditing(undefined)} onSave={(next) => (library.put('decks', next), setEditing(undefined))} /> : null}
+      {editing && canEdit ? <DeckSheet deck={editing} onClose={() => setEditing(undefined)} onSave={(next) => (library.put('decks', next), setEditing(undefined))} /> : null}
     </>
   )
 }

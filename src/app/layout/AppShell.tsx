@@ -11,6 +11,7 @@ import { goalFor } from '@lernzeit/core/goals'
 import { formatPracticeDay, livingCards, wordCount } from '@lernzeit/core/practiceDays'
 import { formatHM } from '@lernzeit/core/time'
 import { useUI } from '@/app/ui'
+import { useCanEditLibrary } from '@/app/libraryAccess'
 import { useFeatures } from '@/app/plugins'
 import { SearchBox } from './Search'
 import { SidebarVoiceSelect } from './VoiceSelect'
@@ -108,6 +109,7 @@ function DailyPlan() {
 function Sidebar() {
   const { pathname } = useLocation()
   const { openQuickAdd } = useUI()
+  const canEdit = useCanEditLibrary()
   const features = useFeatures()
   const onFlashcards = pathname.startsWith('/flashcards')
   return (
@@ -117,15 +119,17 @@ function Sidebar() {
           <Logo />
         </Link>
         {/* On desktop the quick add lives here, so no floating button covers the page. */}
-        <button
-          type="button"
-          onClick={openQuickAdd}
-          aria-label="Quick add card"
-          title="Quick add card"
-          className="flex size-8.5 items-center justify-center rounded-full border border-line bg-main text-ink-2 shadow-nav transition-[border-color,color,scale] hover:border-line-strong hover:text-ink active:scale-95"
-        >
-          <Plus size={17} strokeWidth={1.9} />
-        </button>
+        {canEdit && (
+          <button
+            type="button"
+            onClick={openQuickAdd}
+            aria-label="Quick add card"
+            title="Quick add card"
+            className="flex size-8.5 items-center justify-center rounded-full border border-line bg-main text-ink-2 shadow-nav transition-[border-color,color,scale] hover:border-line-strong hover:text-ink active:scale-95"
+          >
+            <Plus size={17} strokeWidth={1.9} />
+          </button>
+        )}
       </div>
       <SearchBox />
       <nav aria-label="Main" className="flex flex-col gap-0.5">
@@ -234,6 +238,8 @@ function BottomNav() {
 function QuickAddButton() {
   const { openQuickAdd } = useUI()
   const { pathname } = useLocation()
+  const canEdit = useCanEditLibrary()
+  if (!canEdit) return null
   // The review and practice screens have their own controls along the bottom.
   if (pathname.startsWith('/flashcards/review') || pathname.startsWith('/questions/practice') || /^\/grammar\/(review|[^/]+\/practice)/.test(pathname)) return null
   return (

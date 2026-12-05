@@ -1,0 +1,281 @@
+// @vitest-environment jsdom
+/*
+ * The web screens follow the signed-in User's role: a Normal user reaches no control that adds,
+ * edits, deletes, moves or imports Library items, and still practises, answers, reads, times and
+ * plans; an Admin, and local-only use, see everything.
+ */
+import 'fake-indexeddb/auto'
+import { createElement, type ComponentType } from 'react'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { db } from '@/db/db'
+import type { Card, Deck, Doc, DocFolder, GrammarTopic, Question, Story, Topic } from '@lernzeit/core/types'
+import { uniformGoals } from '@lernzeit/core/goals'
+import { reviewChanges } from '@lernzeit/core/cardPack'
+import { renderPage, type Screen, type Viewer } from '@/test/screen'
+import { LibraryPage } from '@/features/flashcards/LibraryPage'
+import { AppShell } from '@/app/layout/AppShell'
+import ReviewPage from '@/features/flashcards/ReviewPage'
+import StoriesPage from '@/features/stories/StoriesPage'
+import ReaderPage from '@/features/stories/ReaderPage'
+import QuestionsPage from '@/features/questions/QuestionsPage'
+import QuestionPracticePage from '@/features/questions/PracticePage'
+import GrammarPage from '@/features/grammar/GrammarPage'
+import GrammarTopicPage from '@/features/grammar/TopicPage'
+import DocsRoutes from '@/features/docs/DocsRoutes'
+import SettingsPage from '@/features/settings/SettingsPage'
+import { TodayPage } from '@/features/today/TodayPage'
+
+const topic: Topic = { id: 't1', name: 'Deutsch', color: 'blue', goalMinutes: uniformGoals(30), goalHistory: [], archived: false, order: 0, createdAt: 1 }
+const deck: Deck = { id: 'd1', name: 'Tiere', topicId: 't1', newPerDay: 10, reviewsPerDay: 100, directions: { imageToDe: false, enToDe: true, deToEn: true }, order: 0, createdAt: 1 }
+const story: Story = { id: 's1', title: 'Der Hund', text: 'Der Hund sieht eine Katze.', tags: [], createdAt: 1, updatedAt: 1, readCount: 0 }
+const question: Question = { id: 'q1', set: 'Sich vorstellen', question: 'Wie heißt du?', tags: [], createdAt: 1, updatedAt: 1 }
+const grammar: GrammarTopic = { id: 'g1', title: 'Der Dativ', group: 'Cases', rule: 'Nach mit kommt der Dativ.', examples: [], exercises: [], createdAt: 1, updatedAt: 1 }
+const folder: DocFolder = { id: 'f1', name: 'Notizen', parentId: 'root', createdAt: 1, updatedAt: 1 }
+const doc: Doc = { id: 'doc1', folderId: 'f1', title: 'Lesetipps', body: 'Lies jeden Tag.', tags: [], status: 'toRead', pinned: false, createdAt: 1, updatedAt: 1 }
+const card: Card = { id: 'c1', deckId: 'd1', type: 'word', english: 'dog', german: 'Hund', tags: [], createdAt: 1, updatedAt: 1 }
+
+let screen: Screen | undefined
+
+beforeEach(async () => {
+  await db.open()
+  await db.topics.put(topic)
+  await db.decks.put(deck)
+  await db.cards.put(card)
+  await db.reviews.bulkPut(reviewChanges(card, deck, [], 1).add)
+  await db.stories.put(story)
+  await db.questions.put(question)
+  await db.grammarTopics.put(grammar)
+  await db.docFolders.put(folder)
+  await db.docs.put(doc)
+})
+
+afterEach(async () => {
+  screen?.unmount()
+  screen = undefined
+  await Promise.all(db.tables.map((table) => table.clear()))
+})
+
+const show = async (page: ComponentType, viewer: Viewer, path = '/', route = '*') => {
+  screen = await renderPage(createElement(page), { viewer, path, route })
+  return screen
+}
+
+describe('Flashcards', () => {
+  const EDITS = ['Import cards', 'Add card', 'New deck', 'Deck settings', 'Edit card']
+
+  it('offers a Normal user practice, but no adding, editing or importing', async () => {
+    const page = await show(LibraryPage, 'normal', '/?deck=d1&card=c1')
+    await page.findText('Hund')
+    expect(page.controls()).toEqual(expect.arrayContaining(['Practise deck', 'Practise card', 'Select', 'Practice history']))
+    for (const edit of EDITS) expect(page.controls()).not.toContain(edit)
+  })
+
+  it('offers an Admin and local-only use everything', async () => {
+    for (const viewer of ['admin', 'local'] as const) {
+      const page = await show(LibraryPage, viewer, '/?deck=d1&card=c1')
+      await page.findText('Hund')
+      expect(page.controls()).toEqual(expect.arrayContaining(['Import cards', 'Add card', 'Deck settings', 'Edit card', 'Practise deck']))
+      page.unmount()
+      screen = undefined
+    }
+  })
+})
+
+describe('practising flashcards', () => {
+  it('lets a Normal user practise and rate, with no Edit card', async () => {
+    const page = await show(ReviewPage, 'normal', '/flashcards/review')
+    await page.findText('Tiere')
+    expect(page.controls()).toContain('Speaking speed')
+    expect(page.controls()).not.toContain('Edit card')
+    expect(page.controls()).not.toContain('Speed and edit')
+  })
+
+  it('lets an Admin edit the card being practised', async () => {
+    const page = await show(ReviewPage, 'admin', '/flashcards/review')
+    await page.findText('Tiere')
+    expect(page.controls()).toEqual(expect.arrayContaining(['Edit card', 'Speed and edit']))
+  })
+})
+
+describe('Stories', () => {
+  it('lets a Normal user read, with no writing, editing or AI stories', async () => {
+    const list = await show(StoriesPage, 'normal')
+    await list.findText('Der Hund')
+    for (const edit of ['Write with AI', 'New story', 'Starter stories']) expect(list.controls()).not.toContain(edit)
+    list.unmount()
+
+    const reader = await show(ReaderPage, 'normal', '/stories/s1', '/stories/:storyId')
+    await reader.findText('Katze')
+    expect(reader.controls()).toContain('Mark as read')
+    expect(reader.controls()).not.toContain('Edit')
+    // A word not in the decks yet can be looked up, not added as a card.
+    await reader.click('Katze')
+    await reader.findText('Not in your decks yet')
+    expect(reader.controls()).toContain('Look it up on LEO')
+    expect(reader.controls()).not.toContain('Add card')
+  })
+
+  it('lets an Admin write, edit and add words as cards', async () => {
+    const list = await show(StoriesPage, 'admin')
+    await list.findText('Der Hund')
+    expect(list.controls()).toEqual(expect.arrayContaining(['Write with AI', 'New story']))
+    list.unmount()
+
+    const reader = await show(ReaderPage, 'admin', '/stories/s1', '/stories/:storyId')
+    await reader.findText('Katze')
+    expect(reader.controls()).toContain('Edit')
+    await reader.click('Katze')
+    await reader.findText('Not in your decks yet')
+    expect(reader.controls()).toContain('Add card')
+  })
+})
+
+describe('Questions', () => {
+  it('lets a Normal user practise and answer, with no writing or editing questions', async () => {
+    const list = await show(QuestionsPage, 'normal')
+    await list.findText('Sich vorstellen')
+    expect(list.controls()).toContain('Practise all')
+    for (const edit of ['New question', 'Starter questions', 'Add a question to Sich vorstellen']) expect(list.controls()).not.toContain(edit)
+    await list.click('Show questions')
+    await list.findText('Wie heißt du?')
+    expect(list.controls().some((name) => name.includes('Wie heißt du?'))).toBe(false)
+    list.unmount()
+
+    const practice = await show(QuestionPracticePage, 'normal')
+    await practice.findText('Wie heißt du?')
+    expect(practice.controls()).toContain('Play the question')
+    expect(practice.controls()).not.toContain('Edit question')
+    await practice.click('Show answer')
+    await practice.findText('Your answer')
+    expect(practice.controls()).not.toContain('Write your answer')
+  })
+
+  it('lets an Admin write and edit questions', async () => {
+    const list = await show(QuestionsPage, 'admin')
+    await list.findText('Sich vorstellen')
+    expect(list.controls()).toEqual(expect.arrayContaining(['New question', 'Add a question to Sich vorstellen']))
+    list.unmount()
+
+    const practice = await show(QuestionPracticePage, 'admin')
+    await practice.findText('Wie heißt du?')
+    expect(practice.controls()).toContain('Edit question')
+  })
+})
+
+describe('Grammar', () => {
+  it('lets a Normal user read and practise topics, with no writing or editing them', async () => {
+    const list = await show(GrammarPage, 'normal')
+    await list.findText('Der Dativ')
+    for (const edit of ['New topic', 'Starter topics']) expect(list.controls()).not.toContain(edit)
+    list.unmount()
+
+    const topic = await show(GrammarTopicPage, 'normal', '/grammar/g1', '/grammar/:topicId')
+    await topic.findText('Nach mit kommt der Dativ.')
+    expect(topic.controls()).toContain('Practise')
+    expect(topic.controls()).not.toContain('Edit')
+  })
+
+  it('lets an Admin write and edit topics', async () => {
+    const list = await show(GrammarPage, 'admin')
+    await list.findText('Der Dativ')
+    expect(list.controls()).toContain('New topic')
+    list.unmount()
+
+    const topic = await show(GrammarTopicPage, 'admin', '/grammar/g1', '/grammar/:topicId')
+    await topic.findText('Nach mit kommt der Dativ.')
+    expect(topic.controls()).toContain('Edit')
+  })
+})
+
+describe('Docs', () => {
+  const FOLDER_EDITS = ['New folder', 'New doc', 'Rename folder', 'Move folder', 'Delete folder']
+  const DOC_EDITS = ['Move doc', 'Delete doc', 'Edit']
+
+  it('lets a Normal user read docs and keep their place, with no writing, moving or deleting', async () => {
+    const folderPage = await show(DocsRoutes, 'normal', '/docs/folder/f1', '/docs/*')
+    await folderPage.findText('Lesetipps')
+    for (const edit of FOLDER_EDITS) expect(folderPage.controls()).not.toContain(edit)
+    folderPage.unmount()
+
+    const reader = await show(DocsRoutes, 'normal', '/docs/doc1', '/docs/*')
+    await reader.findText('Lies jeden Tag.')
+    expect(reader.controls()).toEqual(expect.arrayContaining(['Mark as read', 'Pin', 'Copy Markdown']))
+    for (const edit of DOC_EDITS) expect(reader.controls()).not.toContain(edit)
+    reader.unmount()
+
+    // The new-doc address leads back to the docs.
+    const newDoc = await show(DocsRoutes, 'normal', '/docs/new', '/docs/*')
+    await newDoc.findText('Notizen')
+    expect(newDoc.controls()).not.toContain('Save')
+  })
+
+  it('lets an Admin write, move and delete docs and folders', async () => {
+    const folderPage = await show(DocsRoutes, 'admin', '/docs/folder/f1', '/docs/*')
+    await folderPage.findText('Lesetipps')
+    expect(folderPage.controls()).toEqual(expect.arrayContaining(FOLDER_EDITS))
+    folderPage.unmount()
+
+    const reader = await show(DocsRoutes, 'admin', '/docs/doc1', '/docs/*')
+    await reader.findText('Lies jeden Tag.')
+    expect(reader.controls()).toEqual(expect.arrayContaining(DOC_EDITS))
+  })
+})
+
+describe('Settings', () => {
+  it('lets a Normal user set their daily goals, with no adding, editing or importing topics, decks or starter content', async () => {
+    const page = await show(SettingsPage, 'normal')
+    await page.findText('Deutsch')
+    await page.findText('Tiere')
+    for (const edit of ['Add topic', 'New deck', 'Import', 'Add a level']) expect(page.controls()).not.toContain(edit)
+    // The deck is listed, not a button that opens its settings.
+    expect(page.controls().some((name) => name.startsWith('Tiere'))).toBe(false)
+    // The topic opens to change its goal only.
+    await page.click(page.controls().find((name) => name.startsWith('Deutsch'))!)
+    await page.findText('Every day')
+    expect(page.container.querySelector('#topic-name')).toBeNull()
+    for (const edit of ['Archive', 'Delete topic']) expect(page.controls()).not.toContain(edit)
+    expect(page.controls()).toContain('Save')
+  })
+
+  it('lets an Admin add and edit topics and decks', async () => {
+    const page = await show(SettingsPage, 'admin')
+    await page.findText('Tiere')
+    expect(page.controls()).toEqual(expect.arrayContaining(['Add topic', 'New deck', 'Import', 'Add a level']))
+    await page.click(page.controls().find((name) => name.startsWith('Deutsch'))!)
+    await page.findText('Every day')
+    expect(page.container.querySelector('#topic-name')).not.toBeNull()
+    expect(page.controls()).toEqual(expect.arrayContaining(['Archive', 'Delete topic']))
+  })
+})
+
+describe('Today', () => {
+  it('lets a Normal user time, log and plan, with no Add card', async () => {
+    const page = await show(TodayPage, 'normal')
+    await page.findText('Deutsch')
+    expect(page.controls()).toEqual(expect.arrayContaining(['Start timer']))
+    expect(page.controls()).not.toContain('Add card')
+  })
+
+  it('offers an Admin Add card', async () => {
+    const page = await show(TodayPage, 'admin')
+    await page.findText('Deutsch')
+    expect(page.controls()).toContain('Add card')
+  })
+})
+
+describe('the app shell', () => {
+  const Shell = () => createElement(AppShell, null, 'Today')
+
+  it('offers a Normal user no quick add card', async () => {
+    const page = await show(Shell, 'normal')
+    await page.findText('Flashcards')
+    expect(page.controls()).toContain('Settings')
+    expect(page.controls()).not.toContain('Quick add card')
+  })
+
+  it('offers an Admin the quick add', async () => {
+    const page = await show(Shell, 'admin')
+    await page.findText('Flashcards')
+    expect(page.controls()).toContain('Quick add card')
+  })
+})

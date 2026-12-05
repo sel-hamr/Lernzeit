@@ -14,6 +14,7 @@ import { StyleSheet, Text, TextInput, View } from 'react-native'
 import { Screen } from '../components/Screen'
 import { FadeInUp, Pressable } from '../motion'
 import { confirmDelete, notice } from '../notice'
+import { useCanEditLibrary } from '../libraryAccess'
 import { useLocalLibrary } from '../store/live'
 import { useTheme } from '../theme'
 import { Badge, Button, Chip, ChipRow, EmptyState, Field, GroupedList, IconButton, OptionRow, Row, SectionHeader, Sheet, Tile } from '../ui'
@@ -34,6 +35,7 @@ export function DocsScreen({ folderId }: { folderId?: string }) {
   const [menu, setMenu] = useState(false)
   const [naming, setNaming] = useState<'new' | 'rename' | null>(null)
   const [moving, setMoving] = useState(false)
+  const canEdit = useCanEditLibrary()
   const currentId = folderId ?? DOC_ROOT
   const folder = folders.find((f) => f.id === folderId)
 
@@ -77,12 +79,12 @@ export function DocsScreen({ folderId }: { folderId?: string }) {
     })
   }
 
-  const right = (
+  const right = canEdit ? (
     <View style={[styles.row, { gap: spacing.sm }]}>
       <IconButton icon={Plus} label="New doc" onPress={newDoc} />
       <IconButton icon={Ellipsis} label="More" onPress={() => setMenu(true)} />
     </View>
-  )
+  ) : undefined
 
   return (
     <Screen title={folder?.name ?? 'Docs'} right={right}>
@@ -135,8 +137,8 @@ export function DocsScreen({ folderId }: { folderId?: string }) {
           <EmptyState
             icon={FileText}
             title={folder ? 'This folder is empty' : 'No docs yet'}
-            body="Save Markdown here and read it like a README: notes, articles, lists. Claude can save docs for you too."
-            action={<Button label="New doc" icon={<Plus size={16} strokeWidth={2} color={colors.onPrimary} />} onPress={newDoc} />}
+            body={canEdit ? 'Save Markdown here and read it like a README: notes, articles, lists. Claude can save docs for you too.' : 'An Admin adds the docs.'}
+            action={canEdit ? <Button label="New doc" icon={<Plus size={16} strokeWidth={2} color={colors.onPrimary} />} onPress={newDoc} /> : undefined}
           />
         </FadeInUp>
       ) : (
@@ -185,7 +187,7 @@ export function DocsScreen({ folderId }: { folderId?: string }) {
         </>
       )}
 
-      <Sheet open={menu} onClose={() => setMenu(false)} title={folder?.name ?? 'Docs'}>
+      <Sheet open={canEdit && menu} onClose={() => setMenu(false)} title={folder?.name ?? 'Docs'}>
         {[
           { label: 'New folder', icon: FolderPlus, run: () => setNaming('new') },
           ...(folder
@@ -212,7 +214,7 @@ export function DocsScreen({ folderId }: { folderId?: string }) {
         ))}
       </Sheet>
       <NameSheet
-        open={!!naming}
+        open={canEdit && !!naming}
         title={naming === 'rename' ? 'Rename folder' : 'New folder'}
         initial={naming === 'rename' ? (folder?.name ?? '') : ''}
         onClose={() => setNaming(null)}
@@ -231,7 +233,7 @@ export function DocsScreen({ folderId }: { folderId?: string }) {
       />
       {folder ? (
         <FolderPicker
-          open={moving}
+          open={canEdit && moving}
           title="Move folder to"
           folders={folders}
           without={folder.id}

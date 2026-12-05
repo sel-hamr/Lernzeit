@@ -54,8 +54,8 @@ export function createCloud(): Cloud {
     if (path === '/api/auth/login') {
       const response = await server.fetch(input, init)
       if (!response.ok) return response
-      const { email } = (await response.json()) as { email: string }
-      return json({ email, token: issue() })
+      const { email, role } = (await response.json()) as { email: string; role?: string }
+      return json({ email, role, token: issue() })
     }
     const bearer = /^Bearer (.+)$/.exec(request.headers.get('Authorization') ?? '')?.[1]
     if (!bearer || !tokens.has(bearer)) {

@@ -5,6 +5,7 @@ import clsx from 'clsx'
 import { Button } from '@/components/ui/Button'
 import { Chip, EmptyState, ProgressBar, Section } from '@/components/ui/primitives'
 import { GermanWord } from '@/components/GermanWord'
+import { useCanEditLibrary } from '@/app/libraryAccess'
 import { useCards, useExerciseStats, useGrammarTopic, useLearningText, useSettings } from '@/data/hooks'
 import type { Card, GrammarTopic, TopicDrill } from '@lernzeit/core/types'
 import { drillQuestions, TENSE_LABEL } from '@lernzeit/core/drills'
@@ -52,6 +53,7 @@ function Topic({ topic }: { topic: GrammarTopic }) {
   const cards = useCards()
   const stats = useExerciseStats()
   const [editing, setEditing] = useState(false)
+  const canEdit = useCanEditLibrary()
   const [showExercises, setShowExercises] = useState(false)
 
   const say = (text: string) => speak(text, voiceOptions(settings))
@@ -81,9 +83,11 @@ function Topic({ topic }: { topic: GrammarTopic }) {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
-          <Button variant="ghost" icon={<Pencil size={15} strokeWidth={1.8} />} onClick={() => setEditing(true)}>
-            Edit
-          </Button>
+          {canEdit && (
+            <Button variant="ghost" icon={<Pencil size={15} strokeWidth={1.8} />} onClick={() => setEditing(true)}>
+              Edit
+            </Button>
+          )}
           <Button variant="primary" icon={<Play size={15} strokeWidth={1.8} />} disabled={!canPractise} onClick={() => navigate(practicePath(topic.id))}>
             Practise
           </Button>
@@ -175,7 +179,7 @@ function Topic({ topic }: { topic: GrammarTopic }) {
         )}
       </Panel>
 
-      <TopicEditorDialog open={editing} topic={topic} onClose={() => setEditing(false)} onDeleted={() => navigate('/grammar')} />
+      {canEdit && <TopicEditorDialog open={editing} topic={topic} onClose={() => setEditing(false)} onDeleted={() => navigate('/grammar')} />}
     </div>
   )
 }

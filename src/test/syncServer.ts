@@ -167,7 +167,7 @@ export function createTestServer(): TestServer {
       const body = (await request.json()) as { email?: string; password?: string }
       if (body.email?.trim().toLowerCase() !== server.email || body.password !== server.password) return json({ error: 'Wrong email or password' }, 401)
       signedIn = true
-      return json({ email: server.email })
+      return json({ email: server.email, role: server.role })
     }
     if (route === 'POST /api/auth/logout') {
       signedIn = false

@@ -41,9 +41,13 @@ export class OfflineError extends Error {
   }
 }
 
+/** Every User is an Admin or a Normal user. */
+export type Role = 'admin' | 'normal'
+
 export interface AuthStatus {
   signedIn: boolean
   email?: string
+  role?: Role
 }
 
 export interface ApiImage {
@@ -76,7 +80,7 @@ const IMAGE_TIMEOUT = 120_000
 
 export interface Api {
   /** A wrong email or password is an ApiError with status 401, not SignedOutError. */
-  login(email: string, password: string, deviceName: string): Promise<{ email: string; token: string }>
+  login(email: string, password: string, deviceName: string): Promise<{ email: string; role?: Role; token: string }>
   logout(): Promise<void>
   authStatus(): Promise<AuthStatus>
   push(changes: SyncChange[]): Promise<PushResponse>
@@ -154,7 +158,7 @@ export function createApi({ baseUrl, getToken, onSignedOut, fetch: fetchImpl }: 
     request(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, read, { authenticated })
 
   return {
-    login: (email, password, deviceName) => post('/auth/login', { email, password, device: { name: deviceName } }, json<{ email: string; token: string }>, false),
+    login: (email, password, deviceName) => post('/auth/login', { email, password, device: { name: deviceName } }, json<{ email: string; role?: Role; token: string }>, false),
     async logout() {
       await request('/auth/logout', { method: 'POST' }, nothing)
     },

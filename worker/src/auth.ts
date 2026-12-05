@@ -198,9 +198,9 @@ auth.post('/login', requireJson, async (c) => {
   }
   await db.batch(statements)
 
-  if (login.device) return c.json({ email: user.email, token })
+  if (login.device) return c.json({ email: user.email, role: user.role, token })
   setCookie(c, SESSION_COOKIE, token, { ...COOKIE_OPTIONS, maxAge: SESSION_MAX_AGE })
-  return c.json({ email: user.email })
+  return c.json({ email: user.email, role: user.role })
 })
 
 // Signs out both the Bearer token and the cookie when a request carries both.

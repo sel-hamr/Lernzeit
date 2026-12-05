@@ -146,9 +146,9 @@ export function authStatus(): Promise<AuthStatus> {
 }
 
 /** Signs this browser in. A wrong email or password is an ApiError with status 401, not SignedOutError. */
-export async function login(email: string, password: string): Promise<{ email: string }> {
+export async function login(email: string, password: string): Promise<{ email: string; role?: Role }> {
   try {
-    return await sendJson('/auth/login', { email, password }, json<{ email: string }>)
+    return await sendJson('/auth/login', { email, password }, json<{ email: string; role?: Role }>)
   } catch (error) {
     if (error instanceof SignedOutError) throw new ApiError(401, error.message)
     throw error

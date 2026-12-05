@@ -6,6 +6,7 @@ import { Dialog } from '@/components/ui/Dialog'
 import { EmptyState, PageHeader, Section } from '@/components/ui/primitives'
 import { PillToggle } from '@/components/ui/form'
 import { useFeedback } from '@/components/ui/feedback'
+import { useCanEditLibrary } from '@/app/libraryAccess'
 import { useLanguage, useLearningText, useSettings, useStory } from '@/data/hooks'
 import { markStoryOpened, markStoryRead } from '@/data/stories'
 import type { Story } from '@lernzeit/core/types'
@@ -31,6 +32,7 @@ function Reader({ story }: { story: Story }) {
   const settings = useSettings()
   const navigate = useNavigate()
   const { toast } = useFeedback()
+  const canEdit = useCanEditLibrary()
   const wide = useMediaQuery('(min-width: 1100px)')
   const [selected, setSelected] = useState<WordRef | null>(null)
   const selectedRef = useRef<HTMLButtonElement>(null)
@@ -115,9 +117,11 @@ function Reader({ story }: { story: Story }) {
           title={<span {...learning}>{story.title}</span>}
           subtitle={subtitle}
           actions={
-            <Button variant="outline" icon={<Pencil size={15} strokeWidth={1.8} />} onClick={() => setEditing(true)}>
-              Edit
-            </Button>
+            canEdit && (
+              <Button variant="outline" icon={<Pencil size={15} strokeWidth={1.8} />} onClick={() => setEditing(true)}>
+                Edit
+              </Button>
+            )
           }
         />
       </div>
@@ -238,7 +242,7 @@ function Reader({ story }: { story: Story }) {
           {panel}
         </Dialog>
       )}
-      <StoryEditorDialog open={editing} story={story} onClose={() => setEditing(false)} onDeleted={() => navigate('/stories', { replace: true })} />
+      {canEdit && <StoryEditorDialog open={editing} story={story} onClose={() => setEditing(false)} onDeleted={() => navigate('/stories', { replace: true })} />}
     </>
   )
 }

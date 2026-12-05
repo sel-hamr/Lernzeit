@@ -14,6 +14,7 @@ import { CardPicture, GermanLine } from '../cards/CardPicture'
 import { INCOMPLETE_TAG, useDecks } from '../cards/data'
 import { Inline } from '../components/RuleText'
 import { FadeInUp, haptics } from '../motion'
+import { useCanEditLibrary } from '../libraryAccess'
 import { notice } from '../notice'
 import { useLocalLibrary } from '../store/live'
 import { useTheme } from '../theme'
@@ -167,6 +168,7 @@ function UnknownWord({ word, sentence, match, showHeader, onSay, onAdded }: { wo
   const { colors, type, spacing, radius } = useTheme()
   const library = useLocalLibrary()
   const decks = useDecks()
+  const canEdit = useCanEditLibrary()
   const note = match?.here ? match.note : undefined
   const [german, setGerman] = useState(note ? baseFormText(note) : word)
   const [english, setEnglish] = useState(note?.translation ?? '')
@@ -194,23 +196,26 @@ function UnknownWord({ word, sentence, match, showHeader, onSay, onAdded }: { wo
       {!match?.here ? (
         <Button label="Look it up on LEO" variant="ghost" size="sm" icon={<ExternalLink size={14} strokeWidth={1.8} color={colors.ink} />} onPress={() => void Linking.openURL(`https://dict.leo.org/englisch-deutsch/${encodeURIComponent(word)}`)} style={{ alignSelf: 'flex-start' }} />
       ) : null}
-      <View style={{ backgroundColor: colors.raised, borderRadius: radius.block, padding: spacing.lg, gap: spacing.md }}>
-        <Text style={[type.bodyMedium, { color: colors.ink }]}>Add it to a deck</Text>
-        <Field label="German (the base form, der Hund, gehen)" value={german} onChangeText={setGerman} onCanvas autoCapitalize="none" autoCorrect={false} />
-        <Field label="English" value={english} onChangeText={setEnglish} onCanvas placeholder="Meaning" autoCapitalize="none" />
-        {decks.length > 1 ? (
-          <View style={styles.wrap}>
-            {decks.map((d) => (
-              <Chip key={d.id} label={d.name} selected={deckId === d.id} onPress={() => setDeckId(d.id)} />
-            ))}
-          </View>
-        ) : null}
-        <Text style={[type.chip, { color: colors.muted }]}>
-          {'Example from the story: '}
-          <Text style={{ color: colors.ink2 }}>{sentence}</Text>
-        </Text>
-        <Button label="Add card" icon={<Plus size={16} strokeWidth={2} color={colors.onPrimary} />} disabled={!ready} onPress={add} haptic="tap" />
-      </View>
+      {/* Adding a card changes the Library, so a Normal user only looks the word up. */}
+      {canEdit ? (
+        <View style={{ backgroundColor: colors.raised, borderRadius: radius.block, padding: spacing.lg, gap: spacing.md }}>
+          <Text style={[type.bodyMedium, { color: colors.ink }]}>Add it to a deck</Text>
+          <Field label="German (the base form, der Hund, gehen)" value={german} onChangeText={setGerman} onCanvas autoCapitalize="none" autoCorrect={false} />
+          <Field label="English" value={english} onChangeText={setEnglish} onCanvas placeholder="Meaning" autoCapitalize="none" />
+          {decks.length > 1 ? (
+            <View style={styles.wrap}>
+              {decks.map((d) => (
+                <Chip key={d.id} label={d.name} selected={deckId === d.id} onPress={() => setDeckId(d.id)} />
+              ))}
+            </View>
+          ) : null}
+          <Text style={[type.chip, { color: colors.muted }]}>
+            {'Example from the story: '}
+            <Text style={{ color: colors.ink2 }}>{sentence}</Text>
+          </Text>
+          <Button label="Add card" icon={<Plus size={16} strokeWidth={2} color={colors.onPrimary} />} disabled={!ready} onPress={add} haptic="tap" />
+        </View>
+      ) : null}
     </View>
   )
 }

@@ -11,18 +11,26 @@ import { useLanguage, useTopics } from '@/data/hooks'
 import { nextTopicColor, TOPIC_COLOR_NAME, TOPIC_COLORS, topicVars } from '@/lib/colors'
 import { uniformGoals } from '@lernzeit/core/goals'
 import { WEEKDAY_LONG, WEEKDAYS } from '@lernzeit/core/time'
+import { useCanEditLibrary } from '@/app/libraryAccess'
 
+/**
+ * Adds or edits a topic. Topics are in the Library, so for those who do not change it (a Normal
+ * user) a topic opens to set its daily goal only: no name, colour, archive or delete.
+ */
 export function TopicDialog({ topicId, open, onClose }: { topicId: string | null; open: boolean; onClose: () => void }) {
   const topics = useTopics(true)
+  const canEdit = useCanEditLibrary()
   const topic = topicId ? topics.find((t) => t.id === topicId) : undefined
+  const goalOnly = !canEdit && !!topic
+  const title = goalOnly ? `Daily goal for ${topic.name}` : topic ? 'Edit topic' : 'New topic'
   return (
-    <Dialog open={open} onClose={onClose} title={topic ? 'Edit topic' : 'New topic'} description="A topic has a colour and a daily goal.">
-      {open && (!topicId || topic) && <TopicForm key={topicId ?? 'new'} topic={topic} usedColors={topics.map((t) => t.color)} onDone={onClose} />}
+    <Dialog open={open} onClose={onClose} title={title} description={goalOnly ? 'How long you want to study it each day.' : 'A topic has a colour and a daily goal.'}>
+      {open && (canEdit ? !topicId || topic : topic) && <TopicForm key={topicId ?? 'new'} topic={topic} goalOnly={goalOnly} usedColors={topics.map((t) => t.color)} onDone={onClose} />}
     </Dialog>
   )
 }
 
-function TopicForm({ topic, usedColors, onDone }: { topic?: Topic; usedColors: TopicColor[]; onDone: () => void }) {
+function TopicForm({ topic, goalOnly, usedColors, onDone }: { topic?: Topic; goalOnly: boolean; usedColors: TopicColor[]; onDone: () => void }) {
   const language = useLanguage()
   const { toast, confirm } = useFeedback()
   const [name, setName] = useState(topic?.name ?? '')
@@ -38,7 +46,8 @@ function TopicForm({ topic, usedColors, onDone }: { topic?: Topic; usedColors: T
       return
     }
     const finalGoals = perDay ? goals : uniformGoals(goals.mon)
-    if (topic) await updateTopic(topic.id, { name, color, goals: finalGoals })
+    if (topic && goalOnly) await updateTopic(topic.id, { goals: finalGoals })
+    else if (topic) await updateTopic(topic.id, { name, color, goals: finalGoals })
     else await createTopic({ name, color, goals: finalGoals })
     toast(topic ? 'Topic saved' : 'Topic added')
     onDone()
@@ -67,41 +76,45 @@ function TopicForm({ topic, usedColors, onDone }: { topic?: Topic; usedColors: T
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-5">
-      <Field label="Name" htmlFor="topic-name" error={error}>
-        <Input
-          id="topic-name"
-          autoFocus={!topic}
-          value={name}
-          onChange={(e) => {
-            setName(e.target.value)
-            setError('')
-          }}
-          placeholder={language.name}
-          maxLength={40}
-        />
-      </Field>
-      <Field label="Colour">
-        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Colour">
-          {TOPIC_COLORS.map((c) => (
-            <button
-              key={c}
-              type="button"
-              role="radio"
-              aria-checked={color === c}
-              aria-label={TOPIC_COLOR_NAME[c]}
-              title={TOPIC_COLOR_NAME[c]}
-              onClick={() => setColor(c)}
-              style={topicVars(c)}
-              className={clsx(
-                'flex size-9 items-center justify-center rounded-full border-2 bg-(--t-soft) transition-transform hover:scale-105',
-                color === c ? 'border-(--t-dot)' : 'border-transparent',
-              )}
-            >
-              <span className="flex size-4 items-center justify-center rounded-full bg-(--t-dot)">{color === c && <Check size={11} strokeWidth={3} className="text-main" />}</span>
-            </button>
-          ))}
-        </div>
-      </Field>
+      {!goalOnly && (
+        <>
+          <Field label="Name" htmlFor="topic-name" error={error}>
+            <Input
+              id="topic-name"
+              autoFocus={!topic}
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value)
+                setError('')
+              }}
+              placeholder={language.name}
+              maxLength={40}
+            />
+          </Field>
+          <Field label="Colour">
+            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Colour">
+              {TOPIC_COLORS.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  role="radio"
+                  aria-checked={color === c}
+                  aria-label={TOPIC_COLOR_NAME[c]}
+                  title={TOPIC_COLOR_NAME[c]}
+                  onClick={() => setColor(c)}
+                  style={topicVars(c)}
+                  className={clsx(
+                    'flex size-9 items-center justify-center rounded-full border-2 bg-(--t-soft) transition-transform hover:scale-105',
+                    color === c ? 'border-(--t-dot)' : 'border-transparent',
+                  )}
+                >
+                  <span className="flex size-4 items-center justify-center rounded-full bg-(--t-dot)">{color === c && <Check size={11} strokeWidth={3} className="text-main" />}</span>
+                </button>
+              ))}
+            </div>
+          </Field>
+        </>
+      )}
       <div className="flex flex-col gap-3 rounded-row bg-field px-4 py-3.5">
         <Switch label="Different goal per weekday" description={`For example more ${language.name} on Saturdays.`} checked={perDay} onChange={setPerDay} />
         {perDay ? (
@@ -122,7 +135,7 @@ function TopicForm({ topic, usedColors, onDone }: { topic?: Topic; usedColors: T
       </div>
       {topic && <p className="-mt-2 text-chip text-muted">Goal changes apply from today. Past days keep the goal they had.</p>}
       <div className="flex flex-wrap items-center gap-2">
-        {topic && (
+        {topic && !goalOnly && (
           <>
             <Button variant="ghost" icon={<Archive size={15} strokeWidth={1.8} />} onClick={() => void archive()}>
               {topic.archived ? 'Restore' : 'Archive'}

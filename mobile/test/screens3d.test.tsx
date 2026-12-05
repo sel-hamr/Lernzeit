@@ -19,7 +19,7 @@ function useServices(hidden?: string[]) {
   library.put('kv', { key: 'timeZone', value: 'Europe/Berlin' })
   if (hidden) library.put('kv', { key: 'settings', value: { hiddenFeatures: hidden } })
   const tokens = { get: async () => 'tok', set: async () => {}, clear: async () => {} }
-  const api = { login: jest.fn(), logout: jest.fn(async () => {}) }
+  const api = { login: jest.fn(), logout: jest.fn(async () => {}), authStatus: jest.fn(async () => ({ signedIn: false })) }
   mockServices = { library, account: createAccountService({ library, api, tokens }), engine: undefined }
   return library
 }

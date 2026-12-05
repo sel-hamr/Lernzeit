@@ -332,6 +332,66 @@ describe('resync and merging', () => {
   })
 })
 
+describe('a Normal user’s first sync', () => {
+  const week = { mon: 0, tue: 0, wed: 0, thu: 0, fri: 0, sat: 0, sun: 0 }
+  const topic = (id: string) => ({ id, name: 'German', color: 'sage', goalMinutes: week, goalHistory: [], archived: false, order: 0, createdAt: 1 })
+  const basics = (id: string, topicId: string, name = 'Basics') => ({
+    id, name, topicId, newPerDay: 10, reviewsPerDay: 100, directions: { imageToDe: false, enToDe: true, deToEn: true }, order: 0, createdAt: 1,
+  })
+  const card = (id: string, deckId: string, german: string, english: string, imageId?: string) => ({ id, deckId, type: 'word', german, english, imageId, createdAt: 1 })
+  const review = (cardId: string, deckId: string) => ({
+    id: `${cardId}:enToDe`, cardId, deckId, direction: 'enToDe', due: 300, state: 2,
+    fsrs: { due: 0, stability: 3, difficulty: 5, elapsed_days: 0, scheduled_days: 3, learning_steps: 0, reps: 3, lapses: 0, state: 2, last_review: 500 },
+  })
+  const record = (tbl: 'topics' | 'decks' | 'cards', data: { id: string }) => ({ tbl, id: data.id, data, updatedAt: 1, deleted: false })
+
+  /** The cloud's Library, as an Admin put it there (the starter's German deck with Hund), and a phone with its own copy that signs in as a Normal user. */
+  async function normalUserPhone() {
+    const cloud = createCloud()
+    await cloud.push([record('topics', topic('tA')), record('decks', basics('dA', 'tA')), record('cards', card('cA1', 'dA', 'Hund', 'dog'))])
+    cloud.server.role = 'normal'
+    const phone = createPhone(cloud, { token: null })
+    phone.library.put('topics', topic('tB'))
+    phone.library.put('decks', basics('dB', 'tB'))
+    phone.library.put('decks', basics('dMine', 'tB', 'My words'))
+    phone.library.put('cards', card('cB1', 'dB', 'Hund', 'dog'))
+    phone.library.put('cards', card('cB2', 'dMine', 'Maus', 'mouse', 'iB'))
+    await addImage(phone, 'iB', new Uint8Array([7]))
+    phone.library.put('stories', { id: 's1', title: 'Mein Tag', text: 'Ich lerne.', tags: [], createdAt: 1, updatedAt: 1, readCount: 0 })
+    phone.library.put('reviews', review('cB1', 'dB'))
+    phone.library.put('tasks', { id: 'task1', title: 'Read a story', priority: 'medium', status: 'todo', order: 0, createdAt: 1 })
+    await phone.account.signIn(cloud.server.email, cloud.server.password)
+    return { cloud, phone }
+  }
+
+  it("merges this phone's Progress and uploads none of its Library", async () => {
+    const { cloud, phone } = await normalUserPhone()
+    await phone.engine.syncNow()
+    // Nothing was refused: no Library change went up, and no picture.
+    expect(cloud.server.statuses).not.toContain(403)
+    expect(cloud.server.blobs.has('iB')).toBe(false)
+    // The Progress went up, on the cloud's copy of the starter card.
+    expect(ids(cloud)).toEqual(['cards/cA1', 'decks/dA', 'reviews/cA1:enToDe', 'tasks/task1', 'topics/tA'])
+  })
+
+  it("drops the Library items only this phone has, so it ends with the cloud's Library", async () => {
+    const { phone } = await normalUserPhone()
+    await phone.engine.syncNow()
+    await settle()
+    expect(phone.library.listIds('topics')).toEqual(['tA'])
+    expect(phone.library.listIds('decks')).toEqual(['dA'])
+    expect(phone.library.listIds('cards')).toEqual(['cA1'])
+    expect(phone.library.listIds('images')).toEqual([])
+    expect(phone.library.listIds('stories')).toEqual([])
+    expect(phone.library.listIds('reviews')).toEqual(['cA1:enToDe'])
+    expect(phone.library.listIds('tasks')).toEqual(['task1'])
+    expect(phone.files.files.size).toBe(0)
+    // Nothing waits to go up, and nothing is stuck.
+    expect(phone.library.outbox()).toEqual([])
+    expect(phone.library.getMeta(MERGED_KEY)).toBe(true)
+  })
+})
+
 describe('one sync at a time', () => {
   it('never runs two at once, even on two engines, and calls during a sync share one more after it', async () => {
     const cloud = createCloud()

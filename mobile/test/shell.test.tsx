@@ -31,7 +31,7 @@ function useServices({ hidden, engine, login }: Options = {}) {
   library.acknowledge(library.outbox())
   let token: string | null = 'tok'
   const tokens = { get: async () => token, set: async (t: string) => void (token = t), clear: async () => void (token = null) }
-  const api = { login: login ?? jest.fn(async () => ({ email: 'a@b.c', token: 't' })), logout: jest.fn(async () => {}) }
+  const api = { login: login ?? jest.fn(async () => ({ email: 'a@b.c', token: 't' })), logout: jest.fn(async () => {}), authStatus: jest.fn(async () => ({ signedIn: false })) }
   mockServices = { library, account: createAccountService({ library, api, tokens }), engine }
   return { library, api }
 }

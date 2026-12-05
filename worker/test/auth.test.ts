@@ -22,6 +22,13 @@ describe('Users with roles', () => {
     expect(await statusOf(normal)).toEqual({ signedIn: true, email: NORMAL, role: 'normal' })
   })
 
+  it('signing in answers with the role, so an app knows it before its first sync', async () => {
+    await seedUser({ id: 'sam', email: NORMAL, role: 'normal' })
+    expect(await (await login({ email: NORMAL, password: PASSWORD })).json()).toEqual({ email: NORMAL, role: 'normal' })
+    const device = await (await login({ email: EMAIL, password: PASSWORD, device: { name: 'Admin phone' } })).json()
+    expect(device).toEqual({ email: EMAIL, role: 'admin', token: expect.any(String) })
+  })
+
   it("a User's devices list holds only their own browsers and devices", async () => {
     await seedUser({ id: 'sam', email: NORMAL, role: 'normal' })
     await login({ email: EMAIL, password: PASSWORD, device: { name: 'Admin phone' } })
@@ -42,7 +49,7 @@ describe('sign-in', () => {
   it('login with the right password sets an HttpOnly Secure SameSite=Lax cookie and status says signedIn', async () => {
     const response = await login({ email: EMAIL, password: PASSWORD })
     expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({ email: EMAIL })
+    expect(await response.json()).toEqual({ email: EMAIL, role: 'admin' })
 
     const header = response.headers.get('Set-Cookie') ?? ''
     expect(header).toMatch(/^lz_session=[A-Za-z0-9_-]{43};/)

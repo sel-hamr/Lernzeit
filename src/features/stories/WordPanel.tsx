@@ -8,6 +8,7 @@ import { useFeedback } from '@/components/ui/feedback'
 import { CardImage } from '@/components/CardImage'
 import { CardGerman } from '@/components/GermanWord'
 import { useUI } from '@/app/ui'
+import { useCanEditLibrary } from '@/app/libraryAccess'
 import { createDeck, INCOMPLETE_TAG, saveCard } from '@/data/cards'
 import { useDecks, useLanguage, useLearningText, useSettings, useTopics } from '@/data/hooks'
 import { STORY_TAG } from '@/data/stories'
@@ -148,6 +149,8 @@ function UnknownWord({
 }) {
   const learning = useLearningText()
   const language = useLanguage()
+  // Only those who change the Library add a word as a card.
+  const canEdit = useCanEditLibrary()
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-start justify-between gap-3 px-1">
@@ -172,7 +175,7 @@ function UnknownWord({
           Look it up on LEO <ExternalLink size={13} strokeWidth={1.8} />
         </a>
       )}
-      <AddWordForm word={word} sentence={sentence} note={match?.here ? match.note : undefined} onAdded={onAdded} />
+      {canEdit && <AddWordForm word={word} sentence={sentence} note={match?.here ? match.note : undefined} onAdded={onAdded} />}
     </div>
   )
 }

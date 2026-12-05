@@ -4,6 +4,7 @@ import { BookOpen, Plus, Sparkles, WandSparkles } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Chip, EmptyState, PageHeader } from '@/components/ui/primitives'
 import { useFeedback } from '@/components/ui/feedback'
+import { useCanEditLibrary } from '@/app/libraryAccess'
 import { useLanguage, useLearningText, useStories } from '@/data/hooks'
 import { addStarterContent } from '@/data/languages'
 import type { Story } from '@lernzeit/core/types'
@@ -56,6 +57,7 @@ export default function StoriesPage() {
   const vocabulary = useVocabulary()
   const navigate = useNavigate()
   const { toast } = useFeedback()
+  const canEdit = useCanEditLibrary()
   const [editorOpen, setEditorOpen] = useState(false)
   const [aiOpen, setAiOpen] = useState(false)
   const [installing, setInstalling] = useState(false)
@@ -78,25 +80,27 @@ export default function StoriesPage() {
         title="Stories"
         subtitle={`${count(total, 'story', 'stories')} · tap any word while you read`}
         actions={
-          <>
-            {total > 0 && (
-              <Button
-                variant="ghost"
-                disabled={installing}
-                icon={<Sparkles size={15} strokeWidth={1.8} />}
-                onClick={() => void addStarter()}
-                title="Adds the starter stories you do not have yet"
-              >
-                Starter stories
+          canEdit && (
+            <>
+              {total > 0 && (
+                <Button
+                  variant="ghost"
+                  disabled={installing}
+                  icon={<Sparkles size={15} strokeWidth={1.8} />}
+                  onClick={() => void addStarter()}
+                  title="Adds the starter stories you do not have yet"
+                >
+                  Starter stories
+                </Button>
+              )}
+              <Button data-tour="stories-ai" variant="outline" icon={<WandSparkles size={15} strokeWidth={1.8} />} onClick={() => setAiOpen(true)}>
+                Write with AI
               </Button>
-            )}
-            <Button data-tour="stories-ai" variant="outline" icon={<WandSparkles size={15} strokeWidth={1.8} />} onClick={() => setAiOpen(true)}>
-              Write with AI
-            </Button>
-            <Button variant="soft" icon={<Plus size={16} strokeWidth={1.8} />} onClick={() => setEditorOpen(true)}>
-              New story
-            </Button>
-          </>
+              <Button variant="soft" icon={<Plus size={16} strokeWidth={1.8} />} onClick={() => setEditorOpen(true)}>
+                New story
+              </Button>
+            </>
+          )
         }
       />
 
@@ -106,20 +110,24 @@ export default function StoriesPage() {
             icon={<BookOpen size={20} strokeWidth={1.6} />}
             title="No stories yet"
             action={
-              <div className="flex flex-wrap justify-center gap-2">
-                <Button variant="outline" disabled={installing} icon={<Sparkles size={15} strokeWidth={1.8} />} onClick={() => void addStarter()}>
-                  Add starter stories
-                </Button>
-                <Button variant="outline" icon={<WandSparkles size={15} strokeWidth={1.8} />} onClick={() => setAiOpen(true)}>
-                  Write with AI
-                </Button>
-                <Button variant="soft" icon={<Plus size={16} strokeWidth={1.8} />} onClick={() => setEditorOpen(true)}>
-                  Write a story
-                </Button>
-              </div>
+              canEdit && (
+                <div className="flex flex-wrap justify-center gap-2">
+                  <Button variant="outline" disabled={installing} icon={<Sparkles size={15} strokeWidth={1.8} />} onClick={() => void addStarter()}>
+                    Add starter stories
+                  </Button>
+                  <Button variant="outline" icon={<WandSparkles size={15} strokeWidth={1.8} />} onClick={() => setAiOpen(true)}>
+                    Write with AI
+                  </Button>
+                  <Button variant="soft" icon={<Plus size={16} strokeWidth={1.8} />} onClick={() => setEditorOpen(true)}>
+                    Write a story
+                  </Button>
+                </div>
+              )
             }
           >
-            Read short {language.name} stories with your decks. Words you are learning light up, and any word can become a card. Claude can write stories with your deck's words.
+            {canEdit
+              ? `Read short ${language.name} stories with your decks. Words you are learning light up, and any word can become a card. Claude can write stories with your deck's words.`
+              : `Short ${language.name} stories to read with your decks show up here once an Admin adds them.`}
           </EmptyState>
         </div>
       ) : (
@@ -128,8 +136,12 @@ export default function StoriesPage() {
         </div>
       )}
 
-      <AiStoryDialog open={aiOpen} onClose={() => setAiOpen(false)} />
-      <StoryEditorDialog open={editorOpen} onClose={() => setEditorOpen(false)} onSaved={(story) => navigate(`/stories/${story.id}`)} />
+      {canEdit && (
+        <>
+          <AiStoryDialog open={aiOpen} onClose={() => setAiOpen(false)} />
+          <StoryEditorDialog open={editorOpen} onClose={() => setEditorOpen(false)} onSaved={(story) => navigate(`/stories/${story.id}`)} />
+        </>
+      )}
     </>
   )
 }

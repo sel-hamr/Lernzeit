@@ -18,7 +18,8 @@ import { notificationPermission, requestNotificationPermission, showNotification
 import { END_SOUND_LABEL, playEndSound, unlockAudio } from '@/lib/sound'
 import { dateKey, formatHM } from '@lernzeit/core/time'
 import { count } from '@lernzeit/core/text'
-import { useRole } from '@/sync/account'
+import { useAccount } from '@/sync/account'
+import { useCanEditLibrary } from '@/app/libraryAccess'
 import { AccountGroup } from './AccountGroup'
 import { ClaudeGroup } from './ClaudeGroup'
 import { FeaturesGroup } from './FeaturesGroup'
@@ -32,21 +33,28 @@ import { VoiceField } from './VoiceField'
 const rowClass =
   'group relative isolate flex items-center gap-3 border-t border-line py-3 text-left first:border-t-0 before:absolute before:-inset-x-3 before:inset-y-1 before:-z-10 before:rounded-row before:bg-field before:opacity-0 before:transition-opacity hover:before:opacity-100'
 
+/* The same row, to look at only. */
+const staticRowClass = 'flex items-center gap-3 border-t border-line py-3 first:border-t-0'
+
 function RowChevron() {
   return <ChevronRight size={16} strokeWidth={1.8} aria-hidden className="-mr-1 shrink-0 text-muted transition-colors group-hover:text-ink" />
 }
 
+/** The topics with their daily goals. Everyone sets their goals; adding and changing topics is for those who change the Library. */
 function TopicsGroup() {
   const topics = useTopics(true)
+  const canEdit = useCanEditLibrary()
   const [dialog, setDialog] = useState<{ id: string | null } | null>(null)
   return (
     <Group
       title="Topics and daily goals"
       description="Each topic has a colour and a goal in minutes, which can differ by weekday."
       action={
-        <Button size="sm" icon={<Plus size={15} strokeWidth={1.8} />} onClick={() => setDialog({ id: null })}>
-          Add topic
-        </Button>
+        canEdit && (
+          <Button size="sm" icon={<Plus size={15} strokeWidth={1.8} />} onClick={() => setDialog({ id: null })}>
+            Add topic
+          </Button>
+        )
       }
     >
       <div className="flex flex-col">
@@ -66,10 +74,12 @@ function TopicsGroup() {
   )
 }
 
+/** The decks. Only those who change the Library open a deck's settings, add one or import cards; others see the list. */
 function DecksGroup() {
   const decks = useDecks()
   const cards = useCards()
   const topics = useTopics(true)
+  const canEdit = useCanEditLibrary()
   const [dialog, setDialog] = useState<{ id: string | null } | null>(null)
   const [importOpen, setImportOpen] = useState(false)
 
@@ -78,36 +88,51 @@ function DecksGroup() {
       title="Decks"
       description="Daily limits and practice directions are set per deck."
       action={
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button size="sm" variant="ghost" icon={<Upload size={15} strokeWidth={1.8} />} onClick={() => setImportOpen(true)}>
-            Import
-          </Button>
-          <Button size="sm" icon={<Plus size={15} strokeWidth={1.8} />} onClick={() => setDialog({ id: null })}>
-            New deck
-          </Button>
-        </div>
+        canEdit && (
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button size="sm" variant="ghost" icon={<Upload size={15} strokeWidth={1.8} />} onClick={() => setImportOpen(true)}>
+              Import
+            </Button>
+            <Button size="sm" icon={<Plus size={15} strokeWidth={1.8} />} onClick={() => setDialog({ id: null })}>
+              New deck
+            </Button>
+          </div>
+        )
       }
     >
       <div className="flex flex-col">
         {decks.map((d) => {
           const topic = topics.find((t) => t.id === d.topicId)
           const cardCount = cards?.filter((c) => c.deckId === d.id).length ?? 0
-          return (
-            <button key={d.id} type="button" onClick={() => setDialog({ id: d.id })} className={rowClass}>
+          const content = (
+            <>
               <Dot color={topic?.color} />
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="text-body font-medium">{d.name}</span>
                 <span className="text-chip text-muted">{count(cardCount, 'card')}</span>
               </span>
               <span className="hidden text-small text-muted sm:block">{topic ? `Counts toward ${topic.name}` : 'No topic'}</span>
+            </>
+          )
+          return canEdit ? (
+            <button key={d.id} type="button" onClick={() => setDialog({ id: d.id })} className={rowClass}>
+              {content}
               <RowChevron />
             </button>
+          ) : (
+            <div key={d.id} className={staticRowClass}>
+              {content}
+            </div>
           )
         })}
         {decks.length === 0 && <p className="text-small text-muted">No decks yet.</p>}
       </div>
-      <DeckDialog open={!!dialog} deckId={dialog?.id ?? null} onClose={() => setDialog(null)} />
-      <ImportCsvDialog open={importOpen} onClose={() => setImportOpen(false)} />
+      {canEdit && (
+        <>
+          <DeckDialog open={!!dialog} deckId={dialog?.id ?? null} onClose={() => setDialog(null)} />
+          <ImportCsvDialog open={importOpen} onClose={() => setImportOpen(false)} />
+        </>
+      )}
     </Group>
   )
 }
@@ -185,7 +210,8 @@ export default function SettingsPage() {
   /** A restore or reset is running: both buttons wait. */
   const [busy, setBusy] = useState<'restore' | 'reset' | null>(null)
   const { hash } = useLocation()
-  const role = useRole()
+  const role = useAccount()?.role
+  const canEdit = useCanEditLibrary()
 
   // Links such as /settings#claude open on that card. The cards above it grow as
   // their data loads, so it is kept in view until the layout settles.
@@ -273,7 +299,7 @@ export default function SettingsPage() {
 
       <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-5">
-          <LevelGroup />
+          {canEdit && <LevelGroup />}
           <TopicsGroup />
           <DecksGroup />
 
