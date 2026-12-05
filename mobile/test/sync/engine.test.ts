@@ -82,6 +82,17 @@ describe('pushing', () => {
     expect(again.library.outbox()).toEqual([])
   })
 
+  it("as a Normal user, parks a Library change as can't be uploaded and still pushes their own Progress", async () => {
+    const cloud = createCloud()
+    const phone = await syncedPhone(cloud)
+    cloud.server.role = 'normal'
+    phone.library.put('decks', { id: 'mine', name: 'Mine' })
+    phone.library.put('tasks', { id: 't1', title: 'Lesen' })
+    await phone.engine.syncNow()
+    expect(ids(cloud)).toEqual(['tasks/t1'])
+    expect(phone.library.outbox()).toEqual([expect.objectContaining({ id: 'mine', stuck: expect.stringContaining('only Admins') })])
+  })
+
   it('pushes in batches of at most 500 changes', async () => {
     const cloud = createCloud()
     const phone = await syncedPhone(cloud)

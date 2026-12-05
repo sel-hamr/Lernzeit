@@ -29,6 +29,19 @@ export const SYNC_TABLES = [
 export type SyncTable = (typeof SYNC_TABLES)[number]
 
 /**
+ * The tables that make up the Library: one copy shared by every User, which only Admins change.
+ * Every other table is Progress, kept per User (GLOSSARY.md, docs/adr/0001).
+ */
+export const LIBRARY_TABLES = ['topics', 'decks', 'cards', 'images', 'stories', 'questions', 'grammarTopics', 'docFolders', 'docs'] as const satisfies readonly SyncTable[]
+
+const libraryTables = new Set<string>(LIBRARY_TABLES)
+
+/** Whether the table is part of the Library rather than a User's Progress. */
+export function isLibraryTable(tbl: SyncTable): boolean {
+  return libraryTables.has(tbl)
+}
+
+/**
  * The kv keys that sync. Every other key stays on its device. `timeZone` is the owner's IANA zone
  * (e.g. "Europe/Berlin"), written by the app when signed in; the Worker dates sessions with it. It
  * is a record of its own, not a setting, so writing it never rewrites the shared settings.

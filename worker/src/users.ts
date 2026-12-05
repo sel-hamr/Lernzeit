@@ -57,8 +57,8 @@ export type Removal = 'removed' | 'last_admin' | 'no_such_user'
 
 /**
  * Removes a User, unless they are the last Admin: signs out their browsers and devices and deletes
- * everything stored under their id (records, images and the change counter), all in one
- * transaction. The data goes only once the User is gone, so a refused removal deletes nothing.
+ * their Progress, which is everything stored under their id (their partition, see partition.ts,
+ * and any image or counter row keyed by it), all in one transaction. The shared Library stays. The data goes only once the User is gone, so a refused removal deletes nothing.
  * Their MCP grants are the caller's (they live in the OAuth provider's KV, not in D1).
  */
 export async function removeUser(db: D1Database, userId: string): Promise<Removal> {

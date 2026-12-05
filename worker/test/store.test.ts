@@ -5,11 +5,12 @@ import type { SyncTable } from '@lernzeit/core/sync'
 import { libraryStoreContract } from '@lernzeit/core/library.contract.test-utils'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { BusyError, applyChanges } from '../src/changes.ts'
+import { COUNTER, LIBRARY } from '../src/partition.ts'
 import { createD1Store, whereClause } from '../src/store.ts'
 import { clearSyncData, countingDb, seedLibrary } from './helpers.ts'
 
 let owners = 0
-/** Each store gets an owner of its own, so tests never see each other's records. */
+/** Each store gets a User of its own, so tests never see each other's Progress. The Library is shared, and emptied before each test. */
 const freshOwner = () => `store-owner-${++owners}`
 
 libraryStoreContract('the D1 store', async (seed: Library) => {
@@ -27,11 +28,12 @@ interface StoredRow {
   seq: number
 }
 
+/** The rows of a partition: LIBRARY, or a User's id for their Progress. */
 const storedRows = async (owner: string) =>
   (await env.DB.prepare('SELECT tbl, id, data, updated_at, deleted, seq FROM records WHERE owner = ? ORDER BY tbl, id').bind(owner).all<StoredRow>()).results
 
-const counter = async (owner: string) =>
-  (await env.DB.prepare('SELECT seq FROM counters WHERE owner = ?').bind(owner).first<{ seq: number }>())?.seq
+/** The database's one change counter. */
+const counter = async () => (await env.DB.prepare('SELECT seq FROM counters WHERE owner = ?').bind(COUNTER).first<{ seq: number }>())?.seq
 
 beforeEach(async () => {
   await clearSyncData()
@@ -47,8 +49,8 @@ describe('createD1Store', () => {
     store.remove('cards', 'c1')
     await store.commit()
 
-    expect(await counter(owner)).toBe(2)
-    expect(await storedRows(owner)).toEqual([
+    expect(await counter()).toBe(2)
+    expect(await storedRows(LIBRARY)).toEqual([
       { tbl: 'cards', id: 'c1', data: null, updated_at: 5000, deleted: 1, seq: 2 },
       { tbl: 'cards', id: 'c2', data: '{"id":"c2","deckId":"d1"}', updated_at: 5000, deleted: 0, seq: 2 },
       { tbl: 'decks', id: 'd1', data: '{"id":"d1","name":"Uno"}', updated_at: 5000, deleted: 0, seq: 2 },
@@ -62,7 +64,7 @@ describe('createD1Store', () => {
     expect(store.now()).toBeGreaterThanOrEqual(before)
     store.put('decks', { id: 'd1', name: 'One' })
     await store.commit()
-    const [row] = await storedRows(owner)
+    const [row] = await storedRows(LIBRARY)
     expect(row.updated_at).toBeGreaterThanOrEqual(before)
     expect(row.updated_at).toBeLessThanOrEqual(Date.now())
   })
@@ -71,8 +73,8 @@ describe('createD1Store', () => {
     const owner = freshOwner()
     const store = await createD1Store(env.DB, owner)
     await store.commit()
-    expect(await counter(owner)).toBeUndefined()
-    expect(await storedRows(owner)).toEqual([])
+    expect(await counter()).toBeUndefined()
+    expect(await storedRows(LIBRARY)).toEqual([])
   })
 
   it('does not write a newer stored record over with an older stamp', async () => {
@@ -93,28 +95,28 @@ describe('createD1Store', () => {
     expect(await store.get('decks', 'd1')).toBeUndefined()
     expect(await store.count('docs')).toBe(0)
     await store.commit()
-    expect(await counter(owner)).toBeUndefined()
+    expect(await counter()).toBeUndefined()
 
     store.put('decks', { id: 'd2', name: 'Two' })
     await store.commit()
-    expect((await storedRows(owner)).map((r) => r.id)).toEqual(['d2'])
+    expect((await storedRows(LIBRARY)).map((r) => r.id)).toEqual(['d2'])
   })
 
-  it('reads only its owner’s live records', async () => {
+  it('reads the live records of the shared Library and of its own User’s Progress only', async () => {
     const owner = freshOwner()
     const other = freshOwner()
-    await seedLibrary(owner, { decks: [{ id: 'd1', name: 'Mine' }] })
-    await seedLibrary(other, { decks: [{ id: 'd1', name: 'Theirs' }, { id: 'd2', name: 'Theirs too' }] })
+    await seedLibrary(owner, { decks: [{ id: 'd1', name: 'Shared' }], tasks: [{ id: 't1', title: 'Mine' }] })
+    await seedLibrary(other, { decks: [{ id: 'd2', name: 'Shared too' }], tasks: [{ id: 't1', title: 'Theirs' }, { id: 't2', title: 'Theirs too' }] })
     const removing = await createD1Store(env.DB, owner)
     removing.remove('decks', 'd1')
     await removing.commit()
-    await seedLibrary(owner, { decks: [{ id: 'd3', name: 'Mine too' }] }, 1)
 
     const store = await createD1Store(env.DB, owner)
-    expect(await store.list('decks')).toEqual([{ id: 'd3', name: 'Mine too' }])
+    expect(await store.list('decks')).toEqual([{ id: 'd2', name: 'Shared too' }])
     expect(await store.get('decks', 'd1')).toBeUndefined()
-    expect(await store.get('decks', 'd2')).toBeUndefined()
-    expect(await store.count('decks')).toBe(1)
+    expect(await store.list('tasks')).toEqual([{ id: 't1', title: 'Mine' }])
+    expect(await store.get('tasks', 't2')).toBeUndefined()
+    expect(await store.count('tasks')).toBe(1)
   })
 
   it('refuses to filter on a field name that is not plain letters and digits', async () => {
@@ -170,8 +172,8 @@ describe('createD1Store when the library changes under it', () => {
     second.put('decks', { id: 'd1', name: 'Uno' })
     await first.commit()
     await expect(second.commit()).rejects.toBeInstanceOf(BusyError)
-    expect((await storedRows(owner)).map((row) => `${row.id} ${row.data}`)).toEqual(['d1 {"id":"d1","name":"One"}', 'd2 {"id":"d2","name":"Two"}'])
-    expect(await counter(owner)).toBe(2)
+    expect((await storedRows(LIBRARY)).map((row) => `${row.id} ${row.data}`)).toEqual(['d1 {"id":"d1","name":"One"}', 'd2 {"id":"d2","name":"Two"}'])
+    expect(await counter()).toBe(2)
   })
 
   it('counts a device push as such a write', async () => {
@@ -181,7 +183,7 @@ describe('createD1Store when the library changes under it', () => {
     store.put('decks', { id: 'd2', name: 'Two' })
     await applyChanges(env.DB, owner, [{ tbl: 'cards', id: 'c1', data: { id: 'c1', deckId: 'd1' }, updatedAt: 1, deleted: false }])
     await expect(store.commit()).rejects.toBeInstanceOf(BusyError)
-    expect((await storedRows(owner)).map((row) => row.id)).toEqual(['c1', 'd1'])
+    expect((await storedRows(LIBRARY)).map((row) => row.id)).toEqual(['c1', 'd1'])
   })
 
   it('sees the conflict on an owner with no writes yet, too', async () => {
@@ -192,8 +194,8 @@ describe('createD1Store when the library changes under it', () => {
     second.put('decks', { id: 'd2', name: 'Two' })
     await first.commit()
     await expect(second.commit()).rejects.toBeInstanceOf(BusyError)
-    expect((await storedRows(owner)).map((row) => row.id)).toEqual(['d1'])
-    expect(await counter(owner)).toBe(1)
+    expect((await storedRows(LIBRARY)).map((row) => row.id)).toEqual(['d1'])
+    expect(await counter()).toBe(1)
   })
 
   it('commits when nothing else wrote, and a store that only read never conflicts', async () => {
@@ -205,7 +207,7 @@ describe('createD1Store when the library changes under it', () => {
     writer.put('decks', { id: 'd2', name: 'Two' })
     await writer.commit()
     await reader.commit()
-    expect(await counter(owner)).toBe(2)
+    expect(await counter()).toBe(2)
   })
 })
 

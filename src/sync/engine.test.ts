@@ -333,6 +333,18 @@ describe('changes the cloud refuses', () => {
     expect(pushes()).toBe(before)
   })
 
+  it("as a Normal user, a Library change and image are parked as can't be uploaded, and their own Progress still goes up", async () => {
+    server.role = 'normal'
+    await a.cards.put(card('c1'))
+    await a.images.put({ id: 'pic', blob: new Blob(['png'], { type: 'image/png' }), width: 40, height: 30, fit: 'contain' })
+    await a.tasks.put({ id: 't1', title: 'Lesen', priority: 'medium', status: 'todo', order: 0, createdAt: 1 })
+    expect(await syncNow(a)).toMatchObject({ pushed: 1 })
+    expect(server.record('tasks', 't1')).toBeDefined()
+    expect(server.record('cards', 'c1')).toBeUndefined()
+    const reasons = Object.fromEntries((await stuckChanges(a)).map((change) => [change.id, change.reason]))
+    expect(reasons).toEqual({ c1: expect.stringContaining('only Admins'), pic: expect.stringContaining('only Admins') })
+  })
+
   it('an oversized SVG image entry is parked and reported, and so is a file that is not an image', async () => {
     const svg = '<svg xmlns="http://www.w3.org/2000/svg">' + ' '.repeat(1_600_000) + '</svg>'
     await a.images.put({ id: 'big', blob: new Blob([svg], { type: 'image/svg+xml' }), width: 40, height: 30, fit: 'contain' })

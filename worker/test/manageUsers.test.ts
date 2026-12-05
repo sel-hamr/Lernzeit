@@ -3,6 +3,7 @@ import { SELF } from 'cloudflare:test'
 import { env } from 'cloudflare:workers'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { oauthOptions } from '../src/index.ts'
+import { LIBRARY } from '../src/partition.ts'
 import { EMAIL, PASSWORD, login, seedOwner, seedUser, sessionCookie } from './helpers.ts'
 import { ORIGIN, connect, mcp } from './oauthHelpers.ts'
 
@@ -146,7 +147,7 @@ describe('resetting a password', () => {
   })
 })
 
-/** Gives the User a record, an image and a change counter, as syncing would. */
+/** Stores a record, an image and a counter row under the id (a User's or the Library's partition). */
 async function seedData(owner: string): Promise<void> {
   await env.DB.batch([
     env.DB.prepare("INSERT INTO records (owner, tbl, id, data, updated_at, deleted, seq) VALUES (?, 'reviews', 'r1', '{}', 1, 0, 1)").bind(owner),
@@ -183,6 +184,20 @@ describe('removing a User', () => {
     expect(await dataOf('owner')).toBe(3)
     const list = await (await SELF.fetch(USERS, { headers: await signedIn(EMAIL) })).json<{ id: string }[]>()
     expect(list.map((user) => user.id)).toEqual(['owner'])
+  })
+
+  it('keeps the shared Library when an Admin is removed', async () => {
+    await seedUser({ id: 'lea', email: 'lea@example.com', role: 'admin' })
+    await Promise.all([seedData('owner'), seedData(LIBRARY)])
+    expect((await send('/owner', 'DELETE', await signedIn('lea@example.com'))).status).toBe(204)
+    expect(await dataOf('owner')).toBe(0)
+    expect(await dataOf(LIBRARY)).toBe(3)
+  })
+
+  it('never deletes data under an id that is no User, such as the Library’s', async () => {
+    await seedData(LIBRARY)
+    expect((await send(`/${encodeURIComponent(LIBRARY)}`, 'DELETE', await signedIn(EMAIL))).status).toBe(404)
+    expect(await dataOf(LIBRARY)).toBe(3)
   })
 
   it('disconnects the apps they connected', async () => {
