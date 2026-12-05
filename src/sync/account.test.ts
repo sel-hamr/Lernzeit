@@ -5,7 +5,7 @@ import { SYNC_TABLES } from '@lernzeit/core/sync'
 import type { Card } from '@lernzeit/core/types'
 import { createTestServer, type TestServer } from '@/test/syncServer'
 import { ApiError, setFetch } from './api'
-import { cancelSignIn, finishMerge, getMergeProgress, opensApp, readAccount, runMerge, signIn, signOut, startAccountSync, stopAccountSync, continueOffline } from './account'
+import { cancelSignIn, fetchRole, finishMerge, getMergeProgress, opensApp, readAccount, runMerge, signIn, signOut, startAccountSync, stopAccountSync, continueOffline } from './account'
 import { syncNow } from './engine'
 import { getSyncStatus } from './status'
 
@@ -213,5 +213,21 @@ describe('the account while syncing', () => {
     await syncNow(database)
     expect(server.record('cards', 'c1')?.deleted).toBe(false)
     expect(await readAccount(database)).not.toBeNull()
+  })
+})
+
+describe('the role', () => {
+  it('comes from the cloud, so a change shows the next time it is asked', async () => {
+    expect(await fetchRole()).toBe('admin')
+    server.role = 'normal'
+    expect(await fetchRole()).toBe('normal')
+  })
+
+  it('is unknown while signed out or offline', async () => {
+    server.signOut()
+    expect(await fetchRole()).toBeUndefined()
+    server.signIn()
+    server.offline = true
+    expect(await fetchRole()).toBeUndefined()
   })
 })

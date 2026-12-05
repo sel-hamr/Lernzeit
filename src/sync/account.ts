@@ -4,11 +4,11 @@
  * offline too. `meta.merged` says this browser's library went into the cloud (firstSignIn.ts);
  * the sync engine runs only after that.
  */
-import { useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type LernzeitDB } from '@/db/db'
 import { SYNCED_KV_KEYS, SYNC_TABLES } from '@lernzeit/core/sync'
-import { OfflineError, SignedOutError, login, logout } from './api'
+import { OfflineError, SignedOutError, authStatus, login, logout, type Role } from './api'
 import { startSync, stopSync, syncNow, withLock } from './engine'
 import { MERGED_KEY, mergeIntoCloud, type MergeSummary } from './firstSignIn'
 import { applyRemote } from './outbox'
@@ -34,6 +34,28 @@ export async function readAccount(database: LernzeitDB = db): Promise<Account | 
 /** The account signed in here, null when none, undefined while loading. */
 export function useAccount(): Account | null | undefined {
   return useLiveQuery(() => readAccount(), [])
+}
+
+/**
+ * The signed-in User's role, from the cloud (`/api/auth/status`), so a role an Admin changed shows
+ * the next time it is asked. Undefined while signed out or offline.
+ */
+export async function fetchRole(): Promise<Role | undefined> {
+  const status = await authStatus().catch(() => undefined)
+  return status?.signedIn ? status.role : undefined
+}
+
+/** The signed-in User's role, asked once per mount; undefined until the cloud answers. */
+export function useRole(): Role | undefined {
+  const [role, setRole] = useState<Role>()
+  useEffect(() => {
+    let current = true
+    void fetchRole().then((answer) => current && setRole(answer))
+    return () => {
+      current = false
+    }
+  }, [])
+  return role
 }
 
 // ---- The first-sign-in merge, which the merge dialog shows ----

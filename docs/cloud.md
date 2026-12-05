@@ -96,9 +96,15 @@ npx wrangler d1 time-travel restore lernzeit --timestamp=<unix seconds or RFC333
 
 This changes the cloud, not the devices, and the devices resync by themselves. On its next sync each device sees that the cloud went back past what it had pulled (the cloud answers its pull with `409 { "resync": true }`) and merges its copy in again, as on a first sign-in: what it has that the restored cloud lacks goes back up as whole records, and it takes in the rest. Edits to records that still exist in the restored cloud are rolled back: the cloud's older version wins for those. So after undoing a bad **reset**, devices that kept their data put it back too. To undo a bad **restore** on every device, also use **Restore backup** on one device afterwards: it sets the library you choose everywhere.
 
-## Change an Admin's password
+## Manage Users and passwords
 
-Run `npm run cloud:owner` again with the same email and type a new password. It keeps all of that User's data and **signs that User's devices out**, so each one signs in again. Other Users stay signed in. Apps connected to the MCP endpoint, such as Claude, are disconnected too: their next call is refused, and they ask for the new password.
+Admins manage Users on the web, in **Settings → Users**: add a User (email, role and a first password of at least 10 characters), change a role, reset a password, or remove a User. There is always at least one Admin, so the last Admin cannot be removed or made a Normal user. Resetting a password signs that User out on every browser, phone and connected app. Removing a User signs them out everywhere and deletes their Progress; the web app asks first and names them. The Android app has no user management.
+
+Every User changes their own password in **Settings → Account → Change password**, with the current one. That browser stays signed in; their other browsers, phones and connected apps are signed out.
+
+## Change an Admin's password from the command line
+
+If no Admin can sign in any more, run `npm run cloud:owner` again with the same email and type a new password. It keeps all of that User's data and **signs that User's devices out**, so each one signs in again. Other Users stay signed in. Apps connected to the MCP endpoint, such as Claude, are disconnected too: their next call is refused, and they ask for the new password.
 
 ## Create an Admin
 

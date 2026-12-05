@@ -2,14 +2,16 @@
  * Sign-in for every User, Admin or Normal user. The web app gets an HttpOnly session cookie; a device such as
  * the phone app gets the same kind of token in the response and sends it as `Authorization: Bearer`.
  * Tokens are 32 random bytes; only their SHA-256 is stored, so a leaked database signs nobody in.
- * There is no sign-up: `npm run cloud:owner` writes an Admin straight into D1.
+ * There is no sign-up: `npm run cloud:owner` writes an Admin straight into D1, and Admins add the
+ * other Users on the web (manageUsers.ts). Every User can change their own password here.
  */
 import { Hono, type Context } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { createMiddleware } from 'hono/factory'
 import type { AppEnv } from './env.ts'
 import { requireJson } from './http.ts'
-import { PBKDF2_ITERATIONS, verifyPassword, type StoredPassword } from './password.ts'
+import { MAX_PASSWORD_LENGTH, PBKDF2_ITERATIONS, newPasswordProblem, verifyPassword, type StoredPassword } from './password.ts'
+import { setPassword } from './users.ts'
 
 export const SESSION_COOKIE = 'lz_session'
 const COOKIE_OPTIONS = { httpOnly: true, secure: true, sameSite: 'Lax', path: '/' } as const
@@ -19,7 +21,6 @@ const SESSION_MAX_AGE = 34_560_000
 const HOUR = 60 * 60 * 1000
 const ATTEMPT_WINDOW = 15 * 60 * 1000
 const MAX_FAILED_ATTEMPTS = 10
-const MAX_PASSWORD_LENGTH = 1024
 const MAX_DEVICE_NAME_LENGTH = 100
 /** Real tokens are 43 characters; anything much longer is not worth hashing. */
 const MAX_TOKEN_LENGTH = 128
@@ -239,6 +240,27 @@ auth.delete('/devices/:id', requireOwner, async (c) => {
     .run()
   if (result.meta.changes === 0) return c.json({ error: 'No such device' }, 404)
   return c.json({ ok: true })
+})
+
+/**
+ * Any User changes their own password with the current one, checked under the sign-in rate limit.
+ * The browser or device asking stays signed in; every other one of theirs is signed out, and so
+ * are their MCP grants (a new `password_set_at`). A wrong current password is 403, not 401, which
+ * would read as signed out.
+ */
+auth.post('/password', requireOwner, requireJson, async (c) => {
+  const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null
+  const problem = newPasswordProblem(body?.newPassword)
+  if (problem) return c.json({ error: problem }, 400)
+  const current = typeof body?.currentPassword === 'string' ? body.currentPassword : ''
+
+  const db = c.env.DB
+  const check = await checkPassword(db, clientIp(c.req.raw), { id: c.get('ownerId') }, current)
+  if (!check.ok) return check.reason === 'too_many' ? c.json(TOO_MANY, 429) : c.json({ error: 'The current password is wrong.' }, 403)
+  await check.forgetAttempt.run()
+  // requireOwner found a session, so the request carries a token.
+  await setPassword(db, check.user.id, body?.newPassword as string, await sha256Hex(presentedToken(c)!))
+  return c.body(null, 204)
 })
 
 /** 32 random bytes as base64url, without padding (43 characters). */

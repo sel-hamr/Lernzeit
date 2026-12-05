@@ -48,6 +48,8 @@ export interface TestServer {
   statuses: number[]
   email: string
   password: string
+  /** The signed-in User's role, as /api/auth/status says it. */
+  role: 'admin' | 'normal'
   /** While true, every request fails as if the network were down. */
   offline: boolean
   /** Milliseconds the server's clock runs ahead of this one; reset tombstones carry its time. */
@@ -112,6 +114,7 @@ export function createTestServer(): TestServer {
     statuses: [],
     email: 'owner@lernzeit.test',
     password: 'test-password',
+    role: 'admin',
     offline: false,
     clockOffset: 0,
     pageSize: MAX_PULL_CHANGES,
@@ -154,7 +157,7 @@ export function createTestServer(): TestServer {
 
   async function handle(request: Request, url: URL): Promise<Response> {
     const route = `${request.method} ${url.pathname}`
-    if (route === 'GET /api/auth/status') return json(signedIn ? { signedIn: true, email: server.email } : { signedIn: false })
+    if (route === 'GET /api/auth/status') return json(signedIn ? { signedIn: true, email: server.email, role: server.role } : { signedIn: false })
     if (route === 'POST /api/auth/login') {
       if (!isJson(request)) return json({ error: 'Send JSON (Content-Type: application/json).' }, 415)
       const body = (await request.json()) as { email?: string; password?: string }

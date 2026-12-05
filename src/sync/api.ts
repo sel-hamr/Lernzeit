@@ -42,9 +42,13 @@ export class OfflineError extends Error {
   }
 }
 
+/** Every User is an Admin or a Normal user. */
+export type Role = 'admin' | 'normal'
+
 export interface AuthStatus {
   signedIn: boolean
   email?: string
+  role?: Role
 }
 
 const defaultFetch: typeof fetch = (input, init) => fetch(input, init)
@@ -111,8 +115,8 @@ async function exchange<T>(path: string, init: RequestInit, read: Read<T>): Prom
   throw new ApiError(response.status, message ?? `The server answered ${response.status}.`)
 }
 
-function sendJson<T>(path: string, body: unknown, read: Read<T>): Promise<T> {
-  return request(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, read)
+function sendJson<T>(path: string, body: unknown, read: Read<T>, method = 'POST'): Promise<T> {
+  return request(path, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, read)
 }
 
 export function push(changes: SyncChange[]): Promise<PushResponse> {
@@ -155,6 +159,14 @@ export async function logout(): Promise<void> {
   await request('/auth/logout', { method: 'POST' }, nothing)
 }
 
+/**
+ * Changes the signed-in User's password. This browser stays signed in, their other browsers and
+ * devices are signed out. A wrong current password is an ApiError with status 403.
+ */
+export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  await sendJson('/auth/password', { currentPassword, newPassword }, nothing)
+}
+
 /** A browser or device signed in to the account. `current` is this browser. */
 export interface SignedInDevice {
   id: string
@@ -194,4 +206,38 @@ export function listConnectedApps(): Promise<ConnectedApp[]> {
 /** Disconnects the app: its tokens stop working. */
 export async function disconnectApp(id: string): Promise<void> {
   await request(`/mcp/grants/${encodeURIComponent(id)}`, { method: 'DELETE' }, nothing)
+}
+
+// ---- Managing Users (Admins only; a Normal user gets ApiError 403) ----
+
+/** A User as an Admin sees them. `current` is the Admin looking. */
+export interface ManagedUser {
+  id: string
+  email: string
+  role: Role
+  current: boolean
+}
+
+export function listUsers(): Promise<ManagedUser[]> {
+  return request('/users', {}, json<ManagedUser[]>)
+}
+
+/** Adds a User with a first password. An email that already has a User is ApiError 409. */
+export function addUser(user: { email: string; role: Role; password: string }): Promise<ManagedUser> {
+  return sendJson('/users', user, json<ManagedUser>)
+}
+
+/** Gives a User another role. Taking the last Admin's role away is ApiError 409. */
+export function setUserRole(id: string, role: Role): Promise<ManagedUser> {
+  return sendJson(`/users/${encodeURIComponent(id)}`, { role }, json<ManagedUser>, 'PATCH')
+}
+
+/** Gives a User a new password and signs them out everywhere. */
+export async function resetUserPassword(id: string, password: string): Promise<void> {
+  await sendJson(`/users/${encodeURIComponent(id)}/password`, { password }, nothing)
+}
+
+/** Removes a User and deletes their Progress. Removing the last Admin is ApiError 409. */
+export async function removeUser(id: string): Promise<void> {
+  await request(`/users/${encodeURIComponent(id)}`, { method: 'DELETE' }, nothing)
 }

@@ -21,10 +21,10 @@ import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { Writable } from 'node:stream'
 import { fileURLToPath } from 'node:url'
-import { hashPassword } from '../worker/src/password.ts'
+import { MIN_PASSWORD_LENGTH, hashPassword } from '../worker/src/password.ts'
+import { normalEmail } from '../worker/src/email.ts'
 import { adminStatements } from './cloud-owner-sql.ts'
 const DATABASE = 'lernzeit'
-const MIN_PASSWORD_LENGTH = 10
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 
 const USAGE = `Usage: npm run cloud:owner -- [--local]
@@ -40,9 +40,8 @@ and is signed out on every browser and device.
 
 /** The email to store: trimmed and lower-case, as the Worker compares it. Throws when it is not an address. */
 export function checkEmail(input: string): string {
-  const email = input.trim().toLowerCase()
-  const control = [...email].some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)
-  if (control || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error(`"${input.trim()}" is not an email address.`)
+  const email = normalEmail(input)
+  if (email === null) throw new Error(`"${input.trim()}" is not an email address.`)
   return email
 }
 

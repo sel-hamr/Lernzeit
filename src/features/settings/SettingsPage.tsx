@@ -18,12 +18,14 @@ import { notificationPermission, requestNotificationPermission, showNotification
 import { END_SOUND_LABEL, playEndSound, unlockAudio } from '@/lib/sound'
 import { dateKey, formatHM } from '@lernzeit/core/time'
 import { count } from '@lernzeit/core/text'
+import { useRole } from '@/sync/account'
 import { AccountGroup } from './AccountGroup'
 import { ClaudeGroup } from './ClaudeGroup'
 import { FeaturesGroup } from './FeaturesGroup'
 import { Group } from './Group'
 import { LevelGroup } from './LevelGroup'
 import { TopicDialog } from './TopicDialog'
+import { UsersGroup } from './UsersGroup'
 import { VoiceField } from './VoiceField'
 
 /* A list row that opens a dialog: an inset hover surface that leaves the dividers aligned, and a chevron. */
@@ -183,6 +185,7 @@ export default function SettingsPage() {
   /** A restore or reset is running: both buttons wait. */
   const [busy, setBusy] = useState<'restore' | 'reset' | null>(null)
   const { hash } = useLocation()
+  const role = useRole()
 
   // Links such as /settings#claude open on that card. The cards above it grow as
   // their data loads, so it is kept in view until the layout settles.
@@ -441,6 +444,7 @@ export default function SettingsPage() {
           </Group>
 
           <AccountGroup />
+          <UsersGroup role={role} />
         </div>
       </div>
     </>
