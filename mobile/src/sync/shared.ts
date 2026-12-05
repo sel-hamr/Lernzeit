@@ -20,9 +20,9 @@ export interface MissingImage {
   updatedAt: number
 }
 
-/** Server answers that refuse what was sent, not the request: 400 names a bad change, 413 is too large, 415 not an image. */
-export const PUSH_REFUSALS = [400, 413]
-export const IMAGE_REFUSALS = [400, 413, 415]
+/** Server answers that refuse what was sent, not the request: 400 names a bad change, 403 a Library change from a Normal user, 413 is too large, 415 not an image. */
+export const PUSH_REFUSALS = [400, 403, 413]
+export const IMAGE_REFUSALS = [400, 403, 413, 415]
 
 export function refusedBy(error: unknown, statuses: number[]): error is ApiError {
   return error instanceof ApiError && statuses.includes(error.status)

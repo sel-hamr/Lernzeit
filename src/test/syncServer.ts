@@ -11,6 +11,7 @@ import {
   MAX_PUSH_CHANGES,
   MAX_RECORD_BYTES,
   SYNC_TABLES,
+  isLibraryTable,
   isSynced,
   recordId,
   type PullResponse,
@@ -61,6 +62,11 @@ export interface TestServer {
   beforeRequest?: (method: string, path: string) => void | Response | Promise<void | Response>
   /** A reason to refuse one pushed change with 400, as the Worker refuses a change it cannot store. */
   refuseChange?: (change: SyncChange) => string | undefined
+  /**
+   * The signed-in User's role, 'admin' unless set. As a Normal user, as the Worker does, a push
+   * holding a Library change and an image upload are refused with 403.
+   */
+  role: 'admin' | 'normal'
   /** Tombstones every record and drops every image, as `POST /api/sync/reset` does. */
   reset(): number
   /** The records, image bytes and counter as they are now. */
@@ -115,6 +121,7 @@ export function createTestServer(): TestServer {
     offline: false,
     clockOffset: 0,
     pageSize: MAX_PULL_CHANGES,
+    role: 'admin',
     reset() {
       const at = Date.now() + server.clockOffset
       seq++
@@ -181,6 +188,7 @@ export function createTestServer(): TestServer {
     }
     const image = /^\/api\/images\/([^/]+)$/.exec(url.pathname)
     if (image && request.method === 'PUT') {
+      if (server.role === 'normal') return json({ error: 'Images are in the Library, which only Admins change.' }, 403)
       const type = (request.headers.get('Content-Type') ?? '').split(';')[0].trim().toLowerCase()
       if (!type.startsWith('image/')) return json({ error: 'Send the image with its type, such as Content-Type: image/png.' }, 415)
       const bytes = await request.arrayBuffer()
@@ -215,6 +223,13 @@ export function createTestServer(): TestServer {
       }
       const refused = server.refuseChange?.(change as SyncChange)
       if (refused) return json({ error: `Change ${i} (${tbl}/${id}) ${refused}` }, 400)
+    }
+    if (server.role === 'normal') {
+      const i = (changes as SyncChange[]).findIndex((change) => isLibraryTable(change.tbl))
+      if (i >= 0) {
+        const { tbl, id } = (changes as SyncChange[])[i]
+        return json({ error: `Change ${i} (${tbl}/${id}) is in the Library, which only Admins change.` }, 403)
+      }
     }
     if (changes.length === 0) return json({ applied: 0 })
     seq++

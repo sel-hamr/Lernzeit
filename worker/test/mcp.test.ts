@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:workers'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { mcpFetch } from '../src/mcp/handler.ts'
+import { LIBRARY } from '../src/partition.ts'
 import { clearSyncData, seedOwner } from './helpers.ts'
 
 const OWNER = 'owner'
@@ -99,14 +100,14 @@ describe('the MCP endpoint', () => {
     expect(JSON.stringify(help)).not.toMatch(/list_browsers/)
   })
 
-  it('creates a deck and lists it, in the owner\'s library', async () => {
+  it('creates a deck and lists it, in the shared Library', async () => {
     const created = await call('create_deck', { name: 'Küche' })
     expect(created.isError).toBeUndefined()
     expect(JSON.parse(textOf(created))).toMatchObject({ created: true })
     const listed = JSON.parse(textOf(await call('list_decks', {})))
     expect(JSON.stringify(listed)).toContain('Küche')
     const row = await env.DB.prepare("SELECT owner FROM records WHERE tbl = 'decks'").first<{ owner: string }>()
-    expect(row?.owner).toBe(OWNER)
+    expect(row?.owner).toBe(LIBRARY)
   })
 
   it('answers a bad input and an unknown deck as tool errors', async () => {
