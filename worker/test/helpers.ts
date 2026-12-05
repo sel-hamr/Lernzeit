@@ -31,21 +31,18 @@ export function sessionCookie(response: Response): string {
   return `lz_session=${match[1]}`
 }
 
-/** Replaces the owner (id 'owner', EMAIL, PASSWORD) and signs every browser and device out. */
+/** Replaces every User with the first Admin (id 'owner', EMAIL, PASSWORD) and signs every browser and device out. */
 export async function seedOwner(): Promise<void> {
+  await env.DB.batch([env.DB.prepare('DELETE FROM auth_tokens'), env.DB.prepare('DELETE FROM users')])
+  await seedUser({ id: 'owner', email: EMAIL, role: 'admin' })
+}
+
+/** Adds a User with PASSWORD, next to the ones already there. */
+export async function seedUser(user: { id: string; email: string; role: 'admin' | 'normal' }): Promise<void> {
   const stored = await hashPassword(PASSWORD, FIXED_SALT)
-  await env.DB.batch([
-    env.DB.prepare('DELETE FROM owner'),
-    env.DB.prepare('DELETE FROM auth_tokens'),
-    env.DB.prepare('INSERT INTO owner (id, email, pass_hash, pass_salt, iterations, created_at) VALUES (?, ?, ?, ?, ?, ?)').bind(
-      'owner',
-      EMAIL,
-      stored.hash,
-      stored.salt,
-      stored.iterations,
-      Date.now(),
-    ),
-  ])
+  await env.DB.prepare('INSERT INTO users (id, email, role, pass_hash, pass_salt, iterations, password_set_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .bind(user.id, user.email, user.role, stored.hash, stored.salt, stored.iterations, Date.now())
+    .run()
 }
 
 /** Signs a device in and returns its Bearer token. */

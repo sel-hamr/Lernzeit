@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { hashPassword, verifyPassword } from '../worker/src/password.ts'
-import { checkEmail, checkPassword, ownerFromEnv, ownerSql, wranglerArgs } from './cloud-owner.ts'
+import { checkEmail, checkPassword, ownerFromEnv, wranglerArgs } from './cloud-owner.ts'
 
 const FIXED_SALT = 'AAECAwQFBgcICQoLDA0ODw==' // the bytes 0..15
 // The same constant is asserted in worker/test/auth.test.ts inside Workers, so both runtimes agree.
@@ -25,20 +25,7 @@ describe('password hashing in Node', () => {
 })
 
 describe('cloud:owner', () => {
-  const stored = { hash: FIXED_HASH, salt: FIXED_SALT, iterations: 100_000 }
-
-  it('replaces the owner and signs every device out', () => {
-    expect(ownerSql('owner@example.com', stored, 1700000000000)).toBe(
-      'DELETE FROM auth_tokens;\n' +
-        'DELETE FROM owner;\n' +
-        "INSERT INTO owner (id, email, pass_hash, pass_salt, iterations, created_at) VALUES ('owner', 'owner@example.com', " +
-        `'${FIXED_HASH}', '${FIXED_SALT}', 100000, 1700000000000);\n`,
-    )
-  })
-
-  it('escapes single quotes in the email', () => {
-    expect(ownerSql("o'brien@example.com", stored, 1)).toContain("'o''brien@example.com'")
-  })
+  // The SQL it runs is tested against the real schema in worker/test/cloudOwner.test.ts.
 
   it('takes a trimmed, lower-case email and refuses one that is not an address', () => {
     expect(checkEmail('  Owner@Example.COM ')).toBe('owner@example.com')

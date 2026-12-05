@@ -30,7 +30,7 @@ export const MCP_PATH = '/mcp'
 /** What a grant carries to every /mcp call. */
 export interface McpProps {
   ownerId: string
-  /** The owner row's `created_at` when the grant was made. */
+  /** The User's `password_set_at` when the grant was made. A new password stops the grant. */
   ownerCreatedAt: number
 }
 
@@ -178,7 +178,7 @@ authorize.post('/authorize', async (c) => {
 
     await check.forgetAttempt.run()
     const client = await oauth.lookupClient(approved.request.clientId)
-    const props: McpProps = { ownerId: check.owner.id, ownerCreatedAt: check.owner.createdAt }
+    const props: McpProps = { ownerId: check.user.id, ownerCreatedAt: check.user.passwordSetAt }
     const { redirectTo } = await oauth.completeAuthorization({
       request: approved.request, // from storage, never from the form
       userId: OWNER_ID,
@@ -217,7 +217,7 @@ export const mcpApi = {
     const ownerId = props?.ownerId
     const owner =
       typeof ownerId === 'string'
-        ? await env.DB.prepare('SELECT created_at AS createdAt FROM owner WHERE id = ?').bind(ownerId).first<{ createdAt: number }>()
+        ? await env.DB.prepare('SELECT password_set_at AS createdAt FROM users WHERE id = ?').bind(ownerId).first<{ createdAt: number }>()
         : null
     if (!owner || typeof ownerId !== 'string' || owner.createdAt !== props?.ownerCreatedAt) {
       // Revoke the grant too, so its refresh token cannot mint new access tokens that fail the same way.

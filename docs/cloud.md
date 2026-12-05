@@ -11,7 +11,7 @@ Your library lives in your own Cloudflare account, and every browser or phone yo
 | Database | Cloudflare D1, named `lernzeit` | Every record, every image, the owner and the devices |
 | Offline copy | IndexedDB in each browser | What the app reads and writes. Works with no connection |
 
-There is one account, the owner. There is no sign-up page: you create the owner yourself (see [Create the owner](#create-the-owner)). Images are stored in D1 too, so there is no R2 bucket to set up.
+Every account is a User, either an **Admin** or a **Normal user** (see [GLOSSARY.md](../GLOSSARY.md)). There is no sign-up page: you create the first Admin yourself (see [Create an Admin](#create-an-admin)). Images are stored in D1 too, so there is no R2 bucket to set up.
 
 ## How sync works
 
@@ -96,17 +96,17 @@ npx wrangler d1 time-travel restore lernzeit --timestamp=<unix seconds or RFC333
 
 This changes the cloud, not the devices, and the devices resync by themselves. On its next sync each device sees that the cloud went back past what it had pulled (the cloud answers its pull with `409 { "resync": true }`) and merges its copy in again, as on a first sign-in: what it has that the restored cloud lacks goes back up as whole records, and it takes in the rest. Edits to records that still exist in the restored cloud are rolled back: the cloud's older version wins for those. So after undoing a bad **reset**, devices that kept their data put it back too. To undo a bad **restore** on every device, also use **Restore backup** on one device afterwards: it sets the library you choose everywhere.
 
-## Change the owner password
+## Change an Admin's password
 
-Run `npm run cloud:owner` again and type a new password. It replaces the owner, keeps all your data, and **signs every device out**, so each one signs in again. Apps connected to the MCP endpoint, such as Claude, are disconnected too: their next call is refused, and they ask for the new password.
+Run `npm run cloud:owner` again with the same email and type a new password. It keeps all of that User's data and **signs that User's devices out**, so each one signs in again. Other Users stay signed in. Apps connected to the MCP endpoint, such as Claude, are disconnected too: their next call is refused, and they ask for the new password.
 
-## Create the owner
+## Create an Admin
 
 ```bash
 npm run cloud:owner
 ```
 
-It asks for your email and a password of at least 10 characters (typed twice, hidden). Only a hash of the password is stored. For the local database add `--local`:
+It makes the email an Admin: a new email becomes a new Admin, and an existing one (even a Normal user) becomes an Admin with the new password. It asks for the email and a password of at least 10 characters (typed twice, hidden). Only a hash of the password is stored. For the local database add `--local`:
 
 ```bash
 npm run cloud:owner -- --local

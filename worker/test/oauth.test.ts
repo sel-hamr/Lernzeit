@@ -240,11 +240,11 @@ describe('connecting Claude', () => {
     expect(grants[0]).toMatchObject({ userId: 'owner', scope: ['lernzeit'], metadata: { client: 'Claude Desktop' } })
   })
 
-  it('a token stops working when the owner is set again (npm run cloud:owner), and so does its refresh token', async () => {
+  it("a token stops working when the User's password is set again (npm run cloud:owner), and so does its refresh token", async () => {
     const { clientId, tokens } = await connect()
     expect((await mcp('tools/list', tokens.access_token)).status).toBe(200)
 
-    await env.DB.prepare('UPDATE owner SET created_at = created_at + 1').run()
+    await env.DB.prepare('UPDATE users SET password_set_at = password_set_at + 1').run()
 
     const refused = await mcp('tools/list', tokens.access_token)
     expect(refused.status).toBe(401)
@@ -277,9 +277,9 @@ describe('connecting Claude', () => {
     }
   })
 
-  it('a token whose owner row is gone is refused', async () => {
+  it('a token whose User is gone is refused', async () => {
     const { tokens } = await connect()
-    await env.DB.prepare('DELETE FROM owner').run()
+    await env.DB.prepare('DELETE FROM users').run()
     expect((await mcp('tools/list', tokens.access_token)).status).toBe(401)
   })
 
@@ -291,9 +291,9 @@ describe('connecting Claude', () => {
     expect((await mcp('tools/list', tokens.access_token)).status).toBe(401)
   })
 
-  it('a new authorization after the owner changed works again', async () => {
+  it('a new authorization after the password changed works again', async () => {
     await connect()
-    await env.DB.prepare('UPDATE owner SET created_at = created_at + 1').run()
+    await env.DB.prepare('UPDATE users SET password_set_at = password_set_at + 1').run()
     const { tokens } = await connect()
     expect((await mcp('tools/list', tokens.access_token)).status).toBe(200)
   })
@@ -559,7 +559,7 @@ describe('the API next to OAuth', () => {
 
     const signedIn = await login({ email: EMAIL, password: PASSWORD })
     const status = await SELF.fetch(`${ORIGIN}/api/auth/status`, { headers: { Cookie: sessionCookie(signedIn) } })
-    expect(await status.json()).toEqual({ signedIn: true, email: EMAIL })
+    expect(await status.json()).toEqual({ signedIn: true, email: EMAIL, role: 'admin' })
 
     const devices = await SELF.fetch(`${ORIGIN}/api/auth/devices`, { headers: { Authorization: `Bearer ${await deviceToken()}` } })
     expect(devices.status).toBe(200)

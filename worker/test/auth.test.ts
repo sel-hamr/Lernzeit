@@ -2,12 +2,35 @@ import { SELF } from 'cloudflare:test'
 import { env } from 'cloudflare:workers'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { hashPassword } from '../src/password.ts'
-import { EMAIL, FIXED_SALT, PASSWORD, freshIp, login, seedOwner, sessionCookie } from './helpers.ts'
+import { EMAIL, FIXED_SALT, PASSWORD, freshIp, login, seedOwner, seedUser, sessionCookie } from './helpers.ts'
 
 // The same constant is asserted in scripts/cloud-owner.test.ts under Node, so both runtimes agree.
 const FIXED_HASH = 'ecl4blu17pBoxkrH63Kux00yUmxC0OKrKmdgPsjX0+A='
 
 beforeEach(seedOwner)
+
+describe('Users with roles', () => {
+  const NORMAL = 'sam@example.com'
+
+  it('a Normal user signs in next to the Admin, and status gives each their own email and role', async () => {
+    await seedUser({ id: 'sam', email: NORMAL, role: 'normal' })
+    const admin = sessionCookie(await login({ email: EMAIL, password: PASSWORD }))
+    const normal = sessionCookie(await login({ email: NORMAL, password: PASSWORD }))
+
+    const statusOf = async (cookie: string) => (await SELF.fetch('https://x/api/auth/status', { headers: { Cookie: cookie } })).json()
+    expect(await statusOf(admin)).toEqual({ signedIn: true, email: EMAIL, role: 'admin' })
+    expect(await statusOf(normal)).toEqual({ signedIn: true, email: NORMAL, role: 'normal' })
+  })
+
+  it("a User's devices list holds only their own browsers and devices", async () => {
+    await seedUser({ id: 'sam', email: NORMAL, role: 'normal' })
+    await login({ email: EMAIL, password: PASSWORD, device: { name: 'Admin phone' } })
+    const { token } = await (await login({ email: NORMAL, password: PASSWORD, device: { name: 'Sam phone' } })).json<{ token: string }>()
+
+    const list = await (await SELF.fetch('https://x/api/auth/devices', { headers: { Authorization: `Bearer ${token}` } })).json<{ name: string }[]>()
+    expect(list.map((device) => device.name)).toEqual(['Sam phone'])
+  })
+})
 
 describe('password hashing in Workers', () => {
   it('makes the same hash for a fixed salt as Node does', async () => {
@@ -30,7 +53,7 @@ describe('sign-in', () => {
     expect(header).toContain('Max-Age=34560000')
 
     const status = await SELF.fetch('https://x/api/auth/status', { headers: { Cookie: sessionCookie(response) } })
-    expect(await status.json()).toEqual({ signedIn: true, email: EMAIL })
+    expect(await status.json()).toEqual({ signedIn: true, email: EMAIL, role: 'admin' })
   })
 
   it('status without a session says signed out', async () => {
@@ -61,7 +84,7 @@ describe('sign-in', () => {
     expect(list[0].lastUsedAt).toBeTypeOf('number')
 
     const status = await SELF.fetch('https://x/api/auth/status', { headers: { Authorization: `Bearer ${body.token}` } })
-    expect(await status.json()).toEqual({ signedIn: true, email: EMAIL })
+    expect(await status.json()).toEqual({ signedIn: true, email: EMAIL, role: 'admin' })
   })
 
   it('stores only the SHA-256 of a token, never the token', async () => {

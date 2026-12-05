@@ -1,8 +1,8 @@
 /**
- * Sign-in for the one owner account. The web app gets an HttpOnly session cookie; a device such as
+ * Sign-in for every User, Admin or Normal user. The web app gets an HttpOnly session cookie; a device such as
  * the phone app gets the same kind of token in the response and sends it as `Authorization: Bearer`.
  * Tokens are 32 random bytes; only their SHA-256 is stored, so a leaked database signs nobody in.
- * There is no sign-up: `npm run cloud:owner` writes the owner straight into D1.
+ * There is no sign-up: `npm run cloud:owner` writes an Admin straight into D1.
  */
 import { Hono, type Context } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
@@ -28,7 +28,7 @@ const MAX_TOKEN_LENGTH = 128
  * Checked against when the email is unknown, so a wrong email costs the same PBKDF2 as a wrong
  * password and the response time does not tell which one was wrong. No password matches it.
  */
-const NO_OWNER: StoredPassword = { hash: 'A'.repeat(43) + '=', salt: 'A'.repeat(22) + '==', iterations: PBKDF2_ITERATIONS }
+const NO_USER: StoredPassword = { hash: 'A'.repeat(43) + '=', salt: 'A'.repeat(22) + '==', iterations: PBKDF2_ITERATIONS }
 
 export const TOO_MANY_ATTEMPTS = 'Too many attempts. Try again in 15 minutes.'
 const WRONG = { error: 'Wrong email or password' }
@@ -40,11 +40,14 @@ export function clientIp(request: Request): string {
   return request.headers.get('CF-Connecting-IP') ?? 'unknown'
 }
 
-export interface Owner {
+export type Role = 'admin' | 'normal'
+
+export interface User {
   id: string
   email: string
-  /** When `npm run cloud:owner` last wrote the owner, in ms. A new value means a new password. */
-  createdAt: number
+  role: Role
+  /** When the User's password was last set, in ms. A new value signs their MCP grants out. */
+  passwordSetAt: number
 }
 
 /**
@@ -62,11 +65,11 @@ export async function tooManyFailures(db: D1Database, ip: string): Promise<boole
 
 export type PasswordCheck =
   /** `forgetAttempt` takes this attempt off the rate limit again; run it with whatever the sign-in writes. */
-  | { ok: true; owner: Owner; forgetAttempt: D1PreparedStatement }
+  | { ok: true; user: User; forgetAttempt: D1PreparedStatement }
   | { ok: false; reason: 'wrong' | 'too_many' }
 
 /**
- * Checks a password against the owner (found by email, or by id when the page asks only for the
+ * Checks a password against a User (found by email, or by id when the page asks only for the
  * password), under the rate limit of 10 failed tries per address in 15 minutes. The web sign-in,
  * the device sign-in and the OAuth authorize page all count against the same limit.
  */
@@ -87,18 +90,19 @@ export async function checkPassword(db: D1Database, ip: string, who: { email: st
     return { ok: false, reason: 'too_many' }
   }
 
-  const select = 'SELECT id, email, created_at AS createdAt, pass_hash AS hash, pass_salt AS salt, iterations FROM owner'
-  const owner = await ('email' in who ? db.prepare(`${select} WHERE email = ?`).bind(who.email) : db.prepare(`${select} WHERE id = ?`).bind(who.id)).first<
-    Owner & StoredPassword
+  const select = 'SELECT id, email, role, password_set_at AS passwordSetAt, pass_hash AS hash, pass_salt AS salt, iterations FROM users'
+  const user = await ('email' in who ? db.prepare(`${select} WHERE email = ?`).bind(who.email) : db.prepare(`${select} WHERE id = ?`).bind(who.id)).first<
+    User & StoredPassword
   >()
-  const matches = password.length <= MAX_PASSWORD_LENGTH && (await verifyPassword(password, owner ?? NO_OWNER))
-  if (!owner || !matches) return { ok: false, reason: 'wrong' }
-  return { ok: true, owner: { id: owner.id, email: owner.email, createdAt: owner.createdAt }, forgetAttempt }
+  const matches = password.length <= MAX_PASSWORD_LENGTH && (await verifyPassword(password, user ?? NO_USER))
+  if (!user || !matches) return { ok: false, reason: 'wrong' }
+  return { ok: true, user: { id: user.id, email: user.email, role: user.role, passwordSetAt: user.passwordSetAt }, forgetAttempt }
 }
 
 interface Session {
-  ownerId: string
+  userId: string
   email: string
+  role: Role
 }
 
 /** The token the request carries: a Bearer header (devices) or the session cookie (the web app). */
@@ -111,30 +115,34 @@ function bearerToken(c: Context<AppEnv>): string | undefined {
   return /^Bearer\s+(\S+)$/i.exec(c.req.header('Authorization') ?? '')?.[1]
 }
 
-/** The owner the request's token belongs to, or null. Marks the token used, at most once an hour. */
+/** The User the request's token belongs to, or null. Marks the token used, at most once an hour. */
 async function findSession(c: Context<AppEnv>): Promise<Session | null> {
   const token = presentedToken(c)
   if (!token) return null
   const tokenHash = await sha256Hex(token)
-  // The join drops tokens whose owner was replaced, as `cloud:owner` does.
+  // The join drops tokens whose User is gone.
   const row = await c.env.DB.prepare(
-    'SELECT t.owner_id AS ownerId, t.last_used_at AS lastUsedAt, o.email AS email FROM auth_tokens t JOIN owner o ON o.id = t.owner_id WHERE t.token_hash = ?',
+    'SELECT t.user_id AS userId, t.last_used_at AS lastUsedAt, u.email AS email, u.role AS role FROM auth_tokens t JOIN users u ON u.id = t.user_id WHERE t.token_hash = ?',
   )
     .bind(tokenHash)
-    .first<{ ownerId: string; lastUsedAt: number; email: string }>()
+    .first<{ userId: string; lastUsedAt: number; email: string; role: Role }>()
   if (!row) return null
   const now = Date.now()
   if (now - row.lastUsedAt >= HOUR) {
     await c.env.DB.prepare('UPDATE auth_tokens SET last_used_at = ? WHERE token_hash = ?').bind(now, tokenHash).run()
   }
-  return { ownerId: row.ownerId, email: row.email }
+  return { userId: row.userId, email: row.email, role: row.role }
 }
 
-/** Lets the request through only with a valid session cookie or Bearer token, and sets `ownerId`. */
+/**
+ * Lets the request through only with a valid session cookie or Bearer token, and sets `ownerId`
+ * (the User whose records the request works on) and `role`.
+ */
 export const requireOwner = createMiddleware<AppEnv>(async (c, next) => {
   const session = await findSession(c)
   if (!session) return c.json(SIGNED_OUT, 401)
-  c.set('ownerId', session.ownerId)
+  c.set('ownerId', session.userId)
+  c.set('role', session.role)
   await next()
 })
 
@@ -159,7 +167,7 @@ export const auth = new Hono<AppEnv>()
 
 auth.get('/status', async (c) => {
   const session = await findSession(c)
-  return c.json(session ? { signedIn: true, email: session.email } : { signedIn: false })
+  return c.json(session ? { signedIn: true, email: session.email, role: session.role } : { signedIn: false })
 })
 
 auth.post('/login', requireJson, async (c) => {
@@ -169,7 +177,7 @@ auth.post('/login', requireJson, async (c) => {
   const db = c.env.DB
   const check = await checkPassword(db, clientIp(c.req.raw), { email: login.email.trim().toLowerCase() }, login.password)
   if (!check.ok) return check.reason === 'too_many' ? c.json(TOO_MANY, 429) : c.json(WRONG, 401)
-  const { owner } = check
+  const { user } = check
 
   const now = Date.now()
   const token = newToken()
@@ -179,8 +187,8 @@ auth.post('/login', requireJson, async (c) => {
   const statements = [
     check.forgetAttempt,
     db
-      .prepare('INSERT INTO auth_tokens (token_hash, owner_id, kind, name, created_at, last_used_at) VALUES (?, ?, ?, ?, ?, ?)')
-      .bind(tokenHash, owner.id, kind, name, now, now),
+      .prepare('INSERT INTO auth_tokens (token_hash, user_id, kind, name, created_at, last_used_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .bind(tokenHash, user.id, kind, name, now, now),
   ]
   // Signing in again in the same browser replaces its session instead of piling up another one.
   const previous = kind === 'web' ? getCookie(c, SESSION_COOKIE) : undefined
@@ -189,9 +197,9 @@ auth.post('/login', requireJson, async (c) => {
   }
   await db.batch(statements)
 
-  if (login.device) return c.json({ email: owner.email, token })
+  if (login.device) return c.json({ email: user.email, token })
   setCookie(c, SESSION_COOKIE, token, { ...COOKIE_OPTIONS, maxAge: SESSION_MAX_AGE })
-  return c.json({ email: owner.email })
+  return c.json({ email: user.email })
 })
 
 // Signs out both the Bearer token and the cookie when a request carries both.
@@ -214,7 +222,7 @@ auth.post('/logout', async (c) => {
  */
 auth.get('/devices', requireOwner, async (c) => {
   const { results } = await c.env.DB.prepare(
-    'SELECT substr(token_hash, 1, 12) AS id, kind, name, created_at AS createdAt, last_used_at AS lastUsedAt FROM auth_tokens WHERE owner_id = ? ORDER BY last_used_at DESC',
+    'SELECT substr(token_hash, 1, 12) AS id, kind, name, created_at AS createdAt, last_used_at AS lastUsedAt FROM auth_tokens WHERE user_id = ? ORDER BY last_used_at DESC',
   )
     .bind(c.get('ownerId'))
     .all<{ id: string; kind: 'web' | 'device'; name: string; createdAt: number; lastUsedAt: number }>()
@@ -226,7 +234,7 @@ auth.get('/devices', requireOwner, async (c) => {
 auth.delete('/devices/:id', requireOwner, async (c) => {
   const id = c.req.param('id')
   if (!/^[0-9a-f]{12}$/.test(id)) return c.json({ error: 'No such device' }, 404)
-  const result = await c.env.DB.prepare('DELETE FROM auth_tokens WHERE owner_id = ? AND substr(token_hash, 1, 12) = ?')
+  const result = await c.env.DB.prepare('DELETE FROM auth_tokens WHERE user_id = ? AND substr(token_hash, 1, 12) = ?')
     .bind(c.get('ownerId'), id)
     .run()
   if (result.meta.changes === 0) return c.json({ error: 'No such device' }, 404)

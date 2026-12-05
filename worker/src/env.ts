@@ -11,5 +11,8 @@ export interface Env {
   OAUTH_PROVIDER: OAuthHelpers
 }
 
-/** The Worker's Hono environment: its bindings, and the owner that `requireOwner` signed in. */
-export type AppEnv = { Bindings: Env; Variables: { ownerId: string } }
+/**
+ * The Worker's Hono environment: its bindings, and what `requireOwner` found: the User whose
+ * records the request works on (`ownerId`) and their role.
+ */
+export type AppEnv = { Bindings: Env; Variables: { ownerId: string; role: 'admin' | 'normal' } }
