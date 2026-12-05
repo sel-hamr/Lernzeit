@@ -92,14 +92,21 @@ describe('the welcome', () => {
     grammarTopics: [{ id: 'g1', level: 'A1', title: 'Artikel' }],
   }
 
-  it('is offered only after the first sync, on an empty library, once', () => {
+  it('is never offered while signed in: the starter is in the cloud Library from the start', () => {
     const library = signedIn()
+    expect(shouldOfferStarter(library)).toBe(false)
+    library.setMeta(LAST_SYNCED_KEY, Date.now())
+    expect(shouldOfferStarter(library)).toBe(false)
+  })
+
+  it('without an account keeps the old offer: after a sync, on an empty library, once', () => {
+    const library = createLocalLibrary(nodeSqliteAdapter())
     expect(shouldOfferStarter(library)).toBe(false)
     library.setMeta(LAST_SYNCED_KEY, Date.now())
     expect(shouldOfferStarter(library)).toBe(true)
     library.put('topics', { id: 't' })
     expect(shouldOfferStarter(library)).toBe(false)
-    const other = signedIn()
+    const other = createLocalLibrary(nodeSqliteAdapter())
     other.setMeta(LAST_SYNCED_KEY, 1)
     // Another device did the welcome: its marker came with the pull.
     other.applyRemote((remote) => remote.apply({ tbl: 'kv', id: 'starterOffer', data: { key: 'starterOffer', value: 'done' }, updatedAt: 1, deleted: false }))

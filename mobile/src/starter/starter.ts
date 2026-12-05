@@ -1,7 +1,7 @@
 /*
  * The welcome and the German starter, as on the web (src/data/starter.ts): a first launch with an
- * empty library (and an empty cloud library, once the first sync is in) picks topics and a daily goal
- * and may install the German starter. The starter file is fetched from the Worker, keeping the app
+ * empty library picks topics and a daily goal and may install the German starter. A signed-in phone
+ * is never offered it: the cloud Library has the starter from the start (scripts/starter-sql.ts). The starter file is fetched from the Worker, keeping the app
  * small. Cards start new; pictures in the file are left out (the phone shows each card's emoji).
  */
 import { packCardRows, type CardPack } from '@lernzeit/core/cardPack'
@@ -11,7 +11,7 @@ import type { Deck, Question, Story, GrammarTopic, StoryLevel, Topic, TopicColor
 import { newId } from '../data/ids'
 import { readSettings, saveSettings } from '../data/settings'
 import { useLiveQuery } from '../store/live'
-import type { LocalLibrary } from '../store/library'
+import { ACCOUNT_KEY, type LocalLibrary } from '../store/library'
 import { LAST_SYNCED_KEY } from '../sync/status'
 import { TOPIC_COLOR_KEYS } from '../theme'
 import { zoneOf } from '../timer/timerStore'
@@ -77,8 +77,12 @@ export function libraryIsEmpty(library: LocalLibrary): boolean {
   return (['topics', 'sessions', 'decks', 'cards', 'tasks', 'stories', 'questions', 'grammarTopics', 'docs'] as const).every((tbl) => library.count(tbl) === 0)
 }
 
-/** True once signed in, synced at least once, with nothing here and no sign the welcome was done on any device. */
+/**
+ * True once synced at least once, with nothing here and no sign the welcome was done on any device.
+ * Never while signed in: the starter is in the cloud Library from the start, and sync brings it.
+ */
 export function shouldOfferStarter(library: LocalLibrary): boolean {
+  if (library.getMeta(ACCOUNT_KEY) !== undefined) return false
   if (library.getMeta<number>(LAST_SYNCED_KEY) === undefined) return false
   if (library.get('kv', 'starterOffer') || library.get('kv', 'seeded')) return false
   return libraryIsEmpty(library)

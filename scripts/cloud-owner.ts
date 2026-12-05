@@ -6,6 +6,7 @@
  * own `hashPassword`, and writes only the hash to D1 through wrangler (see cloud-owner-sql.ts). A
  * new email becomes a new Admin. An existing one keeps its data, becomes an Admin and gets the new
  * password: use it to change a password. That signs only that User's browsers and devices out.
+ * The first Admin of a fresh database also gets the German starter in the empty Library.
  *
  * For the local database only (`--local`), LERNZEIT_OWNER_EMAIL and LERNZEIT_OWNER_PASSWORD answer
  * instead when both are set, so a test owner for `npm run worker:dev` can be set without typing.
@@ -14,7 +15,7 @@
  * relative imports with extensions.
  */
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -23,15 +24,18 @@ import { Writable } from 'node:stream'
 import { fileURLToPath } from 'node:url'
 import { MIN_PASSWORD_LENGTH, hashPassword } from '../worker/src/password.ts'
 import { normalEmail } from '../worker/src/email.ts'
-import { adminStatements } from './cloud-owner-sql.ts'
+import { cloudOwnerStatements } from './cloud-owner-sql.ts'
+import type { StarterFile } from './starter-sql.ts'
 const DATABASE = 'lernzeit'
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
+const STARTER = join(ROOT, 'public', 'starter', 'german.json')
 
 const USAGE = `Usage: npm run cloud:owner -- [--local]
 
 Makes an email an Admin of the Lernzeit cloud, with a new password. A new
 email becomes a new Admin; an existing one keeps its data, becomes an Admin
-and is signed out on every browser and device.
+and is signed out on every browser and device. On a fresh database the first
+Admin also puts the German starter in the empty Library.
 
   --local     Write to the local D1 database (.wrangler/) instead of Cloudflare's.
               With it, LERNZEIT_OWNER_EMAIL and LERNZEIT_OWNER_PASSWORD are used
@@ -142,10 +146,11 @@ async function main(args: string[]): Promise<number> {
   const { email, password } = ownerFromEnv(process.env, local) ?? (await askOwner())
 
   const stored = await hashPassword(password)
+  const starter = JSON.parse(readFileSync(STARTER, 'utf8')) as StarterFile
   const dir = mkdtempSync(join(tmpdir(), 'lernzeit-owner-'))
   const file = join(dir, 'owner.sql')
   try {
-    const sql = adminStatements(email, stored, Date.now(), crypto.randomUUID()).join(';\n') + ';\n'
+    const sql = cloudOwnerStatements(email, stored, Date.now(), crypto.randomUUID(), starter).join(';\n') + ';\n'
     writeFileSync(file, sql, { mode: 0o600 })
     const status = wrangler(wranglerArgs(file, local))
     if (status !== 0) {
