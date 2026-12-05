@@ -1,5 +1,5 @@
 /*
- * The Worker's sync API in memory, for tests: push, pull, reset, images and sign-in, with the same
+ * The Worker's sync API in memory, for tests: push, pull, the two resets, images and sign-in, with the same
  * rules as worker/src/sync.ts. Newest `updatedAt` wins (a tie goes to the later arrival), each push
  * takes one `seq` for every record it changes, and pulling walks `(seq, tbl, id)` from a cursor. A
  * cursor the database went back past (`timeTravel`) is answered with 409 `{ resync: true }`.
@@ -67,8 +67,12 @@ export interface TestServer {
    * as the Worker does, a push holding a Library change and an image upload are refused with 403.
    */
   role: 'admin' | 'normal'
-  /** Tombstones every record and drops every image, as `POST /api/sync/reset` does. */
+  /** Tombstones every record and drops every image, as an Admin's `POST /api/sync/reset` does. */
   reset(): number
+  /** The body of each `POST /api/sync/reset`, in order. */
+  resets: unknown[]
+  /** Tombstones every Progress record and keeps the Library, as `POST /api/sync/reset-progress` does. */
+  resetProgress(): number
   /** The records, image bytes and counter as they are now. */
   snapshot(): ServerSnapshot
   /** Puts records, image bytes and the counter back to `snapshot`, as a D1 Time Travel restore does. */
@@ -122,14 +126,14 @@ export function createTestServer(): TestServer {
     clockOffset: 0,
     pageSize: MAX_PULL_CHANGES,
     role: 'admin',
+    resets: [],
     reset() {
-      const at = Date.now() + server.clockOffset
-      seq++
-      for (const record of server.records.values()) {
-        if (!record.deleted) Object.assign(record, { data: null, deleted: true, updatedAt: at, seq })
-      }
+      const at = tombstone(() => true)
       server.blobs.clear()
       return at
+    },
+    resetProgress() {
+      return tombstone((record) => !isLibraryTable(record.tbl))
     },
     snapshot() {
       return { records: structuredClone(server.records), blobs: new Map(server.blobs), seq }
@@ -159,6 +163,16 @@ export function createTestServer(): TestServer {
     },
   }
 
+  /** Tombstones the live records `which` picks, with one new seq. Returns the server's time. */
+  function tombstone(which: (record: ServerRecord) => boolean): number {
+    const at = Date.now() + server.clockOffset
+    seq++
+    for (const record of server.records.values()) {
+      if (!record.deleted && which(record)) Object.assign(record, { data: null, deleted: true, updatedAt: at, seq })
+    }
+    return at
+  }
+
   async function handle(request: Request, url: URL): Promise<Response> {
     const route = `${request.method} ${url.pathname}`
     if (route === 'GET /api/auth/status') return json(signedIn ? { signedIn: true, email: server.email, role: server.role } : { signedIn: false })
@@ -184,7 +198,13 @@ export function createTestServer(): TestServer {
     if (route === 'GET /api/sync/pull') return pull(url)
     if (route === 'POST /api/sync/reset') {
       if (!isJson(request)) return json({ error: 'Send JSON (Content-Type: application/json).' }, 415)
+      if (server.role === 'normal') return json({ error: 'Only an Admin can restore or delete the Library.' }, 403)
+      server.resets.push(await request.json())
       return json({ at: server.reset() })
+    }
+    if (route === 'POST /api/sync/reset-progress') {
+      if (!isJson(request)) return json({ error: 'Send JSON (Content-Type: application/json).' }, 415)
+      return json({ at: server.resetProgress() })
     }
     const image = /^\/api\/images\/([^/]+)$/.exec(url.pathname)
     if (image && request.method === 'PUT') {

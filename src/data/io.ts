@@ -1,8 +1,8 @@
-import { isSynced, SYNCED_KV_KEYS, SYNC_TABLES, splitSettings } from '@lernzeit/core/sync'
-import { OfflineError, SignedOutError, resetCloud } from '@/sync/api'
+import { isLibraryTable, isSynced, SYNCED_KV_KEYS, SYNC_TABLES, splitSettings } from '@lernzeit/core/sync'
+import { OfflineError, SignedOutError, resetCloud, resetProgressCloud } from '@/sync/api'
 import { readAccount } from '@/sync/account'
 import { MERGED_KEY } from '@/sync/firstSignIn'
-import { MISSING_IMAGES_KEY, stopSync, syncNow, withLock } from '@/sync/engine'
+import { MISSING_IMAGES_KEY, REVIEWS_CURSOR_KEY, stopSync, syncNow, withLock } from '@/sync/engine'
 import { applyRemote } from '@/sync/outbox'
 import { recordTimeZone } from './timeZone'
 import { db, getSettings, KV_KEYS, newId, type LernzeitDB, type OutboxEntry } from '@/db/db'
@@ -272,9 +272,10 @@ async function queueAll(database: LernzeitDB, at: number): Promise<void> {
  * Kept: `meta` (this device's id, the account, the pull cursor: pulling the cloud's tombstones for
  * what is gone is harmless) and every kv key that does not sync, such as this device's settings.
  * The new rows wait in the outbox, stamped after the cloud's reset (its clock, not this device's),
- * so the reset can never win over them. The caller starts the upload.
+ * so the reset can never win over them. The caller starts the upload. A restore names the backup's
+ * cards in `keepCards`, so every User's Progress on them stays in the cloud.
  */
-async function replaceLibrary(database: LernzeitDB, task: string, failed: string, write?: () => Promise<void>): Promise<void> {
+async function replaceLibrary(database: LernzeitDB, task: string, failed: string, write?: () => Promise<void>, keepCards?: string[]): Promise<void> {
   if (!(await readAccount(database))) throw new Error(`Sign in to ${task}.`)
   if (replacing) throw new Error('A restore or reset is already running.')
   replacing = true
@@ -282,7 +283,7 @@ async function replaceLibrary(database: LernzeitDB, task: string, failed: string
     await withLock(async () => {
       let resetAt: number
       try {
-        resetAt = (await resetCloud()).at
+        resetAt = (await resetCloud(keepCards)).at
       } catch (error) {
         throw cloudFailure(error, task)
       }
@@ -363,7 +364,7 @@ export async function restoreBackup(raw: unknown, database: LernzeitDB = db): Pr
       if (Object.keys(device).length && !(await database.kv.get(KV_KEYS.deviceSettings))) kv.push({ key: KV_KEYS.deviceSettings, value: device })
     }
     await database.kv.bulkPut(kv)
-  })
+  }, backup.cards.map((card) => card.id))
   // The reset removed `kv/timeZone` (it syncs); put it back so it goes up with the backup.
   await recordTimeZone(database).catch(() => {})
   // The upload runs on its own; a failure leaves the backup in the outbox for the engine's next try.
@@ -374,6 +375,43 @@ export async function restoreBackup(raw: unknown, database: LernzeitDB = db): Pr
 /** Deletes the library on every device; the app starts empty again. Needs a sign-in and the cloud. */
 export async function resetAllData(database: LernzeitDB = db) {
   await replaceLibrary(database, 'reset your library', 'Reset failed.')
+  await recordTimeZone(database).catch(() => {})
+  void syncNow(database).catch(() => {})
+}
+
+/**
+ * Resets the signed-in User's Progress on every device and leaves the Library alone: the cloud
+ * empties their Progress first, then this browser deletes its copy, as one change that is not
+ * recorded in the outbox (their other devices pull the deletes). Library edits still waiting in the
+ * outbox stay. The next sync makes fresh review records for the Library's cards. Needs a sign-in
+ * and the cloud; if the cloud cannot be reset nothing changes here.
+ */
+export async function resetMyProgress(database: LernzeitDB = db): Promise<void> {
+  const task = 'reset your Progress'
+  if (!(await readAccount(database))) throw new Error(`Sign in to ${task}.`)
+  if (replacing) throw new Error('A restore or reset is already running.')
+  replacing = true
+  try {
+    await withLock(async () => {
+      try {
+        await resetProgressCloud()
+      } catch (error) {
+        throw cloudFailure(error, task)
+      }
+      const progress = new Set<string>(SYNC_TABLES.filter((tbl) => !isLibraryTable(tbl)))
+      await applyRemote(database, async () => {
+        await Promise.all([
+          ...[...progress].filter((tbl) => tbl !== 'kv').map((tbl) => database.table(tbl).clear()),
+          database.kv.bulkDelete([...SYNCED_KV_KEYS]),
+          database.outbox.filter((entry) => progress.has(entry.tbl)).delete(),
+          database.meta.delete(REVIEWS_CURSOR_KEY),
+        ])
+      })
+    })
+  } finally {
+    replacing = false
+  }
+  // The reset removed `kv/timeZone` (it syncs); put it back so it goes up again.
   await recordTimeZone(database).catch(() => {})
   void syncNow(database).catch(() => {})
 }

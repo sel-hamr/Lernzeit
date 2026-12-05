@@ -27,7 +27,7 @@ import { COUNTER, LIBRARY, LIBRARY_TABLES_SQL } from './partition.ts'
  * D1 takes strings of at most 2 MB. The changes go to D1 as one JSON string in which each record's
  * data is a JSON string again, so its escapes are escaped twice and it can outgrow the body.
  */
-const D1_MAX_VALUE_BYTES = 2_000_000
+export const D1_MAX_VALUE_BYTES = 2_000_000
 
 export const BUMP_COUNTER = `INSERT INTO counters (owner, seq) VALUES ('${COUNTER}', 1) ON CONFLICT (owner) DO UPDATE SET seq = seq + 1`
 export const CURRENT_SEQ = `(SELECT seq FROM counters WHERE owner = '${COUNTER}')`

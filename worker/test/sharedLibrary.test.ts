@@ -50,6 +50,26 @@ async function pulled(as: string): Promise<string[]> {
   }
 }
 
+/** The changes the User pulls after `cursor` (one page), and the cursor after them. */
+async function changesAfter(cursor: string, as: string): Promise<{ changes: PullResponse['changes']; cursor: string }> {
+  const response = await SELF.fetch(`https://x/api/sync/pull?cursor=${cursor}`, { headers: { Authorization: `Bearer ${as}` } })
+  const page = await response.json<PullResponse>()
+  return { changes: page.changes, cursor: page.cursor }
+}
+
+/** The User's live records, as "tbl/id". */
+async function live(as: string): Promise<string[]> {
+  const { changes } = await changesAfter('', as)
+  return changes
+    .filter((change) => !change.deleted)
+    .map((change) => `${change.tbl}/${change.id}`)
+    .sort()
+}
+
+const progress = (tbl: 'reviews' | 'reviewLogs' | 'drillStats', id: string, cardId: string): SyncChange => ({ tbl, id, data: { id, cardId }, updatedAt: 1, deleted: false })
+const progressOn = (cardId: string) => [progress('reviews', `${cardId}:enToDe`, cardId), progress('reviewLogs', `log-${cardId}`, cardId), progress('drillStats', `drill-${cardId}`, cardId)]
+const progressIds = (cardId: string) => [`drillStats/drill-${cardId}`, `reviewLogs/log-${cardId}`, `reviews/${cardId}:enToDe`]
+
 describe('the shared Library', () => {
   it("an Admin's new card reaches every Normal user", async () => {
     expect((await push([card('der-topf')], admin)).status).toBe(200)
@@ -124,26 +144,7 @@ describe('Claude (MCP) writes', () => {
 })
 
 describe('deleting a Library card', () => {
-  const progress = (tbl: 'reviews' | 'reviewLogs' | 'drillStats', id: string, cardId: string): SyncChange => ({ tbl, id, data: { id, cardId }, updatedAt: 1, deleted: false })
-  const progressOn = (cardId: string) => [progress('reviews', `${cardId}:enToDe`, cardId), progress('reviewLogs', `log-${cardId}`, cardId), progress('drillStats', `drill-${cardId}`, cardId)]
-  const progressIds = (cardId: string) => [`drillStats/drill-${cardId}`, `reviewLogs/log-${cardId}`, `reviews/${cardId}:enToDe`]
   const tombstone = (id: string, updatedAt = 2): SyncChange => ({ tbl: 'cards', id, data: null, updatedAt, deleted: true })
-
-  /** The changes the User pulls after `cursor` (one page), and the cursor after them. */
-  async function changesAfter(cursor: string, as: string): Promise<{ changes: PullResponse['changes']; cursor: string }> {
-    const response = await SELF.fetch(`https://x/api/sync/pull?cursor=${cursor}`, { headers: { Authorization: `Bearer ${as}` } })
-    const page = await response.json<PullResponse>()
-    return { changes: page.changes, cursor: page.cursor }
-  }
-
-  /** The User's live records, as "tbl/id". */
-  async function live(as: string): Promise<string[]> {
-    const { changes } = await changesAfter('', as)
-    return changes
-      .filter((change) => !change.deleted)
-      .map((change) => `${change.tbl}/${change.id}`)
-      .sort()
-  }
 
   beforeEach(async () => {
     await push([card('c1'), card('c2')], admin)
@@ -176,5 +177,91 @@ describe('deleting a Library card', () => {
     await store.commit()
     expect(await live(sam)).toEqual(['cards/c1', ...progressIds('c1')])
     expect(await live(lea)).toEqual(['cards/c1'])
+  })
+})
+
+describe('Delete all data and restore (POST /api/sync/reset)', () => {
+  function reset(as: string, body: unknown = {}): Promise<Response> {
+    return SELF.fetch('https://x/api/sync/reset', { method: 'POST', headers: { Authorization: `Bearer ${as}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  }
+
+  it('is refused for a Normal user, and nothing changes', async () => {
+    await push([card('c1')], admin)
+    await push([task('sam-task')], sam)
+
+    const response = await reset(sam)
+    expect(response.status).toBe(403)
+    expect(((await response.json()) as { error: string }).error).toMatch(/Admin/)
+
+    expect(await live(sam)).toEqual(['cards/c1', 'tasks/sam-task'])
+  })
+
+  it("from an Admin deletes the Library, their own Progress and every User's Progress on its cards, and keeps the rest of other Users' Progress", async () => {
+    await push([card('c1'), card('c2')], admin)
+    await push([...progressOn('c1'), task('admin-task')], admin)
+    await push([...progressOn('c1'), ...progressOn('c2'), task('sam-task')], sam)
+    const before = await changesAfter('', sam)
+
+    expect((await reset(admin)).status).toBe(200)
+
+    // Sam's devices pull the deletes.
+    const { changes } = await changesAfter(before.cursor, sam)
+    expect(changes.map((change) => `${change.tbl}/${change.id}`).sort()).toEqual(['cards/c1', 'cards/c2', ...progressIds('c1'), ...progressIds('c2')].sort())
+    expect(changes.every((change) => change.deleted)).toBe(true)
+    expect(await live(sam)).toEqual(['tasks/sam-task'])
+    expect(await live(admin)).toEqual([])
+  })
+
+  it("for a restore keeps every User's Progress on the cards the backup brings back", async () => {
+    await push([card('c1'), card('c2')], admin)
+    await push([...progressOn('c1'), ...progressOn('c2')], sam)
+
+    expect((await reset(admin, { keepCards: ['c1'] })).status).toBe(200)
+    // The restore then uploads the backup, c1 among it.
+    expect((await push([card('c1', Date.now() + 1000)], admin)).status).toBe(200)
+
+    expect(await live(sam)).toEqual(['cards/c1', ...progressIds('c1')])
+  })
+
+  it('refuses keepCards that is not a list of card ids', async () => {
+    for (const body of [{ keepCards: 'c1' }, { keepCards: [1] }, { keepCards: [''] }]) {
+      expect((await reset(admin, body)).status, JSON.stringify(body)).toBe(400)
+    }
+  })
+})
+
+describe('Reset my Progress (POST /api/sync/reset-progress)', () => {
+  function resetProgress(as: string): Promise<Response> {
+    return SELF.fetch('https://x/api/sync/reset-progress', { method: 'POST', headers: { Authorization: `Bearer ${as}`, 'Content-Type': 'application/json' }, body: '{}' })
+  }
+
+  beforeEach(async () => {
+    await push([card('c1')], admin)
+    await push([...progressOn('c1'), task('admin-task')], admin)
+    await push([...progressOn('c1'), task('sam-task')], sam)
+    await push([...progressOn('c1'), task('lea-task')], lea)
+  })
+
+  it("clears a Normal user's Progress on all their devices, and leaves the Library and other Users alone", async () => {
+    const phone = await tokenFor('sam@example.com')
+    const before = await changesAfter('', phone)
+
+    const response = await resetProgress(sam)
+    expect(response.status).toBe(200)
+    const { at } = await response.json<{ at: number }>()
+
+    // Sam's other device pulls the deletes, stamped with the reset's time.
+    const { changes } = await changesAfter(before.cursor, phone)
+    expect(changes.map((change) => `${change.tbl}/${change.id}`).sort()).toEqual([...progressIds('c1'), 'tasks/sam-task'].sort())
+    expect(changes.every((change) => change.deleted && change.updatedAt === at)).toBe(true)
+    expect(await live(sam)).toEqual(['cards/c1'])
+    expect(await live(lea)).toEqual(['cards/c1', ...progressIds('c1'), 'tasks/lea-task'].sort())
+    expect(await live(admin)).toEqual(['cards/c1', ...progressIds('c1'), 'tasks/admin-task'].sort())
+  })
+
+  it("clears an Admin's own Progress and keeps the Library", async () => {
+    expect((await resetProgress(admin)).status).toBe(200)
+    expect(await live(admin)).toEqual(['cards/c1'])
+    expect(await live(sam)).toEqual(['cards/c1', ...progressIds('c1'), 'tasks/sam-task'].sort())
   })
 })
