@@ -4,6 +4,7 @@
  * newest `updatedAt` winning per record (a tie goes to the later arrival), puts each record in its
  * partition (the shared Library or the User's Progress, see partition.ts), stamps every record it
  * changes with one new `seq` from the database's one counter, and drops the bytes of images it deleted.
+ * Deleting a Library card deletes every User's Progress on it in the same write (see CARD_PROGRESS_TABLES).
  *
  * A tool call writes only if nothing else wrote since it started (`expectSeq`): D1 gives a call no
  * isolation, and an action rewrites whole records it read (a grammar topic with its exercises), so
@@ -19,6 +20,7 @@ import {
   type SyncChange,
   type SyncTable,
 } from '@lernzeit/core/sync'
+import { CARD_PROGRESS_TABLES } from '@lernzeit/core/cardPack'
 import { COUNTER, LIBRARY, LIBRARY_TABLES_SQL } from './partition.ts'
 
 /**
@@ -52,6 +54,23 @@ WHERE excluded.updated_at >= records.updated_at`
 /** The bytes of the images this write deleted go with them. */
 const DELETE_TOMBSTONED_BLOBS = `DELETE FROM blobs WHERE owner = '${LIBRARY}' AND id IN (SELECT id FROM records WHERE owner = '${LIBRARY}'
   AND tbl = 'images' AND deleted = 1 AND seq = ${CURRENT_SEQ})`
+
+/**
+ * Every User's Progress on the Library cards this write deleted becomes tombstones with the same
+ * `seq`, so each User's devices pull the deletes. ?1 is a JSON array of the ids of the cards the
+ * write sends as deleted; only those whose tombstone was stored count (newest wins, so an older
+ * delete is not). One statement per card Progress table, each looking up every User's live rows of
+ * each card in that table's index on (owner, cardId) (migrations/0002), so a write without card
+ * deletes reads nothing. The tombstone's time never goes back from the record's own.
+ */
+const TOMBSTONE_CARD_PROGRESS = CARD_PROGRESS_TABLES.map(
+  (tbl) => `UPDATE records SET data = NULL, deleted = 1, seq = ${CURRENT_SEQ},
+  updated_at = MAX(updated_at, (SELECT card.updated_at FROM records AS card WHERE card.owner = '${LIBRARY}' AND card.tbl = 'cards' AND card.id = json_extract(records.data, '$.cardId')))
+WHERE owner IN (SELECT id FROM users) AND tbl = '${tbl}' AND deleted = 0
+  AND json_extract(data, '$.cardId') IN (SELECT value FROM json_each(?1))
+  AND EXISTS (SELECT 1 FROM records AS card WHERE card.owner = '${LIBRARY}' AND card.tbl = 'cards' AND card.id = json_extract(records.data, '$.cardId')
+    AND card.deleted = 1 AND card.seq = ${CURRENT_SEQ})`,
+)
 
 const READ_SEQ = `SELECT ${CURRENT_SEQ} AS seq`
 
@@ -142,6 +161,7 @@ export async function applyChanges(
   if (encoder.encode(payload).byteLength > D1_MAX_VALUE_BYTES) {
     throw new ChangeError('That push is too large to store at once. Push fewer changes at a time.', 413)
   }
+  const deletedCards = JSON.stringify(changes.flatMap((change) => (change.tbl === 'cards' && change.deleted ? [change.id] : [])))
   const { expectSeq } = options
   const bump =
     expectSeq === undefined
@@ -151,7 +171,13 @@ export async function applyChanges(
         : db.prepare(BUMP_COUNTER_FROM).bind(expectSeq)
   let results: D1Result[]
   try {
-    results = await db.batch([bump, db.prepare(UPSERT_RECORDS).bind(userId, payload), db.prepare(DELETE_TOMBSTONED_BLOBS), db.prepare(READ_SEQ)])
+    results = await db.batch([
+      bump,
+      db.prepare(UPSERT_RECORDS).bind(userId, payload),
+      db.prepare(DELETE_TOMBSTONED_BLOBS),
+      ...TOMBSTONE_CARD_PROGRESS.map((sql) => db.prepare(sql).bind(deletedCards)),
+      db.prepare(READ_SEQ),
+    ])
   } catch (error) {
     if (expectSeq !== undefined) {
       if (error instanceof Error && MOVED_ON.test(error.message)) throw new BusyError()
@@ -168,6 +194,7 @@ export async function applyChanges(
     }
     throw error
   }
-  const [, upserted, , current] = results
+  const upserted = results[1]
+  const current = results[results.length - 1]
   return { applied: upserted.meta.changes, seq: (current.results[0] as { seq: number }).seq }
 }

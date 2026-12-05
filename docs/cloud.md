@@ -112,7 +112,11 @@ If no Admin can sign in any more, run `npm run cloud:owner` again with the same 
 npm run cloud:owner
 ```
 
-It makes the email an Admin: a new email becomes a new Admin, and an existing one (even a Normal user) becomes an Admin with the new password. It asks for the email and a password of at least 10 characters (typed twice, hidden). Only a hash of the password is stored. For the local database add `--local`:
+It makes the email an Admin: a new email becomes a new Admin, and an existing one (even a Normal user) becomes an Admin with the new password. It asks for the email and a password of at least 10 characters (typed twice, hidden). Only a hash of the password is stored.
+
+On a fresh database, the first Admin also gets the German starter (`public/starter/german.json`) put into the empty Library: its decks, cards with their pictures, stories, questions and grammar topics, under a German topic, with the same ids the apps give them. It belongs to no User and holds nobody's Progress, so every User sees it on their first sign-in and no app offers it. A database that already has Users or Library records is left alone: running `cloud:owner` again, even after **Delete all data**, does not bring the starter back. A browser or phone used without signing in still offers the starter on its own.
+
+For the local database add `--local`:
 
 ```bash
 npm run cloud:owner -- --local
@@ -143,7 +147,7 @@ npx wrangler d1 create lernzeit
 npx wrangler kv namespace create OAUTH_KV
 ```
 
-Put the printed `database_id` in [wrangler.jsonc](../wrangler.jsonc) under `d1_databases`, and the KV namespace's `id` under `kv_namespaces` (binding `OAUTH_KV`: it holds the sign-ins of the apps connected to `/mcp`, see [mcp.md](mcp.md)). Then create the tables (this applies every migration in `worker/migrations/`), deploy, and create the owner:
+Put the printed `database_id` in [wrangler.jsonc](../wrangler.jsonc) under `d1_databases`, and the KV namespace's `id` under `kv_namespaces` (binding `OAUTH_KV`: it holds the sign-ins of the apps connected to `/mcp`, see [mcp.md](mcp.md)). Then create the tables (this applies every migration in `worker/migrations/`), deploy, and create the first Admin, which also puts the German starter in the Library:
 
 ```bash
 npx wrangler d1 migrations apply lernzeit --remote

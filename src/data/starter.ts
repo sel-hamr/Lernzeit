@@ -3,6 +3,7 @@ import type { StoryLevel, TopicColor } from '@lernzeit/core/types'
 import { nextTopicColor } from '@/lib/colors'
 import { uniformGoals } from '@lernzeit/core/goals'
 import { LEVELS } from '@/languages'
+import { readAccount } from '@/sync/account'
 import { STARTER_GRAMMAR_VERSION, installStarterTopics, type StarterTopic } from './grammar'
 import { parseCardPack, prepareCardPack, writeCardPack, type CardPack } from './io'
 import { installStarterQuestions, type StarterQuestion } from './questions'
@@ -12,7 +13,9 @@ import { createTopic } from './topics'
 /**
  * The German content the welcome screen offers, made from a backup by
  * scripts/make-starter.ts with everything personal left out. It is
- * downloaded only when you pick German.
+ * downloaded only when you pick German. Only a browser used without signing
+ * in is offered it; the cloud's Library gets it when its first Admin is set
+ * up (scripts/starter-sql.ts).
  */
 export const STARTER_URL = '/starter/german.json'
 
@@ -56,8 +59,12 @@ export async function loadStarterFile(fetcher: typeof fetch = fetch): Promise<St
   return parseStarterFile(raw)
 }
 
-/** True when this browser has no data at all and has not been through the welcome yet. */
+/**
+ * True when this browser has no data at all and has not been through the welcome yet. Never while
+ * signed in: the starter is in the cloud Library from the start, and sync brings it.
+ */
 export async function shouldOfferStarter(database: LernzeitDB = db): Promise<boolean> {
+  if (await readAccount(database)) return false
   if (await database.kv.get(KV_KEYS.starterOffer)) return false
   // A browser that ever had a seed or a restore is not new, even if it is empty now.
   if (await database.kv.get(KV_KEYS.seeded)) return false

@@ -9,9 +9,13 @@
  *   the new password, and its browsers and devices are signed out. A new `password_set_at` also
  *   stops its MCP grants. Other Users are left alone.
  *
+ * - On a fresh database, the first Admin's setup also puts the starter in the empty Library
+ *   (starter-sql.ts). Later runs leave the Library alone.
+ *
  * Each statement is one line, as `wrangler d1 execute --file` and D1's batch both take it.
  */
 import type { StoredPassword } from '../worker/src/password.ts'
+import { starterStatements, type StarterFile } from './starter-sql.ts'
 
 /** The id of the first User, and the OAuth user every MCP grant belongs to for now. */
 export const FIRST_USER_ID = 'owner'
@@ -28,4 +32,9 @@ export function adminStatements(email: string, stored: StoredPassword, now: numb
       'ON CONFLICT (email) DO UPDATE SET role = excluded.role, pass_hash = excluded.pass_hash, pass_salt = excluded.pass_salt, ' +
       'iterations = excluded.iterations, password_set_at = excluded.password_set_at',
   ]
+}
+
+/** Everything `npm run cloud:owner` runs: the starter for an empty Library first, while there is no User yet, then the Admin. */
+export function cloudOwnerStatements(email: string, stored: StoredPassword, now: number, newId: string, starter: StarterFile): string[] {
+  return [...starterStatements(starter, now), ...adminStatements(email, stored, now, newId)]
 }
