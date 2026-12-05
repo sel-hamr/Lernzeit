@@ -5,6 +5,7 @@
  * the outbox, stamped after the cloud's reset. If the cloud cannot be reset nothing changes here.
  */
 import { assertBackup, assertUniqueIds, type Backup } from '@lernzeit/core/backup'
+import { splitPersonalState, withPersonalState } from '@lernzeit/core/personal'
 import { isSynced, SYNC_TABLES, splitSettings } from '@lernzeit/core/sync'
 import type { StoredImage } from '@lernzeit/core/types'
 import { OfflineError, SignedOutError, type Api } from '../api'
@@ -64,22 +65,23 @@ export async function exportBackup(library: LocalLibrary, files: ImageFiles): Pr
     app: 'lernzeit',
     version: 1,
     exportedAt: Date.now(),
-    topics: all('topics'),
     sessions: all('sessions'),
     decks: all('decks'),
     cards: all('cards'),
     reviews: all('reviews'),
     reviewLogs: all('reviewLogs'),
     tasks: all('tasks'),
-    stories: all('stories'),
-    questions: all('questions'),
     responses: all('responses'),
     drillStats: all('drillStats'),
     grammarTopics: all('grammarTopics'),
     exerciseStats: all('exerciseStats'),
     practiceRuns: all('practiceRuns'),
     docFolders: all('docFolders'),
-    docs: all('docs'),
+    // The User's own answers, reading state and Goals, on the records as backups keep them.
+    ...withPersonalState(
+      { topics: all('topics'), stories: all('stories'), questions: all('questions'), docs: all('docs') },
+      { goals: all('goals'), storyReading: all('storyReading'), answers: all('answers'), docReading: all('docReading') },
+    ),
     images,
     settings: readSettings(library),
   }
@@ -158,26 +160,29 @@ export async function restoreBackup(library: LocalLibrary, api: Api, files: Imag
   // The pictures first: files are written outside the transaction.
   const pictures = backup.images.map((img) => ({ img, ...parseDataUrl(img.dataUrl) }))
   for (const p of pictures) await files.write(files.pathFor(p.img.id), p.bytes)
+  // The User's own state on the records goes back into their Progress.
+  const own = splitPersonalState(backup)
   await replaceLibrary(library, api, 'restore a backup', 'Restore failed.', () => {
     const put = (tbl: (typeof SYNC_TABLES)[number], rows: readonly object[] | undefined) => {
       for (const row of rows ?? []) library.put(tbl, row)
     }
-    put('topics', backup.topics)
+    put('topics', own.topics)
     put('sessions', backup.sessions)
     put('decks', backup.decks)
     put('cards', backup.cards)
     put('reviews', backup.reviews)
     put('reviewLogs', backup.reviewLogs)
     put('tasks', backup.tasks)
-    put('stories', backup.stories)
-    put('questions', backup.questions)
+    put('stories', own.stories)
+    put('questions', own.questions)
     put('responses', backup.responses)
     put('drillStats', backup.drillStats)
     put('grammarTopics', backup.grammarTopics)
     put('exerciseStats', backup.exerciseStats)
     put('practiceRuns', backup.practiceRuns)
     put('docFolders', backup.docFolders)
-    put('docs', backup.docs)
+    put('docs', own.docs)
+    for (const { tbl, row } of own.progress) library.put(tbl, row)
     for (const { img, type } of pictures) {
       library.putImageFile({ id: img.id, path: files.pathFor(img.id), type, width: img.width, height: img.height, fit: img.fit })
       library.put('images', { id: img.id, width: img.width, height: img.height, fit: img.fit, type })

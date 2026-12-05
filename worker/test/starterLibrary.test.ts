@@ -71,9 +71,11 @@ describe('the starter in the Library', () => {
 
     const [topic] = data<Topic>('topics')
     expect(topic).toMatchObject({ name: 'German', archived: false })
+    // Goals and reading state are each User's own Progress, not part of the Library.
+    expect(topic).not.toHaveProperty('goalMinutes')
     const decks = new Map(data<Deck>('decks').map((d) => [d.id, d]))
     expect([...decks.values()].every((d) => d.topicId === topic.id)).toBe(true)
-    expect(data<Story>('stories').every((s) => s.topicId === topic.id && s.readCount === 0)).toBe(true)
+    expect(data<Story>('stories').every((s) => s.topicId === topic.id && !('readCount' in s))).toBe(true)
 
     const cards = new Map(data<Card>('cards').map((c) => [c.id, c]))
     starter.pack.cards.forEach((pc, index) => {

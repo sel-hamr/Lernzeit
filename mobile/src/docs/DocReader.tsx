@@ -5,7 +5,7 @@
  */
 import { countWords } from '@lernzeit/core/reader'
 import { DOC_ROOT, DOC_STATUS_LABEL, docDateLabel, docReadingMinutes, folderPath } from '@lernzeit/core/docs'
-import type { Doc } from '@lernzeit/core/types'
+import type { DocWithReading } from '@lernzeit/core/types'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { Check, ChevronLeft, Ellipsis, FileText, FolderInput, ListTree, Pencil, Pin, PinOff, RotateCcw, Share2, Trash2 } from 'lucide-react-native'
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react'
@@ -41,7 +41,7 @@ export function DocReaderPage() {
   return <Reader key={doc.id} doc={doc} />
 }
 
-function Reader({ doc }: { doc: Doc }) {
+function Reader({ doc }: { doc: DocWithReading }) {
   const { colors, type, spacing } = useTheme()
   const insets = useSafeAreaInsets()
   const router = useRouter()

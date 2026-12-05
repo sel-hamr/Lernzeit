@@ -6,7 +6,7 @@
 import { compareWithAnswer, hintWords, lastAnswered, practiceOrder } from '@lernzeit/core/questions'
 import { formatDayMonthShort } from '@lernzeit/core/time'
 import { dayKeyAt } from '@lernzeit/core/today'
-import type { Question, QuestionResponse } from '@lernzeit/core/types'
+import type { QuestionResponse, QuestionWithAnswer } from '@lernzeit/core/types'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { ArrowRight, Languages, Lightbulb, MessageCircleQuestionMark, Pencil, Volume2 } from 'lucide-react-native'
 import { useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react'
@@ -36,7 +36,7 @@ export function QuestionPracticePage() {
   return <Practice key={`${set ?? ''}:${round}`} set={set || undefined} questions={questions} responses={responses} onAgain={() => setRound((r) => r + 1)} />
 }
 
-function Practice({ set, questions, responses, onAgain }: { set?: string; questions: Question[]; responses: QuestionResponse[]; onAgain: () => void }) {
+function Practice({ set, questions, responses, onAgain }: { set?: string; questions: QuestionWithAnswer[]; responses: QuestionResponse[]; onAgain: () => void }) {
   const { colors, type, spacing, radius, shadow } = useTheme()
   const insets = useSafeAreaInsets()
   const router = useRouter()
@@ -175,7 +175,7 @@ function Practice({ set, questions, responses, onAgain }: { set?: string; questi
                   ) : (
                     <View style={[styles.row, { gap: spacing.sm }]}>
                       <Text style={[type.body, { color: colors.muted }]}>None yet.</Text>
-                      {canEdit ? <Button label="Write your answer" variant="ghost" size="sm" onPress={() => setEditing(true)} /> : null}
+                      <Button label="Write your answer" variant="ghost" size="sm" onPress={() => setEditing(true)} />
                     </View>
                   )}
                 </Line>
@@ -216,7 +216,7 @@ function Practice({ set, questions, responses, onAgain }: { set?: string; questi
           )}
         </View>
       </KeyboardAvoidingView>
-      <QuestionSheet open={canEdit && editing} question={question} sets={[]} onClose={() => setEditing(false)} onDeleted={reset} />
+      <QuestionSheet open={editing} answerOnly={!canEdit} question={question} sets={[]} onClose={() => setEditing(false)} onDeleted={reset} />
     </View>
   )
 }

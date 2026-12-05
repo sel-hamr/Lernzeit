@@ -2,6 +2,8 @@ import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-li
 import type { Story } from '@lernzeit/core/types'
 import { createAccountService } from '../src/account'
 import { quickAddCard, createDeck } from '../src/cards/data'
+import { readDoc } from '../src/docs/data'
+import { readStory } from '../src/stories/data'
 import type { Services } from '../src/services'
 import { createLocalLibrary } from '../src/store/library'
 import { setSyncStatus } from '../src/sync/status'
@@ -26,7 +28,7 @@ function useServices(hidden?: string[]) {
 
 beforeEach(() => setSyncStatus({ state: 'idle' }))
 
-const story: Story = { id: 's1', title: 'Im Park', text: 'Der Hund spielt im Park.', tags: [], createdAt: 1, updatedAt: 1, readCount: 0 }
+const story: Story = { id: 's1', title: 'Im Park', text: 'Der Hund spielt im Park.', tags: [], createdAt: 1, updatedAt: 1 }
 
 describe('stories', () => {
   it('lists stories on the tab and opens the reader', async () => {
@@ -76,8 +78,8 @@ describe('stories', () => {
     library.put('stories', story)
     await renderRouter(routes, { initialUrl: '/story/s1' })
     await fireEvent.press(await screen.findByRole('button', { name: 'Mark as read' }))
-    expect(library.get<Story>('stories', 's1')?.readCount).toBe(1)
-    expect(library.get<Story>('stories', 's1')?.openedAt).toBeGreaterThan(0)
+    expect(readStory(library, 's1')?.readCount).toBe(1)
+    expect(readStory(library, 's1')?.openedAt).toBeGreaterThan(0)
   })
 })
 
@@ -100,7 +102,8 @@ describe('grammar', () => {
 describe('questions', () => {
   it('answers a question and compares with yours', async () => {
     const library = useServices()
-    library.put('questions', { id: 'q1', set: 'Ich', question: 'Wo wohnst du?', myAnswer: 'Ich wohne in Berlin.', tags: [], createdAt: 1, updatedAt: 1 })
+    library.put('questions', { id: 'q1', set: 'Ich', question: 'Wo wohnst du?', tags: [], createdAt: 1, updatedAt: 1 })
+    library.put('answers', { id: 'q1', text: 'Ich wohne in Berlin.', updatedAt: 1 })
     await renderRouter(routes, { initialUrl: '/questions/practice' })
     await fireEvent.changeText(await screen.findByLabelText('Your answer'), 'Ich wohne in Berlin.')
     await fireEvent.press(screen.getByRole('button', { name: 'Answer' }))
@@ -114,12 +117,12 @@ describe('questions', () => {
 describe('docs', () => {
   it('reads a doc as Markdown and marks it read', async () => {
     const library = useServices()
-    library.put('docs', { id: 'd1', folderId: 'root', title: 'Notes', body: '# Notes\n\nSome **bold** words.\n\n- one\n- two', tags: [], status: 'toRead', pinned: false, createdAt: 1, updatedAt: 1 })
+    library.put('docs', { id: 'd1', folderId: 'root', title: 'Notes', body: '# Notes\n\nSome **bold** words.\n\n- one\n- two', tags: [], createdAt: 1, updatedAt: 1 })
     await renderRouter(routes, { initialUrl: '/doc/d1' })
     expect(await screen.findByText('bold')).toBeTruthy()
     expect(screen.getByText('two')).toBeTruthy()
     await fireEvent.press(screen.getByRole('button', { name: 'Mark as read' }))
-    expect(library.get('docs', 'd1')).toMatchObject({ status: 'read' })
+    expect(readDoc(library, 'd1')).toMatchObject({ status: 'read' })
   })
 })
 

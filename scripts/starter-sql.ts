@@ -19,7 +19,7 @@
  * against the real schema. Runs with Node's type stripping: erasable TypeScript, no package imports.
  */
 import type { CardPack } from '../packages/core/src/cardPack.ts'
-import type { Card, Deck, GrammarTopic, Question, Story, Topic, WeekGoals } from '../packages/core/src/types.ts'
+import type { Card, Deck, GrammarTopic, Question, Story, Topic } from '../packages/core/src/types.ts'
 
 /** The German starter file, as scripts/make-starter.ts writes it. */
 export interface StarterFile {
@@ -28,7 +28,7 @@ export interface StarterFile {
   /** The topic its decks and stories count toward: "German". */
   topic: string
   pack: CardPack
-  stories: (Omit<Story, 'topicId' | 'createdAt' | 'updatedAt' | 'readCount'> & { topic: string })[]
+  stories: (Omit<Story, 'topicId' | 'createdAt' | 'updatedAt'> & { topic: string })[]
   questions: Omit<Question, 'createdAt' | 'updatedAt'>[]
   grammarTopics: Omit<GrammarTopic, 'createdAt' | 'updatedAt'>[]
 }
@@ -36,8 +36,7 @@ export interface StarterFile {
 /** The starter's Topic. The apps give it a new id on each install; the cloud has one. */
 export const STARTER_TOPIC_ID = 'starter-german'
 
-/** The daily goal and colour the apps give the German topic. */
-const GOAL_MINUTES = 30
+/** The colour the apps give the German topic. Its daily goal is each User's own Goal, so the Library has none. */
 const TOPIC_COLOR = 'sage'
 
 const LIBRARY = "'*library'"
@@ -69,8 +68,6 @@ function insertBlob(id: string, type: string, base64: string): string {
   return `INSERT INTO blobs (owner, id, type, bytes) SELECT ${LIBRARY}, ${sqlString(id)}, ${sqlString(type)}, X'${hex}' WHERE ${SEEDING} ON CONFLICT DO NOTHING`
 }
 
-const uniformGoals = (minutes: number): WeekGoals => ({ mon: minutes, tue: minutes, wed: minutes, thu: minutes, fri: minutes, sat: minutes, sun: minutes })
-
 /** A card from the file as the apps store it (`packCardRows` in packages/core/src/cardPack.ts), without its reviews. */
 function cardOf(pc: CardPack['cards'][number], index: number, now: number, imageId: string | undefined): Card {
   return {
@@ -86,13 +83,10 @@ function cardOf(pc: CardPack['cards'][number], index: number, now: number, image
 
 /** The statements that fill an empty Library with the starter, `now` being the time of setup. */
 export function starterStatements(starter: StarterFile, now: number): string[] {
-  const goals = uniformGoals(GOAL_MINUTES)
   const topic: Topic = {
     id: STARTER_TOPIC_ID,
     name: starter.topic,
     color: TOPIC_COLOR,
-    goalMinutes: goals,
-    goalHistory: [{ since: new Date(now).toISOString().slice(0, 10), goals }],
     archived: false,
     order: 0,
     createdAt: now,
@@ -133,7 +127,7 @@ export function starterStatements(starter: StarterFile, now: number): string[] {
   })
   // The Stories page shows the newest first, so later entries get earlier times to keep the file's order.
   starter.stories.forEach(({ topic: name, ...story }, i) => {
-    rows.push({ tbl: 'stories', id: story.id, data: { ...story, topicId: topicId(name), createdAt: now - i, updatedAt: now - i, readCount: 0 } })
+    rows.push({ tbl: 'stories', id: story.id, data: { ...story, topicId: topicId(name), createdAt: now - i, updatedAt: now - i } })
   })
   // Questions and grammar topics are listed oldest first.
   starter.questions.forEach((q, i) => rows.push({ tbl: 'questions', id: q.id, data: { ...q, createdAt: now + i, updatedAt: now + i } }))

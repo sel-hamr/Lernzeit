@@ -8,7 +8,7 @@
 import { readingMinutes, sentenceAt, splitParagraphs, type Piece } from '@lernzeit/core/reader'
 import { indexStoryWords, storyWordAt } from '@lernzeit/core/storyWords'
 import { count } from '@lernzeit/core/text'
-import type { Story } from '@lernzeit/core/types'
+import type { StoryWithReading } from '@lernzeit/core/types'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { BookOpen, Check, ChevronLeft, Ellipsis, Highlighter, Languages, Pause, Pencil, Play, SkipBack, SkipForward } from 'lucide-react-native'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -113,7 +113,7 @@ function useStoryPlayer(paragraphs: string[]) {
   return { playing, current, speed, playFrom, pause, toggle, step, nextSpeed }
 }
 
-function Reader({ story }: { story: Story }) {
+function Reader({ story }: { story: StoryWithReading }) {
   const theme = useTheme()
   const { colors, type, spacing, radius } = theme
   const insets = useSafeAreaInsets()

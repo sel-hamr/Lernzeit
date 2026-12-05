@@ -12,6 +12,7 @@ import {
   markDocOpened,
   moveDoc,
   moveDocFolder,
+  readDoc,
   removeUnusedDocImages,
   saveDoc,
   setDocPinned,
@@ -42,7 +43,8 @@ async function addImage(id: string) {
 describe('docs', () => {
   it('saves pasted text as a doc to read, titled from its first heading', async () => {
     const saved = await doc('# Hello **world**\n\nText\n\n')
-    expect(saved).toMatchObject({ title: 'Hello world', body: '# Hello **world**\n\nText', status: 'toRead', pinned: false, folderId: DOC_ROOT })
+    expect(saved).toMatchObject({ title: 'Hello world', body: '# Hello **world**\n\nText', folderId: DOC_ROOT })
+    expect(await readDoc(saved.id, database)).toMatchObject({ status: 'toRead', pinned: false })
   })
 
   it('needs some text, and keeps a title you typed', async () => {
@@ -60,7 +62,8 @@ describe('docs', () => {
     const first = await doc('one')
     await setDocPinned(first.id, true, database)
     const edited = await saveDoc({ title: 'New', body: 'two', folderId: DOC_ROOT, tags: ['a', 'a', ' '] }, first.id, database)
-    expect(edited).toMatchObject({ id: first.id, title: 'New', body: 'two', pinned: true, createdAt: first.createdAt, tags: ['a'] })
+    expect(edited).toMatchObject({ id: first.id, title: 'New', body: 'two', createdAt: first.createdAt, tags: ['a'] })
+    expect(await readDoc(first.id, database)).toMatchObject({ pinned: true })
   })
 
   it('does not count opening or pinning as an edit', async () => {
@@ -68,7 +71,7 @@ describe('docs', () => {
     await database.docs.update(first.id, { updatedAt: 5 })
     await markDocOpened(first.id, database)
     await setDocPinned(first.id, true, database)
-    const after = await database.docs.get(first.id)
+    const after = await readDoc(first.id, database)
     expect(after?.updatedAt).toBe(5)
     expect(after?.openedAt).toBeGreaterThan(0)
   })

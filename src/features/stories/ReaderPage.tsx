@@ -9,7 +9,7 @@ import { useFeedback } from '@/components/ui/feedback'
 import { useCanEditLibrary } from '@/app/libraryAccess'
 import { useLanguage, useLearningText, useSettings, useStory } from '@/data/hooks'
 import { markStoryOpened, markStoryRead } from '@/data/stories'
-import type { Story } from '@lernzeit/core/types'
+import type { StoryWithReading } from '@lernzeit/core/types'
 import { isTypingTarget, useMediaQuery, useStoredToggle } from '@/lib/browser'
 import { readingMinutes, sentenceAt, splitParagraphs } from '@lernzeit/core/reader'
 import { indexStoryWords, storyWordAt } from '@lernzeit/core/storyWords'
@@ -25,7 +25,7 @@ import { WordNote } from './WordNote'
 import { WordNoteBox } from './WordNoteBox'
 import { WordPanel } from './WordPanel'
 
-function Reader({ story }: { story: Story }) {
+function Reader({ story }: { story: StoryWithReading }) {
   const language = useLanguage()
   const learning = useLearningText()
   const vocabulary = useVocabulary()

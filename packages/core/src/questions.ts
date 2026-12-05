@@ -1,4 +1,4 @@
-import type { Question, QuestionResponse } from './types'
+import type { Question, QuestionResponse, QuestionWithAnswer } from './types'
 import { checkAnswer, type DiffPart } from './answer'
 import { parseLevel } from './stories'
 
@@ -83,7 +83,7 @@ function seededShuffle<T>(items: T[], seed: string): T[] {
  * Words to offer as hints: the question's useful words, then the words of
  * your own answer (or the suggested one) in a shuffled order, each once.
  */
-export function hintWords(question: Pick<Question, 'id' | 'words' | 'myAnswer' | 'suggested'>): string[] {
+export function hintWords(question: Pick<QuestionWithAnswer, 'id' | 'words' | 'myAnswer' | 'suggested'>): string[] {
   const answer = (question.myAnswer ?? question.suggested ?? '')
     .split(/\s+/)
     .map((w) => w.replace(/^[.,!?;:"„“”«»()¿¡،؟؛]+|[.,!?;:"„“”«»()¿¡،؟؛]+$/g, ''))
@@ -97,7 +97,8 @@ export function hintWords(question: Pick<Question, 'id' | 'words' | 'myAnswer' |
 /** Questions added without a set go here. */
 export const DEFAULT_SET = 'My questions'
 
-export type QuestionInput = Pick<Question, 'set' | 'question' | 'english' | 'myAnswer' | 'suggested' | 'words' | 'level' | 'tags'>
+/** A Question's Library fields. The User's own answer is their Progress, saved apart (see personal.ts). */
+export type QuestionInput = Pick<Question, 'set' | 'question' | 'english' | 'suggested' | 'words' | 'level' | 'tags'>
 
 /** Trimmed, without blanks or repeats (ignoring case). */
 export function uniqueTexts(items: string[]): string[] {
@@ -115,7 +116,6 @@ export function normalizeQuestion(input: QuestionInput): QuestionInput {
     set: input.set.trim().replace(/\s+/g, ' ') || DEFAULT_SET,
     question: input.question.trim(),
     english: clean(input.english),
-    myAnswer: clean(input.myAnswer),
     suggested: clean(input.suggested),
     words: words.length ? words : undefined,
     level: parseLevel(input.level),

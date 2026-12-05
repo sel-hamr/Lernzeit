@@ -1,4 +1,4 @@
-import type { Session, Topic } from './types'
+import type { Session, TopicWithGoal } from './types'
 import { dayResult, goalFor, isGoalHit, minutesOn, type DayResult, type MinutesIndex } from './goals'
 import { addDays, formatDayMonthShort, formatHM, formatMonthYear, parseDateKey, startOfWeek, weekdayOf, WEEKDAY_LONG } from './time'
 
@@ -11,7 +11,7 @@ export interface WeekSummary {
   allHitDays: number
 }
 
-export function weekSummary(topics: Topic[], index: MinutesIndex, days: string[], today: string): WeekSummary {
+export function weekSummary(topics: TopicWithGoal[], index: MinutesIndex, days: string[], today: string): WeekSummary {
   const results = days.map((d) => dayResult(topics, index, d))
   const upToToday = results.filter((r) => r.day <= today && r.goalCount > 0)
   return {
@@ -24,14 +24,14 @@ export function weekSummary(topics: Topic[], index: MinutesIndex, days: string[]
 }
 
 export interface TopicWeek {
-  topic: Topic
+  topic: TopicWithGoal
   hits: number
   counted: number
   note: string
 }
 
 /** "Hit 3 of 7" plus a one-line comment, e.g. "Best day Friday · 2:30 h" or "Missed on the weekend". */
-export function topicWeek(topic: Topic, index: MinutesIndex, days: string[], today: string): TopicWeek {
+export function topicWeek(topic: TopicWithGoal, index: MinutesIndex, days: string[], today: string): TopicWeek {
   const relevant = days.filter((d) => d <= today && goalFor(topic, d) > 0)
   const hitDays = relevant.filter((d) => isGoalHit(minutesOn(index, d, topic.id), goalFor(topic, d)))
   const missed = relevant.filter((d) => !hitDays.includes(d))
@@ -63,7 +63,7 @@ export function heatLevel(done: number, goal: number, hit: boolean): HeatLevel {
   return done < 30 ? 1 : done < 90 ? 2 : 3
 }
 
-export function dayHeat(topics: Topic[], index: MinutesIndex, day: string, topicId?: string): { level: HeatLevel; minutes: number; goal: number; hit: boolean } {
+export function dayHeat(topics: TopicWithGoal[], index: MinutesIndex, day: string, topicId?: string): { level: HeatLevel; minutes: number; goal: number; hit: boolean } {
   if (topicId) {
     const topic = topics.find((t) => t.id === topicId)
     const goal = topic ? goalFor(topic, day) : 0
@@ -85,7 +85,7 @@ export function heatmapWeeks(today: string, weeks: number): string[][] {
 }
 
 /** Streak where every goal of the day was hit (days without goals are skipped). */
-export function allGoalsStreak(topics: Topic[], index: MinutesIndex, firstDay: string, today: string): number {
+export function allGoalsStreak(topics: TopicWithGoal[], index: MinutesIndex, firstDay: string, today: string): number {
   let run = 0
   for (let day = firstDay; day <= today; day = addDays(day, 1)) {
     const r = dayResult(topics, index, day)
@@ -104,7 +104,7 @@ export interface HoursBucket {
 }
 
 /** Hours per topic for the last `count` weeks or months (oldest first). */
-export function hoursByPeriod(sessions: Session[], topics: Topic[], mode: 'week' | 'month', today: string, count: number): HoursBucket[] {
+export function hoursByPeriod(sessions: Session[], topics: TopicWithGoal[], mode: 'week' | 'month', today: string, count: number): HoursBucket[] {
   const keys: string[] = []
   if (mode === 'week') {
     const monday = startOfWeek(today)

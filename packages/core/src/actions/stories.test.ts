@@ -32,7 +32,6 @@ describe('create_story', () => {
       tags: ['food', AI_TAG],
       createdAt: NOW,
       updatedAt: NOW,
-      readCount: 0,
     })
   })
 

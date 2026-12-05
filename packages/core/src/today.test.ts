@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import type { Card, CardReview, PracticeRun, Session, Topic, WeekGoals } from './types'
+import type { Card, CardReview, PracticeRun, Session, TopicWithGoal, WeekGoals } from './types'
 import { MINUTE, WEEKDAYS } from './time'
 import { State } from './srs'
 import { buildToday, dayEndsAt, dayKeyAt, pickWordOfTheDay, todaySubtitle, type TodayInput } from './today'
 
 const week = (minutes: number) => Object.fromEntries(WEEKDAYS.map((d) => [d, minutes])) as WeekGoals
 
-const topic = (id: string, goal: number | WeekGoals, extra: Partial<Topic> = {}): Topic => ({
+const topic = (id: string, goal: number | WeekGoals, extra: Partial<TopicWithGoal> = {}): TopicWithGoal => ({
   id,
   name: id,
   color: 'sage',

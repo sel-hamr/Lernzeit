@@ -3,6 +3,11 @@
  * rules as worker/src/sync.ts. Newest `updatedAt` wins (a tie goes to the later arrival), each push
  * takes one `seq` for every record it changes, and pulling walks `(seq, tbl, id)` from a cursor. A
  * cursor the database went back past (`timeTravel`) is answered with 409 `{ resync: true }`.
+ *
+ * As on the Worker, Library records are one copy every User shares and every other record is the
+ * signed-in User's own Progress (worker/src/partition.ts): `user` says who is signed in, and a pull
+ * hands out the Library and that User's Progress only. A User's own state that an older app still
+ * keeps on a Library record is left out of it (worker/src/changes.ts).
  */
 import {
   MAX_IMAGE_BYTES,
@@ -19,8 +24,11 @@ import {
   type SyncChange,
   type SyncTable,
 } from '@lernzeit/core/sync'
+import { withoutPersonalFields } from '@lernzeit/core/personal'
 
 export interface ServerRecord {
+  /** The partition: LIBRARY for a Library record, the User's id for their Progress. */
+  owner: string
   tbl: SyncTable
   id: string
   data: unknown | null
@@ -67,6 +75,10 @@ export interface TestServer {
    * as the Worker does, a push holding a Library change and an image upload are refused with 403.
    */
   role: 'admin' | 'normal'
+  /** The signed-in User's id, 'owner' (the first Admin) unless set. Their Progress is theirs alone. */
+  user: string
+  /** Signs in as another User (a Normal user unless `role` says): the next requests push and pull as them. */
+  signInAs(user: string, role?: 'admin' | 'normal'): void
   /** Tombstones every record and drops every image, as `POST /api/sync/reset` does. */
   reset(): number
   /** The records, image bytes and counter as they are now. */
@@ -75,15 +87,20 @@ export interface TestServer {
   timeTravel(snapshot: ServerSnapshot): void
   signOut(): void
   signIn(): void
+  /** The record as the signed-in User sees it: the Library's, or their own Progress. */
   record(tbl: SyncTable, id: string): ServerRecord | undefined
 }
+
+/** The partition of the Library, as on the Worker. */
+export const LIBRARY = '*library'
 
 const tables = new Set<string>(SYNC_TABLES)
 const encoder = new TextEncoder()
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 const isJson = (request: Request) => (request.headers.get('Content-Type') ?? '').split(';')[0].trim().toLowerCase() === 'application/json'
-const keyOf = (tbl: string, id: string) => `${tbl}/${id}`
+const partitionOf = (tbl: string, user: string) => (tables.has(tbl) && isLibraryTable(tbl as SyncTable) ? LIBRARY : user)
+const keyOf = (owner: string, tbl: string, id: string) => `${owner}|${tbl}/${id}`
 
 type Cursor = [seq: number, tbl: string, id: string]
 
@@ -122,13 +139,22 @@ export function createTestServer(): TestServer {
     clockOffset: 0,
     pageSize: MAX_PULL_CHANGES,
     role: 'admin',
+    user: 'owner',
+    signInAs(user, role = 'normal') {
+      server.user = user
+      server.role = role
+      signedIn = true
+    },
     reset() {
       const at = Date.now() + server.clockOffset
       seq++
+      // As the Worker: the User's Progress, and for an Admin the Library with its image bytes.
+      const admin = server.role === 'admin'
       for (const record of server.records.values()) {
-        if (!record.deleted) Object.assign(record, { data: null, deleted: true, updatedAt: at, seq })
+        const theirs = record.owner === server.user || (admin && record.owner === LIBRARY)
+        if (theirs && !record.deleted) Object.assign(record, { data: null, deleted: true, updatedAt: at, seq })
       }
-      server.blobs.clear()
+      if (admin) server.blobs.clear()
       return at
     },
     snapshot() {
@@ -146,7 +172,7 @@ export function createTestServer(): TestServer {
       signedIn = true
     },
     record(tbl, id) {
-      return server.records.get(keyOf(tbl, id))
+      return server.records.get(keyOf(partitionOf(tbl, server.user), tbl, id))
     },
     fetch: async (input, init) => {
       if (server.offline) throw new TypeError('fetch failed')
@@ -235,10 +261,11 @@ export function createTestServer(): TestServer {
     seq++
     let applied = 0
     for (const change of changes as PulledChange[]) {
-      const key = keyOf(change.tbl, change.id)
+      const owner = partitionOf(change.tbl, server.user)
+      const key = keyOf(owner, change.tbl, change.id)
       const stored = server.records.get(key)
       if (stored && change.updatedAt < stored.updatedAt) continue
-      server.records.set(key, { tbl: change.tbl, id: change.id, data: change.deleted ? null : change.data, updatedAt: change.updatedAt, deleted: change.deleted, seq })
+      server.records.set(key, { owner, tbl: change.tbl, id: change.id, data: change.deleted ? null : withoutPersonalFields(change.tbl, change.data), updatedAt: change.updatedAt, deleted: change.deleted, seq })
       if (change.tbl === 'images' && change.deleted) server.blobs.delete(change.id)
       applied++
     }
@@ -249,14 +276,14 @@ export function createTestServer(): TestServer {
     const given = url.searchParams.get('cursor') ?? ''
     const cursor = decodeCursor(given)
     // As the Worker: a cursor past the counter, or whose own record is gone or older, went back in time.
-    const at = server.records.get(keyOf(cursor[1], cursor[2]))?.seq
+    const at = server.records.get(keyOf(partitionOf(cursor[1], server.user), cursor[1], cursor[2]))?.seq
     if (cursor[0] > 0 && (cursor[0] > seq || at === undefined || at < cursor[0])) return json({ error: 'Resync needed', resync: true }, 409)
     const limit = Math.min(Number(url.searchParams.get('limit') ?? MAX_PULL_CHANGES), server.pageSize)
-    const rest = [...server.records.values()].filter((record) => after(record, cursor)).sort(byPosition)
+    const rest = [...server.records.values()].filter((record) => (record.owner === LIBRARY || record.owner === server.user) && after(record, cursor)).sort(byPosition)
     const page = rest.slice(0, limit)
     const last = page.at(-1)
     const response: PullResponse = {
-      changes: page.map((record) => ({ ...record, data: structuredClone(record.data) })),
+      changes: page.map(({ tbl, id, data, updatedAt, deleted }) => ({ tbl, id, data: structuredClone(data), updatedAt, deleted })),
       cursor: last ? encodeCursor([last.seq, last.tbl, last.id]) : given,
       more: rest.length > limit,
     }

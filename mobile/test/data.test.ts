@@ -1,4 +1,9 @@
 import type { Card, Topic } from '@lernzeit/core/types'
+import { uniformGoals } from '@lernzeit/core/goals'
+import { createTopic, readTopics } from '../src/data/topics'
+import { readDoc, setDocPinned } from '../src/docs/data'
+import { readQuestions, saveMyAnswer } from '../src/questions/data'
+import { markStoryRead, readStory } from '../src/stories/data'
 import { OfflineError, type Api } from '../src/api'
 import { quickAddCard, createDeck } from '../src/cards/data'
 import { exportBackup, fromBase64, resetAllData, restoreBackup, toBase64 } from '../src/data/backup'
@@ -55,6 +60,34 @@ describe('backup, restore and reset', () => {
     expect(outbox.length).toBeGreaterThan(3)
     expect(outbox.every((o) => o.at > 5_000)).toBe(true)
     expect(outbox.some((o) => o.tbl === 'kv' && o.id === 'seeded')).toBe(true)
+  })
+
+  it('keeps the User’s answers, reading and Goals on the records, as backups always had them, and restores them as their own', async () => {
+    const files = createMemoryFiles()
+    const library = signedIn()
+    const topic = createTopic(library, { name: 'Deutsch', color: 'sage', goals: uniformGoals(25) }, '2026-12-01')
+    library.put('questions', { id: 'q1', set: 'Ich', question: 'Wie heißt du?', tags: [], createdAt: 1, updatedAt: 1 })
+    library.put('stories', { id: 's1', title: 'Im Park', text: 'Die Katze spielt.', tags: [], createdAt: 1, updatedAt: 1 })
+    library.put('docs', { id: 'd1', folderId: 'root', title: 'Tipps', body: 'Lies.', tags: [], createdAt: 1, updatedAt: 1 })
+    saveMyAnswer(library, 'q1', 'Ich heiße Sam.')
+    markStoryRead(library, 's1')
+    setDocPinned(library, 'd1', true)
+
+    const backup = await exportBackup(library, files)
+    expect(backup.questions).toMatchObject([{ id: 'q1', myAnswer: 'Ich heiße Sam.' }])
+    expect(backup.stories).toMatchObject([{ id: 's1', readCount: 1 }])
+    expect(backup.docs).toMatchObject([{ id: 'd1', pinned: true }])
+    expect(backup.topics).toMatchObject([{ id: topic.id, goalMinutes: uniformGoals(25) }])
+
+    const other = signedIn()
+    await restoreBackup(other, api(), files, JSON.parse(JSON.stringify(backup)))
+    expect(readQuestions(other)).toMatchObject([{ id: 'q1', myAnswer: 'Ich heiße Sam.' }])
+    expect(readStory(other, 's1')?.readCount).toBe(1)
+    expect(readDoc(other, 'd1')?.pinned).toBe(true)
+    expect(readTopics(other)).toMatchObject([{ id: topic.id, goalMinutes: uniformGoals(25) }])
+    // The Library records hold none of it.
+    expect(other.get('questions', 'q1')).not.toHaveProperty('myAnswer')
+    expect(other.get('topics', topic.id)).not.toHaveProperty('goalMinutes')
   })
 
   it('leaves the library alone when the cloud cannot be reset, and says why', async () => {
@@ -117,9 +150,11 @@ describe('the welcome', () => {
     const library = signedIn()
     const done = setUpLernzeit(library, [{ name: 'Maths', minutes: 45 }], starter)
     expect(done).toEqual({ topics: 2, cards: 1, stories: 1, questions: 1, grammar: 1 })
-    const topics = library.list<Topic>('topics')
+    const topics = readTopics(library)
     expect(topics.map((t) => t.name).sort()).toEqual(['German', 'Maths'])
+    // The goal picked is the User's own Goal; the Library topic holds none.
     expect(topics.find((t) => t.name === 'Maths')?.goalMinutes.wed).toBe(45)
+    expect(library.list<Topic>('topics').every((t) => !('goalMinutes' in t))).toBe(true)
     expect(library.get<Card>('cards', 'c1')?.gender).toBe('der')
     expect(library.list('reviews')).toHaveLength(2)
     expect(library.get('kv', 'starterOffer')).toBeDefined()

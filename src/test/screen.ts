@@ -55,6 +55,8 @@ export interface Screen {
   findText(text: string): Promise<void>
   /** Clicks the first button or link named `name`. */
   click(name: string): Promise<void>
+  /** Types `value` into the field `selector` finds, as a person would (React hears the input). */
+  fill(selector: string, value: string): Promise<void>
   unmount(): void
 }
 
@@ -90,6 +92,16 @@ export async function renderPage(page: ReactElement, { viewer, path = '/', route
       const target = controls().find((el) => nameOf(el) === name)
       if (!target) throw new Error(`No control named "${name}"`)
       await act(async () => target.click())
+    },
+    async fill(selector, value) {
+      const field = container.querySelector<HTMLInputElement | HTMLTextAreaElement>(selector)
+      if (!field) throw new Error(`No field ${selector}`)
+      // React tracks the value it last set, so the change goes through the element's own setter.
+      const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value')!.set!
+      await act(async () => {
+        setter.call(field, value)
+        field.dispatchEvent(new Event('input', { bubbles: true }))
+      })
     },
     async findText(text) {
       await vi.waitFor(() => {

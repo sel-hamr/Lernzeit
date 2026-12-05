@@ -1,5 +1,6 @@
 import { db, newId, type LernzeitDB } from '@/db/db'
-import type { Question, QuestionResponse } from '@lernzeit/core/types'
+import type { Question, QuestionResponse, QuestionWithAnswer } from '@lernzeit/core/types'
+import { answerRecord, withAnswers } from '@lernzeit/core/personal'
 import { normalizeQuestion, type QuestionInput } from '@lernzeit/core/questions'
 
 export { DEFAULT_SET, type QuestionInput } from '@lernzeit/core/questions'
@@ -24,10 +25,24 @@ export async function saveQuestion(input: QuestionInput, existingId?: string, da
   })
 }
 
-/** Deletes a question with its old responses. */
+/** Every question with the signed-in User's own answer. */
+export async function readQuestions(database: LernzeitDB = db): Promise<QuestionWithAnswer[]> {
+  const [questions, answers] = await Promise.all([database.questions.toArray(), database.answers.toArray()])
+  return withAnswers(questions, answers)
+}
+
+/** Saves the User's own answer to a question, their Progress. A blank answer removes it. */
+export async function saveMyAnswer(questionId: string, text: string | undefined, database: LernzeitDB = db): Promise<void> {
+  const answer = answerRecord(questionId, text, Date.now())
+  if (answer) await database.answers.put(answer)
+  else await database.answers.delete(questionId)
+}
+
+/** Deletes a question with its old responses and the answer to it. */
 export async function deleteQuestion(id: string, database: LernzeitDB = db) {
-  await database.transaction('rw', [database.questions, database.responses], async () => {
+  await database.transaction('rw', [database.questions, database.answers, database.responses], async () => {
     await database.questions.delete(id)
+    await database.answers.delete(id)
     await database.responses.where('questionId').equals(id).delete()
   })
 }

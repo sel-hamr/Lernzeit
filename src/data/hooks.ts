@@ -1,13 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, KV_KEYS, mergeSettings } from '@/db/db'
-import type { ActiveTimer, Card, CardReview, Deck, Doc, DocFolder, DrillStat, ExerciseStat, GrammarTopic, ImageFit, PracticeRun, Question, QuestionResponse, ReviewLog, Session, Settings, Story, Task, Topic } from '@lernzeit/core/types'
+import type { ActiveTimer, Card, CardReview, Deck, DocFolder, DocWithReading, DrillStat, ExerciseStat, GrammarTopic, ImageFit, PracticeRun, QuestionResponse, QuestionWithAnswer, ReviewLog, Session, Settings, StoryWithReading, Task, TopicWithGoal } from '@lernzeit/core/types'
 import { buildQueue, usageToday } from '@lernzeit/core/queue'
 import { practiceDays, type PracticeDay } from '@lernzeit/core/practiceDays'
 import { onVoicesChanged, voicesFor } from '@/lib/speech'
 import { dateKey, nextMidnightMs } from '@lernzeit/core/time'
 import { hasLearningData, LANGUAGE, type Language } from './languages'
 import type { PendingNote } from './timer'
+import { readTopics } from './topics'
+import { readDoc, readDocs } from './docs'
+import { readStories, readStory } from './stories'
+import { readQuestions } from './questions'
 
 export function useSettings(): Settings {
   const rows = useLiveQuery(() => db.kv.bulkGet([KV_KEYS.settings, KV_KEYS.deviceSettings]), [])
@@ -39,9 +43,9 @@ export function useHasLearningData(): boolean | undefined {
 
 const EMPTY: never[] = []
 
-/** Active topics in display order. Pass `true` to include archived ones. */
-export function useTopics(includeArchived = false): Topic[] {
-  const topics = useLiveQuery(() => db.topics.orderBy('order').toArray(), [])
+/** Active topics in display order, with the User's own Goal for each. Pass `true` to include archived ones. */
+export function useTopics(includeArchived = false): TopicWithGoal[] {
+  const topics = useLiveQuery(() => readTopics(db), [])
   return useMemo(() => (topics ?? EMPTY).filter((t) => includeArchived || !t.archived), [topics, includeArchived])
 }
 
@@ -102,32 +106,33 @@ export function useTasks(): Task[] | undefined {
   return useLiveQuery(() => db.tasks.orderBy('order').toArray(), [])
 }
 
-/** Stories, last opened or added first. */
-/** Every doc, last opened first. */
-export function useDocs(): Doc[] | undefined {
-  return useLiveQuery(async () => (await db.docs.toArray()).sort((a, b) => (b.openedAt ?? b.updatedAt) - (a.openedAt ?? a.updatedAt)), [])
+/** Every doc with the User's own reading state, last opened first. */
+export function useDocs(): DocWithReading[] | undefined {
+  return useLiveQuery(() => readDocs(db), [])
 }
 
 /** `undefined` while loading, `null` when there is no such doc. */
-export function useDoc(id: string | undefined): Doc | null | undefined {
-  return useLiveQuery(async () => (id ? ((await db.docs.get(id)) ?? null) : null), [id])
+export function useDoc(id: string | undefined): DocWithReading | null | undefined {
+  return useLiveQuery(async () => (id ? readDoc(id, db) : null), [id])
 }
 
 export function useDocFolders(): DocFolder[] | undefined {
   return useLiveQuery(async () => (await db.docFolders.toArray()).sort((a, b) => a.name.localeCompare(b.name)), [])
 }
 
-export function useStories(): Story[] | undefined {
-  return useLiveQuery(async () => (await db.stories.toArray()).sort((a, b) => (b.openedAt ?? b.createdAt) - (a.openedAt ?? a.createdAt)), [])
+/** Stories with the User's own reading of each, last opened or added first. */
+export function useStories(): StoryWithReading[] | undefined {
+  return useLiveQuery(() => readStories(db), [])
 }
 
 /** `undefined` while loading, `null` when there is no such story. */
-export function useStory(id: string | undefined): Story | null | undefined {
-  return useLiveQuery(async () => (id ? ((await db.stories.get(id)) ?? null) : null), [id])
+export function useStory(id: string | undefined): StoryWithReading | null | undefined {
+  return useLiveQuery(async () => (id ? readStory(id, db) : null), [id])
 }
 
-export function useQuestions(): Question[] | undefined {
-  return useLiveQuery(() => db.questions.toArray(), [])
+/** Questions with the User's own answer to each. */
+export function useQuestions(): QuestionWithAnswer[] | undefined {
+  return useLiveQuery(() => readQuestions(db), [])
 }
 
 /** Every answer typed in practice, oldest first. */

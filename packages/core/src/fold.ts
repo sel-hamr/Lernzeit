@@ -8,6 +8,10 @@
  * (reviews, drill and exercise stats) is the exception: starter cards share
  * their pack ids, so the same review id sits on both sides, and the copy that
  * was practised more is kept whichever side last wrote it.
+ *
+ * A User's own state on a Library record (a Question's answer, doc and story reading, a Topic's
+ * Goal) has the Library record's id, so it follows its record onto the cloud's copy; where the
+ * cloud already holds the User's state for that copy, newest-wins settles it like any same id.
  */
 import { isSynced, recordId, SYNC_TABLES, type SyncTable } from './sync'
 import type { PracticeDeckTime, StoredFsrs } from './types'
@@ -144,13 +148,18 @@ export function foldLibraries(local: Library, cloud: Library): FoldResult {
   )
 
   // 4: content that is the same on both sides is dropped here.
-  match('stories', (r) => key(r.title, r.text))
+  const storyMap = match('stories', (r) => key(r.title, r.text))
+  const answerOf = (lib: Library, id: unknown) => str(rows(lib, 'answers').find((a) => a.id === id)?.text).trim()
   const questionMap = match(
     'questions',
     (r) => key(r.set, r.question),
     undefined,
-    // The owner's own answer is theirs: a question that has one folds only into a copy with the same answer.
-    (l, c) => str(l.myAnswer).trim() === '' || str(l.myAnswer).trim() === str(c.myAnswer).trim(),
+    // The User's own answers are theirs: a question folds into a copy they answered only with the same answer.
+    (l, c) => {
+      const mine = answerOf(local, l.id)
+      const theirs = answerOf(cloud, c.id)
+      return mine === '' || theirs === '' || mine === theirs
+    },
   )
   const grammarMap = match('grammarTopics', (r) => key(r.title, r.rule))
   // Folders fold top-down: a folder matches once its parent has.
@@ -160,7 +169,7 @@ export function foldLibraries(local: Library, cloud: Library): FoldResult {
     const found = match('docFolders', (r) => key(via(folderMap, r.parentId), r.name))
     for (const [from, to] of found) folderMap.set(from, to)
   }
-  match('docs', (r) => key(via(folderMap, r.folderId), r.title, r.body))
+  const docMap = match('docs', (r) => key(via(folderMap, r.folderId), r.title, r.body))
 
   /**
    * Reviews and drill stats are keyed by card. Those of a folded card move to
@@ -273,6 +282,10 @@ export function foldLibraries(local: Library, cloud: Library): FoldResult {
     practiceRuns: kept('practiceRuns').map((r) => runDecks(r, deckMap)),
     docFolders: kept('docFolders').map((r) => repoint(r, 'parentId', folderMap)),
     docs: kept('docs').map((r) => repoint(r, 'folderId', folderMap)),
+    answers: kept('answers').map((r) => repoint(r, 'id', questionMap)),
+    docReading: kept('docReading').map((r) => repoint(r, 'id', docMap)),
+    storyReading: kept('storyReading').map((r) => repoint(r, 'id', storyMap)),
+    goals: kept('goals').map((r) => repoint(r, 'id', topicMap)),
     kv: kv.map((r) => (r.key === 'activeTimer' && isRow(r.value) ? { ...r, value: byTopic(r.value) } : r)),
   }
 

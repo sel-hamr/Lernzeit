@@ -9,7 +9,7 @@ import { heroLine, lastPractisedByDeck, practisedLabel, weekStrip } from '../src
 import { flowUnits } from '../src/stories/flow'
 import { tabBarHeight } from '../src/components/BottomBar'
 import type { Piece } from '@lernzeit/core/reader'
-import type { Session, Topic } from '@lernzeit/core/types'
+import type { Session, TopicWithGoal } from '@lernzeit/core/types'
 
 describe('greeting', () => {
   it('says Guten Morgen, Tag or Abend by the hour', () => {
@@ -122,7 +122,7 @@ describe('card search', () => {
 
 describe('the week strip', () => {
   const goals = { mon: 60, tue: 60, wed: 60, thu: 60, fri: 60, sat: 0, sun: 0 }
-  const topic = (id: string, archived = false) => ({ id, name: id, goalMinutes: goals, goalHistory: [], archived, order: 0, createdAt: Date.UTC(2026, 0, 1) }) as unknown as Topic
+  const topic = (id: string, archived = false) => ({ id, name: id, goalMinutes: goals, goalHistory: [], archived, order: 0, createdAt: Date.UTC(2026, 0, 1) }) as unknown as TopicWithGoal
   const session = (date: string, minutes: number, topicId = 'de') => ({ id: `${date}${topicId}`, topicId, date, minutes, start: 0, end: 0, source: 'timer' }) as unknown as Session
 
   it('has Monday to Sunday with minutes against each day’s goal, scaled to the busiest day', () => {

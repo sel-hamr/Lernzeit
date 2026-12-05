@@ -8,7 +8,7 @@ import { useCanEditLibrary } from '@/app/libraryAccess'
 import { Chip, EmptyState, PageHeader, SectionHeader } from '@/components/ui/primitives'
 import { countDocFolder, createDocFolder, deleteDocFolder, moveDocFolder, renameDocFolder } from '@/data/docs'
 import { useDocFolders, useDocs } from '@/data/hooks'
-import type { Doc, DocFolder, DocStatus } from '@lernzeit/core/types'
+import type { DocFolder, DocStatus, DocWithReading } from '@lernzeit/core/types'
 import { DOC_ROOT, DOC_STATUS_LABEL, docDateLabel, docExcerpt, docReadingMinutes, filterDocs, folderPath, folderSubtree, folderTrail } from '@lernzeit/core/docs'
 import { countWords } from '@lernzeit/core/reader'
 import { count } from '@lernzeit/core/text'
@@ -19,7 +19,7 @@ const CONTINUE_TILES = 3
 const TILE_GRID = 'grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-4'
 const TILE = 'rounded-section border border-line bg-main transition-[border-color,background-color] hover:border-line-strong hover:bg-soft'
 
-function DocTile({ doc, folders, showFolder }: { doc: Doc; folders: DocFolder[]; showFolder?: boolean }) {
+function DocTile({ doc, folders, showFolder }: { doc: DocWithReading; folders: DocFolder[]; showFolder?: boolean }) {
   const path = showFolder ? folderPath(folders, doc.folderId) : ''
   return (
     <Link to={`/docs/${doc.id}`} className={`group flex flex-col gap-3 p-5 ${TILE}`}>

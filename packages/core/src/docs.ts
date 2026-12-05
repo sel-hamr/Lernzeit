@@ -1,5 +1,5 @@
 import { MAX_DOC_TITLE } from './protocol'
-import type { Doc, DocFolder, DocStatus } from './types'
+import type { DocFolder, DocStatus, DocWithReading } from './types'
 import { foldText } from './text'
 
 /** The `folderId` of a doc and the `parentId` of a folder at the top level. IndexedDB cannot index null. */
@@ -137,13 +137,13 @@ export interface DocFilter {
 }
 
 /** Docs whose title, text or tags have the query. A match in the title comes first. */
-export function filterDocs(docs: Doc[], { query = '', status, tag }: DocFilter): Doc[] {
+export function filterDocs<D extends DocWithReading>(docs: D[], { query = '', status, tag }: DocFilter): D[] {
   const q = foldText(query.trim())
   const matches = docs.filter(
     (d) => (!status || d.status === status) && (!tag || d.tags.includes(tag)) && (!q || foldText(`${d.title} ${d.tags.join(' ')} ${d.body}`).includes(q)),
   )
   if (!q) return matches
-  const inTitle = (d: Doc) => foldText(d.title).includes(q)
+  const inTitle = (d: D) => foldText(d.title).includes(q)
   return [...matches.filter(inTitle), ...matches.filter((d) => !inTitle(d))]
 }
 

@@ -14,7 +14,8 @@ import {
 } from '../protocol'
 import { countWords } from '../reader'
 import { foldText } from '../text'
-import type { Doc, DocFolder } from '../types'
+import { withDocReading } from '../personal'
+import type { Doc, DocFolder, DocReading } from '../types'
 import { AI_TAG, byId, invalid, localDateTime, type ActionContext } from './shared'
 
 const docFolderPath = (folders: DocFolder[], id: string) =>
@@ -22,8 +23,9 @@ const docFolderPath = (folders: DocFolder[], id: string) =>
     .map((f) => f.name)
     .join('/')
 
-function describeDoc(ctx: ActionContext, doc: Doc, folders: DocFolder[]): DocSummary {
-  const { id, title, tags, status } = doc
+/** A doc as the tools describe it, with the User's own reading status. */
+function describeDoc(ctx: ActionContext, doc: Doc, folders: DocFolder[], reading: DocReading | undefined): DocSummary {
+  const { id, title, tags, status } = withDocReading(doc, reading)
   return { id, title, folder: docFolderPath(folders, doc.folderId), tags, status, words: countWords(doc.body), updatedAt: localDateTime(ctx, doc.updatedAt) }
 }
 
@@ -60,7 +62,8 @@ async function ensureDocFolder(ctx: ActionContext, path: string): Promise<string
 }
 
 export async function listDocs({ folder, search, tag, limit = MAX_DOCS_PER_LIST, offset = 0 }: ListDocsParams, ctx: ActionContext): Promise<ListDocsResult> {
-  const [docs, folders] = await Promise.all([ctx.store.list<Doc>('docs'), allFolders(ctx)])
+  const [docs, folders, readings] = await Promise.all([ctx.store.list<Doc>('docs'), allFolders(ctx), ctx.store.list<DocReading>('docReading')])
+  const readingOf = new Map(readings.map((r) => [r.id, r]))
   docs.sort(byId)
   const paths = folderChoices(folders).map((f) => docFolderPath(folders, f.id))
   let inside = docs
@@ -70,9 +73,9 @@ export async function listDocs({ folder, search, tag, limit = MAX_DOCS_PER_LIST,
     const ids = folderSubtree(folders, found.id)
     inside = docs.filter((d) => ids.has(d.folderId))
   }
-  const matches = filterDocs(inside, { query: search, tag: tag?.trim() })
+  const matches = filterDocs(inside.map((d) => withDocReading(d, readingOf.get(d.id))), { query: search, tag: tag?.trim() })
   const size = Math.min(Math.max(1, limit), MAX_DOCS_PER_LIST)
-  return { folders: paths, total: matches.length, offset, docs: matches.slice(offset, offset + size).map((d) => describeDoc(ctx, d, folders)) }
+  return { folders: paths, total: matches.length, offset, docs: matches.slice(offset, offset + size).map((d) => describeDoc(ctx, d, folders, readingOf.get(d.id))) }
 }
 
 export async function readDoc({ doc: ref }: ReadDocParams, ctx: ActionContext): Promise<DocDetails> {
@@ -81,7 +84,7 @@ export async function readDoc({ doc: ref }: ReadDocParams, ctx: ActionContext): 
   const named = byRefId ? [byRefId] : (await ctx.store.list<Doc>('docs')).sort(byId).filter((d) => foldText(d.title) === foldText(ref.trim()))
   if (!named.length) throw new BridgeError('doc_not_found', `There is no doc "${ref}". Call list_docs to see the docs.`)
   if (named.length > 1) throw invalid(`${named.length} docs are called "${ref}". Use an id: ${named.map((d) => d.id).join(', ')}.`)
-  return { ...describeDoc(ctx, named[0], folders), body: named[0].body }
+  return { ...describeDoc(ctx, named[0], folders, await ctx.store.get<DocReading>('docReading', named[0].id)), body: named[0].body }
 }
 
 export async function createDoc({ title, body, folder, tags }: CreateDocParams, ctx: ActionContext): Promise<CreateDocResult> {
@@ -94,8 +97,6 @@ export async function createDoc({ title, body, folder, tags }: CreateDocParams, 
   if (!doc) {
     // As the doc editor saves a new doc.
     doc = {
-      status: 'toRead',
-      pinned: false,
       createdAt: ctx.now,
       id: ctx.newId(),
       folderId,
@@ -104,5 +105,5 @@ export async function createDoc({ title, body, folder, tags }: CreateDocParams, 
     }
     ctx.store.put('docs', doc)
   }
-  return { doc: describeDoc(ctx, doc, await allFolders(ctx)), created: !twin }
+  return { doc: describeDoc(ctx, doc, await allFolders(ctx), await ctx.store.get<DocReading>('docReading', doc.id)), created: !twin }
 }

@@ -7,7 +7,7 @@ import { useFeedback } from '@/components/ui/feedback'
 import { useCanEditLibrary } from '@/app/libraryAccess'
 import { useLanguage, useLearningText, useStories } from '@/data/hooks'
 import { addStarterContent } from '@/data/languages'
-import type { Story } from '@lernzeit/core/types'
+import type { StoryWithReading } from '@lernzeit/core/types'
 import { countWords, readingMinutes, splitParagraphs } from '@lernzeit/core/reader'
 import { count } from '@lernzeit/core/text'
 import { CoverageBar, DifficultyChip } from './Coverage'
@@ -16,7 +16,7 @@ import { AiStoryDialog } from './AiStoryDialog'
 import { StoryEditorDialog } from './StoryEditor'
 import { annotateStory, useVocabulary, type Vocabulary } from './vocabulary'
 
-function StoryTile({ story, vocabulary }: { story: Story; vocabulary: Vocabulary }) {
+function StoryTile({ story, vocabulary }: { story: StoryWithReading; vocabulary: Vocabulary }) {
   const learning = useLearningText()
   const { coverage } = useMemo(() => annotateStory(story, vocabulary), [story, vocabulary])
   const preview = splitParagraphs(story.text)[0] ?? ''

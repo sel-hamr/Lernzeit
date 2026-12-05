@@ -13,14 +13,18 @@
  * `records` is an ordinary rowid table: its rows hold whole JSON records (a doc can be most of a
  * megabyte), which a WITHOUT ROWID table stores badly. The small bookkeeping tables are WITHOUT ROWID.
  */
+import { PERSONAL_FIELDS, movePersonalFields } from '@lernzeit/core/personal'
 import type { SqlAdapter } from './adapter'
 
 /**
  * Bumped with each change to the schema below; `PRAGMA user_version` holds the one a database has.
  *  1. The first schema, `records` WITHOUT ROWID.
  *  2. `records` an ordinary rowid table: version 1 databases have it rebuilt, rows kept.
+ *  3. A User's own state on Library records (a Question's answer, doc and story reading state, a
+ *     Topic's Goal) is a record of its own (core's personal.ts). The table is the same; a phone
+ *     never merged into the cloud has its own values moved out of its records (`movePersonalFields`).
  */
-export const SCHEMA_VERSION = 2
+export const SCHEMA_VERSION = 3
 /** The current schema, for a new database. */
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS records (
@@ -65,6 +69,34 @@ DROP TABLE records;
 ALTER TABLE records_v2 RENAME TO records;
 `
 
+/**
+ * Version 2 to 3: the User's own values move out of the Library records into records of their own,
+ * stamped with the time of the record they came from, so everything looks as before. Only on a
+ * phone never merged into the cloud (the `merged` meta key of sync/shared.ts is absent): its first
+ * sign-in folds them onto the cloud's copies as the User's Progress. A merged phone's records are
+ * the cloud's, which hold none of these values any more: the next pull brings them stripped, and
+ * its User's own values from their Progress.
+ */
+function movePersonalValues(sql: SqlAdapter): void {
+  if (sql.get('SELECT 1 FROM meta WHERE key = ?', ['merged'])) return
+  for (const tbl of Object.keys(PERSONAL_FIELDS)) {
+    const stored = sql.all<{ id: string; data: string; updated_at: number }>('SELECT id, data, updated_at FROM records WHERE tbl = ?', [tbl])
+    const { rows, progress } = movePersonalFields(
+      tbl,
+      stored.map(({ data }) => JSON.parse(data) as Record<string, unknown>),
+    )
+    stored.forEach(({ id, data }, i) => {
+      const stripped = JSON.stringify(rows[i])
+      if (stripped !== data) sql.run('UPDATE records SET data = ? WHERE tbl = ? AND id = ?', [stripped, tbl, id])
+    })
+    const times = new Map(stored.map(({ id, updated_at }) => [id, updated_at]))
+    for (const { tbl: own, row } of progress) {
+      const id = (row as { id: string }).id
+      sql.run('INSERT OR IGNORE INTO records (tbl, id, data, updated_at) VALUES (?, ?, ?, ?)', [own, id, JSON.stringify(row), times.get(id) ?? 0])
+    }
+  }
+}
+
 /** Creates the tables of a new database, or brings an older one up to SCHEMA_VERSION, in one transaction. */
 export function migrate(sql: SqlAdapter): void {
   const version = sql.get<{ user_version: number }>('PRAGMA user_version')?.user_version ?? 0
@@ -72,6 +104,7 @@ export function migrate(sql: SqlAdapter): void {
   sql.transaction(() => {
     if (version === 0) sql.exec(SCHEMA)
     if (version === 1) sql.exec(RECORDS_AS_ROWID_TABLE)
+    if (version >= 1 && version < 3) movePersonalValues(sql)
     sql.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`)
   })
 }

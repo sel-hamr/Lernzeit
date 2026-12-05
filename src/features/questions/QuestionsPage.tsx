@@ -9,14 +9,14 @@ import { useFeedback } from '@/components/ui/feedback'
 import { useCanEditLibrary } from '@/app/libraryAccess'
 import { useLanguage, useLearningText, useQuestions, useResponses } from '@/data/hooks'
 import { addStarterContent } from '@/data/languages'
-import type { Question } from '@lernzeit/core/types'
+import type { QuestionWithAnswer } from '@lernzeit/core/types'
 import { groupBySet } from '@lernzeit/core/questions'
 import { count } from '@lernzeit/core/text'
 import { practicePath } from './paths'
 import { QuestionEditorDialog } from './QuestionEditor'
 
-/** A question in its set. With `onOpen` it is a button that opens the question's editor. */
-function QuestionRow({ question, responses, onOpen }: { question: Question; responses: number; onOpen?: () => void }) {
+/** A question in its set. With `onOpen` it is a button that opens the question's editor, or just the User's answer. */
+function QuestionRow({ question, responses, onOpen }: { question: QuestionWithAnswer; responses: number; onOpen?: () => void }) {
   const learning = useLearningText()
   const content = (
     <>
@@ -53,7 +53,7 @@ export default function QuestionsPage() {
   const responses = useResponses()
   const { toast } = useFeedback()
   const canEdit = useCanEditLibrary()
-  const [editing, setEditing] = useState<{ question?: Question; set?: string } | null>(null)
+  const [editing, setEditing] = useState<{ question?: QuestionWithAnswer; set?: string } | null>(null)
   const [installing, setInstalling] = useState(false)
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
 
@@ -183,7 +183,7 @@ export default function QuestionsPage() {
                 {open && (
                   <ul className="animate-fade-in divide-y divide-line border-t border-line">
                     {items.map((q) => (
-                      <QuestionRow key={q.id} question={q} responses={answers.get(q.id) ?? 0} onOpen={canEdit ? () => setEditing({ question: q }) : undefined} />
+                      <QuestionRow key={q.id} question={q} responses={answers.get(q.id) ?? 0} onOpen={() => setEditing({ question: q })} />
                     ))}
                   </ul>
                 )}
@@ -193,7 +193,7 @@ export default function QuestionsPage() {
         </div>
       )}
 
-      {canEdit && <QuestionEditorDialog open={!!editing} question={editing?.question} set={editing?.set} onClose={() => setEditing(null)} />}
+      <QuestionEditorDialog open={!!editing} question={editing?.question} set={editing?.set} answerOnly={!canEdit} onClose={() => setEditing(null)} />
     </>
   )
 }

@@ -4,6 +4,7 @@ import { getSettings, KV_KEYS, LernzeitDB } from '@/db/db'
 import { levelSummary, loadPack } from '@/languages'
 import { addStarterContent, hasLearningData, installLevels, markLegacyLevels, syncStarterTopics } from './languages'
 import { deleteStory } from './stories'
+import { readTopics } from './topics'
 
 let database: LernzeitDB
 let counter = 0
@@ -31,7 +32,7 @@ describe('a new install', () => {
     expect(result).toEqual({ cards: summary.words + summary.sentences, stories: summary.stories, questions: summary.questions, topics: summary.grammar })
     expect(await hasLearningData(database)).toBe(true)
 
-    const [topic, ...others] = await database.topics.toArray()
+    const [topic, ...others] = await readTopics(database)
     expect(others).toEqual([])
     expect(topic).toMatchObject({ name: 'German', goalMinutes: { mon: 30 } })
     const decks = await database.decks.toArray()

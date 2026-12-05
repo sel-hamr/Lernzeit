@@ -8,7 +8,7 @@ import { useCanEditLibrary } from '@/app/libraryAccess'
 import { Chip, EmptyState, PageHeader, Section } from '@/components/ui/primitives'
 import { deleteDoc, markDocOpened, moveDoc, setDocPinned, setDocPosition, setDocStatus } from '@/data/docs'
 import { useDoc, useDocFolders } from '@/data/hooks'
-import type { Doc, DocFolder } from '@lernzeit/core/types'
+import type { DocFolder, DocWithReading } from '@lernzeit/core/types'
 import { DOC_ROOT, DOC_STATUS_LABEL, docDateLabel, docReadingMinutes, folderTrail, opensWithTitle } from '@lernzeit/core/docs'
 import { countWords } from '@lernzeit/core/reader'
 import { MoveDialog } from './DocDialogs'
@@ -60,7 +60,7 @@ function Contents({ headings }: { headings: DocHeading[] }) {
 }
 
 /** A doc to read. Pin, Copy and Mark as read are for everyone; Move, Delete and Edit (`onEdit`) only for those who change the Library. */
-function DocReader({ doc, folders, onEdit }: { doc: Doc; folders: DocFolder[]; onEdit?: () => void }) {
+function DocReader({ doc, folders, onEdit }: { doc: DocWithReading; folders: DocFolder[]; onEdit?: () => void }) {
   const navigate = useNavigate()
   const { confirm, toast } = useFeedback()
   const canEdit = useCanEditLibrary()
@@ -176,7 +176,7 @@ function DocReader({ doc, folders, onEdit }: { doc: Doc; folders: DocFolder[]; o
   )
 }
 
-function DocView({ doc, folders }: { doc: Doc; folders: DocFolder[] }) {
+function DocView({ doc, folders }: { doc: DocWithReading; folders: DocFolder[] }) {
   const [editing, setEditing] = useState(false)
   const canEdit = useCanEditLibrary()
   if (canEdit && editing) return <DocEditor doc={doc} folderId={doc.folderId} folders={folders} onCancel={() => setEditing(false)} onSaved={() => setEditing(false)} />

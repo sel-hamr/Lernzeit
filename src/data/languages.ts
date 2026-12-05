@@ -68,7 +68,7 @@ export async function installLevels(levels: StoryLevel[], database: LernzeitDB =
   const local = packLevels(await loadPack(), levels)
   const prepared = await prepareCardPack(local.cards)
   const tables = [
-    database.kv, database.topics, database.decks, database.cards, database.reviews, database.images,
+    database.kv, database.topics, database.goals, database.decks, database.cards, database.reviews, database.images,
     database.stories, database.questions, database.grammarTopics, database.exerciseStats,
   ]
   return database.transaction('rw', tables, async () => {

@@ -3,7 +3,7 @@
  * your own answer once, then answer from memory and compare. Practise one set or all of them.
  */
 import { count } from '@lernzeit/core/text'
-import type { Question } from '@lernzeit/core/types'
+import type { QuestionWithAnswer } from '@lernzeit/core/types'
 import { useRouter } from 'expo-router'
 import { ChevronDown, Ellipsis, MessageCircleQuestionMark, Play, Plus, Sparkles } from 'lucide-react-native'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
@@ -24,7 +24,7 @@ export function QuestionsScreen() {
   const router = useRouter()
   const questions = useQuestions()
   const responses = useResponses()
-  const [editing, setEditing] = useState<{ question?: Question; set?: string } | null>(null)
+  const [editing, setEditing] = useState<{ question?: QuestionWithAnswer; set?: string } | null>(null)
   const [expanded, setExpanded] = useState<string[]>([])
   const [menu, setMenu] = useState(false)
   const canEdit = useCanEditLibrary()
@@ -110,7 +110,7 @@ export function QuestionsScreen() {
                       {items.map((q) => (
                         <Row
                           key={q.id}
-                          onPress={canEdit ? () => setEditing({ question: q }) : undefined}
+                          onPress={() => setEditing({ question: q })}
                           title={
                             <Text style={[type.bodyMedium, { color: colors.ink }]} numberOfLines={2}>
                               {q.question}
@@ -129,7 +129,7 @@ export function QuestionsScreen() {
           })}
         </>
       )}
-      <QuestionSheet open={canEdit && !!editing} question={editing?.question} set={editing?.set} sets={sets.map((s) => s.set)} onClose={() => setEditing(null)} />
+      <QuestionSheet open={!!editing} answerOnly={!canEdit} question={editing?.question} set={editing?.set} sets={sets.map((s) => s.set)} onClose={() => setEditing(null)} />
       <Sheet open={canEdit && menu} onClose={() => setMenu(false)} title="Questions">
         <OptionRow
           label={starter.busy ? 'Adding starter questions…' : 'Add starter questions'}

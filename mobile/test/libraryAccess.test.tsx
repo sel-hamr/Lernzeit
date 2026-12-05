@@ -3,6 +3,7 @@
  * edits, deletes, moves or imports Library items, and still practises, answers, reads, times and
  * plans; an Admin sees everything.
  */
+import type { TopicGoal } from '@lernzeit/core/types'
 import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library'
 import type { Role } from '../src/api'
 import { createAccountService } from '../src/account'
@@ -105,7 +106,7 @@ describe('Practice', () => {
 })
 
 describe('Stories', () => {
-  const story = { id: 's1', title: 'Im Park', text: 'Die Katze spielt im Park.', tags: [], createdAt: 1, updatedAt: 1, readCount: 0 }
+  const story = { id: 's1', title: 'Im Park', text: 'Die Katze spielt im Park.', tags: [], createdAt: 1, updatedAt: 1 }
   const WRITES = ['Write with AI', 'New story']
 
   it('lets a Normal user read and look words up, but not write, edit or add cards', async () => {
@@ -187,15 +188,18 @@ describe('Grammar', () => {
 describe('Questions', () => {
   const question = { id: 'q1', set: 'Sich vorstellen', question: 'Wie heißt du?', tags: [], createdAt: 1, updatedAt: 1 }
 
-  it('lets a Normal user practise answering, with no way to add or edit questions', async () => {
+  it('lets a Normal user practise and write their own answer, with no way to add or edit questions', async () => {
     const { library } = signedInAs('normal')
     library.put('questions', question)
     await renderRouter(routes, { initialUrl: '/more/questions' })
     expect(await screen.findByRole('button', { name: 'Practise all' })).toBeTruthy()
     for (const edit of ['New question', 'More', 'Add a question to Sich vorstellen']) expect(button(edit)).toBeNull()
     await fireEvent.press(screen.getByRole('button', { name: 'Show questions' }))
-    expect(await screen.findByText('Wie heißt du?')).toBeTruthy()
-    expect(button('Wie heißt du?')).toBeNull()
+    // A question opens on their own answer only.
+    await fireEvent.press(await screen.findByRole('button', { name: /Wie heißt du/ }))
+    expect(await screen.findByText('Your answer')).toBeTruthy()
+    expect(screen.queryByText('Question')).toBeNull()
+    expect(button('Delete')).toBeNull()
 
     await screen.unmount()
     await renderRouter(routes, { initialUrl: '/questions/practice' })
@@ -203,7 +207,12 @@ describe('Questions', () => {
     expect(button('Edit question')).toBeNull()
     await fireEvent.press(screen.getByRole('button', { name: 'Show answer' }))
     expect(await screen.findByText('None yet.')).toBeTruthy()
-    expect(button('Write your answer')).toBeNull()
+    await fireEvent.press(screen.getByRole('button', { name: 'Write your answer' }))
+    await fireEvent.changeText(await screen.findByLabelText('Your answer'), 'Ich heiße Sam.')
+    await fireEvent.press(screen.getByRole('button', { name: 'Save answer' }))
+    // Their answer is their own Progress; the Question is as it was.
+    await waitFor(() => expect(library.get('answers', 'q1')).toMatchObject({ text: 'Ich heiße Sam.' }))
+    expect(library.get('questions', 'q1')).toEqual(question)
   })
 
   it('offers no starter questions or writing to a Normal user with none yet', async () => {
@@ -229,7 +238,7 @@ describe('Questions', () => {
 
 describe('Docs', () => {
   const folder = { id: 'f1', name: 'Notizen', parentId: 'root', createdAt: 1, updatedAt: 1 }
-  const doc = { id: 'doc1', folderId: 'f1', title: 'Lesetipps', body: '# Lesetipps\n\nBücher.', tags: [], status: 'toRead', pinned: false, createdAt: 1, updatedAt: 1 }
+  const doc = { id: 'doc1', folderId: 'f1', title: 'Lesetipps', body: '# Lesetipps\n\nBücher.', tags: [], createdAt: 1, updatedAt: 1 }
   const FOLDER_EDITS = ['New folder', 'Rename folder', 'Move folder', 'Delete folder']
 
   function withDocs(role: Role) {
@@ -271,11 +280,12 @@ describe('Docs', () => {
 
 describe('Settings', () => {
   const goals = { mon: 60, tue: 60, wed: 60, thu: 60, fri: 60, sat: 60, sun: 60 }
-  const topic = { id: 't1', name: 'Deutsch', color: 'sage', goalMinutes: goals, goalHistory: [], archived: false, order: 0, createdAt: 1 }
+  const topic = { id: 't1', name: 'Deutsch', color: 'sage', archived: false, order: 0, createdAt: 1 }
 
   it('lets a Normal user set their daily goals, but not add topics or change decks', async () => {
     const { library } = signedInAs('normal')
     library.put('topics', topic)
+    library.put('goals', { id: 't1', goalMinutes: goals, goalHistory: [], updatedAt: 1 })
     await renderRouter(routes, { initialUrl: '/settings' })
     expect(await screen.findByText('Tiere')).toBeTruthy()
     expect(button('Add a topic')).toBeNull()
@@ -286,8 +296,9 @@ describe('Settings', () => {
     expect(screen.queryByText('Name')).toBeNull()
     expect(screen.queryByText('Archived')).toBeNull()
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(library.get<typeof topic>('topics', 't1')?.goalMinutes.mon).toBe(75))
-    expect(library.get<typeof topic>('topics', 't1')).toMatchObject({ name: 'Deutsch', color: 'sage', archived: false })
+    // Their Goal is their own Progress; the Topic is as it was.
+    await waitFor(() => expect(library.get<TopicGoal>('goals', 't1')?.goalMinutes.mon).toBe(75))
+    expect(library.get('topics', 't1')).toEqual(topic)
   })
 
   it('lets an Admin add topics and change decks', async () => {

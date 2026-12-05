@@ -5,6 +5,9 @@
  * partition (the shared Library or the User's Progress, see partition.ts), stamps every record it
  * changes with one new `seq` from the database's one counter, and drops the bytes of images it deleted.
  * Deleting a Library card deletes every User's Progress on it in the same write (see CARD_PROGRESS_TABLES).
+ * A Library record comes in without the fields that are a User's own (a Question's answer, doc and
+ * story reading, a Topic's Goal: PERSONAL_FIELDS in core's personal.ts), which an older app still
+ * sends: they live in the User's Progress now, and kept on the Library every User would read them.
  *
  * A tool call writes only if nothing else wrote since it started (`expectSeq`): D1 gives a call no
  * isolation, and an action rewrites whole records it read (a grammar topic with its exercises), so
@@ -21,6 +24,7 @@ import {
   type SyncTable,
 } from '@lernzeit/core/sync'
 import { CARD_PROGRESS_TABLES } from '@lernzeit/core/cardPack'
+import { withoutPersonalFields } from '@lernzeit/core/personal'
 import { COUNTER, LIBRARY, LIBRARY_TABLES_SQL } from './partition.ts'
 
 /**
@@ -127,7 +131,7 @@ function validateChange(change: unknown, i: number): SyncChange {
   const field = tbl === 'kv' ? 'key' : 'id'
   if (recordId(tbl as SyncTable, data) !== id) throw bad(`has data whose ${field} is not "${id}".`)
   if (encoder.encode(JSON.stringify(data)).byteLength > MAX_RECORD_BYTES) throw bad(`(${tbl}/${id}) is over ${MAX_RECORD_BYTES} bytes.`)
-  return { tbl: tbl as SyncTable, id, data, updatedAt, deleted: false }
+  return { tbl: tbl as SyncTable, id, data: withoutPersonalFields(tbl, data), updatedAt, deleted: false }
 }
 
 /**

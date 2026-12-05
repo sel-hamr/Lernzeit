@@ -1,4 +1,4 @@
-import type { Session, Topic, WeekGoals } from './types'
+import type { Session, TopicWithGoal, WeekGoals } from './types'
 import { addDays, dateKey, weekdayOf, WEEKDAYS } from './time'
 
 export function sameGoals(a: WeekGoals, b: WeekGoals): boolean {
@@ -10,7 +10,7 @@ export function uniformGoals(minutes: number): WeekGoals {
 }
 
 /** Goal minutes that applied to a topic on a given day (0 before the topic existed). */
-export function goalFor(topic: Topic, day: string): number {
+export function goalFor(topic: Pick<TopicWithGoal, 'goalMinutes' | 'goalHistory'>, day: string): number {
   const history = topic.goalHistory
   if (!history.length) return topic.goalMinutes[weekdayOf(day)]
   let goals: WeekGoals | undefined
@@ -22,7 +22,7 @@ export function goalFor(topic: Topic, day: string): number {
 }
 
 /** Records a goal change from `today` on, replacing an edit made earlier the same day. */
-export function withGoalChange(topic: Topic, goals: WeekGoals, today: string = dateKey()): Topic {
+export function withGoalChange<T extends Pick<TopicWithGoal, 'goalMinutes' | 'goalHistory'>>(topic: T, goals: WeekGoals, today: string = dateKey()): T {
   const history = topic.goalHistory.filter((h) => h.since < today)
   const last = history.at(-1)
   if (!last || !sameGoals(last.goals, goals)) history.push({ since: today, goals })
@@ -74,7 +74,7 @@ export interface DayResult {
   allHit: boolean
 }
 
-export function dayResult(topics: Topic[], index: MinutesIndex, day: string): DayResult {
+export function dayResult(topics: TopicWithGoal[], index: MinutesIndex, day: string): DayResult {
   let totalGoal = 0
   let goalCount = 0
   let hitCount = 0
@@ -126,7 +126,7 @@ export function computeStreak(opts: {
   return { current: run, longest }
 }
 
-export function topicStreak(topic: Topic, index: MinutesIndex, today: string, firstDay?: string): Streak {
+export function topicStreak(topic: TopicWithGoal, index: MinutesIndex, today: string, firstDay?: string): Streak {
   const start = firstDay ?? topic.goalHistory[0]?.since ?? dateKey(topic.createdAt)
   return computeStreak({
     firstDay: start,
@@ -136,7 +136,7 @@ export function topicStreak(topic: Topic, index: MinutesIndex, today: string, fi
   })
 }
 
-export function earliestDay(topics: Topic[], sessions: Session[], today: string): string {
+export function earliestDay(topics: TopicWithGoal[], sessions: Session[], today: string): string {
   let first = today
   for (const t of topics) {
     const since = t.goalHistory[0]?.since ?? dateKey(t.createdAt)

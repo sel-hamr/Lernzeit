@@ -4,16 +4,16 @@
  */
 import { groupBySet, type Comparison } from '@lernzeit/core/questions'
 import { count } from '@lernzeit/core/text'
-import type { Question, QuestionResponse } from '@lernzeit/core/types'
+import type { QuestionResponse, QuestionWithAnswer } from '@lernzeit/core/types'
 
 export interface QuestionSet {
   set: string
-  questions: Question[]
+  questions: QuestionWithAnswer[]
   withAnswer: number
   line: string
 }
 
-export function questionSets(questions: Question[]): QuestionSet[] {
+export function questionSets(questions: QuestionWithAnswer[]): QuestionSet[] {
   return groupBySet(questions).map(({ set, questions: list }) => {
     const withAnswer = list.filter((q) => q.myAnswer).length
     return { set, questions: list, withAnswer, line: `${count(list.length, 'question')} · ${withAnswer} with your answer` }

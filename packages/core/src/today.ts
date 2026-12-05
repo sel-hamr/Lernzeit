@@ -2,7 +2,7 @@
  * What the Today screen shows, as plain functions of the library's records: the web and the phone
  * both read their tables, call these and draw the answer. No storage, no clock of their own.
  */
-import type { ActiveTimer, Card, CardReview, PracticeRun, Session, Topic, TopicColor } from './types'
+import type { ActiveTimer, Card, CardReview, PracticeRun, Session, TopicColor, TopicWithGoal } from './types'
 import { goalFor, indexMinutes, isGoalHit, topicStreak } from './goals'
 import { dateKey, dateKeyIn, formatClock, formatHM, formatLongDate, localDateTimeIn, MINUTE, nextMidnightIn, nextMidnightMs, startOfDayMs } from './time'
 import { practiceTotals } from './practice'
@@ -10,7 +10,7 @@ import { State } from './srs'
 import { studiedMinutes } from './timer'
 
 export interface TopicProgress {
-  topic: Topic
+  topic: TopicWithGoal
   goal: number
   done: number
   left: number
@@ -46,7 +46,7 @@ export function liveMinutesToday(timer: ActiveTimer | null | undefined, now: num
  * session of the day, also on archived topics, so it is all the time you worked today.
  */
 export function buildTodayProgress(
-  topics: Topic[],
+  topics: TopicWithGoal[],
   sessions: Session[],
   timer: ActiveTimer | null | undefined,
   now: number,
@@ -142,7 +142,7 @@ export function pickWordOfTheDay(cards: Card[], reviews: CardReview[], day: stri
 
 export interface TodayInput {
   /** Every topic, archived ones too (their sessions still show). */
-  topics: Topic[]
+  topics: TopicWithGoal[]
   /** Every session: the streak reads past days. */
   sessions: Session[]
   cards: Card[]

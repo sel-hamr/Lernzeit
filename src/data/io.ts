@@ -186,6 +186,7 @@ export async function writeCardPack(
 /* ------------------------------------------------------------- Backup ---- */
 
 import { assertBackup, assertUniqueIds, type Backup } from '@lernzeit/core/backup'
+import { splitPersonalState, withPersonalState } from '@lernzeit/core/personal'
 
 export type { Backup }
 
@@ -210,26 +211,25 @@ export async function exportBackup(database: LernzeitDB = db): Promise<Backup> {
     database.images.toArray(),
     getSettings(database),
   ])
+  const [goals, storyReading, answers, docReading] = await Promise.all([database.goals.toArray(), database.storyReading.toArray(), database.answers.toArray(), database.docReading.toArray()])
   return {
     app: 'lernzeit',
     version: 1,
     exportedAt: Date.now(),
-    topics,
     sessions,
     decks,
     cards,
     reviews,
     reviewLogs,
     tasks,
-    stories,
-    questions,
     responses,
     drillStats,
     grammarTopics,
     exerciseStats,
     practiceRuns,
     docFolders,
-    docs,
+    // The User's own answers, reading state and Goals, on the records as backups keep them.
+    ...withPersonalState({ topics, stories, questions, docs }, { goals, storyReading, answers, docReading }),
     images: await Promise.all(
       images.map(async (img) => ({ id: img.id, width: img.width, height: img.height, fit: img.fit, dataUrl: await blobToDataUrl(img.blob) })),
     ),
@@ -337,23 +337,26 @@ export async function restoreBackup(raw: unknown, database: LernzeitDB = db): Pr
   const images: StoredImage[] = await Promise.all(
     backup.images.map(async (img) => ({ id: img.id, width: img.width, height: img.height, fit: img.fit, blob: await dataUrlToBlob(img.dataUrl) })),
   )
+  // The User's own state on the records goes back into their Progress.
+  const own = splitPersonalState(backup)
   await replaceLibrary(database, 'restore a backup', 'Restore failed.', async () => {
-    await database.topics.bulkAdd(backup.topics)
+    await database.topics.bulkAdd(own.topics)
     await database.sessions.bulkAdd(backup.sessions)
     await database.decks.bulkAdd(backup.decks)
     await database.cards.bulkAdd(backup.cards)
     await database.reviews.bulkAdd(backup.reviews)
     await database.reviewLogs.bulkAdd(backup.reviewLogs)
     await database.tasks.bulkAdd(backup.tasks)
-    await database.stories.bulkAdd(backup.stories ?? [])
-    await database.questions.bulkAdd(backup.questions ?? [])
+    await database.stories.bulkAdd(own.stories)
+    await database.questions.bulkAdd(own.questions)
     await database.responses.bulkAdd(backup.responses ?? [])
     await database.drillStats.bulkAdd(backup.drillStats ?? [])
     await database.grammarTopics.bulkAdd(backup.grammarTopics ?? [])
     await database.exerciseStats.bulkAdd(backup.exerciseStats ?? [])
     await database.practiceRuns.bulkAdd(backup.practiceRuns ?? [])
     await database.docFolders.bulkAdd(backup.docFolders ?? [])
-    await database.docs.bulkAdd(backup.docs ?? [])
+    await database.docs.bulkAdd(own.docs)
+    for (const { tbl, row } of own.progress) await database.table(tbl).put(row)
     await database.images.bulkAdd(images)
     const kv: KV[] = [{ key: KV_KEYS.seeded, value: Date.now() }]
     if (backup.settings) {

@@ -113,7 +113,7 @@ export async function setUpLernzeit(picks: WelcomeTopic[], german?: StarterFile,
   const prepared = german ? await prepareCardPack(german.pack) : undefined
   const settings = await getSettings(database)
   const tables = [
-    database.kv, database.topics, database.decks, database.cards, database.reviews, database.images,
+    database.kv, database.topics, database.goals, database.decks, database.cards, database.reviews, database.images,
     database.stories, database.questions, database.grammarTopics,
   ]
   return database.transaction('rw', tables, async () => {

@@ -9,6 +9,7 @@ import { uniformGoals } from '@lernzeit/core/goals'
 import { dayKeyAt } from '@lernzeit/core/today'
 import type { Deck, Question, Story, GrammarTopic, StoryLevel, Topic, TopicColor } from '@lernzeit/core/types'
 import { newId } from '../data/ids'
+import { setTopicGoal } from '../data/topics'
 import { readSettings, saveSettings } from '../data/settings'
 import { useLiveQuery } from '../store/live'
 import { ACCOUNT_KEY, type LocalLibrary } from '../store/library'
@@ -121,9 +122,10 @@ export function setUpLernzeit(library: LocalLibrary, picks: WelcomeTopic[], germ
       if (existing.some((e) => !e.archived && e.name.toLowerCase() === t.name.toLowerCase())) continue
       const color = t.color && !colors.includes(t.color) ? t.color : nextColor(colors)
       colors.push(color)
-      const goals = uniformGoals(t.minutes)
-      const topic: Topic = { id: newId(), name: t.name, color, goalMinutes: goals, goalHistory: [{ since: today, goals }], archived: false, order: order++, createdAt: now }
+      const topic: Topic = { id: newId(), name: t.name, color, archived: false, order: order++, createdAt: now }
       library.put('topics', topic)
+      // The daily goal picked is the User's own Goal for the topic (Progress).
+      setTopicGoal(library, topic.id, uniformGoals(t.minutes), today)
       existing.push(topic)
       result.topics++
     }
@@ -156,7 +158,7 @@ export function setUpLernzeit(library: LocalLibrary, picks: WelcomeTopic[], germ
         result.cards++
       })
       german.stories.forEach(({ topic, words, ...story }, i) => {
-        library.put('stories', { ...story, words, topicId: topicByName.get(topic.toLowerCase())?.id, createdAt: now - i, updatedAt: now - i, readCount: 0 })
+        library.put('stories', { ...story, words, topicId: topicByName.get(topic.toLowerCase())?.id, createdAt: now - i, updatedAt: now - i })
         result.stories++
       })
       german.questions.forEach((q, i) => {
@@ -205,7 +207,7 @@ export function addStarterPart(library: LocalLibrary, german: StarterFile, part:
       german.stories.forEach(({ topic, words, ...story }, i) => {
         if (!wanted(story.level) || library.get('stories', story.id)) return
         // The list shows the newest first, so later entries get earlier times to keep the file's order.
-        library.put('stories', { ...story, words, topicId: topicByName.get(topic.toLowerCase())?.id, createdAt: now - i, updatedAt: now - i, readCount: 0 })
+        library.put('stories', { ...story, words, topicId: topicByName.get(topic.toLowerCase())?.id, createdAt: now - i, updatedAt: now - i })
         added++
       })
     } else {

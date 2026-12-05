@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { ActiveTimer, CardReview, Deck, ReviewLog, Topic } from './types'
+import type { ActiveTimer, CardReview, Deck, ReviewLog, TopicWithGoal } from './types'
 import { checkAnswer, diffChars } from './answer'
 import { germanText, parseCloze, splitArticle, wordKind } from './german'
 import { computeStreak, goalFor, indexMinutes, isGoalHit, topicStreak, uniformGoals, withGoalChange } from './goals'
@@ -53,7 +53,7 @@ describe('splitAtMidnight', () => {
   })
 })
 
-function topic(overrides: Partial<Topic> = {}): Topic {
+function topic(overrides: Partial<TopicWithGoal> = {}): TopicWithGoal {
   return {
     id: 't1',
     name: 'German',

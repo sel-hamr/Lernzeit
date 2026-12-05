@@ -2,18 +2,29 @@
  * Docs and their folders over the local library, with the web's rules (src/data/docs.ts): a doc
  * needs some text, its title comes from the first heading when left blank, images nothing uses
  * any more go with it, and deleting a folder deletes everything inside it. Opening, pinning,
- * the status and the reading position are not edits, so `updatedAt` stays.
+ * the status and the reading position are not edits of the doc: they are the User's own reading
+ * state (Progress, `docReading`; see core's personal.ts), joined onto the doc for the screens.
  */
 import { DOC_ROOT, docImageIds, folderSubtree, normalizeDoc, unusedImages } from '@lernzeit/core/docs'
-import type { Card, Doc, DocFolder, DocStatus } from '@lernzeit/core/types'
+import { docReadingWith, withDocReading, withDocReadings } from '@lernzeit/core/personal'
+import type { Card, Doc, DocFolder, DocReading, DocStatus, DocWithReading } from '@lernzeit/core/types'
 import { newId } from '../data/ids'
 import type { LocalLibrary } from '../store/library'
 import { useLiveQuery } from '../store/live'
 
 export type DocInput = Pick<Doc, 'title' | 'body' | 'folderId' | 'tags'>
 
-export const useDocs = (): Doc[] => useLiveQuery(['docs'], (l) => l.list<Doc>('docs'), [])
-export const useDoc = (id: string): Doc | undefined => useLiveQuery(['docs'], (l) => l.get<Doc>('docs', id), [id])
+/** Every doc with the signed-in User's reading state. */
+export const readDocs = (library: LocalLibrary): DocWithReading[] => withDocReadings(library.list<Doc>('docs'), library.list<DocReading>('docReading'))
+
+/** The doc with the User's reading state, undefined when there is no such doc. */
+export function readDoc(library: LocalLibrary, id: string): DocWithReading | undefined {
+  const doc = library.get<Doc>('docs', id)
+  return doc ? withDocReading(doc, library.get<DocReading>('docReading', id)) : undefined
+}
+
+export const useDocs = (): DocWithReading[] => useLiveQuery(['docs', 'docReading'], readDocs, [])
+export const useDoc = (id: string): DocWithReading | undefined => useLiveQuery(['docs', 'docReading'], (l) => readDoc(l, id), [id])
 export const useDocFolders = (): DocFolder[] => useLiveQuery(['docFolders'], (l) => l.list<DocFolder>('docFolders').sort((a, b) => a.name.localeCompare(b.name)), [])
 
 function assertFolder(library: LocalLibrary, id: string) {
@@ -32,7 +43,7 @@ export function saveDoc(library: LocalLibrary, input: DocInput, existingId?: str
     assertFolder(library, input.folderId)
     const previous = existingId ? library.get<Doc>('docs', existingId) : undefined
     const now = Date.now()
-    const doc: Doc = { status: 'toRead', pinned: false, createdAt: now, ...previous, id: previous?.id ?? newId(), folderId: input.folderId, title, body, tags, updatedAt: now }
+    const doc: Doc = { createdAt: now, ...previous, id: previous?.id ?? newId(), folderId: input.folderId, title, body, tags, updatedAt: now }
     library.put('docs', doc)
     if (previous) removeUnusedImages(library, docImageIds(previous.body))
     return doc
@@ -46,10 +57,16 @@ function patchDoc(library: LocalLibrary, id: string, patch: Partial<Doc>) {
   })
 }
 
-export const markDocOpened = (library: LocalLibrary, id: string, now = Date.now()) => patchDoc(library, id, { openedAt: now })
-export const setDocStatus = (library: LocalLibrary, id: string, status: DocStatus) => patchDoc(library, id, { status })
-export const setDocPinned = (library: LocalLibrary, id: string, pinned: boolean) => patchDoc(library, id, { pinned })
-export const setDocPosition = (library: LocalLibrary, id: string, position: number) => patchDoc(library, id, { position: Math.max(0, Math.min(1, position)) })
+function patchReading(library: LocalLibrary, id: string, patch: Partial<Omit<DocReading, 'id' | 'updatedAt'>>) {
+  library.write(() => {
+    if (library.get('docs', id)) library.put('docReading', docReadingWith(id, library.get<DocReading>('docReading', id), patch, Date.now()))
+  })
+}
+
+export const markDocOpened = (library: LocalLibrary, id: string, now = Date.now()) => patchReading(library, id, { openedAt: now })
+export const setDocStatus = (library: LocalLibrary, id: string, status: DocStatus) => patchReading(library, id, { status })
+export const setDocPinned = (library: LocalLibrary, id: string, pinned: boolean) => patchReading(library, id, { pinned })
+export const setDocPosition = (library: LocalLibrary, id: string, position: number) => patchReading(library, id, { position: Math.max(0, Math.min(1, position)) })
 
 export function moveDoc(library: LocalLibrary, id: string, folderId: string): void {
   library.write(() => {
@@ -63,6 +80,7 @@ export function deleteDoc(library: LocalLibrary, id: string): void {
     const doc = library.get<Doc>('docs', id)
     if (!doc) return
     library.remove('docs', id)
+    if (library.get('docReading', id)) library.remove('docReading', id)
     removeUnusedImages(library, docImageIds(doc.body))
   })
 }
@@ -108,7 +126,10 @@ export function deleteDocFolder(library: LocalLibrary, id: string): void {
   library.write(() => {
     const ids = folderSubtree(library.list<DocFolder>('docFolders'), id)
     const docs = library.list<Doc>('docs').filter((d) => ids.has(d.folderId))
-    for (const d of docs) library.remove('docs', d.id)
+    for (const d of docs) {
+      library.remove('docs', d.id)
+      if (library.get('docReading', d.id)) library.remove('docReading', d.id)
+    }
     for (const f of ids) library.remove('docFolders', f)
     removeUnusedImages(library, docs.flatMap((d) => docImageIds(d.body)))
   })

@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import type { Topic } from '@lernzeit/core/types'
+import type { TopicWithGoal } from '@lernzeit/core/types'
 import type { MinutesIndex } from '@lernzeit/core/goals'
 import { dayHeat, heatmapWeeks } from '@lernzeit/core/history'
 import { formatDayMonthShort, formatHM, parseDateKey } from '@lernzeit/core/time'
@@ -8,7 +8,7 @@ const LEVEL_BG = ['bg-heat-0', 'bg-heat-1', 'bg-heat-2', 'bg-heat-3', 'bg-heat-4
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
 /** GitHub-style grid: one column per week, darker = more study, darkest = goal hit. */
-export function Heatmap({ topics, index, today, topicId, weeks = 16, onOpenDay }: { topics: Topic[]; index: MinutesIndex; today: string; topicId?: string; weeks?: number; onOpenDay: (day: string) => void }) {
+export function Heatmap({ topics, index, today, topicId, weeks = 16, onOpenDay }: { topics: TopicWithGoal[]; index: MinutesIndex; today: string; topicId?: string; weeks?: number; onOpenDay: (day: string) => void }) {
   const grid = heatmapWeeks(today, weeks)
   // Label a column when a new month starts, but never closer than 3 columns to the last label.
   const monthLabels: (string | null)[] = []

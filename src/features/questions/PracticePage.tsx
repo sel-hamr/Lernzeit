@@ -13,7 +13,7 @@ import { saveResponse } from '@/data/questions'
 import { pickStoryTopic } from '@/data/stories'
 import { useActiveStudyTime, type ActiveRun } from '@/data/studyTime'
 import { recordQuestionTime } from '@/data/timer'
-import type { Question, QuestionResponse } from '@lernzeit/core/types'
+import type { QuestionResponse, QuestionWithAnswer } from '@lernzeit/core/types'
 import { isTypingTarget, useStoredToggle } from '@/lib/browser'
 import { compareWithAnswer, hintWords, lastAnswered, practiceOrder, type Comparison } from '@lernzeit/core/questions'
 import { speak, stopSpeaking, voiceOptions, warmUpVoice } from '@/data/voice'
@@ -52,7 +52,7 @@ export default function PracticePage() {
   )
 }
 
-function Practice({ set, questions, responses, onAgain }: { set?: string; questions: Question[]; responses: QuestionResponse[]; onAgain: () => void }) {
+function Practice({ set, questions, responses, onAgain }: { set?: string; questions: QuestionWithAnswer[]; responses: QuestionResponse[]; onAgain: () => void }) {
   const learning = useLearningText()
   const navigate = useNavigate()
   const settings = useSettings()
@@ -294,11 +294,9 @@ function Practice({ set, questions, responses, onAgain }: { set?: string; questi
                 ) : (
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <span className="text-muted">None yet.</span>
-                    {canEdit && (
-                      <button type="button" onClick={() => setEditing(true)} className="font-medium text-sage-ink hover:text-ink">
-                        Write your answer
-                      </button>
-                    )}
+                    <button type="button" onClick={() => setEditing(true)} className="font-medium text-sage-ink hover:text-ink">
+                      Write your answer
+                    </button>
                   </div>
                 )}
               </Row>
@@ -350,7 +348,7 @@ function Practice({ set, questions, responses, onAgain }: { set?: string; questi
         </div>
       </div>
 
-      {canEdit && <QuestionEditorDialog open={editing} question={question} onClose={() => setEditing(false)} onDeleted={reset} />}
+      <QuestionEditorDialog open={editing} question={question} answerOnly={!canEdit} onClose={() => setEditing(false)} onDeleted={reset} />
     </Shell>
   )
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { ActiveTimer, Session, Topic, WeekGoals } from '@lernzeit/core/types'
+import type { ActiveTimer, Session, TopicWithGoal, WeekGoals } from '@lernzeit/core/types'
 import { MINUTE, WEEKDAYS } from '@lernzeit/core/time'
 import { buildTodayProgress } from './progress'
 
@@ -8,7 +8,7 @@ const NOON = new Date(2026, 10, 19, 12, 0).getTime()
 
 const week = (minutes: number) => Object.fromEntries(WEEKDAYS.map((d) => [d, minutes])) as WeekGoals
 
-const topic = (id: string, goal: number, archived = false): Topic => ({
+const topic = (id: string, goal: number, archived = false): TopicWithGoal => ({
   id,
   name: id,
   color: 'sage',

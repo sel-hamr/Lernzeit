@@ -23,6 +23,10 @@ export const SYNC_TABLES = [
   'practiceRuns',
   'docFolders',
   'docs',
+  'answers',
+  'docReading',
+  'storyReading',
+  'goals',
   'kv',
 ] as const
 

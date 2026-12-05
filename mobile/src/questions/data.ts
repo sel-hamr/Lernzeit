@@ -1,14 +1,20 @@
 /*
  * Questions over the local library, with the web's rules (src/data/questions.ts): deleting a
- * question takes its old answers along, and blank answers typed in practice are not kept.
+ * question takes its old answers along, and blank answers typed in practice are not kept. The
+ * answer a User wrote about their own life is their Progress (the `answers` table, see core's personal.ts),
+ * joined onto the Question for the screens.
  */
 import { normalizeQuestion, type QuestionInput } from '@lernzeit/core/questions'
-import type { Question, QuestionResponse } from '@lernzeit/core/types'
+import { answerRecord, withAnswers } from '@lernzeit/core/personal'
+import type { Question, QuestionAnswer, QuestionResponse, QuestionWithAnswer } from '@lernzeit/core/types'
 import { newId } from '../data/ids'
 import type { LocalLibrary } from '../store/library'
 import { useLiveQuery } from '../store/live'
 
-export const useQuestions = (): Question[] => useLiveQuery(['questions'], (l) => l.list<Question>('questions'), [])
+/** Every Question with the signed-in User's own answer. */
+export const readQuestions = (library: LocalLibrary): QuestionWithAnswer[] => withAnswers(library.list<Question>('questions'), library.list<QuestionAnswer>('answers'))
+
+export const useQuestions = (): QuestionWithAnswer[] => useLiveQuery(['questions', 'answers'], readQuestions, [])
 export const useResponses = (): QuestionResponse[] => useLiveQuery(['responses'], (l) => l.list<QuestionResponse>('responses'), [])
 
 export function saveQuestion(library: LocalLibrary, input: QuestionInput, existingId?: string): Question {
@@ -26,8 +32,16 @@ export function saveQuestion(library: LocalLibrary, input: QuestionInput, existi
 export function deleteQuestion(library: LocalLibrary, id: string): void {
   library.write(() => {
     library.remove('questions', id)
+    if (library.get('answers', id)) library.remove('answers', id)
     for (const rid of library.listIds('responses', { questionId: id })) library.remove('responses', rid)
   })
+}
+
+/** Keeps the User's own answer to the Question; a blank one removes it. Any User may, the Question itself stays as it is. */
+export function saveMyAnswer(library: LocalLibrary, questionId: string, text: string | undefined, now = Date.now()): void {
+  const answer = answerRecord(questionId, text, now)
+  if (answer) library.put('answers', answer)
+  else if (library.get('answers', questionId)) library.remove('answers', questionId)
 }
 
 export function saveResponse(library: LocalLibrary, questionId: string, text: string, now = Date.now()): QuestionResponse | undefined {

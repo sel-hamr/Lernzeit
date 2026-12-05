@@ -33,7 +33,8 @@ describe('create_questions', () => {
       createdAt: NOW,
       updatedAt: NOW,
     })
-    expect(saved.every((q) => q.myAnswer === undefined)).toBe(true)
+    // The User's own answer is their Progress: the AI writes none.
+    expect(await store.count('answers')).toBe(0)
   })
 
   it('adds to an existing set whatever its case, and skips questions it already has', async () => {

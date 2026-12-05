@@ -2,7 +2,8 @@ import { goalFor, isGoalHit } from '../goals'
 import { MAX_STUDY_DAYS, MAX_STUDY_MINUTES, type GetStudyTimeParams, type LogStudyTimeParams, type SessionSummary, type StudyTimeResult } from '../protocol'
 import { manualSessions } from '../sessions'
 import { addDays, dateKeyIn, daysBetween, MINUTE, parseLocalDateTimeIn } from '../time'
-import type { Session, Topic } from '../types'
+import { withGoals } from '../personal'
+import type { Session, Topic, TopicGoal } from '../types'
 import { byOrder, findTopic, invalid, localDateTime, type ActionContext } from './shared'
 import { DATE_KEY_RE } from './tasks'
 
@@ -21,12 +22,14 @@ export async function getStudyTime({ from, to, topic }: GetStudyTimeParams, ctx:
   if (daysBetween(first, last) + 1 > MAX_STUDY_DAYS) throw invalid(`Ask for at most ${MAX_STUDY_DAYS} days at once.`)
 
   const linked = topic ? await findTopic(ctx, topic) : undefined
-  const [allTopics, sessions] = await Promise.all([
+  const [library, goals, sessions] = await Promise.all([
     ctx.store.list<Topic>('topics'),
+    ctx.store.list<TopicGoal>('goals'),
     ctx.store.list<Session>('sessions', linked ? { topicId: linked.id } : undefined),
   ])
-  // Archived topics still count for the time studied, but not for goals.
-  const topics = linked ? [linked] : allTopics.sort(byOrder)
+  // With the User's own Goal for each. Archived topics still count for the time studied, but not for goals.
+  const allTopics = withGoals(library, goals)
+  const topics = linked ? allTopics.filter((t) => t.id === linked.id) : allTopics.sort(byOrder)
   const names = new Map(allTopics.map((t) => [t.id, t.name]))
   const inRange = sessions.filter((s) => s.date >= first && s.date <= last)
 

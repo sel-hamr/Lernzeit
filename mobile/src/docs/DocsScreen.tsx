@@ -6,7 +6,7 @@
 import { countWords } from '@lernzeit/core/reader'
 import { DOC_ROOT, DOC_STATUS_LABEL, docDateLabel, docExcerpt, docReadingMinutes, filterDocs, folderChoices, folderPath, folderSubtree, folderTrail } from '@lernzeit/core/docs'
 import { count } from '@lernzeit/core/text'
-import type { Doc, DocFolder, DocStatus } from '@lernzeit/core/types'
+import type { DocFolder, DocStatus, DocWithReading } from '@lernzeit/core/types'
 import { useRouter } from 'expo-router'
 import { Ellipsis, FileText, Folder, FolderInput, FolderPlus, Pencil, Pin, Plus, Search, SearchX, Trash2, X } from 'lucide-react-native'
 import { useMemo, useState } from 'react'
@@ -64,7 +64,7 @@ export function DocsScreen({ folderId }: { folderId?: string }) {
   const tiles = folderId ? [] : [...pinned, ...opened].slice(0, Math.max(CONTINUE_TILES, pinned.length))
   const itemsIn = (id: string) => folders.filter((f) => f.parentId === id).length + docs.filter((d) => d.folderId === id).length
   const parent = folder && folderTrail(folders, folder.parentId).at(-1)
-  const openDoc = (d: Doc) => router.push(`/doc/${d.id}`)
+  const openDoc = (d: DocWithReading) => router.push(`/doc/${d.id}`)
   const newDoc = () => router.push({ pathname: '/doc/edit', params: { folder: currentId } })
 
   const removeFolder = () => {
@@ -253,7 +253,7 @@ export function DocsScreen({ folderId }: { folderId?: string }) {
   )
 }
 
-export function DocRow({ doc, path, onPress }: { doc: Doc; path?: string; onPress: () => void }) {
+export function DocRow({ doc, path, onPress }: { doc: DocWithReading; path?: string; onPress: () => void }) {
   const { colors, type, spacing } = useTheme()
   return (
     <Pressable onPress={onPress} scaleTo={0.98} accessibilityRole="button" accessibilityLabel={`${doc.title}, ${DOC_STATUS_LABEL[doc.status]}`} style={{ paddingVertical: spacing.md, gap: 4 }}>

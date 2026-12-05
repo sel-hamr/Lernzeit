@@ -5,7 +5,7 @@ import { Dialog } from '@/components/ui/Dialog'
 import { Button } from '@/components/ui/Button'
 import { DurationInput, Field, Input, Switch } from '@/components/ui/form'
 import { useFeedback } from '@/components/ui/feedback'
-import type { Topic, TopicColor, WeekGoals } from '@lernzeit/core/types'
+import type { TopicColor, TopicWithGoal, WeekGoals } from '@lernzeit/core/types'
 import { createTopic, deleteTopic, updateTopic } from '@/data/topics'
 import { useLanguage, useTopics } from '@/data/hooks'
 import { nextTopicColor, TOPIC_COLOR_NAME, TOPIC_COLORS, topicVars } from '@/lib/colors'
@@ -30,7 +30,7 @@ export function TopicDialog({ topicId, open, onClose }: { topicId: string | null
   )
 }
 
-function TopicForm({ topic, goalOnly, usedColors, onDone }: { topic?: Topic; goalOnly: boolean; usedColors: TopicColor[]; onDone: () => void }) {
+function TopicForm({ topic, goalOnly, usedColors, onDone }: { topic?: TopicWithGoal; goalOnly: boolean; usedColors: TopicColor[]; onDone: () => void }) {
   const language = useLanguage()
   const { toast, confirm } = useFeedback()
   const [name, setName] = useState(topic?.name ?? '')

@@ -13,8 +13,7 @@ let a: LernzeitDB
 let b: LernzeitDB
 let counter = 0
 
-const week = { mon: 0, tue: 0, wed: 0, thu: 0, fri: 0, sat: 0, sun: 0 }
-const topic = (id: string, name = 'German'): Topic => ({ id, name, color: 'sage', goalMinutes: week, goalHistory: [], archived: false, order: 0, createdAt: 1 })
+const topic = (id: string, name = 'German'): Topic => ({ id, name, color: 'sage', archived: false, order: 0, createdAt: 1 })
 const deck = (id: string, topicId: string, name = 'Basics'): Deck =>
   ({ id, name, topicId, newPerDay: 10, reviewsPerDay: 100, directions: { imageToDe: false, enToDe: true, deToEn: true }, order: 0, createdAt: 1 }) as Deck
 const card = (id: string, deckId: string, german: string, english: string): Card => ({ id, deckId, type: 'word', german, english, createdAt: 1 }) as Card
@@ -390,7 +389,7 @@ describe('mergeIntoCloud as a Normal user', () => {
     await b.decks.put(deck('dMine', 'tB', 'My words'))
     await b.cards.bulkPut([card('cB1', 'dB', 'Hund', 'dog'), { ...card('cB3', 'dMine', 'Maus', 'mouse'), imageId: 'iB' }])
     await b.images.put(image('iB', 'mouse bytes'))
-    await b.stories.put({ id: 's1', title: 'Mein Tag', text: 'Ich lerne.', tags: [], createdAt: 1, updatedAt: 1, readCount: 0 })
+    await b.stories.put({ id: 's1', title: 'Mein Tag', text: 'Ich lerne.', tags: [], createdAt: 1, updatedAt: 1 })
     await b.tasks.put({ id: 'task1', title: 'Read a story', priority: 'medium', status: 'todo', order: 0, createdAt: 1 })
 
     await mergeIntoCloud(b)

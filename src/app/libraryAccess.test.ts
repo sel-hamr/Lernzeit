@@ -6,10 +6,11 @@
  */
 import 'fake-indexeddb/auto'
 import { createElement, type ComponentType } from 'react'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db/db'
-import type { Card, Deck, Doc, DocFolder, GrammarTopic, Question, Story, Topic } from '@lernzeit/core/types'
+import type { Card, Deck, Doc, DocFolder, GrammarTopic, Question, Story, Topic, TopicGoal } from '@lernzeit/core/types'
 import { uniformGoals } from '@lernzeit/core/goals'
+import { dateKey } from '@lernzeit/core/time'
 import { reviewChanges } from '@lernzeit/core/cardPack'
 import { renderPage, type Screen, type Viewer } from '@/test/screen'
 import { LibraryPage } from '@/features/flashcards/LibraryPage'
@@ -25,13 +26,14 @@ import DocsRoutes from '@/features/docs/DocsRoutes'
 import SettingsPage from '@/features/settings/SettingsPage'
 import { TodayPage } from '@/features/today/TodayPage'
 
-const topic: Topic = { id: 't1', name: 'Deutsch', color: 'blue', goalMinutes: uniformGoals(30), goalHistory: [], archived: false, order: 0, createdAt: 1 }
+const topic: Topic = { id: 't1', name: 'Deutsch', color: 'blue', archived: false, order: 0, createdAt: 1 }
+const goal: TopicGoal = { id: 't1', goalMinutes: uniformGoals(30), goalHistory: [], updatedAt: 1 }
 const deck: Deck = { id: 'd1', name: 'Tiere', topicId: 't1', newPerDay: 10, reviewsPerDay: 100, directions: { imageToDe: false, enToDe: true, deToEn: true }, order: 0, createdAt: 1 }
-const story: Story = { id: 's1', title: 'Der Hund', text: 'Der Hund sieht eine Katze.', tags: [], createdAt: 1, updatedAt: 1, readCount: 0 }
+const story: Story = { id: 's1', title: 'Der Hund', text: 'Der Hund sieht eine Katze.', tags: [], createdAt: 1, updatedAt: 1 }
 const question: Question = { id: 'q1', set: 'Sich vorstellen', question: 'Wie heißt du?', tags: [], createdAt: 1, updatedAt: 1 }
 const grammar: GrammarTopic = { id: 'g1', title: 'Der Dativ', group: 'Cases', rule: 'Nach mit kommt der Dativ.', examples: [], exercises: [], createdAt: 1, updatedAt: 1 }
 const folder: DocFolder = { id: 'f1', name: 'Notizen', parentId: 'root', createdAt: 1, updatedAt: 1 }
-const doc: Doc = { id: 'doc1', folderId: 'f1', title: 'Lesetipps', body: 'Lies jeden Tag.', tags: [], status: 'toRead', pinned: false, createdAt: 1, updatedAt: 1 }
+const doc: Doc = { id: 'doc1', folderId: 'f1', title: 'Lesetipps', body: 'Lies jeden Tag.', tags: [], createdAt: 1, updatedAt: 1 }
 const card: Card = { id: 'c1', deckId: 'd1', type: 'word', english: 'dog', german: 'Hund', tags: [], createdAt: 1, updatedAt: 1 }
 
 let screen: Screen | undefined
@@ -39,6 +41,7 @@ let screen: Screen | undefined
 beforeEach(async () => {
   await db.open()
   await db.topics.put(topic)
+  await db.goals.put(goal)
   await db.decks.put(deck)
   await db.cards.put(card)
   await db.reviews.bulkPut(reviewChanges(card, deck, [], 1).add)
@@ -131,14 +134,17 @@ describe('Stories', () => {
 })
 
 describe('Questions', () => {
-  it('lets a Normal user practise and answer, with no writing or editing questions', async () => {
+  it('lets a Normal user practise and write their own answer, with no writing or editing questions', async () => {
     const list = await show(QuestionsPage, 'normal')
     await list.findText('Sich vorstellen')
     expect(list.controls()).toContain('Practise all')
     for (const edit of ['New question', 'Starter questions', 'Add a question to Sich vorstellen']) expect(list.controls()).not.toContain(edit)
     await list.click('Show questions')
     await list.findText('Wie heißt du?')
-    expect(list.controls().some((name) => name.includes('Wie heißt du?'))).toBe(false)
+    // A question opens to write the User's own answer only, not to edit the question.
+    await list.click(list.controls().find((name) => name.includes('Wie heißt du?'))!)
+    expect(list.container.querySelector('#answer-mine')).not.toBeNull()
+    expect(list.container.querySelector('#question-text')).toBeNull()
     list.unmount()
 
     const practice = await show(QuestionPracticePage, 'normal')
@@ -146,8 +152,13 @@ describe('Questions', () => {
     expect(practice.controls()).toContain('Play the question')
     expect(practice.controls()).not.toContain('Edit question')
     await practice.click('Show answer')
-    await practice.findText('Your answer')
-    expect(practice.controls()).not.toContain('Write your answer')
+    await practice.click('Write your answer')
+    await practice.fill('#answer-mine', 'Ich heiße Sam.')
+    await practice.click('Save answer')
+    // The answer is the User's own Progress; the shared question is left as it was.
+    await vi.waitFor(async () => expect(await db.answers.get('q1')).toMatchObject({ text: 'Ich heiße Sam.' }))
+    expect(await db.questions.get('q1')).toEqual(question)
+    await practice.findText('Ich heiße Sam.')
   })
 
   it('lets an Admin write and edit questions', async () => {
@@ -234,7 +245,10 @@ describe('Settings', () => {
     await page.findText('Every day')
     expect(page.container.querySelector('#topic-name')).toBeNull()
     for (const edit of ['Archive', 'Delete topic']) expect(page.controls()).not.toContain(edit)
-    expect(page.controls()).toContain('Save')
+    // Saving keeps the goal as the User's own Goal, and leaves the shared topic as it was.
+    await page.click('Save')
+    await vi.waitFor(async () => expect((await db.goals.get('t1'))?.goalHistory).toEqual([{ since: dateKey(), goals: uniformGoals(30) }]))
+    expect(await db.topics.get('t1')).toEqual(topic)
   })
 
   it('lets an Admin add and edit topics and decks', async () => {

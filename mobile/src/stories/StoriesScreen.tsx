@@ -1,4 +1,4 @@
-import type { Story } from '@lernzeit/core/types'
+import type { StoryWithReading } from '@lernzeit/core/types'
 import { count } from '@lernzeit/core/text'
 import { useRouter } from 'expo-router'
 import { BookOpen, Ellipsis, Plus, Sparkles, WandSparkles } from 'lucide-react-native'
@@ -112,9 +112,9 @@ export function StoriesScreen() {
   )
 }
 
-const storyKey = (s: Story) => s.id
+const storyKey = (s: StoryWithReading) => s.id
 
-const StoryTile = memo(function StoryTile({ story, vocabulary, onOpen }: { story: Story; vocabulary: Vocabulary; onOpen: (id: string) => void }) {
+const StoryTile = memo(function StoryTile({ story, vocabulary, onOpen }: { story: StoryWithReading; vocabulary: Vocabulary; onOpen: (id: string) => void }) {
   const { colors, type, spacing, radius, shadow } = useTheme()
   const tile = useMemo(() => storyTile(story, vocabulary), [story, vocabulary])
   return (

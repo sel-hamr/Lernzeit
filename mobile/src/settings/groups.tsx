@@ -3,17 +3,17 @@
  * appearance and reminders, each a titled white grouped list. Shared settings sync; this device's
  * own (voice, theme, reminders) stay here (DEVICE_SETTING_KEYS), as on the web.
  */
-import { describeGoals, uniformGoals, withGoalChange } from '@lernzeit/core/goals'
+import { describeGoals, uniformGoals } from '@lernzeit/core/goals'
 import { formatHM, WEEKDAYS, WEEKDAY_LONG } from '@lernzeit/core/time'
-import type { Deck, EndSound, ThemePref, TimerMode, Topic, TopicColor, WeekGoals } from '@lernzeit/core/types'
+import type { Deck, EndSound, ThemePref, TimerMode, TopicColor, TopicWithGoal, WeekGoals } from '@lernzeit/core/types'
 import * as Speech from 'expo-speech'
 import { Download, Layers, Plus, Trash2, Volume2 } from 'lucide-react-native'
 import { useEffect, useState } from 'react'
 import { Alert, StyleSheet, Text, View } from 'react-native'
-import { newId } from '../data/ids'
 import { confirmDelete, notice } from '../notice'
 import { sayOptions, speak } from '../speech'
 import { useToday } from '../data/useToday'
+import { createTopic, readTopics, updateTopic } from '../data/topics'
 import { useSaveSettings, useSettings } from '../data/settings'
 import { enabledFeatureIds, FEATURES } from '../features'
 import { useCanEditLibrary } from '../libraryAccess'
@@ -59,8 +59,8 @@ export function TopicsGroup() {
   const library = useLocalLibrary()
   const { topics: palettes } = useTheme()
   const today = useToday()
-  const topics = useLiveQuery(['topics'], (l) => l.list<Topic>('topics').sort((a, b) => a.order - b.order), [])
-  const [editing, setEditing] = useState<Topic | 'new'>()
+  const topics = useLiveQuery(['topics', 'goals'], readTopics, [])
+  const [editing, setEditing] = useState<TopicWithGoal | 'new'>()
   const canEdit = useCanEditLibrary()
   const fmt = (m: number) => formatHM(m)
   return (
@@ -88,16 +88,10 @@ export function TopicsGroup() {
           goalOnly={!canEdit}
           onClose={() => setEditing(undefined)}
           onSave={(input) => {
-            if (editing === 'new') {
-              const order = Math.max(-1, ...topics.map((t) => t.order)) + 1
-              library.put('topics', { id: newId(), name: input.name, color: input.color, goalMinutes: input.goals, goalHistory: [{ since: today, goals: input.goals }], archived: false, order, createdAt: Date.now() } satisfies Topic)
-            } else if (!canEdit) {
-              library.put('topics', withGoalChange(editing, input.goals, today))
-            } else {
-              let next: Topic = { ...editing, name: input.name || editing.name, color: input.color, archived: input.archived }
-              next = withGoalChange(next, input.goals, today)
-              library.put('topics', next)
-            }
+            // The goals are the User's own Goal; a Normal user changes nothing else.
+            if (editing === 'new') createTopic(library, input, today)
+            else if (!canEdit) updateTopic(library, editing.id, { goals: input.goals }, today)
+            else updateTopic(library, editing.id, input, today)
             setEditing(undefined)
           }}
         />
@@ -107,7 +101,7 @@ export function TopicsGroup() {
 }
 
 /** Adds or edits a topic. `goalOnly`: a Normal user's, who sets the daily goals and leaves the rest as it is. */
-function TopicSheet({ topic, goalOnly, onClose, onSave }: { topic?: Topic; goalOnly?: boolean; onClose: () => void; onSave: (input: { name: string; color: TopicColor; goals: WeekGoals; archived: boolean }) => void }) {
+function TopicSheet({ topic, goalOnly, onClose, onSave }: { topic?: TopicWithGoal; goalOnly?: boolean; onClose: () => void; onSave: (input: { name: string; color: TopicColor; goals: WeekGoals; archived: boolean }) => void }) {
   const { colors, type, spacing, radius, topics: palettes } = useTheme()
   const [name, setName] = useState(topic?.name ?? '')
   const [color, setColor] = useState<TopicColor>(topic?.color ?? 'sage')

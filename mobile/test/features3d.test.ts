@@ -1,16 +1,16 @@
-import type { Card, CardReview, Doc, DocFolder, ExerciseStat, GrammarTopic, Question, QuestionResponse, Session, Story } from '@lernzeit/core/types'
+import type { Card, CardReview, Doc, DocFolder, ExerciseStat, GrammarTopic, Question, QuestionResponse, Session } from '@lernzeit/core/types'
 import { exerciseQuestion, topicProgress, type RoundQuestion } from '@lernzeit/core/grammar'
 import { compareWithAnswer } from '@lernzeit/core/questions'
 import { DOC_ROOT } from '@lernzeit/core/docs'
 import { createDeck, quickAddCard } from '../src/cards/data'
-import { createDocFolder, deleteDocFolder, moveDocFolder, saveDoc, setDocPosition } from '../src/docs/data'
+import { createDocFolder, deleteDocFolder, moveDocFolder, readDoc, saveDoc, setDocPosition } from '../src/docs/data'
 import { docHeadings, parseMarkdown, parseSpans } from '../src/docs/markdown'
 import { saveExerciseAnswer, saveTopic, deleteTopic } from '../src/grammar/data'
 import { choicesOf, modeOf, otherAnswers, progressLine, questionLabel, wrongLabel } from '../src/grammar/model'
 import { deleteQuestion, parseWords, saveQuestion, saveResponse } from '../src/questions/data'
 import { addHint, answerCounts, comparisonLabel, hintUsed, questionSets, tallyLine } from '../src/questions/model'
 import { addStarterPart, type StarterFile } from '../src/starter/starter'
-import { addStoryWord, markStoryRead, saveStory } from '../src/stories/data'
+import { addStoryWord, markStoryRead, readStory, saveStory } from '../src/stories/data'
 import { annotateStory, buildVocabulary, difficulty, readLabel, storyTile } from '../src/stories/model'
 import { createLocalLibrary } from '../src/store/library'
 import { recordStudyTime, runToSave } from '../src/study/studyTime'
@@ -57,13 +57,14 @@ describe('stories', () => {
   it('saves a story, keeps its read count and notes, and counts a read', () => {
     const library = setup()
     const story = saveStory(library, { title: ' Im Park ', text: 'Wir gehen in den Park.', level: 'A1', tags: ['a', ' ', 'a'], words: [] })
-    expect(story).toMatchObject({ title: 'Im Park', readCount: 0, tags: ['a'] })
+    expect(story).toMatchObject({ title: 'Im Park', tags: ['a'] })
+    expect(readStory(library, story.id)?.readCount).toBe(0)
     markStoryRead(library, story.id)
     const edited = saveStory(library, { title: 'Im Park', text: 'Wir gehen in den Park. Es ist schön.', tags: [] }, story.id)
-    expect(edited.readCount).toBe(1)
+    expect(readStory(library, edited.id)?.readCount).toBe(1)
     expect(edited.createdAt).toBe(story.createdAt)
     expect(() => saveStory(library, { title: '', text: 'x', tags: [] })).toThrow('title')
-    const tile = storyTile(library.get<Story>('stories', story.id)!, buildVocabulary([], []))
+    const tile = storyTile(readStory(library, story.id)!, buildVocabulary([], []))
     expect(tile).toMatchObject({ initial: 'I', read: 'Read once', meta: '8 words · 1 min', inDecks: '0% in your decks' })
   })
 
@@ -94,7 +95,7 @@ describe('starter parts', () => {
     library.put('kv', { key: 'settings', value: { levels: ['A1', 'A2'] } })
     expect(addStarterPart(library, file, 'stories')).toBe(1)
     expect(addStarterPart(library, file, 'stories')).toBe(0)
-    expect(library.get<Story>('stories', 's1')).toMatchObject({ readCount: 0 })
+    expect(readStory(library, 's1')).toMatchObject({ readCount: 0 })
     expect(library.get('stories', 's2')).toBeUndefined()
     expect(addStarterPart(library, file, 'questions')).toBe(1)
     expect(addStarterPart(library, file, 'grammarTopics')).toBe(1)
@@ -207,9 +208,9 @@ describe('docs', () => {
   it('saves a doc with its title from the first heading, and keeps its reading position in range', () => {
     const library = setup()
     const doc = saveDoc(library, { title: '', body: '# Notes\n\nText', folderId: DOC_ROOT, tags: ['x'] })
-    expect(doc).toMatchObject({ title: 'Notes', status: 'toRead', pinned: false })
+    expect(readDoc(library, doc.id)).toMatchObject({ title: 'Notes', status: 'toRead', pinned: false })
     setDocPosition(library, doc.id, 1.4)
-    expect(library.get<Doc>('docs', doc.id)?.position).toBe(1)
+    expect(readDoc(library, doc.id)?.position).toBe(1)
     expect(() => saveDoc(library, { title: 'x', body: ' ', folderId: DOC_ROOT, tags: [] })).toThrow('text')
   })
 

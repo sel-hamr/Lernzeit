@@ -6,12 +6,14 @@ import type {
   Deck,
   Doc,
   DocFolder,
+  DocReading,
   DrillStat,
   ExerciseStat,
   GrammarTopic,
   KV,
   PracticeRun,
   Question,
+  QuestionAnswer,
   QuestionResponse,
   ReviewLog,
   Session,
@@ -19,14 +21,17 @@ import type {
   SpeechClip,
   StoredImage,
   Story,
+  StoryReading,
   Task,
   Topic,
+  TopicGoal,
 } from '@lernzeit/core/types'
 import { splitSettings } from '@lernzeit/core/sync'
 import { DEFAULT_SETTINGS, mergeSettings } from '@lernzeit/core/settings'
 
 export { DEFAULT_SETTINGS, mergeSettings }
 import { syncMiddleware } from '@/sync/outbox'
+import { moveOwnFields } from './personal'
 
 /** A row changed locally and not yet sent to the cloud. */
 export interface OutboxEntry {
@@ -65,6 +70,10 @@ export class LernzeitDB extends Dexie {
   practiceRuns!: EntityTable<PracticeRun, 'id'>
   docFolders!: EntityTable<DocFolder, 'id'>
   docs!: EntityTable<Doc, 'id'>
+  answers!: EntityTable<QuestionAnswer, 'id'>
+  docReading!: EntityTable<DocReading, 'id'>
+  storyReading!: EntityTable<StoryReading, 'id'>
+  goals!: EntityTable<TopicGoal, 'id'>
   kv!: EntityTable<KV, 'key'>
   outbox!: Table<OutboxEntry, [string, string]>
   meta!: EntityTable<MetaRow, 'key'>
@@ -116,6 +125,11 @@ export class LernzeitDB extends Dexie {
     this.version(10).stores({
       outbox: '[tbl+id]',
     })
+    // A User's own state on Library records (a Question's answer, doc and story reading, a Topic's
+    // Goal) moved into Progress tables of its own (@lernzeit/core/personal).
+    this.version(11)
+      .stores({ answers: 'id', docReading: 'id', storyReading: 'id', goals: 'id' })
+      .upgrade(moveOwnFields)
     // Records every local write to a synced table in `outbox` (src/sync/outbox.ts).
     this.use(syncMiddleware)
   }

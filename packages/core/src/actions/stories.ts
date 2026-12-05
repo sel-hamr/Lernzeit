@@ -19,7 +19,7 @@ import { countWords, splitParagraphs } from '../reader'
 import { normalizeStory, parseLevel, pickStoryTopic } from '../stories'
 import { placementProblem } from '../storyWords'
 import { foldText } from '../text'
-import type { Gender, Story, StoryWord, Topic } from '../types'
+import type { Gender, Story, StoryReading, StoryWord, Topic } from '../types'
 import { AI_TAG, byId, byOrder, findTopic, invalid, key, localDateTime, page, sortedDecks, type ActionContext } from './shared'
 
 async function describeStory(ctx: ActionContext, story: Story): Promise<StorySummary> {
@@ -34,7 +34,7 @@ async function describeStory(ctx: ActionContext, story: Story): Promise<StorySum
   }
 }
 
-function listItem(ctx: ActionContext, story: Story, topics: Map<string, string>): StoryListItem {
+function listItem(ctx: ActionContext, story: Story, topics: Map<string, string>, reading: StoryReading | undefined): StoryListItem {
   return {
     id: story.id,
     title: story.title,
@@ -45,8 +45,8 @@ function listItem(ctx: ActionContext, story: Story, topics: Map<string, string>)
     tags: story.tags,
     notes: story.words?.length ?? 0,
     hasTranslation: !!story.translation?.trim(),
-    readCount: story.readCount ?? 0,
-    lastOpened: story.openedAt ? localDateTime(ctx, story.openedAt) : undefined,
+    readCount: reading?.readCount ?? 0,
+    lastOpened: reading?.openedAt ? localDateTime(ctx, reading.openedAt) : undefined,
     createdAt: localDateTime(ctx, story.createdAt),
   }
 }
@@ -59,7 +59,8 @@ const newestFirst = (a: Story, b: Story) => b.createdAt - a.createdAt || byId(a,
 export async function listStories({ search, tag, level, limit, offset }: ListStoriesParams, ctx: ActionContext): Promise<ListStoriesResult> {
   const range = page(limit, offset, MAX_STORIES_PER_LIST)
   if (level !== undefined && !parseLevel(level)) throw invalid('level must be one of A1, A2, B1, B2, C1 or C2.')
-  const [stories, topics] = await Promise.all([ctx.store.list<Story>('stories'), topicNames(ctx)])
+  const [stories, topics, readings] = await Promise.all([ctx.store.list<Story>('stories'), topicNames(ctx), ctx.store.list<StoryReading>('storyReading')])
+  const readingOf = new Map(readings.map((r) => [r.id, r]))
   const query = foldText(search?.trim() ?? '')
   const wanted = key(tag ?? '')
   const matches = stories
@@ -67,7 +68,7 @@ export async function listStories({ search, tag, level, limit, offset }: ListSto
     .filter((s) => !wanted || s.tags.some((t) => key(t) === wanted))
     .filter((s) => !query || foldText([s.title, s.text, s.translation ?? ''].join('\n')).includes(query))
     .sort(newestFirst)
-  return { total: matches.length, offset: range.offset, stories: matches.slice(range.offset, range.offset + range.limit).map((s) => listItem(ctx, s, topics)) }
+  return { total: matches.length, offset: range.offset, stories: matches.slice(range.offset, range.offset + range.limit).map((s) => listItem(ctx, s, topics, readingOf.get(s.id))) }
 }
 
 export async function readStory({ story: ref, withNotes = false }: ReadStoryParams, ctx: ActionContext): Promise<StoryDetails> {
@@ -78,7 +79,7 @@ export async function readStory({ story: ref, withNotes = false }: ReadStoryPara
   if (named.length > 1) throw invalid(`${named.length} stories are called "${ref}". Use an id: ${named.map((s) => s.id).join(', ')}.`)
   const story = named[0]
   return {
-    ...listItem(ctx, story, await topicNames(ctx)),
+    ...listItem(ctx, story, await topicNames(ctx), await ctx.store.get<StoryReading>('storyReading', story.id)),
     text: story.text,
     translation: story.translation || undefined,
     wordNotes: withNotes ? (story.words ?? []) : undefined,
@@ -179,7 +180,6 @@ export async function createStory({ title, text, translation, level, tags, topic
     id: ctx.newId(),
     createdAt: ctx.now,
     updatedAt: ctx.now,
-    readCount: 0,
   }
   ctx.store.put('stories', story)
   return { story: await describeStory(ctx, story), created: true, ...report }
