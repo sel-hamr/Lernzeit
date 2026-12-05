@@ -24,26 +24,40 @@ afterEach(async () => {
   await database.delete()
 })
 
-describe('welcome offer', () => {
+describe('welcome offer, used without signing in', () => {
+  let local: LernzeitDB
+
+  beforeEach(() => {
+    local = new LernzeitDB(`starter-local-${counter++}`)
+  })
+
+  afterEach(() => local.delete())
+
   it('is offered to an empty browser', async () => {
-    expect(await shouldOfferStarter(database)).toBe(true)
+    expect(await shouldOfferStarter(local)).toBe(true)
   })
 
   it('is not offered once there is data', async () => {
-    await createTask({ title: 'Buy milk', priority: 'medium', status: 'todo' }, database)
-    expect(await shouldOfferStarter(database)).toBe(false)
+    await createTask({ title: 'Buy milk', priority: 'medium', status: 'todo' }, local)
+    expect(await shouldOfferStarter(local)).toBe(false)
   })
 
   it('is not offered again after starting empty', async () => {
-    await startEmpty(database)
+    await startEmpty(local)
+    expect(await shouldOfferStarter(local)).toBe(false)
+    expect(await local.topics.count()).toBe(0)
+  })
+})
+
+describe('welcome offer, signed in', () => {
+  // The starter is in the cloud Library from the start, so a signed-in browser pulls it instead.
+  it('is never offered, not even to an empty browser', async () => {
     expect(await shouldOfferStarter(database)).toBe(false)
-    expect(await database.topics.count()).toBe(0)
   })
 
-  it('is offered again after deleting all data', async () => {
-    await startEmpty(database)
+  it('is not offered after deleting all data either', async () => {
     await resetAllData(database)
-    expect(await shouldOfferStarter(database)).toBe(true)
+    expect(await shouldOfferStarter(database)).toBe(false)
   })
 })
 
