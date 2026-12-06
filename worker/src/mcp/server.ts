@@ -1,7 +1,8 @@
 import { McpServer } from '@modelcontextprotocol/server'
 import { CfWorkerJsonSchemaValidator } from '@modelcontextprotocol/server/validators/cf-worker'
 import pkg from '../../package.json' with { type: 'json' }
-import type { User } from '../auth.ts'
+import type { Role } from '@lernzeit/core/roles'
+import type { SignedInUser } from '../auth.ts'
 import type { Env } from '../env.ts'
 import { registerGuide } from './prompts.ts'
 import { registerTools } from './tools.ts'
@@ -18,12 +19,12 @@ The resource lernzeit://guide has the details, including how to write good Germa
 export const NORMAL_USER_INSTRUCTIONS = `This user is a Normal user: they can read the Library but not change it, so the tools that add to or delete from it (create_deck, create_cards, move_cards, delete_cards, delete_deck, create_story, create_questions, add_grammar, create_doc) are refused. Do not call them; offer the material in the chat instead, or suggest asking an Admin to add it. create_task and log_study_time work, since tasks and study time are the user's own.`
 
 /** The server's instructions for a User of `role`. */
-export function instructionsFor(role: User['role']): string {
+export function instructionsFor(role: Role): string {
   return role === 'admin' ? INSTRUCTIONS : `${INSTRUCTIONS}\n${NORMAL_USER_INSTRUCTIONS}`
 }
 
 /** One server for one request: the tools read the Library and `user`'s Progress in D1. */
-export function buildServer(env: Env, user: Pick<User, 'id' | 'role'>): McpServer {
+export function buildServer(env: Env, user: SignedInUser): McpServer {
   // workerd has no eval, which the default validator's compiled schemas would need.
   const server = new McpServer(
     { name: 'lernzeit', version: pkg.version },

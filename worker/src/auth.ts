@@ -51,6 +51,9 @@ export interface User {
   passwordSetAt: number
 }
 
+/** The User an MCP call works for: who they are and their role, read again on every call. */
+export type SignedInUser = Pick<User, 'id' | 'role'>
+
 /**
  * Whether the address has used up its failed tries, without counting a new one. Lets a caller
  * refuse before doing anything costly (the authorize page: a KV call); `checkPassword` still

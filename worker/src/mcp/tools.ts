@@ -35,7 +35,7 @@ import {
 } from '@lernzeit/core/protocol'
 import type { StoryLevel, StoryWord } from '@lernzeit/core/types'
 import { runAction } from '@lernzeit/core/actions'
-import type { User } from '../auth.ts'
+import type { SignedInUser } from '../auth.ts'
 import { BusyError, ChangeError } from '../changes.ts'
 import type { Env } from '../env.ts'
 import { LibraryRefused, createD1Store } from '../store.ts'
@@ -235,7 +235,7 @@ export function explain(error: unknown): { code: string; message: string } | und
  * wrote first), it runs again on a new store, up to MAX_TOOL_ATTEMPTS runs in all, so concurrent
  * calls never lose each other's writes.
  */
-export async function runTool<A extends ActionName>(db: D1Database, user: Pick<User, 'id' | 'role'>, action: A, params: ActionParams<A>): Promise<CallToolResult> {
+export async function runTool<A extends ActionName>(db: D1Database, user: SignedInUser, action: A, params: ActionParams<A>): Promise<CallToolResult> {
   try {
     for (let attempt = 1; ; attempt++) {
       try {
@@ -264,7 +264,7 @@ export async function runTool<A extends ActionName>(db: D1Database, user: Pick<U
  * that already exists); the store refuses their Library writes as well, so a tool that writes the
  * Library through `run` by mistake still stores nothing of it.
  */
-export function registerTools(server: McpServer, env: Env, user: Pick<User, 'id' | 'role'>) {
+export function registerTools(server: McpServer, env: Env, user: SignedInUser) {
   const run = <A extends ActionName>(action: A, params: ActionParams<A>): Promise<CallToolResult> => runTool(env.DB, user, action, params)
   const change = <A extends ActionName>(action: A, params: ActionParams<A>): Promise<CallToolResult> =>
     user.role === 'admin' ? run(action, params) : Promise.resolve(failure(ADMIN_ONLY))
