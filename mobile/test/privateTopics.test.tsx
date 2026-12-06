@@ -7,7 +7,8 @@
  */
 import { uniformGoals } from '@lernzeit/core/goals'
 import type { Topic } from '@lernzeit/core/types'
-import { fireEvent, render, renderRouter, screen, waitFor } from 'expo-router/testing-library'
+import { render } from '@testing-library/react-native'
+import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library'
 import { Alert, type AlertButton } from 'react-native'
 import { createPrivateTopic, createTopic } from '../src/data/topics'
 import type { Services } from '../src/services'
