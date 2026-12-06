@@ -6,7 +6,8 @@
  * Normal user (firstSignIn.ts).
  */
 import { db, type LernzeitDB } from '@/db/db'
-import { authStatus, type Role } from './api'
+import type { Role } from '@lernzeit/core/roles'
+import { authStatus } from './api'
 
 /** `meta` key of the account signed in here. */
 export const ACCOUNT_KEY = 'account'

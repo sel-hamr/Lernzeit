@@ -7,6 +7,7 @@
  */
 import type { PullResponse, PushResponse, SyncChange } from '@lernzeit/core/sync'
 import { isResync } from '@lernzeit/core/syncRules'
+import type { Role } from '@lernzeit/core/roles'
 
 export class ApiError extends Error {
   readonly status: number
@@ -41,8 +42,6 @@ export class OfflineError extends Error {
   }
 }
 
-/** Every User is an Admin or a Normal user. */
-export type Role = 'admin' | 'normal'
 
 export interface AuthStatus {
   signedIn: boolean

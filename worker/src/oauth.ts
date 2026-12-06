@@ -15,7 +15,8 @@
  */
 import { AuthorizationError, CimdFetchError, insufficientScope, type ConsentDescription, type OAuthResourceContext } from '@cloudflare/workers-oauth-provider'
 import { Hono } from 'hono'
-import { TOO_MANY_ATTEMPTS, checkPassword, clientIp, tooManyFailures, type Role } from './auth.ts'
+import type { Role } from '@lernzeit/core/roles'
+import { TOO_MANY_ATTEMPTS, checkPassword, clientIp, tooManyFailures } from './auth.ts'
 import type { AppEnv, Env } from './env.ts'
 import { mcpFetch } from './mcp/handler.ts'
 import { authorizePage, errorPage } from './pages/authorize.ts'

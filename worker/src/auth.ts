@@ -8,6 +8,7 @@
 import { Hono, type Context } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { createMiddleware } from 'hono/factory'
+import type { Role } from '@lernzeit/core/roles'
 import { normalEmail } from './email.ts'
 import type { AppEnv } from './env.ts'
 import { requireJson } from './http.ts'
@@ -41,8 +42,6 @@ const TOO_MANY = { error: TOO_MANY_ATTEMPTS }
 export function clientIp(request: Request): string {
   return request.headers.get('CF-Connecting-IP') ?? 'unknown'
 }
-
-export type Role = 'admin' | 'normal'
 
 export interface User {
   id: string

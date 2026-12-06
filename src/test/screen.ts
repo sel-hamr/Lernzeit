@@ -12,7 +12,7 @@ import { FeedbackProvider } from '@/components/ui/feedback'
 import { UIProvider } from '@/app/ui'
 import { LibraryAccessProvider } from '@/app/libraryAccess'
 import type { Account } from '@/sync/account'
-import type { Role } from '@/sync/api'
+import type { Role } from '@lernzeit/core/roles'
 
 declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean | undefined

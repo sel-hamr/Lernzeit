@@ -5,7 +5,8 @@
  */
 import { Hono } from 'hono'
 import { createMiddleware } from 'hono/factory'
-import { requireUser, type Role } from './auth.ts'
+import type { Role } from '@lernzeit/core/roles'
+import { requireUser } from './auth.ts'
 import { normalEmail } from './email.ts'
 import type { AppEnv } from './env.ts'
 import { requireJson } from './http.ts'

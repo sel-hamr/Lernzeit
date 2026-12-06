@@ -5,7 +5,7 @@
  */
 import type { TopicGoal } from '@lernzeit/core/types'
 import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library'
-import type { Role } from '../src/api'
+import type { Role } from '@lernzeit/core/roles'
 import { createAccountService } from '../src/account'
 import { createDeck, quickAddCard } from '../src/cards/data'
 import type { Services } from '../src/services'

@@ -3,7 +3,7 @@
  * refused. The check sits inside the same SQL statement as the change, so two changes sent at the
  * same moment cannot both pass it (D1 runs one statement at a time).
  */
-import type { Role } from './auth.ts'
+import type { Role } from '@lernzeit/core/roles'
 import { hashPassword } from './password.ts'
 
 /**

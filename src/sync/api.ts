@@ -4,6 +4,7 @@
  * time, SignedOutError on 401 and ApiError on any other refusal, with the server's message.
  */
 import { isResync } from '@lernzeit/core/syncRules'
+import type { Role } from '@lernzeit/core/roles'
 import type { PullResponse, PushResponse, SyncChange } from '@lernzeit/core/sync'
 
 export class ApiError extends Error {
@@ -42,8 +43,6 @@ export class OfflineError extends Error {
   }
 }
 
-/** Every User is an Admin or a Normal user. */
-export type Role = 'admin' | 'normal'
 
 export interface AuthStatus {
   signedIn: boolean

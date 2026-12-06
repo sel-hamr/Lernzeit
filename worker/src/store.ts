@@ -21,7 +21,7 @@
  */
 import { checkFilter, stageWrites, type Filter, type LibraryReader, type LibraryStore } from '@lernzeit/core/library'
 import { MAX_PUSH_CHANGES, SYNC_TABLES, isLibraryTable, type SyncChange, type SyncTable } from '@lernzeit/core/sync'
-import type { Role } from './auth.ts'
+import type { Role } from '@lernzeit/core/roles'
 import { CURRENT_SEQ, applyChanges, validateChanges } from './changes.ts'
 import { partitionOf } from './partition.ts'
 
