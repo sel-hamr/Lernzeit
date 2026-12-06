@@ -1,6 +1,6 @@
 import { buildToday, type TodayView } from '@lernzeit/core/today'
 import type { Card, CardReview, PracticeRun, Session } from '@lernzeit/core/types'
-import { readTopics } from '../data/topics'
+import { readTopics, TOPIC_TABLES } from '../data/topics'
 import { useEffect, useMemo, useState } from 'react'
 import { AppState } from 'react-native'
 import { useLiveQuery } from '../store/live'
@@ -26,7 +26,7 @@ export function useTodayView(): TodayScreenView {
     },
     [],
   )
-  const topics = useLiveQuery(['topics', 'goals'], readTopics, [])
+  const topics = useLiveQuery(TOPIC_TABLES, readTopics, [])
   const sessions = useLiveQuery(['sessions'], (library) => library.list<Session>('sessions'), [])
   const cards = useLiveQuery(['cards'], (library) => library.list<Card>('cards'), [])
   const reviews = useLiveQuery(['reviews'], (library) => library.list<CardReview>('reviews'), [])

@@ -6,31 +6,37 @@ import { Button } from '@/components/ui/Button'
 import { DurationInput, Field, Input, Switch } from '@/components/ui/form'
 import { useFeedback } from '@/components/ui/feedback'
 import type { TopicColor, TopicWithGoal, WeekGoals } from '@lernzeit/core/types'
-import { createTopic, deleteTopic, updateTopic } from '@/data/topics'
+import { createPrivateTopic, createTopic, deleteTopic, updateTopic } from '@/data/topics'
 import { useLanguage, useTopics } from '@/data/hooks'
 import { nextTopicColor, TOPIC_COLOR_NAME, TOPIC_COLORS, topicVars } from '@/lib/colors'
 import { uniformGoals } from '@lernzeit/core/goals'
 import { WEEKDAY_LONG, WEEKDAYS } from '@lernzeit/core/time'
-import { useCanEditLibrary } from '@/app/libraryAccess'
+import { useCanEditLibrary, useCanMakePrivateTopics } from '@/app/libraryAccess'
 
 /**
- * Adds or edits a topic. Topics are in the Library, so for those who do not change it (a Normal
- * user) a topic opens to set its daily goal only: no name, colour, archive or delete.
+ * Adds or edits a topic. Library Topics are changed only by those who change the Library; for a
+ * Normal user one opens to set its daily goal only: no name, colour, archive or delete. A Private
+ * topic (`makePrivate` to add one) is the User's own, so every signed-in User adds, renames,
+ * archives and deletes theirs.
  */
-export function TopicDialog({ topicId, open, onClose }: { topicId: string | null; open: boolean; onClose: () => void }) {
+export function TopicDialog({ topicId, makePrivate = false, open, onClose }: { topicId: string | null; makePrivate?: boolean; open: boolean; onClose: () => void }) {
   const topics = useTopics(true)
   const canEdit = useCanEditLibrary()
+  const canMakePrivate = useCanMakePrivateTopics()
   const topic = topicId ? topics.find((t) => t.id === topicId) : undefined
-  const goalOnly = !canEdit && !!topic
-  const title = goalOnly ? `Daily goal for ${topic.name}` : topic ? 'Edit topic' : 'New topic'
+  const isPrivate = topic ? !!topic.private : makePrivate
+  const goalOnly = !!topic && !canEdit && !isPrivate
+  const canOpen = topicId ? !!topic : isPrivate ? canMakePrivate : canEdit
+  const title = goalOnly ? `Daily goal for ${topic.name}` : `${topic ? 'Edit' : 'New'} ${isPrivate ? 'private topic' : 'topic'}`
+  const description = goalOnly ? 'How long you want to study it each day.' : isPrivate ? 'Only you see a private topic. It has a colour and a daily goal.' : 'A topic has a colour and a daily goal.'
   return (
-    <Dialog open={open} onClose={onClose} title={title} description={goalOnly ? 'How long you want to study it each day.' : 'A topic has a colour and a daily goal.'}>
-      {open && (canEdit ? !topicId || topic : topic) && <TopicForm key={topicId ?? 'new'} topic={topic} goalOnly={goalOnly} usedColors={topics.map((t) => t.color)} onDone={onClose} />}
+    <Dialog open={open} onClose={onClose} title={title} description={description}>
+      {open && canOpen && <TopicForm key={topicId ?? 'new'} topic={topic} isPrivate={isPrivate} goalOnly={goalOnly} usedColors={topics.map((t) => t.color)} onDone={onClose} />}
     </Dialog>
   )
 }
 
-function TopicForm({ topic, goalOnly, usedColors, onDone }: { topic?: TopicWithGoal; goalOnly: boolean; usedColors: TopicColor[]; onDone: () => void }) {
+function TopicForm({ topic, isPrivate, goalOnly, usedColors, onDone }: { topic?: TopicWithGoal; isPrivate: boolean; goalOnly: boolean; usedColors: TopicColor[]; onDone: () => void }) {
   const language = useLanguage()
   const { toast, confirm } = useFeedback()
   const [name, setName] = useState(topic?.name ?? '')
@@ -48,6 +54,7 @@ function TopicForm({ topic, goalOnly, usedColors, onDone }: { topic?: TopicWithG
     const finalGoals = perDay ? goals : uniformGoals(goals.mon)
     if (topic && goalOnly) await updateTopic(topic.id, { goals: finalGoals })
     else if (topic) await updateTopic(topic.id, { name, color, goals: finalGoals })
+    else if (isPrivate) await createPrivateTopic({ name, color, goals: finalGoals })
     else await createTopic({ name, color, goals: finalGoals })
     toast(topic ? 'Topic saved' : 'Topic added')
     onDone()
@@ -150,7 +157,7 @@ function TopicForm({ topic, goalOnly, usedColors, onDone }: { topic?: TopicWithG
             Cancel
           </Button>
           <Button variant="primary" type="submit">
-            {topic ? 'Save' : 'Add topic'}
+            {topic ? 'Save' : isPrivate ? 'Add private topic' : 'Add topic'}
           </Button>
         </div>
       </div>

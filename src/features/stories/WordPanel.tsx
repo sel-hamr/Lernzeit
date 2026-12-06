@@ -10,7 +10,7 @@ import { CardGerman } from '@/components/GermanWord'
 import { useUI } from '@/app/ui'
 import { useCanEditLibrary } from '@/app/libraryAccess'
 import { createDeck, INCOMPLETE_TAG, saveCard } from '@/data/cards'
-import { useDecks, useLanguage, useLearningText, useSettings, useTopics } from '@/data/hooks'
+import { useDecks, useLanguage, useLearningText, useSettings, useLibraryTopics } from '@/data/hooks'
 import { STORY_TAG } from '@/data/stories'
 import type { Card, StoryWord, TopicColor } from '@lernzeit/core/types'
 import { LAST_DECK_KEY } from '@/features/flashcards/QuickAdd'
@@ -185,7 +185,7 @@ function AddWordForm({ word, sentence, note, onAdded }: { word: string; sentence
   const learning = useLearningText()
   const language = useLanguage()
   const decks = useDecks()
-  const topics = useTopics()
+  const topics = useLibraryTopics()
   const { toast } = useFeedback()
   const { openCardEditor } = useUI()
   const id = useId()

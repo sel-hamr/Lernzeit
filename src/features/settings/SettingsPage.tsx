@@ -17,7 +17,7 @@ import { END_SOUND_LABEL, playEndSound, unlockAudio } from '@/lib/sound'
 import { formatHM } from '@lernzeit/core/time'
 import { count } from '@lernzeit/core/text'
 import { useAccount } from '@/sync/account'
-import { useCanEditLibrary } from '@/app/libraryAccess'
+import { useCanEditLibrary, useCanMakePrivateTopics } from '@/app/libraryAccess'
 import { AccountGroup } from './AccountGroup'
 import { DataGroup } from './DataGroup'
 import { ClaudeGroup } from './ClaudeGroup'
@@ -39,20 +39,33 @@ function RowChevron() {
   return <ChevronRight size={16} strokeWidth={1.8} aria-hidden className="-mr-1 shrink-0 text-muted transition-colors group-hover:text-ink" />
 }
 
-/** The topics with their daily goals. Everyone sets their goals; adding and changing topics is for those who change the Library. */
+/**
+ * The topics with their daily goals. Everyone sets their goals; adding and changing Library Topics is
+ * for those who change the Library, and every signed-in User adds and changes their own Private topics.
+ */
 function TopicsGroup() {
   const topics = useTopics(true)
   const canEdit = useCanEditLibrary()
-  const [dialog, setDialog] = useState<{ id: string | null } | null>(null)
+  const canMakePrivate = useCanMakePrivateTopics()
+  const [dialog, setDialog] = useState<{ id: string | null; makePrivate?: boolean } | null>(null)
   return (
     <Group
       title="Topics and daily goals"
       description="Each topic has a colour and a goal in minutes, which can differ by weekday."
       action={
-        canEdit && (
-          <Button size="sm" icon={<Plus size={15} strokeWidth={1.8} />} onClick={() => setDialog({ id: null })}>
-            Add topic
-          </Button>
+        (canEdit || canMakePrivate) && (
+          <div className="flex flex-wrap justify-end gap-2">
+            {canMakePrivate && (
+              <Button size="sm" variant={canEdit ? 'ghost' : undefined} icon={<Plus size={15} strokeWidth={1.8} />} onClick={() => setDialog({ id: null, makePrivate: true })}>
+                New private topic
+              </Button>
+            )}
+            {canEdit && (
+              <Button size="sm" icon={<Plus size={15} strokeWidth={1.8} />} onClick={() => setDialog({ id: null })}>
+                Add topic
+              </Button>
+            )}
+          </div>
         )
       }
     >
@@ -61,6 +74,7 @@ function TopicsGroup() {
           <button key={t.id} type="button" onClick={() => setDialog({ id: t.id })} className={rowClass}>
             <Dot color={t.color} />
             <span className="flex-1 text-body font-medium">{t.name}</span>
+            {t.private && <Chip tone="soft">Private</Chip>}
             {t.archived && <Chip tone="soft">Archived</Chip>}
             <span className="text-small text-muted tabular-nums">{describeGoals(t.goalMinutes, formatHM)}</span>
             <RowChevron />
@@ -68,7 +82,7 @@ function TopicsGroup() {
         ))}
         {topics.length === 0 && <p className="text-small text-muted">No topics yet.</p>}
       </div>
-      <TopicDialog open={!!dialog} topicId={dialog?.id ?? null} onClose={() => setDialog(null)} />
+      <TopicDialog open={!!dialog} topicId={dialog?.id ?? null} makePrivate={dialog?.makePrivate} onClose={() => setDialog(null)} />
     </Group>
   )
 }

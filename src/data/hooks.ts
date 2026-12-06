@@ -9,6 +9,7 @@ import { dateKey, nextMidnightMs } from '@lernzeit/core/time'
 import { hasLearningData, LANGUAGE, type Language } from './languages'
 import type { PendingNote } from './timer'
 import { readTopics } from './topics'
+import { libraryTopics } from '@lernzeit/core/privateTopics'
 import { readDoc, readDocs } from './docs'
 import { readStories, readStory } from './stories'
 import { readQuestions } from './questions'
@@ -47,6 +48,15 @@ const EMPTY: never[] = []
 export function useTopics(includeArchived = false): TopicWithGoal[] {
   const topics = useLiveQuery(() => readTopics(db), [])
   return useMemo(() => (topics ?? EMPTY).filter((t) => includeArchived || !t.archived), [topics, includeArchived])
+}
+
+/**
+ * The active Library Topics: the ones a Library item (a Deck, a story) may count toward. A Private
+ * topic holds no Library items, so it is left out.
+ */
+export function useLibraryTopics(): TopicWithGoal[] {
+  const topics = useTopics()
+  return useMemo(() => libraryTopics(topics), [topics])
 }
 
 /** `undefined` while loading, `null` when no timer is running. */

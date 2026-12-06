@@ -33,8 +33,11 @@ export interface TopicGoal {
   updatedAt: number
 }
 
-/** A Topic with the signed-in User's Goal for it, as the screens show it. */
-export type TopicWithGoal = Topic & Pick<TopicGoal, 'goalMinutes' | 'goalHistory'>
+/**
+ * A Topic with the signed-in User's Goal for it, as the screens show it. `private` marks one of the
+ * User's own Private topics (core's privateTopics.ts), which is their Progress and holds no Decks.
+ */
+export type TopicWithGoal = Topic & Pick<TopicGoal, 'goalMinutes' | 'goalHistory'> & { private?: true }
 
 export type SessionSource = 'timer' | 'flashcards' | 'reading' | 'questions' | 'grammar'
 

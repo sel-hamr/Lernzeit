@@ -13,7 +13,7 @@ import { Alert, StyleSheet, Text, View } from 'react-native'
 import { confirmDelete, notice } from '../notice'
 import { sayOptions, speak } from '../speech'
 import { useToday } from '../data/useToday'
-import { createTopic, readTopics, updateTopic } from '../data/topics'
+import { createPrivateTopic, createTopic, deletePrivateTopic, readTopics, TOPIC_TABLES, updateTopic } from '../data/topics'
 import { useSaveSettings, useSettings } from '../data/settings'
 import { enabledFeatureIds, FEATURES } from '../features'
 import { useCanEditLibrary } from '../libraryAccess'
@@ -55,14 +55,20 @@ export function ActionRow({ label, icon, onPress, tone = 'normal', busy, disable
 
 // ---------------------------------------------------------------- Topics
 
+/**
+ * The topics with their daily goals. Everyone sets their goals; adding and changing Library Topics is
+ * for those who change the Library, and every User adds, changes and deletes their own Private topics.
+ */
 export function TopicsGroup() {
   const library = useLocalLibrary()
   const { topics: palettes } = useTheme()
   const today = useToday()
-  const topics = useLiveQuery(['topics', 'goals'], readTopics, [])
-  const [editing, setEditing] = useState<TopicWithGoal | 'new'>()
+  const topics = useLiveQuery(TOPIC_TABLES, readTopics, [])
+  const [editing, setEditing] = useState<TopicWithGoal | 'new' | 'newPrivate'>()
   const canEdit = useCanEditLibrary()
   const fmt = (m: number) => formatHM(m)
+  const topic = typeof editing === 'object' ? editing : undefined
+  const isPrivate = topic ? !!topic.private : editing === 'newPrivate'
   return (
     <>
       <Section animate title="Topics and daily goals" hint="Study time is logged against a topic; each has a goal per weekday.">
@@ -70,38 +76,65 @@ export function TopicsGroup() {
           ...topics.map((t) => (
             <View key={t.id} style={{ opacity: t.archived ? 0.55 : 1 }}>
               <Row
-                title={t.name + (t.archived ? ' (archived)' : '')}
+                title={t.name + (t.private ? ' (private)' : '') + (t.archived ? ' (archived)' : '')}
                 subtitle={describeGoals(t.goalMinutes, fmt)}
                 left={<View style={[styles.dot, { backgroundColor: (palettes[t.color] ?? palettes.stone).dot }]} />}
                 chevron
                 onPress={() => setEditing(t)}
-                accessibilityLabel={canEdit ? `Edit ${t.name}` : `Daily goal for ${t.name}`}
+                accessibilityLabel={canEdit || t.private ? `Edit ${t.name}` : `Daily goal for ${t.name}`}
               />
             </View>
           )),
           ...(canEdit ? [<ActionRow key="add" label="Add a topic" icon={Plus} tone="accent" onPress={() => setEditing('new')} />] : []),
+          <ActionRow key="addPrivate" label="New private topic" icon={Plus} onPress={() => setEditing('newPrivate')} />,
         ]}
       </Section>
       {editing ? (
         <TopicSheet
-          topic={editing === 'new' ? undefined : editing}
-          goalOnly={!canEdit}
+          topic={topic}
+          isPrivate={isPrivate}
+          goalOnly={!!topic && !canEdit && !isPrivate}
           onClose={() => setEditing(undefined)}
           onSave={(input) => {
-            // The goals are the User's own Goal; a Normal user changes nothing else.
-            if (editing === 'new') createTopic(library, input, today)
-            else if (!canEdit) updateTopic(library, editing.id, { goals: input.goals }, today)
-            else updateTopic(library, editing.id, input, today)
+            // The goals are the User's own Goal; a Normal user changes nothing else of a Library Topic.
+            if (!topic) (isPrivate ? createPrivateTopic : createTopic)(library, input, today)
+            else if (!canEdit && !isPrivate) updateTopic(library, topic.id, { goals: input.goals }, today)
+            else updateTopic(library, topic.id, input, today)
             setEditing(undefined)
           }}
+          onDelete={
+            topic && isPrivate
+              ? () => {
+                  deletePrivateTopic(library, topic.id)
+                  setEditing(undefined)
+                }
+              : undefined
+          }
         />
       ) : null}
     </>
   )
 }
 
-/** Adds or edits a topic. `goalOnly`: a Normal user's, who sets the daily goals and leaves the rest as it is. */
-function TopicSheet({ topic, goalOnly, onClose, onSave }: { topic?: TopicWithGoal; goalOnly?: boolean; onClose: () => void; onSave: (input: { name: string; color: TopicColor; goals: WeekGoals; archived: boolean }) => void }) {
+/**
+ * Adds or edits a topic. `goalOnly`: a Normal user's Library Topic, whose daily goals they set and
+ * leave the rest as it is. `isPrivate`: one of the User's Private topics, which `onDelete` deletes.
+ */
+function TopicSheet({
+  topic,
+  isPrivate,
+  goalOnly,
+  onClose,
+  onSave,
+  onDelete,
+}: {
+  topic?: TopicWithGoal
+  isPrivate?: boolean
+  goalOnly?: boolean
+  onClose: () => void
+  onSave: (input: { name: string; color: TopicColor; goals: WeekGoals; archived: boolean }) => void
+  onDelete?: () => void
+}) {
   const { colors, type, spacing, radius, topics: palettes } = useTheme()
   const [name, setName] = useState(topic?.name ?? '')
   const [color, setColor] = useState<TopicColor>(topic?.color ?? 'sage')
@@ -111,7 +144,7 @@ function TopicSheet({ topic, goalOnly, onClose, onSave }: { topic?: TopicWithGoa
     <Sheet
       open
       onClose={onClose}
-      title={goalOnly && topic ? `Daily goal for ${topic.name}` : topic ? 'Edit topic' : 'New topic'}
+      title={goalOnly && topic ? `Daily goal for ${topic.name}` : `${topic ? 'Edit' : 'New'} ${isPrivate ? 'private topic' : 'topic'}`}
       footer={
         <View style={[styles.row, { gap: spacing.sm }]}>
           <Button label="Cancel" variant="soft" onPress={onClose} style={styles.grow} />
@@ -138,6 +171,16 @@ function TopicSheet({ topic, goalOnly, onClose, onSave }: { topic?: TopicWithGoa
         </View>
         <Button label="Same as Monday every day" variant="soft" size="sm" onPress={() => setGoals(uniformGoals(goals.mon))} />
         {topic && !goalOnly ? <ToggleRow label="Archived" hint="Leaves Today and the timer; its history stays." value={archived} onChange={setArchived} /> : null}
+        {isPrivate ? <Text style={[type.small, { color: colors.muted, paddingHorizontal: 4 }]}>Only you see a private topic.</Text> : null}
+        {topic && onDelete ? (
+          <Button
+            label="Delete topic"
+            variant="soft"
+            size="sm"
+            icon={<Trash2 size={16} strokeWidth={1.8} color={colors.dangerInk} />}
+            onPress={() => confirmDelete(`Delete “${topic.name}”?`, 'All of its study sessions are deleted too. To keep the history, archive the topic instead.', onDelete)}
+          />
+        ) : null}
       </View>
     </Sheet>
   )

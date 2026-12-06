@@ -3,6 +3,7 @@
  * toward, the German text (a blank line starts a paragraph), the translation and tags. Deleting
  * keeps the reading time already saved in History.
  */
+import { libraryTopics } from '@lernzeit/core/privateTopics'
 import { STORY_LEVELS } from '@lernzeit/core/stories'
 import type { Story, StoryLevel } from '@lernzeit/core/types'
 import { useLocalSearchParams, useRouter } from 'expo-router'
@@ -29,7 +30,8 @@ function StoryEditor({ story }: { story?: Story }) {
   const { colors, type, spacing } = useTheme()
   const router = useRouter()
   const library = useLocalLibrary()
-  const topics = useTopics()
+  // A story is a Library item, so it counts toward a Library Topic, never a Private topic.
+  const topics = libraryTopics(useTopics())
   const [title, setTitle] = useState(story?.title ?? '')
   const [level, setLevel] = useState<StoryLevel | undefined>(story?.level)
   const [topicId, setTopicId] = useState(story ? (story.topicId ?? '') : (defaultStoryTopicId(library) ?? ''))

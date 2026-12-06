@@ -74,6 +74,7 @@ export class LernzeitDB extends Dexie {
   docReading!: EntityTable<DocReading, 'id'>
   storyReading!: EntityTable<StoryReading, 'id'>
   goals!: EntityTable<TopicGoal, 'id'>
+  privateTopics!: EntityTable<Topic, 'id'>
   kv!: EntityTable<KV, 'key'>
   outbox!: Table<OutboxEntry, [string, string]>
   meta!: EntityTable<MetaRow, 'key'>
@@ -130,6 +131,8 @@ export class LernzeitDB extends Dexie {
     this.version(11)
       .stores({ answers: 'id', docReading: 'id', storyReading: 'id', goals: 'id' })
       .upgrade(moveOwnFields)
+    // Private topics: the User's own Topics, kept in their Progress (@lernzeit/core/privateTopics).
+    this.version(12).stores({ privateTopics: 'id, order' })
     // Records every local write to a synced table in `outbox` (src/sync/outbox.ts).
     this.use(syncMiddleware)
   }

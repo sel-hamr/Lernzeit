@@ -286,6 +286,8 @@ export function foldLibraries(local: Library, cloud: Library): FoldResult {
     docReading: kept('docReading').map((r) => repoint(r, 'id', docMap)),
     storyReading: kept('storyReading').map((r) => repoint(r, 'id', storyMap)),
     goals: kept('goals').map((r) => repoint(r, 'id', topicMap)),
+    // A User's Private topics are their own: nothing in the cloud's Library to fold them onto.
+    privateTopics: kept('privateTopics'),
     kv: kv.map((r) => (r.key === 'activeTimer' && isRow(r.value) ? { ...r, value: byTopic(r.value) } : r)),
   }
 

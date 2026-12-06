@@ -115,6 +115,30 @@ describe('the shared Library', () => {
   })
 })
 
+describe('Private topics', () => {
+  const privateTopic = (id: string, name: string): SyncChange => ({
+    tbl: 'privateTopics',
+    id,
+    data: { id, name, color: 'sage', archived: false, order: 0, createdAt: 1 },
+    updatedAt: 1,
+    deleted: false,
+  })
+  const goal = (topicId: string): SyncChange => ({ tbl: 'goals', id: topicId, data: { id: topicId, goalMinutes: {}, goalHistory: [], updatedAt: 1 }, updatedAt: 1, deleted: false })
+
+  it("a Normal user's Private topic, with its Goal, is their Progress: the push is taken and reaches their own devices", async () => {
+    expect((await push([privateTopic('pt-gym', 'Gym'), goal('pt-gym')], sam)).status).toBe(200)
+    expect(await pulled(await tokenFor('sam@example.com'))).toEqual(['goals/pt-gym', 'privateTopics/pt-gym'])
+  })
+
+  it('other Users never pull it, Admins included', async () => {
+    await push([privateTopic('pt-gym', 'Gym')], sam)
+    await push([privateTopic('pt-chess', 'Chess')], admin)
+    expect(await pulled(admin)).toEqual(['privateTopics/pt-chess'])
+    expect(await pulled(lea)).toEqual([])
+    expect(await pulled(sam)).toEqual(['privateTopics/pt-gym'])
+  })
+})
+
 describe('Library images', () => {
   const put = (id: string, as: string) =>
     SELF.fetch(`https://x/api/images/${id}`, { method: 'PUT', headers: { Authorization: `Bearer ${as}`, 'Content-Type': 'image/png' }, body: new Uint8Array([1, 2, 3]) })

@@ -3,7 +3,7 @@ import { DEVICE_SETTING_KEYS, SYNC_TABLES, SYNCED_KV_KEYS, imageMeta, isSynced, 
 
 describe('what syncs', () => {
   it('lists the synced tables with kv last', () => {
-    expect(SYNC_TABLES).toHaveLength(22)
+    expect(SYNC_TABLES).toHaveLength(23)
     expect(SYNC_TABLES[SYNC_TABLES.length - 1]).toBe('kv')
     expect(SYNCED_KV_KEYS).toHaveLength(7)
     expect(DEVICE_SETTING_KEYS).toHaveLength(6)

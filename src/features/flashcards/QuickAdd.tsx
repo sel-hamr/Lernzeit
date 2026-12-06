@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/Button'
 import { Field, Input, Select } from '@/components/ui/form'
 import { useFeedback } from '@/components/ui/feedback'
 import { createDeck, quickAddCard } from '@/data/cards'
-import { useDecks, useLanguage, useLearningText, useTopics } from '@/data/hooks'
+import { useDecks, useLanguage, useLearningText, useLibraryTopics } from '@/data/hooks'
 import { storage } from '@/lib/browser'
 
 /** The deck the last quick-added card went to; the story reader adds words there too. */
@@ -23,7 +23,7 @@ function QuickAddForm({ onClose, onMore }: { onClose: () => void; onMore: (deckI
   const learning = useLearningText()
   const language = useLanguage()
   const decks = useDecks()
-  const topics = useTopics()
+  const topics = useLibraryTopics()
   const { toast } = useFeedback()
   const [english, setEnglish] = useState('')
   const [german, setGerman] = useState('')

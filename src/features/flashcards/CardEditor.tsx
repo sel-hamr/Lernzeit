@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/Button'
 import { Field, Input, Segmented, Select, Textarea } from '@/components/ui/form'
 import { useFeedback } from '@/components/ui/feedback'
 import { createDeck, deleteCard, INCOMPLETE_TAG, saveCard, type ImageChange } from '@/data/cards'
-import { useCard, useDecks, useLanguage, useLearningText, useSettings, useTopics } from '@/data/hooks'
+import { useCard, useDecks, useLanguage, useLearningText, useSettings, useLibraryTopics } from '@/data/hooks'
 import type { Card, CardType, Gender, Tense } from '@lernzeit/core/types'
 import type { CardEditorRequest } from '@/app/ui'
 import { tenseProblem, TENSES } from '@lernzeit/core/conjugation'
@@ -86,7 +86,7 @@ function CardForm({ card, request, onDone }: { card?: Card; request: CardEditorR
   const language = useLanguage()
   // Gender, conjugation and the examples are German; other languages write the article with the word.
   const decks = useDecks()
-  const topics = useTopics()
+  const topics = useLibraryTopics()
   const settings = useSettings()
   const { toast, confirm } = useFeedback()
   const formRef = useRef<HTMLFormElement>(null)

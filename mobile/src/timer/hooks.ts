@@ -1,7 +1,7 @@
 import type { ActiveTimer, TopicWithGoal } from '@lernzeit/core/types'
 import { useEffect, useMemo, useState } from 'react'
 import { AppState } from 'react-native'
-import { readTopics } from '../data/topics'
+import { readTopics, TOPIC_TABLES } from '../data/topics'
 import { useLiveQuery } from '../store/live'
 import { getPendingNote, getTimer, type PendingNote } from './timerStore'
 
@@ -14,9 +14,9 @@ export function usePendingNote(): PendingNote | undefined {
   return useLiveQuery(['kv'], (library) => getPendingNote(library), [])
 }
 
-/** Topics in order with the User's Goal for each, archived ones left out unless asked for. */
+/** Topics in order (the Library's, then the User's Private topics) with the User's Goal for each, archived ones left out unless asked for. */
 export function useTopics(includeArchived = false): TopicWithGoal[] {
-  const all = useLiveQuery(['topics', 'goals'], readTopics, [])
+  const all = useLiveQuery(TOPIC_TABLES, readTopics, [])
   return useMemo(() => all.filter((t) => includeArchived || !t.archived), [all, includeArchived])
 }
 

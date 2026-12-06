@@ -27,6 +27,7 @@ export const SYNC_TABLES = [
   'docReading',
   'storyReading',
   'goals',
+  'privateTopics',
   'kv',
 ] as const
 
@@ -34,7 +35,8 @@ export type SyncTable = (typeof SYNC_TABLES)[number]
 
 /**
  * The tables that make up the Library: one copy shared by every User, which only Admins change.
- * Every other table is Progress, kept per User (GLOSSARY.md, docs/adr/0001).
+ * Every other table is Progress, kept per User (GLOSSARY.md, docs/adr/0001). Private topics are
+ * Progress too (`privateTopics`): a User's own Topics, which only that User's devices pull.
  */
 export const LIBRARY_TABLES = ['topics', 'decks', 'cards', 'images', 'stories', 'questions', 'grammarTopics', 'docFolders', 'docs'] as const satisfies readonly SyncTable[]
 
