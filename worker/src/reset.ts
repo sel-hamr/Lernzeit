@@ -10,9 +10,8 @@
  *   settings) is theirs and stays.
  * - `resetProgress` (Reset my Progress, for every User): the User's own Progress, nothing else.
  */
-import { CARD_PROGRESS_TABLES } from '@lernzeit/core/cardPack'
 import { MAX_ID_LENGTH } from '@lernzeit/core/sync'
-import { BUMP_COUNTER, CURRENT_SEQ, ChangeError, D1_MAX_VALUE_BYTES } from './changes.ts'
+import { BUMP_COUNTER, CURRENT_SEQ, ChangeError, D1_MAX_VALUE_BYTES, tombstoneCardProgress } from './changes.ts'
 import { LIBRARY } from './partition.ts'
 
 const encoder = new TextEncoder()
@@ -22,11 +21,7 @@ const TOMBSTONE_ALL = `UPDATE records SET data = NULL, deleted = 1, updated_at =
 WHERE owner = ?1 AND deleted = 0`
 
 /** Every User's live card Progress at ?1, but on the cards in the JSON array ?2. */
-const TOMBSTONE_CARD_PROGRESS = CARD_PROGRESS_TABLES.map(
-  (tbl) => `UPDATE records SET data = NULL, deleted = 1, updated_at = ?1, seq = ${CURRENT_SEQ}
-WHERE owner IN (SELECT id FROM users) AND tbl = '${tbl}' AND deleted = 0
-  AND json_extract(data, '$.cardId') NOT IN (SELECT value FROM json_each(?2))`,
-)
+const TOMBSTONE_CARD_PROGRESS = tombstoneCardProgress('?1', `json_extract(data, '$.cardId') NOT IN (SELECT value FROM json_each(?2))`)
 
 /**
  * The cards a restore keeps everyone's Progress on, from the body `{ keepCards?: string[] }`; none

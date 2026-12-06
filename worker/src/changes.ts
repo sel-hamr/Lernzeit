@@ -60,20 +60,34 @@ const DELETE_TOMBSTONED_BLOBS = `DELETE FROM blobs WHERE owner = '${LIBRARY}' AN
   AND tbl = 'images' AND deleted = 1 AND seq = ${CURRENT_SEQ})`
 
 /**
- * Every User's Progress on the Library cards this write deleted becomes tombstones with the same
- * `seq`, so each User's devices pull the deletes. ?1 is a JSON array of the ids of the cards the
- * write sends as deleted; only those whose tombstone was stored count (newest wins, so an older
- * delete is not). One statement per card Progress table, each looking up every User's live rows of
- * each card in that table's index on (owner, cardId) (migrations/0002), so a write without card
- * deletes reads nothing. The tombstone's time never goes back from the record's own.
+ * One statement per card Progress table (reviews, review logs, drill scores) that turns every User's
+ * live rows matching `cards`, a condition on the row, into tombstones at `updatedAt`, stamped with
+ * the current `seq` so each User's devices pull the deletes. Deleting cards through a push uses it,
+ * and so does an Admin's reset (reset.ts).
  */
-const TOMBSTONE_CARD_PROGRESS = CARD_PROGRESS_TABLES.map(
-  (tbl) => `UPDATE records SET data = NULL, deleted = 1, seq = ${CURRENT_SEQ},
-  updated_at = MAX(updated_at, (SELECT card.updated_at FROM records AS card WHERE card.owner = '${LIBRARY}' AND card.tbl = 'cards' AND card.id = json_extract(records.data, '$.cardId')))
+export function tombstoneCardProgress(updatedAt: string, cards: string): string[] {
+  return CARD_PROGRESS_TABLES.map(
+    (tbl) => `UPDATE records SET data = NULL, deleted = 1, updated_at = ${updatedAt}, seq = ${CURRENT_SEQ}
 WHERE owner IN (SELECT id FROM users) AND tbl = '${tbl}' AND deleted = 0
-  AND json_extract(data, '$.cardId') IN (SELECT value FROM json_each(?1))
-  AND EXISTS (SELECT 1 FROM records AS card WHERE card.owner = '${LIBRARY}' AND card.tbl = 'cards' AND card.id = json_extract(records.data, '$.cardId')
-    AND card.deleted = 1 AND card.seq = ${CURRENT_SEQ})`,
+  AND ${cards}`,
+  )
+}
+
+/** The deleted Library card a card Progress row (`records`) is about, in the subquery `card`. */
+const ITS_CARD = `card.owner = '${LIBRARY}' AND card.tbl = 'cards' AND card.id = json_extract(records.data, '$.cardId')`
+
+/**
+ * Every User's Progress on the Library cards this write deleted becomes tombstones with the same
+ * `seq`. ?1 is a JSON array of the ids of the cards the write sends as deleted; only those whose
+ * tombstone was stored count (newest wins, so an older delete is not). Each statement looks up
+ * every User's live rows of each card in that table's index on (owner, cardId) (migrations/0002),
+ * so a write without card deletes reads nothing. The tombstone's time never goes back from the
+ * record's own.
+ */
+const TOMBSTONE_CARD_PROGRESS = tombstoneCardProgress(
+  `MAX(updated_at, (SELECT card.updated_at FROM records AS card WHERE ${ITS_CARD}))`,
+  `json_extract(data, '$.cardId') IN (SELECT value FROM json_each(?1))
+  AND EXISTS (SELECT 1 FROM records AS card WHERE ${ITS_CARD} AND card.deleted = 1 AND card.seq = ${CURRENT_SEQ})`,
 )
 
 const READ_SEQ = `SELECT ${CURRENT_SEQ} AS seq`
