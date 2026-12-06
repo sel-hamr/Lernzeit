@@ -41,6 +41,9 @@ A practice question in the **Library** that a **User** answers.
 Everything one **User** has done while studying. It belongs to that **User** alone, and only they change it. Each **User** starts with none.
 _Avoid_: Stats, history, user data
 
+**Practice day**:
+A day on which a **User** practised flashcards, with each card they rated that day once, whatever the **Direction**. It is read from their **Progress**, keeps only the cards that still exist, and its cards can be practised again together.
+
 **Study session**:
 A stretch of time a **User** studied, as recorded by the timer. It counts as **Progress** whether the studying happened in the app or elsewhere, for example on paper.
 _Avoid_: Timer run, pomodoro
