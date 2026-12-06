@@ -19,6 +19,7 @@ import { Button, Chip, EmptyState, Field, IconButton, OptionRow, Sheet, Tile } f
 import { CardPicture, GermanLine } from './CardPicture'
 import { createDeck, INCOMPLETE_TAG, quickAddCard, useCards, useDecks } from './data'
 import { cardMatches } from './search'
+import { useCanEditLibrary } from '../libraryAccess'
 
 type Filter = 'all' | 'incomplete' | 'nopicture'
 type Sort = 'newest' | 'oldest' | 'german' | 'english'
@@ -53,6 +54,7 @@ export function CardsScreen() {
     if (deckParam) setDeckId(deckParam)
   }
   const [newDeck, setNewDeck] = useState(false)
+  const canEdit = useCanEditLibrary()
   const refresh = usePullToSync()
   const [deckSheet, setDeckSheet] = useState(false)
   const [filterSheet, setFilterSheet] = useState(false)
@@ -177,9 +179,15 @@ export function CardsScreen() {
             <EmptyState
               icon={Copy}
               title={decks.length ? 'No cards yet' : 'No decks yet'}
-              body={decks.length ? 'Add your first word, or bring a list in from a CSV.' : 'A deck holds cards you practise together, like “Food” or “Verbs”.'}
+              body={
+                !canEdit
+                  ? 'An Admin adds the cards. Once they are here, practise them.'
+                  : decks.length
+                    ? 'Add your first word, or bring a list in from a CSV.'
+                    : 'A deck holds cards you practise together, like “Food” or “Verbs”.'
+              }
               action={
-                decks.length ? (
+                !canEdit ? undefined : decks.length ? (
                   <View style={[styles.row, { gap: spacing.sm }]}>
                     <Button label="Add a card" size="sm" icon={<Plus size={15} strokeWidth={2} color={colors.onPrimary} />} onPress={() => setAdd(true)} />
                     <Button label="Import a CSV" variant="soft" size="sm" icon={<Upload size={15} color={colors.ink} />} onPress={() => router.push({ pathname: '/import-csv', params: { deckId: targetDeck } })} />
@@ -193,8 +201,8 @@ export function CardsScreen() {
             <EmptyState
               icon={Copy}
               title="This deck is empty"
-              body="Add its first card, or bring a list in from a CSV."
-              action={<Button label="Add a card" size="sm" icon={<Plus size={15} strokeWidth={2} color={colors.onPrimary} />} onPress={() => setAdd(true)} />}
+              body={canEdit ? 'Add its first card, or bring a list in from a CSV.' : 'An Admin adds its cards.'}
+              action={canEdit ? <Button label="Add a card" size="sm" icon={<Plus size={15} strokeWidth={2} color={colors.onPrimary} />} onPress={() => setAdd(true)} /> : undefined}
             />
           ) : (
             <EmptyState
@@ -292,31 +300,35 @@ export function CardsScreen() {
       </Sheet>
 
       <Sheet open={menu} onClose={() => setMenu(false)} title="Cards">
-        <MenuRow
-          icon={<Plus size={20} strokeWidth={1.8} color={colors.ink} />}
-          label="Quick add a card"
-          onPress={() => {
-            setMenu(false)
-            setAdd(true)
-          }}
-        />
-        <MenuRow
-          icon={<Plus size={20} strokeWidth={1.8} color={colors.ink} />}
-          label="New card with every field"
-          accessibilityLabel="New card"
-          onPress={() => {
-            setMenu(false)
-            router.push({ pathname: '/card/edit', params: { deckId: targetDeck } })
-          }}
-        />
-        <MenuRow
-          icon={<FolderPlus size={20} strokeWidth={1.8} color={colors.ink} />}
-          label="New deck"
-          onPress={() => {
-            setMenu(false)
-            setNewDeck(true)
-          }}
-        />
+        {canEdit && (
+          <>
+            <MenuRow
+              icon={<Plus size={20} strokeWidth={1.8} color={colors.ink} />}
+              label="Quick add a card"
+              onPress={() => {
+                setMenu(false)
+                setAdd(true)
+              }}
+            />
+            <MenuRow
+              icon={<Plus size={20} strokeWidth={1.8} color={colors.ink} />}
+              label="New card with every field"
+              accessibilityLabel="New card"
+              onPress={() => {
+                setMenu(false)
+                router.push({ pathname: '/card/edit', params: { deckId: targetDeck } })
+              }}
+            />
+            <MenuRow
+              icon={<FolderPlus size={20} strokeWidth={1.8} color={colors.ink} />}
+              label="New deck"
+              onPress={() => {
+                setMenu(false)
+                setNewDeck(true)
+              }}
+            />
+          </>
+        )}
         <MenuRow
           icon={<CalendarDays size={20} strokeWidth={1.8} color={colors.ink} />}
           label="Practice days"
@@ -333,18 +345,20 @@ export function CardsScreen() {
             router.push('/practice-history')
           }}
         />
-        <MenuRow
-          icon={<Upload size={20} strokeWidth={1.8} color={colors.ink} />}
-          label="Import cards from a CSV"
-          accessibilityLabel="Import cards from a CSV"
-          onPress={() => {
-            setMenu(false)
-            router.push({ pathname: '/import-csv', params: { deckId: targetDeck } })
-          }}
-        />
+        {canEdit && (
+          <MenuRow
+            icon={<Upload size={20} strokeWidth={1.8} color={colors.ink} />}
+            label="Import cards from a CSV"
+            accessibilityLabel="Import cards from a CSV"
+            onPress={() => {
+              setMenu(false)
+              router.push({ pathname: '/import-csv', params: { deckId: targetDeck } })
+            }}
+          />
+        )}
       </Sheet>
 
-      <QuickAddSheet open={add} onClose={() => setAdd(false)} deckId={deck?.id ?? decks[0]?.id} onAdd={(input) => quickAddCard(library, input)} deckName={(deck ?? decks[0])?.name}
+      <QuickAddSheet open={canEdit && add} onClose={() => setAdd(false)} deckId={deck?.id ?? decks[0]?.id} onAdd={(input) => quickAddCard(library, input)} deckName={(deck ?? decks[0])?.name}
         onFull={
           targetDeck
             ? () => {
@@ -355,7 +369,7 @@ export function CardsScreen() {
         }
       />
       <NewDeckSheet
-        open={newDeck}
+        open={canEdit && newDeck}
         onClose={() => setNewDeck(false)}
         onCreate={(name) => {
           const made = createDeck(library, { name })

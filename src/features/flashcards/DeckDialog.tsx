@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/Button'
 import { Field, Input, Select, Switch } from '@/components/ui/form'
 import { useFeedback } from '@/components/ui/feedback'
 import { createDeck, deleteDeck, updateDeck } from '@/data/cards'
-import { useCards, useDecks, useLanguage, useTopics } from '@/data/hooks'
+import { useCards, useDecks, useLanguage, useLibraryTopics } from '@/data/hooks'
 import type { Deck, DeckDirections } from '@lernzeit/core/types'
 
 /** Create a deck (deckId = null) or edit one: name, topic and practice directions. */
@@ -20,7 +20,7 @@ export function DeckDialog({ deckId, open, onClose, onCreated }: { deckId: strin
 }
 
 function DeckForm({ deck, onDone, onCreated }: { deck?: Deck; onDone: () => void; onCreated?: (deck: Deck) => void }) {
-  const topics = useTopics()
+  const topics = useLibraryTopics()
   const cards = useCards()
   const language = useLanguage()
   const { toast, confirm } = useFeedback()

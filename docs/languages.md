@@ -4,7 +4,7 @@ Lernzeit teaches German, explained in English. There is nothing to choose: the a
 
 It starts empty, with no pop-up: open it and add your own words. The first word makes a **German words** deck.
 
-Ready-made content is optional. **Settings → Starter content → Add a level** installs a level of the German **pack**: decks of words and sentences, short stories, speaking questions and grammar topics, with a German topic for your study time (half an hour a day to start).
+Ready-made content is optional. **Settings → Starter content → Add a level** installs a level of the German **pack**: decks of words and sentences, short stories, speaking questions and grammar topics, with a German topic for your study time (half an hour a day to start). It is offered only without signing in: a signed-in app shows no **Starter content** and no Starter buttons, for any role, because the cloud's Library already holds the German starter from the first Admin's setup ([cloud.md](cloud.md#create-an-admin)).
 
 Everything in the pack ships with the app. Nothing is downloaded or generated when you pick a level.
 

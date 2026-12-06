@@ -82,6 +82,17 @@ describe('pushing', () => {
     expect(again.library.outbox()).toEqual([])
   })
 
+  it("as a Normal user, parks a Library change as can't be uploaded and still pushes their own Progress", async () => {
+    const cloud = createCloud()
+    const phone = await syncedPhone(cloud)
+    cloud.server.role = 'normal'
+    phone.library.put('decks', { id: 'mine', name: 'Mine' })
+    phone.library.put('tasks', { id: 't1', title: 'Lesen' })
+    await phone.engine.syncNow()
+    expect(ids(cloud)).toEqual(['tasks/t1'])
+    expect(phone.library.outbox()).toEqual([expect.objectContaining({ id: 'mine', stuck: expect.stringContaining('only Admins') })])
+  })
+
   it('pushes in batches of at most 500 changes', async () => {
     const cloud = createCloud()
     const phone = await syncedPhone(cloud)
@@ -321,6 +332,67 @@ describe('resync and merging', () => {
   })
 })
 
+describe('a Normal user’s first sync', () => {
+  const week = { mon: 0, tue: 0, wed: 0, thu: 0, fri: 0, sat: 0, sun: 0 }
+  const topic = (id: string) => ({ id, name: 'German', color: 'sage', goalMinutes: week, goalHistory: [], archived: false, order: 0, createdAt: 1 })
+  const basics = (id: string, topicId: string, name = 'Basics') => ({
+    id, name, topicId, newPerDay: 10, reviewsPerDay: 100, directions: { imageToDe: false, enToDe: true, deToEn: true }, order: 0, createdAt: 1,
+  })
+  const card = (id: string, deckId: string, german: string, english: string, imageId?: string) => ({ id, deckId, type: 'word', german, english, imageId, createdAt: 1 })
+  const review = (cardId: string, deckId: string) => ({
+    id: `${cardId}:enToDe`, cardId, deckId, direction: 'enToDe', due: 300, state: 2,
+    fsrs: { due: 0, stability: 3, difficulty: 5, elapsed_days: 0, scheduled_days: 3, learning_steps: 0, reps: 3, lapses: 0, state: 2, last_review: 500 },
+  })
+  const record = (tbl: 'topics' | 'decks' | 'cards', data: { id: string }) => ({ tbl, id: data.id, data, updatedAt: 1, deleted: false })
+
+  /** The cloud's Library, as an Admin put it there (the starter's German deck with Hund), and a phone with its own copy that signs in as a Normal user. */
+  async function normalUserPhone() {
+    const cloud = createCloud()
+    await cloud.push([record('topics', topic('tA')), record('decks', basics('dA', 'tA')), record('cards', card('cA1', 'dA', 'Hund', 'dog'))])
+    cloud.server.role = 'normal'
+    const phone = createPhone(cloud, { token: null })
+    phone.library.put('topics', topic('tB'))
+    phone.library.put('decks', basics('dB', 'tB'))
+    phone.library.put('decks', basics('dMine', 'tB', 'My words'))
+    phone.library.put('cards', card('cB1', 'dB', 'Hund', 'dog'))
+    phone.library.put('cards', card('cB2', 'dMine', 'Maus', 'mouse', 'iB'))
+    await addImage(phone, 'iB', new Uint8Array([7]))
+    phone.library.put('stories', { id: 's1', title: 'Mein Tag', text: 'Ich lerne.', tags: [], createdAt: 1, updatedAt: 1, readCount: 0 })
+    phone.library.put('reviews', review('cB1', 'dB'))
+    phone.library.put('tasks', { id: 'task1', title: 'Read a story', priority: 'medium', status: 'todo', order: 0, createdAt: 1 })
+    await phone.account.signIn(cloud.server.email, cloud.server.password)
+    return { cloud, phone }
+  }
+
+  it("merges this phone's Progress and uploads none of its Library", async () => {
+    const { cloud, phone } = await normalUserPhone()
+    await phone.engine.syncNow()
+    // Nothing was refused: no Library change went up, and no picture.
+    expect(cloud.server.statuses).not.toContain(403)
+    expect(cloud.server.blobs.has('iB')).toBe(false)
+    // The Progress went up, on the cloud's copy of the starter card.
+    expect(ids(cloud)).toEqual(['cards/cA1', 'decks/dA', 'reviews/cA1:enToDe', 'tasks/task1', 'topics/tA'])
+  })
+
+  it("drops the Library items only this phone has, so it ends with the cloud's Library", async () => {
+    const { phone } = await normalUserPhone()
+    await phone.engine.syncNow()
+    await settle()
+    expect(phone.library.listIds('topics')).toEqual(['tA'])
+    expect(phone.library.listIds('decks')).toEqual(['dA'])
+    expect(phone.library.listIds('cards')).toEqual(['cA1'])
+    expect(phone.library.listIds('images')).toEqual([])
+    expect(phone.library.listIds('stories')).toEqual([])
+    // The practised review, folded onto the cloud's card, and the User's own for its other direction.
+    expect(phone.library.listIds('reviews')).toEqual(['cA1:deToEn', 'cA1:enToDe'])
+    expect(phone.library.listIds('tasks')).toEqual(['task1'])
+    expect(phone.files.files.size).toBe(0)
+    // Nothing waits to go up, and nothing is stuck.
+    expect(phone.library.outbox()).toEqual([])
+    expect(phone.library.getMeta(MERGED_KEY)).toBe(true)
+  })
+})
+
 describe('one sync at a time', () => {
   it('never runs two at once, even on two engines, and calls during a sync share one more after it', async () => {
     const cloud = createCloud()
@@ -413,5 +485,36 @@ describe('the time zone', () => {
     const phone = createPhone(cloud, { timeZone: () => 'Europe/Berlin' })
     await phone.engine.syncNow()
     expect(phone.library.outbox()).toEqual([])
+  })
+})
+
+describe('card Progress for Library cards', () => {
+  const libraryDeck = (directions: Record<string, boolean>, updatedAt = 1) => {
+    const data = { id: 'd1', name: 'Tiere', newPerDay: 10, reviewsPerDay: 100, order: 0, createdAt: 1, directions: { imageToDe: false, enToDe: true, deToEn: false, ...directions } }
+    return { tbl: 'decks' as const, id: 'd1', data, updatedAt, deleted: false }
+  }
+  const card = (id: string) => ({ tbl: 'cards' as const, id, data: { id, deckId: 'd1', type: 'word', english: id, german: id, tags: [], createdAt: 1, updatedAt: 1 }, updatedAt: 1, deleted: false })
+  const reviewIds = (phone: ReturnType<typeof createPhone>) => phone.library.listIds('reviews').sort()
+
+  it('a Normal user who signs in gets a review for every Library card and direction, kept on the phone until practised', async () => {
+    const cloud = createCloud()
+    await cloud.push([libraryDeck({ deToEn: true }), card('c1'), card('c2')])
+    cloud.server.role = 'normal'
+    const phone = createPhone(cloud)
+    await phone.engine.syncNow()
+    expect(reviewIds(phone)).toEqual(['c1:deToEn', 'c1:enToDe', 'c2:deToEn', 'c2:enToDe'])
+    expect(phone.library.get('reviews', 'c1:enToDe')).toMatchObject({ cardId: 'c1', deckId: 'd1', direction: 'enToDe', state: 0 })
+    expect(phone.library.outbox()).toEqual([])
+    expect(ids(cloud)).toEqual(['cards/c1', 'cards/c2', 'decks/d1'])
+  })
+
+  it('a direction an Admin turns on later gets its reviews at the next sync', async () => {
+    const cloud = createCloud()
+    await cloud.push([libraryDeck({}), card('c1')])
+    const phone = await syncedPhone(cloud)
+    expect(reviewIds(phone)).toEqual(['c1:enToDe'])
+    await cloud.push([libraryDeck({ deToEn: true }, 2)])
+    await phone.engine.syncNow()
+    expect(reviewIds(phone)).toEqual(['c1:deToEn', 'c1:enToDe'])
   })
 })

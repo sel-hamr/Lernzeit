@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { LogOut, RefreshCw } from 'lucide-react'
+import { KeyRound, LogOut, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Chip, type ChipTone } from '@/components/ui/primitives'
 import { useFeedback } from '@/components/ui/feedback'
@@ -11,6 +11,7 @@ import { syncNow } from '@/sync/engine'
 import { syncIndicator, timeAgo } from '@/sync/indicator'
 import { useSyncStatus } from '@/sync/status'
 import { count } from '@lernzeit/core/text'
+import { ChangePasswordDialog } from './ChangePasswordDialog'
 import { Group } from './Group'
 
 export const ACCOUNT_ID = 'account'
@@ -31,13 +32,14 @@ const RECORD_NOUN: Record<string, string> = {
   topics: 'A topic',
 }
 
-/** Who is signed in, how sync is doing, signing out, and the browsers and devices signed in. */
+/** Who is signed in, how sync is doing, signing out, changing the password, and the browsers and devices signed in. */
 export function AccountGroup() {
   const account = useAccount()
   const status = useSyncStatus()
   const sync = syncIndicator(status)
   const { toast, confirm } = useFeedback()
   const [syncing, setSyncing] = useState(false)
+  const [changingPassword, setChangingPassword] = useState(false)
 
   const syncHere = async () => {
     setSyncing(true)
@@ -91,10 +93,14 @@ export function AccountGroup() {
         <Button variant="outline" icon={<RefreshCw size={15} strokeWidth={1.8} />} disabled={syncing} onClick={() => void syncHere()}>
           Sync now
         </Button>
+        <Button variant="outline" icon={<KeyRound size={15} strokeWidth={1.8} />} onClick={() => setChangingPassword(true)}>
+          Change password
+        </Button>
         <Button variant="outline" icon={<LogOut size={15} strokeWidth={1.8} />} onClick={() => void leave()}>
           Sign out
         </Button>
       </div>
+      <ChangePasswordDialog open={changingPassword} onClose={() => setChangingPassword(false)} />
       <Devices />
     </Group>
   )

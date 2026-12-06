@@ -5,24 +5,38 @@ import { Dialog } from '@/components/ui/Dialog'
 import { Button } from '@/components/ui/Button'
 import { DurationInput, Field, Input, Switch } from '@/components/ui/form'
 import { useFeedback } from '@/components/ui/feedback'
-import type { Topic, TopicColor, WeekGoals } from '@lernzeit/core/types'
-import { createTopic, deleteTopic, updateTopic } from '@/data/topics'
+import type { TopicColor, TopicWithGoal, WeekGoals } from '@lernzeit/core/types'
+import { createPrivateTopic, createTopic, deleteTopic, updateTopic } from '@/data/topics'
 import { useLanguage, useTopics } from '@/data/hooks'
 import { nextTopicColor, TOPIC_COLOR_NAME, TOPIC_COLORS, topicVars } from '@/lib/colors'
 import { uniformGoals } from '@lernzeit/core/goals'
 import { WEEKDAY_LONG, WEEKDAYS } from '@lernzeit/core/time'
+import { useCanEditLibrary, useCanMakePrivateTopics } from '@/app/libraryAccess'
 
-export function TopicDialog({ topicId, open, onClose }: { topicId: string | null; open: boolean; onClose: () => void }) {
+/**
+ * Adds or edits a topic. Library Topics are changed only by those who change the Library; for a
+ * Normal user one opens to set its daily goal only: no name, colour, archive or delete. A Private
+ * topic (`makePrivate` to add one) is the User's own, so every signed-in User adds, renames,
+ * archives and deletes theirs.
+ */
+export function TopicDialog({ topicId, makePrivate = false, open, onClose }: { topicId: string | null; makePrivate?: boolean; open: boolean; onClose: () => void }) {
   const topics = useTopics(true)
+  const canEdit = useCanEditLibrary()
+  const canMakePrivate = useCanMakePrivateTopics()
   const topic = topicId ? topics.find((t) => t.id === topicId) : undefined
+  const isPrivate = topic ? !!topic.private : makePrivate
+  const goalOnly = !!topic && !canEdit && !isPrivate
+  const canOpen = topicId ? !!topic : isPrivate ? canMakePrivate : canEdit
+  const title = goalOnly ? `Daily goal for ${topic.name}` : `${topic ? 'Edit' : 'New'} ${isPrivate ? 'private topic' : 'topic'}`
+  const description = goalOnly ? 'How long you want to study it each day.' : isPrivate ? 'Only you see a private topic. It has a colour and a daily goal.' : 'A topic has a colour and a daily goal.'
   return (
-    <Dialog open={open} onClose={onClose} title={topic ? 'Edit topic' : 'New topic'} description="A topic has a colour and a daily goal.">
-      {open && (!topicId || topic) && <TopicForm key={topicId ?? 'new'} topic={topic} usedColors={topics.map((t) => t.color)} onDone={onClose} />}
+    <Dialog open={open} onClose={onClose} title={title} description={description}>
+      {open && canOpen && <TopicForm key={topicId ?? 'new'} topic={topic} isPrivate={isPrivate} goalOnly={goalOnly} usedColors={topics.map((t) => t.color)} onDone={onClose} />}
     </Dialog>
   )
 }
 
-function TopicForm({ topic, usedColors, onDone }: { topic?: Topic; usedColors: TopicColor[]; onDone: () => void }) {
+function TopicForm({ topic, isPrivate, goalOnly, usedColors, onDone }: { topic?: TopicWithGoal; isPrivate: boolean; goalOnly: boolean; usedColors: TopicColor[]; onDone: () => void }) {
   const language = useLanguage()
   const { toast, confirm } = useFeedback()
   const [name, setName] = useState(topic?.name ?? '')
@@ -38,7 +52,9 @@ function TopicForm({ topic, usedColors, onDone }: { topic?: Topic; usedColors: T
       return
     }
     const finalGoals = perDay ? goals : uniformGoals(goals.mon)
-    if (topic) await updateTopic(topic.id, { name, color, goals: finalGoals })
+    if (topic && goalOnly) await updateTopic(topic.id, { goals: finalGoals })
+    else if (topic) await updateTopic(topic.id, { name, color, goals: finalGoals })
+    else if (isPrivate) await createPrivateTopic({ name, color, goals: finalGoals })
     else await createTopic({ name, color, goals: finalGoals })
     toast(topic ? 'Topic saved' : 'Topic added')
     onDone()
@@ -67,41 +83,45 @@ function TopicForm({ topic, usedColors, onDone }: { topic?: Topic; usedColors: T
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-5">
-      <Field label="Name" htmlFor="topic-name" error={error}>
-        <Input
-          id="topic-name"
-          autoFocus={!topic}
-          value={name}
-          onChange={(e) => {
-            setName(e.target.value)
-            setError('')
-          }}
-          placeholder={language.name}
-          maxLength={40}
-        />
-      </Field>
-      <Field label="Colour">
-        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Colour">
-          {TOPIC_COLORS.map((c) => (
-            <button
-              key={c}
-              type="button"
-              role="radio"
-              aria-checked={color === c}
-              aria-label={TOPIC_COLOR_NAME[c]}
-              title={TOPIC_COLOR_NAME[c]}
-              onClick={() => setColor(c)}
-              style={topicVars(c)}
-              className={clsx(
-                'flex size-9 items-center justify-center rounded-full border-2 bg-(--t-soft) transition-transform hover:scale-105',
-                color === c ? 'border-(--t-dot)' : 'border-transparent',
-              )}
-            >
-              <span className="flex size-4 items-center justify-center rounded-full bg-(--t-dot)">{color === c && <Check size={11} strokeWidth={3} className="text-main" />}</span>
-            </button>
-          ))}
-        </div>
-      </Field>
+      {!goalOnly && (
+        <>
+          <Field label="Name" htmlFor="topic-name" error={error}>
+            <Input
+              id="topic-name"
+              autoFocus={!topic}
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value)
+                setError('')
+              }}
+              placeholder={language.name}
+              maxLength={40}
+            />
+          </Field>
+          <Field label="Colour">
+            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Colour">
+              {TOPIC_COLORS.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  role="radio"
+                  aria-checked={color === c}
+                  aria-label={TOPIC_COLOR_NAME[c]}
+                  title={TOPIC_COLOR_NAME[c]}
+                  onClick={() => setColor(c)}
+                  style={topicVars(c)}
+                  className={clsx(
+                    'flex size-9 items-center justify-center rounded-full border-2 bg-(--t-soft) transition-transform hover:scale-105',
+                    color === c ? 'border-(--t-dot)' : 'border-transparent',
+                  )}
+                >
+                  <span className="flex size-4 items-center justify-center rounded-full bg-(--t-dot)">{color === c && <Check size={11} strokeWidth={3} className="text-main" />}</span>
+                </button>
+              ))}
+            </div>
+          </Field>
+        </>
+      )}
       <div className="flex flex-col gap-3 rounded-row bg-field px-4 py-3.5">
         <Switch label="Different goal per weekday" description={`For example more ${language.name} on Saturdays.`} checked={perDay} onChange={setPerDay} />
         {perDay ? (
@@ -122,7 +142,7 @@ function TopicForm({ topic, usedColors, onDone }: { topic?: Topic; usedColors: T
       </div>
       {topic && <p className="-mt-2 text-chip text-muted">Goal changes apply from today. Past days keep the goal they had.</p>}
       <div className="flex flex-wrap items-center gap-2">
-        {topic && (
+        {topic && !goalOnly && (
           <>
             <Button variant="ghost" icon={<Archive size={15} strokeWidth={1.8} />} onClick={() => void archive()}>
               {topic.archived ? 'Restore' : 'Archive'}
@@ -137,7 +157,7 @@ function TopicForm({ topic, usedColors, onDone }: { topic?: Topic; usedColors: T
             Cancel
           </Button>
           <Button variant="primary" type="submit">
-            {topic ? 'Save' : 'Add topic'}
+            {topic ? 'Save' : isPrivate ? 'Add private topic' : 'Add topic'}
           </Button>
         </div>
       </div>

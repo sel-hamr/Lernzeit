@@ -12,14 +12,20 @@ import {
 } from '../protocol'
 import { groupBySet, normalizeQuestion } from '../questions'
 import { foldText } from '../text'
-import type { Question, QuestionResponse } from '../types'
+import { withAnswers } from '../personal'
+import type { Question, QuestionAnswer, QuestionResponse, QuestionWithAnswer } from '../types'
 import { parseLevel } from '../stories'
 import { AI_TAG, byId, invalid, key, localDateTime, page, type ActionContext } from './shared'
 
 export async function listQuestions({ set, search, tag, limit, offset }: ListQuestionsParams, ctx: ActionContext): Promise<ListQuestionsResult> {
   const range = page(limit, offset, MAX_QUESTIONS_PER_LIST)
-  const [all, responses] = await Promise.all([ctx.store.list<Question>('questions'), ctx.store.list<QuestionResponse>('responses')])
-  const groups = groupBySet(all.sort(byId))
+  const [questions, answers, responses] = await Promise.all([
+    ctx.store.list<Question>('questions'),
+    ctx.store.list<QuestionAnswer>('answers'),
+    ctx.store.list<QuestionResponse>('responses'),
+  ])
+  // With the User's own answer to each, which is their Progress.
+  const groups = groupBySet(withAnswers(questions, answers).sort(byId))
   const sets = groups.map((g) => ({ name: g.set, questions: g.questions.length }))
   const inSet = set?.trim() ? groups.filter((g) => key(g.set) === key(set)) : groups
   if (set?.trim() && !inSet.length) throw invalid(`There is no question set "${set}". Sets: ${sets.map((s) => s.name).join(', ') || 'none'}.`)
@@ -40,7 +46,7 @@ export async function listQuestions({ set, search, tag, limit, offset }: ListQue
     if (list) list.push(r)
     else practice.set(r.questionId, [r])
   }
-  const describe = (q: Question): QuestionDetails => {
+  const describe = (q: QuestionWithAnswer): QuestionDetails => {
     const typed = practice.get(q.id) ?? []
     const last = typed.reduce<QuestionResponse | undefined>((latest, r) => (!latest || r.at > latest.at ? r : latest), undefined)
     return {

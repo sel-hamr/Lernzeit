@@ -1,8 +1,10 @@
-import { renderHook, act } from '@testing-library/react-native'
+import { renderHook, act, waitFor } from '@testing-library/react-native'
 import type { ReactNode } from 'react'
 import { backfillLastAccount, createAccountService, deviceName, OtherAccountError, useAccount } from '../src/account'
 import { createApi, OfflineError } from '../src/api'
 import { createLocalLibrary, DEVICE_ID_KEY } from '../src/store/library'
+import { followRoleOnSync } from '../src/role'
+import { setSyncStatus } from '../src/sync/status'
 import { LocalLibraryProvider } from '../src/store/live'
 import type { TokenStore } from '../src/token'
 import { nodeSqliteAdapter } from './store/nodeSqlite'
@@ -144,7 +146,7 @@ describe('useAccount', () => {
     const { result } = await renderHook(() => useAccount(), { wrapper })
     expect(result.current).toBeNull()
     await act(async () => library.setMeta('account', { email: 'a@b.c' }))
-    expect(result.current).toEqual({ email: 'a@b.c' })
+    expect(result.current).toEqual({ email: 'a@b.c', role: 'admin' })
     await act(async () => library.removeMeta('account'))
     expect(result.current).toBeNull()
   })
@@ -220,5 +222,53 @@ describe('backfillLastAccount', () => {
     library.setMeta('lastAccount', 'old@b.c')
     backfillLastAccount(library)
     expect(library.getMeta('lastAccount')).toBe('old@b.c')
+  })
+})
+
+describe('the role', () => {
+  const status = (role: string) => (url: string) =>
+    url.endsWith('/auth/login') ? reply(200, { email: 'a@b.c', role, token: 'tok' }) : reply(200, { signedIn: true, email: 'a@b.c', role })
+
+  it('is kept from signing in, so the phone knows it offline and after a restart', async () => {
+    const t = setup(status('normal'))
+    await t.account.signIn('a@b.c', 'pw')
+    expect(t.library.getMeta('account')).toEqual({ email: 'a@b.c', role: 'normal' })
+    const wrapper = ({ children }: { children: ReactNode }) => <LocalLibraryProvider library={t.library}>{children}</LocalLibraryProvider>
+    const { result } = await renderHook(() => useAccount(), { wrapper })
+    expect(result.current).toEqual({ email: 'a@b.c', role: 'normal' })
+  })
+
+  it('is asked again after each sync, so a role an Admin changed shows at the next sync', async () => {
+    let role = 'admin'
+    const t = setup((url) => status(role)(url))
+    await t.account.signIn('a@b.c', 'pw')
+    const stop = followRoleOnSync(t.account)
+    try {
+      role = 'normal'
+      setSyncStatus({ state: 'syncing' })
+      setSyncStatus({ state: 'idle' })
+      await waitFor(() => expect(t.library.getMeta('account')).toEqual({ email: 'a@b.c', role: 'normal' }))
+      role = 'admin'
+      setSyncStatus({ state: 'syncing' })
+      setSyncStatus({ state: 'idle' })
+      await waitFor(() => expect(t.library.getMeta('account')).toEqual({ email: 'a@b.c', role: 'admin' }))
+    } finally {
+      stop()
+    }
+  })
+
+  it('stays as it was while the cloud cannot be reached', async () => {
+    const t = setup(() => Promise.reject(new TypeError('offline')))
+    t.library.setMeta('account', { email: 'a@b.c', role: 'normal' })
+    await t.account.refreshRole()
+    expect(t.library.getMeta('account')).toEqual({ email: 'a@b.c', role: 'normal' })
+  })
+
+  it('reads as Admin for an account kept from before roles: that was the owner', async () => {
+    const library = createLocalLibrary(nodeSqliteAdapter())
+    library.setMeta('account', { email: 'a@b.c' })
+    const wrapper = ({ children }: { children: ReactNode }) => <LocalLibraryProvider library={library}>{children}</LocalLibraryProvider>
+    const { result } = await renderHook(() => useAccount(), { wrapper })
+    expect(result.current).toEqual({ email: 'a@b.c', role: 'admin' })
   })
 })

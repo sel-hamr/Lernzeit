@@ -1,10 +1,12 @@
 /*
  * Stories over the local library, with the web's rules (src/data/stories.ts): saving keeps a
- * story's notes and read count, opening and finishing are not edits. Words added from the reader
- * are cards tagged incomplete and story.
+ * story's notes, opening and finishing are not edits of the story but the User's own reading state
+ * (Progress, `storyReading`; see core's personal.ts), joined onto the story for the screens. Words
+ * added from the reader are cards tagged incomplete and story.
  */
+import { storyReadingWith, withStoryReading, withStoryReadings } from '@lernzeit/core/personal'
 import { normalizeStory, pickStoryTopic, type StoryInput } from '@lernzeit/core/stories'
-import type { Card, Deck, Story, Topic } from '@lernzeit/core/types'
+import type { Card, Deck, Story, StoryReading, StoryWithReading, Topic } from '@lernzeit/core/types'
 import { useMemo } from 'react'
 import { createDeck, INCOMPLETE_TAG, saveCard, useCards, useReviews } from '../cards/data'
 import { newId } from '../data/ids'
@@ -14,8 +16,17 @@ import { buildVocabulary, sortStories, type Vocabulary } from './model'
 
 export const STORY_TAG = 'story'
 
-export const useStories = (): Story[] => useLiveQuery(['stories'], (l) => sortStories(l.list<Story>('stories')), [])
-export const useStory = (id: string): Story | undefined => useLiveQuery(['stories'], (l) => l.get<Story>('stories', id), [id])
+/** Every story with the signed-in User's reading state, newest first. */
+export const readStories = (library: LocalLibrary): StoryWithReading[] => sortStories(withStoryReadings(library.list<Story>('stories'), library.list<StoryReading>('storyReading')))
+
+/** The story with the User's reading state, undefined when there is no such story. */
+export function readStory(library: LocalLibrary, id: string): StoryWithReading | undefined {
+  const story = library.get<Story>('stories', id)
+  return story ? withStoryReading(story, library.get<StoryReading>('storyReading', id)) : undefined
+}
+
+export const useStories = (): StoryWithReading[] => useLiveQuery(['stories', 'storyReading'], readStories, [])
+export const useStory = (id: string): StoryWithReading | undefined => useLiveQuery(['stories', 'storyReading'], (l) => readStory(l, id), [id])
 
 export function useVocabulary(): Vocabulary {
   const cards = useCards()
@@ -37,23 +48,27 @@ export function saveStory(library: LocalLibrary, input: StoryInput, existingId?:
   return library.write(() => {
     const now = Date.now()
     const previous = existingId ? library.get<Story>('stories', existingId) : undefined
-    const story: Story = { ...previous, ...data, id: previous?.id ?? newId(), createdAt: previous?.createdAt ?? now, updatedAt: now, readCount: previous?.readCount ?? 0 }
+    const story: Story = { ...previous, ...data, id: previous?.id ?? newId(), createdAt: previous?.createdAt ?? now, updatedAt: now }
     library.put('stories', story)
     return story
   })
 }
 
-export const deleteStory = (library: LocalLibrary, id: string) => library.remove('stories', id)
-
-function patchStory(library: LocalLibrary, id: string, patch: (story: Story) => Partial<Story>) {
+export function deleteStory(library: LocalLibrary, id: string): void {
   library.write(() => {
-    const story = library.get<Story>('stories', id)
-    if (story) library.put('stories', { ...story, ...patch(story) })
+    library.remove('stories', id)
+    if (library.get('storyReading', id)) library.remove('storyReading', id)
   })
 }
 
-export const markStoryOpened = (library: LocalLibrary, id: string, now = Date.now()) => patchStory(library, id, () => ({ openedAt: now }))
-export const markStoryRead = (library: LocalLibrary, id: string) => patchStory(library, id, (s) => ({ readCount: s.readCount + 1 }))
+function patchReading(library: LocalLibrary, id: string, patch: (reading: StoryReading) => Partial<Omit<StoryReading, 'id' | 'updatedAt'>>) {
+  library.write(() => {
+    if (library.get('stories', id)) library.put('storyReading', storyReadingWith(id, library.get<StoryReading>('storyReading', id), patch, Date.now()))
+  })
+}
+
+export const markStoryOpened = (library: LocalLibrary, id: string, now = Date.now()) => patchReading(library, id, () => ({ openedAt: now }))
+export const markStoryRead = (library: LocalLibrary, id: string) => patchReading(library, id, (r) => ({ readCount: r.readCount + 1 }))
 
 /** Adds a word from a story as a card, with the story's sentence as its example. With no deck yet, one is made. */
 export function addStoryWord(library: LocalLibrary, input: { german: string; english: string; deckId?: string; sentence: string; partOfSpeech?: string }): Card {

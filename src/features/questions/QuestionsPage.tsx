@@ -6,34 +6,42 @@ import { Button } from '@/components/ui/Button'
 import { buttonClass } from '@/components/ui/buttonClass'
 import { Chip, EmptyState, PageHeader, Section } from '@/components/ui/primitives'
 import { useFeedback } from '@/components/ui/feedback'
+import { useCanEditLibrary, useOffersStarter } from '@/app/libraryAccess'
 import { useLanguage, useLearningText, useQuestions, useResponses } from '@/data/hooks'
 import { addStarterContent } from '@/data/languages'
-import type { Question } from '@lernzeit/core/types'
+import type { QuestionWithAnswer } from '@lernzeit/core/types'
 import { groupBySet } from '@lernzeit/core/questions'
 import { count } from '@lernzeit/core/text'
 import { practicePath } from './paths'
 import { QuestionEditorDialog } from './QuestionEditor'
 
-function QuestionRow({ question, responses, onOpen }: { question: Question; responses: number; onOpen: () => void }) {
+/** A question in its set. With `onOpen` it is a button that opens the question's editor, or just the User's answer. */
+function QuestionRow({ question, responses, onOpen }: { question: QuestionWithAnswer; responses: number; onOpen?: () => void }) {
   const learning = useLearningText()
+  const content = (
+    <>
+      <div className="flex min-w-0 flex-[999_1_240px] flex-col gap-0.5">
+        <span {...learning} className="text-body font-medium">
+          {question.question}
+        </span>
+        {question.english && <span className="text-small text-muted">{question.english}</span>}
+      </div>
+      <div className="flex flex-[1_1_auto] items-center justify-end gap-2.5">
+        {responses > 0 && <span className="text-chip text-muted tabular-nums">{count(responses, 'answer')}</span>}
+        {question.myAnswer ? <Chip tone="sage">Your answer</Chip> : <Chip tone="soft">No answer yet</Chip>}
+      </div>
+    </>
+  )
+  const rowClass = 'flex w-full flex-wrap items-center gap-x-4 gap-y-1.5 px-5 py-3.5 text-left'
   return (
     <li>
-      <button
-        type="button"
-        onClick={onOpen}
-        className="flex w-full flex-wrap items-center gap-x-4 gap-y-1.5 px-5 py-3.5 text-left transition-colors hover:bg-soft"
-      >
-        <div className="flex min-w-0 flex-[999_1_240px] flex-col gap-0.5">
-          <span {...learning} className="text-body font-medium">
-            {question.question}
-          </span>
-          {question.english && <span className="text-small text-muted">{question.english}</span>}
-        </div>
-        <div className="flex flex-[1_1_auto] items-center justify-end gap-2.5">
-          {responses > 0 && <span className="text-chip text-muted tabular-nums">{count(responses, 'answer')}</span>}
-          {question.myAnswer ? <Chip tone="sage">Your answer</Chip> : <Chip tone="soft">No answer yet</Chip>}
-        </div>
-      </button>
+      {onOpen ? (
+        <button type="button" onClick={onOpen} className={clsx(rowClass, 'transition-colors hover:bg-soft')}>
+          {content}
+        </button>
+      ) : (
+        <div className={rowClass}>{content}</div>
+      )}
     </li>
   )
 }
@@ -44,7 +52,9 @@ export default function QuestionsPage() {
   const questions = useQuestions()
   const responses = useResponses()
   const { toast } = useFeedback()
-  const [editing, setEditing] = useState<{ question?: Question; set?: string } | null>(null)
+  const canEdit = useCanEditLibrary()
+  const offersStarter = useOffersStarter()
+  const [editing, setEditing] = useState<{ question?: QuestionWithAnswer; set?: string } | null>(null)
   const [installing, setInstalling] = useState(false)
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
 
@@ -83,7 +93,7 @@ export default function QuestionsPage() {
         subtitle={`${count(total, 'question')} · ${prepared} with your answer`}
         actions={
           <>
-            {total > 0 && (
+            {canEdit && offersStarter && total > 0 && (
               <Button
                 variant="ghost"
                 disabled={installing}
@@ -94,9 +104,11 @@ export default function QuestionsPage() {
                 Starter questions
               </Button>
             )}
-            <Button variant="soft" icon={<Plus size={16} strokeWidth={1.8} />} onClick={() => setEditing({})}>
-              New question
-            </Button>
+            {canEdit && (
+              <Button variant="soft" icon={<Plus size={16} strokeWidth={1.8} />} onClick={() => setEditing({})}>
+                New question
+              </Button>
+            )}
             {total > 0 && (
               <Link to={practicePath()} className={buttonClass({ variant: 'primary' })}>
                 <Play size={15} strokeWidth={1.8} />
@@ -113,17 +125,23 @@ export default function QuestionsPage() {
             icon={<MessageCircleQuestionMark size={20} strokeWidth={1.6} />}
             title="No questions yet"
             action={
-              <div className="flex flex-wrap justify-center gap-2">
-                <Button variant="outline" disabled={installing} icon={<Sparkles size={15} strokeWidth={1.8} />} onClick={() => void addStarter()}>
-                  Add starter questions
-                </Button>
-                <Button variant="soft" icon={<Plus size={16} strokeWidth={1.8} />} onClick={() => setEditing({})}>
-                  Write a question
-                </Button>
-              </div>
+              canEdit && (
+                <div className="flex flex-wrap justify-center gap-2">
+                  {offersStarter && (
+                    <Button variant="outline" disabled={installing} icon={<Sparkles size={15} strokeWidth={1.8} />} onClick={() => void addStarter()}>
+                      Add starter questions
+                    </Button>
+                  )}
+                  <Button variant="soft" icon={<Plus size={16} strokeWidth={1.8} />} onClick={() => setEditing({})}>
+                    Write a question
+                  </Button>
+                </div>
+              )
             }
           >
-            Practise answering {language.name} questions, like in the speaking part of an exam. Write your own answer once, then answer from memory and compare.
+            {canEdit
+              ? `Practise answering ${language.name} questions, like in the speaking part of an exam. Write your own answer once, then answer from memory and compare.`
+              : `Practise answering ${language.name} questions, like in the speaking part of an exam. They show up here once an Admin adds them.`}
           </EmptyState>
         </div>
       ) : (
@@ -153,9 +171,11 @@ export default function QuestionsPage() {
                       {open ? 'Hide questions' : 'Show questions'}
                     </Button>
                     <div className="flex gap-2">
-                      <Button variant="soft" size="sm" aria-label={`Add a question to ${set}`} icon={<Plus size={15} strokeWidth={1.8} />} onClick={() => setEditing({ set })}>
-                        <span className="hidden sm:inline">Add</span>
-                      </Button>
+                      {canEdit && (
+                        <Button variant="soft" size="sm" aria-label={`Add a question to ${set}`} icon={<Plus size={15} strokeWidth={1.8} />} onClick={() => setEditing({ set })}>
+                          <span className="hidden sm:inline">Add</span>
+                        </Button>
+                      )}
                       <Link to={practicePath(set)} className={buttonClass({ variant: 'primary', size: 'sm' })}>
                         <Play size={14} strokeWidth={1.8} />
                         Practise
@@ -176,7 +196,7 @@ export default function QuestionsPage() {
         </div>
       )}
 
-      <QuestionEditorDialog open={!!editing} question={editing?.question} set={editing?.set} onClose={() => setEditing(null)} />
+      <QuestionEditorDialog open={!!editing} question={editing?.question} set={editing?.set} answerOnly={!canEdit} onClose={() => setEditing(null)} />
     </>
   )
 }

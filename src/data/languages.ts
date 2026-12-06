@@ -4,6 +4,7 @@ import { cleanConjugation } from '@lernzeit/core/conjugation'
 import { nextTopicColor } from '@/lib/colors'
 import { uniformGoals } from '@lernzeit/core/goals'
 import { LEVELS, loadPack, PACK, packLevels, type PackLevels } from '@/languages'
+import { readAccount } from '@/sync/account'
 import { installStarterTopics, refreshStarterTopics, STARTER_GRAMMAR_VERSION } from './grammar'
 import { prepareCardPack, writeCardPack } from './io'
 import { installStarterQuestions } from './questions'
@@ -68,7 +69,7 @@ export async function installLevels(levels: StoryLevel[], database: LernzeitDB =
   const local = packLevels(await loadPack(), levels)
   const prepared = await prepareCardPack(local.cards)
   const tables = [
-    database.kv, database.topics, database.decks, database.cards, database.reviews, database.images,
+    database.kv, database.topics, database.goals, database.decks, database.cards, database.reviews, database.images,
     database.stories, database.questions, database.grammarTopics, database.exerciseStats,
   ]
   return database.transaction('rw', tables, async () => {
@@ -128,8 +129,12 @@ export async function addStarterContent(part: 'stories' | 'questions' | 'topics'
 
 /* ------------------------------------------- Installs from before packs ---- */
 
-/** Brings an install from before packs up to date, in the background at startup. */
+/**
+ * Brings an install from before packs up to date, in the background at startup. Never while signed
+ * in: signed-in apps never seed the starter, the cloud Library has it from the start.
+ */
 export async function updateStarterData(database: LernzeitDB = db): Promise<void> {
+  if (await readAccount(database)) return
   await markLegacyLevels(database)
   await Promise.all([addStarterConjugations(database), syncStarterTopics(database)])
 }

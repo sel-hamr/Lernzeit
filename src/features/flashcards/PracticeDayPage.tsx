@@ -1,11 +1,12 @@
 import { useDeferredValue, useMemo, useState, type ReactNode } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { ArrowLeft, ChevronLeft, ChevronRight, Play, Search, X } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Chip, EmptyState, PageHeader, Section } from '@/components/ui/primitives'
 import { CardImage } from '@/components/CardImage'
 import { CardGerman } from '@/components/GermanWord'
 import { useUI } from '@/app/ui'
+import { useCanEditLibrary } from '@/app/libraryAccess'
 import { useDecks, useToday, useTopics } from '@/data/hooks'
 import type { Card, Deck, Topic } from '@lernzeit/core/types'
 import { stripCloze, wordKind } from '@lernzeit/core/german'
@@ -146,15 +147,17 @@ function DayStep({ to, label, children }: { to?: string; label?: string; childre
   )
 }
 
-/** A word in the same style as the Flashcards grid; opens the card. */
+/** A word in the same style as the Flashcards grid; opens the card in its editor, or in Flashcards for those who do not edit the Library. */
 function WordCard({ card, deck, topics }: { card: Card; deck?: Deck; topics: Topic[] }) {
   const { openCardEditor } = useUI()
+  const canEdit = useCanEditLibrary()
+  const navigate = useNavigate()
   const topic = topics.find((t) => t.id === deck?.topicId)
   return (
     <li>
       <button
         type="button"
-        onClick={() => openCardEditor({ cardId: card.id })}
+        onClick={() => (canEdit ? openCardEditor({ cardId: card.id }) : navigate(`/flashcards?card=${card.id}`))}
         className="flex h-full w-full flex-col gap-2.5 rounded-flash border border-transparent p-1.5 pb-3 text-left transition-colors hover:border-line hover:bg-soft"
       >
         <CardImage imageId={card.imageId} emoji={card.emoji} label={card.german} seed={card.id} alt={card.english} className="h-24" />

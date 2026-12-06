@@ -4,7 +4,7 @@ import { getSettings, LernzeitDB } from '@/db/db'
 import { resetAllData, restoreBackup, type Backup } from '@/data/io'
 import { signedIn } from '@/test/cloud'
 import { getDeviceId } from './device'
-import type { Card, Doc } from '@lernzeit/core/types'
+import type { Card, Deck, Doc } from '@lernzeit/core/types'
 import { createTestServer, type TestServer } from '@/test/syncServer'
 import { OfflineError, SignedOutError, setFetch } from './api'
 import { startSync, stopSync, syncNow } from './engine'
@@ -333,6 +333,18 @@ describe('changes the cloud refuses', () => {
     expect(pushes()).toBe(before)
   })
 
+  it("as a Normal user, a Library change and image are parked as can't be uploaded, and their own Progress still goes up", async () => {
+    server.role = 'normal'
+    await a.cards.put(card('c1'))
+    await a.images.put({ id: 'pic', blob: new Blob(['png'], { type: 'image/png' }), width: 40, height: 30, fit: 'contain' })
+    await a.tasks.put({ id: 't1', title: 'Lesen', priority: 'medium', status: 'todo', order: 0, createdAt: 1 })
+    expect(await syncNow(a)).toMatchObject({ pushed: 1 })
+    expect(server.record('tasks', 't1')).toBeDefined()
+    expect(server.record('cards', 'c1')).toBeUndefined()
+    const reasons = Object.fromEntries((await stuckChanges(a)).map((change) => [change.id, change.reason]))
+    expect(reasons).toEqual({ c1: expect.stringContaining('only Admins'), pic: expect.stringContaining('only Admins') })
+  })
+
   it('an oversized SVG image entry is parked and reported, and so is a file that is not an image', async () => {
     const svg = '<svg xmlns="http://www.w3.org/2000/svg">' + ' '.repeat(1_600_000) + '</svg>'
     await a.images.put({ id: 'big', blob: new Blob([svg], { type: 'image/svg+xml' }), width: 40, height: 30, fit: 'contain' })
@@ -469,6 +481,70 @@ describe('after the cloud went back in time', () => {
     await syncNow(a)
     expect((await a.cards.toArray()).map((c) => c.id).sort()).toEqual(['c1', 'c2', 'c3'])
     expect(server.record('cards', 'c2')).toMatchObject({ deleted: false })
+  })
+})
+
+describe('card Progress for Library cards', () => {
+  const deck = (directions: Partial<Deck['directions']> = {}): Deck => ({
+    id: 'd1',
+    name: 'Tiere',
+    newPerDay: 10,
+    reviewsPerDay: 100,
+    order: 0,
+    createdAt: 1,
+    directions: { imageToDe: false, enToDe: true, deToEn: false, ...directions },
+  })
+  const reviewIds = async (database: LernzeitDB) => (await database.reviews.toArray()).map((r) => r.id).sort()
+
+  /** An Admin's device `a` puts the Deck and its cards into the Library, without any review records. */
+  async function adminAdds(d: Deck, ...cards: Card[]) {
+    await a.decks.put(d)
+    await a.cards.bulkPut(cards)
+    await syncNow(a)
+  }
+
+  it('a Normal user who signs in gets a review for every Library card and direction, so every Deck can be practised', async () => {
+    await adminAdds(deck({ enToDe: true, deToEn: true }), card('c1'), card('c2', 'Katze'))
+    server.role = 'normal'
+
+    await syncNow(b)
+
+    expect(await reviewIds(b)).toEqual(['c1:deToEn', 'c1:enToDe', 'c2:deToEn', 'c2:enToDe'])
+    expect(await b.reviews.get('c1:enToDe')).toMatchObject({ cardId: 'c1', deckId: 'd1', direction: 'enToDe', state: 0 })
+  })
+
+  it('a direction an Admin turns on later gets its reviews at the next sync', async () => {
+    await adminAdds(deck(), card('c1'))
+    await syncNow(b)
+    expect(await reviewIds(b)).toEqual(['c1:enToDe'])
+
+    vi.setSystemTime(2_000)
+    await a.decks.put(deck({ deToEn: true }))
+    await syncNow(a)
+    await syncNow(b)
+    expect(await reviewIds(b)).toEqual(['c1:deToEn', 'c1:enToDe'])
+  })
+
+  it('the made reviews stay on the device until practised, so they never replace one practised on another device', async () => {
+    await adminAdds(deck(), card('c1'))
+    // The User practises c1 on device a, offline.
+    vi.setSystemTime(1_500)
+    const practised = { ...(await a.reviews.get('c1:enToDe'))!, state: 2, due: 90_000 }
+    await a.reviews.put(practised)
+
+    // Their device b signs in later and makes its own fresh review for c1, which does not go up.
+    vi.setSystemTime(2_000)
+    await syncNow(b)
+    expect(await b.reviews.get('c1:enToDe')).toMatchObject({ state: 0 })
+    expect(await b.outbox.count()).toBe(0)
+    expect(server.record('reviews', 'c1:enToDe')).toBeUndefined()
+
+    // a comes back online: its practice stands everywhere.
+    vi.setSystemTime(3_000)
+    await syncNow(a)
+    await syncNow(b)
+    expect(server.record('reviews', 'c1:enToDe')?.data).toEqual(practised)
+    expect(await b.reviews.get('c1:enToDe')).toEqual(practised)
   })
 })
 

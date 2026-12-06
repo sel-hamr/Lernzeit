@@ -7,6 +7,7 @@
  */
 import type { PullResponse, PushResponse, SyncChange } from '@lernzeit/core/sync'
 import { isResync } from '@lernzeit/core/syncRules'
+import type { Role } from '@lernzeit/core/roles'
 
 export class ApiError extends Error {
   readonly status: number
@@ -41,9 +42,11 @@ export class OfflineError extends Error {
   }
 }
 
+
 export interface AuthStatus {
   signedIn: boolean
   email?: string
+  role?: Role
 }
 
 export interface ApiImage {
@@ -76,7 +79,7 @@ const IMAGE_TIMEOUT = 120_000
 
 export interface Api {
   /** A wrong email or password is an ApiError with status 401, not SignedOutError. */
-  login(email: string, password: string, deviceName: string): Promise<{ email: string; token: string }>
+  login(email: string, password: string, deviceName: string): Promise<{ email: string; role?: Role; token: string }>
   logout(): Promise<void>
   authStatus(): Promise<AuthStatus>
   push(changes: SyncChange[]): Promise<PushResponse>
@@ -84,8 +87,13 @@ export interface Api {
   pull(cursor: string): Promise<PullResponse>
   putImage(id: string, bytes: Uint8Array | ArrayBuffer, type: string): Promise<void>
   getImage(id: string): Promise<ApiImage>
-  /** Tombstones every record in the cloud and drops every image; resolves with the cloud's clock. */
-  reset(): Promise<{ at: number }>
+  /**
+   * Empties the cloud's Library and this User's Progress, with every image (Admins only); resolves
+   * with the cloud's clock. A restore names the backup's cards in `keepCards`, so everyone's Progress on them stays.
+   */
+  reset(keepCards?: string[]): Promise<{ at: number }>
+  /** Empties this User's Progress in the cloud and leaves the Library alone; resolves with the cloud's clock. */
+  resetProgress(): Promise<{ at: number }>
   /** The connector address to add in Claude: the cloud's own address plus /mcp. */
   mcpInfo(): Promise<{ url: string }>
   /** The apps connected to the connector, newest first. */
@@ -154,12 +162,13 @@ export function createApi({ baseUrl, getToken, onSignedOut, fetch: fetchImpl }: 
     request(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, read, { authenticated })
 
   return {
-    login: (email, password, deviceName) => post('/auth/login', { email, password, device: { name: deviceName } }, json<{ email: string; token: string }>, false),
+    login: (email, password, deviceName) => post('/auth/login', { email, password, device: { name: deviceName } }, json<{ email: string; role?: Role; token: string }>, false),
     async logout() {
       await request('/auth/logout', { method: 'POST' }, nothing)
     },
     authStatus: () => request('/auth/status', {}, json<AuthStatus>),
-    reset: () => post('/sync/reset', {}, json<{ at: number }>),
+    reset: (keepCards) => post('/sync/reset', keepCards ? { keepCards } : {}, json<{ at: number }>),
+    resetProgress: () => post('/sync/reset-progress', {}, json<{ at: number }>),
     mcpInfo: () => request('/mcp/info', {}, json<{ url: string }>),
     connectedApps: () => request('/mcp/grants', {}, json<ConnectedApp[]>),
     push: (changes) => post('/sync/push', { changes }, json<PushResponse>),

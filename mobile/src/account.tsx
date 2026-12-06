@@ -1,13 +1,15 @@
 /*
  * The cloud account on this phone. Like the web's `meta.account`, the store's meta says who signed
- * in here (`{ email }`), so a phone that signed in before opens on its own data offline too; the
- * app shows the sign-in screen only while it is missing. The token is only in secure storage.
+ * in here and their role (`{ email, role }`), so a phone that signed in before opens on its own data
+ * offline too, as the same role; the app shows the sign-in screen only while it is missing. The role
+ * is asked from the cloud again after each sync (role.ts). The token is only in secure storage.
  * Signing in never touches local data. A 401 (SignedOutError) deletes the account and the token but
  * keeps the library and its outbox, so signing in again picks up where the phone left off.
  */
 import { isSynced, SYNC_TABLES } from '@lernzeit/core/sync'
 import * as Device from 'expo-device'
 import { createContext, createElement, useContext, type ReactNode } from 'react'
+import type { Role } from '@lernzeit/core/roles'
 import { OfflineError, SignedOutError, type Api } from './api'
 import { ACCOUNT_KEY, type ImageFile, type LocalLibrary } from './store/library'
 import { useLiveQuery } from './store/live'
@@ -18,6 +20,21 @@ export { ACCOUNT_KEY }
 
 export interface Account {
   email: string
+  /** As the cloud last said. */
+  role: Role
+}
+
+/** What the store's `meta.account` holds. */
+interface StoredAccount {
+  email?: unknown
+  role?: unknown
+}
+
+/** The account kept here, or null. One kept from before roles has no role: it was the owner, now the first Admin. */
+export function readAccount(library: LocalLibrary): Account | null {
+  const stored = library.getMeta<StoredAccount>(ACCOUNT_KEY)
+  if (typeof stored?.email !== 'string') return null
+  return { email: stored.email, role: stored.role === 'normal' ? 'normal' : 'admin' }
 }
 
 /** "Android · Pixel 8", or "Android phone" when the model is unknown. The cloud lists devices by it. */
@@ -74,11 +91,13 @@ export interface AccountService {
    * refused call carried), a stale 401 is ignored: when the current token differs, a newer sign-in is intact.
    */
   signedOut(sentToken?: string | null): Promise<void>
+  /** Asks the cloud for the role and keeps it with the account. Offline, or signed out, the kept role stays. */
+  refreshRole(): Promise<void>
 }
 
 export interface AccountServiceOptions {
   library: LocalLibrary
-  api: Pick<Api, 'login' | 'logout'>
+  api: Pick<Api, 'login' | 'logout' | 'authStatus'>
   tokens: TokenStore
   /** Deletes the files of the image rows a forced sign-out removed. */
   deleteImageFiles?: (files: ImageFile[]) => Promise<void> | void
@@ -94,7 +113,7 @@ export function createAccountService({ library, api, tokens, deleteImageFiles }:
       await tokens.set(result.token)
       try {
         library.write(() => {
-          library.setMeta(ACCOUNT_KEY, { email: result.email })
+          library.setMeta(ACCOUNT_KEY, { email: result.email, role: result.role })
           library.setMeta(LAST_ACCOUNT_KEY, result.email)
         })
       } catch (error) {
@@ -120,6 +139,14 @@ export function createAccountService({ library, api, tokens, deleteImageFiles }:
       library.removeMeta(ACCOUNT_KEY)
       await tokens.clear()
     },
+    async refreshRole() {
+      const status = await api.authStatus().catch(() => undefined)
+      const role = status?.signedIn ? status.role : undefined
+      if (!role) return
+      const stored = library.getMeta<StoredAccount>(ACCOUNT_KEY)
+      if (typeof stored?.email !== 'string' || stored.role === role) return
+      library.setMeta(ACCOUNT_KEY, { ...stored, role })
+    },
   }
 }
 
@@ -137,8 +164,5 @@ export function useAccountService(): AccountService {
 
 /** The account signed in here, null when none. Reads the local store only, so it answers offline; live. */
 export function useAccount(): Account | null {
-  return useLiveQuery(['meta'], (library) => {
-    const email = library.getMeta<{ email?: unknown }>(ACCOUNT_KEY)?.email
-    return typeof email === 'string' ? { email } : null
-  }, [])
+  return useLiveQuery(['meta'], readAccount, [])
 }

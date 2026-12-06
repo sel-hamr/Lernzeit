@@ -13,6 +13,7 @@ import type {
   GrammarTopic,
   PracticeRun,
   Question,
+  QuestionAnswer,
   QuestionResponse,
   ReviewLog,
   Session,
@@ -23,9 +24,7 @@ import type {
 type Row = Record<string, unknown>
 
 // Fixture builders: the smallest valid record of each kind, checked against its type.
-const week = { mon: 0, tue: 0, wed: 0, thu: 0, fri: 0, sat: 0, sun: 0 }
-const topic = (id: string, name: string): Row =>
-  ({ id, name, color: 'sage', goalMinutes: week, goalHistory: [], archived: false, order: 0, createdAt: 1 }) satisfies Topic
+const topic = (id: string, name: string): Row => ({ id, name, color: 'sage', archived: false, order: 0, createdAt: 1 }) satisfies Topic
 const session = (id: string, topicId: string): Row =>
   ({ id, topicId, start: 1, end: 2, minutes: 1, date: '2026-11-21', source: 'timer' }) satisfies Session
 const deck = (id: string, name: string, topicId?: string): Row =>
@@ -44,9 +43,9 @@ const logs = (prefix: string, cardId: string, deckId: string, direction: Directi
 const drill = (cardId: string, right: number, wrong: number): Row =>
   ({ id: `${cardId}:gender`, cardId, drill: 'gender', right, wrong, score: wrong, lastAt: 1 }) satisfies DrillStat
 const story = (id: string, title: string, text: string): Row =>
-  ({ id, title, text, tags: [], createdAt: 1, updatedAt: 1, readCount: 0 }) satisfies Story
-const question = (id: string, question: string, myAnswer?: string): Row =>
-  ({ id, set: 'Sich vorstellen', question, myAnswer, tags: [], createdAt: 1, updatedAt: 1 }) satisfies Question
+  ({ id, title, text, tags: [], createdAt: 1, updatedAt: 1 }) satisfies Story
+const question = (id: string, question: string): Row => ({ id, set: 'Sich vorstellen', question, tags: [], createdAt: 1, updatedAt: 1 }) satisfies Question
+const answer = (questionId: string, text: string): Row => ({ id: questionId, text, updatedAt: 3 }) satisfies QuestionAnswer
 const response = (id: string, questionId: string): Row => ({ id, questionId, text: 'Ich heiße Sam.', at: 5 }) satisfies QuestionResponse
 const grammar = (id: string, exerciseIds: string[]): Row =>
   ({
@@ -56,7 +55,7 @@ const grammar = (id: string, exerciseIds: string[]): Row =>
 const exStat = (id: string, topicId: string): Row => ({ id, topicId, right: 1, wrong: 0, score: 0, streak: 1, lastAt: 1, due: 2 }) satisfies ExerciseStat
 const folder = (id: string, name: string, parentId = 'root'): Row => ({ id, name, parentId, createdAt: 1, updatedAt: 1 }) satisfies DocFolder
 const doc = (id: string, folderId: string, title: string, body: string): Row =>
-  ({ id, folderId, title, body, tags: [], status: 'toRead', pinned: false, createdAt: 1, updatedAt: 1 }) satisfies Doc
+  ({ id, folderId, title, body, tags: [], createdAt: 1, updatedAt: 1 }) satisfies Doc
 const run = (id: string, decks: PracticeRun['decks']): Row =>
   ({ id, kind: 'due', start: 1, end: 9, activeMs: 5, reviewed: 2, correct: 1, directions: [], decks, day: '2026-11-21' }) satisfies PracticeRun
 
@@ -296,11 +295,21 @@ describe('foldLibraries', () => {
     expect(upload.responses).toEqual([{ ...response('r1', 'qL'), questionId: 'qC' }])
   })
 
-  it('keeps a question whose own answer the cloud copy lacks', () => {
-    const local: Library = { questions: [question('qL', 'Wie heißt du?', 'Ich heiße Sam.')], responses: [response('r1', 'qL')] }
+  it('folds a question the User answered onto the cloud copy, and their answer follows it', () => {
+    const local: Library = { questions: [question('qL', 'Wie heißt du?')], answers: [answer('qL', 'Ich heiße Sam.')] }
     const cloud: Library = { questions: [question('qC', 'Wie heißt du?')] }
+    const { upload, dropLocal } = foldLibraries(local, cloud)
+    expect(upload.questions ?? []).toEqual([])
+    expect(upload.answers).toEqual([answer('qC', 'Ich heiße Sam.')])
+    expect(dropLocal).toEqual(expect.arrayContaining([{ tbl: 'questions', id: 'qL' }]))
+  })
+
+  it('keeps a question the User answered otherwise on the cloud copy', () => {
+    const local: Library = { questions: [question('qL', 'Wie heißt du?')], answers: [answer('qL', 'Ich heiße Sam.')], responses: [response('r1', 'qL')] }
+    const cloud: Library = { questions: [question('qC', 'Wie heißt du?')], answers: [answer('qC', 'Ich bin Sam.')] }
     const { upload, summary } = foldLibraries(local, cloud)
-    expect(upload.questions).toEqual([question('qL', 'Wie heißt du?', 'Ich heiße Sam.')])
+    expect(upload.questions).toEqual([question('qL', 'Wie heißt du?')])
+    expect(upload.answers).toEqual([answer('qL', 'Ich heiße Sam.')])
     expect(upload.responses).toEqual([response('r1', 'qL')])
     expect(summary.folded).toEqual({})
   })

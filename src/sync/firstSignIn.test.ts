@@ -13,8 +13,7 @@ let a: LernzeitDB
 let b: LernzeitDB
 let counter = 0
 
-const week = { mon: 0, tue: 0, wed: 0, thu: 0, fri: 0, sat: 0, sun: 0 }
-const topic = (id: string, name = 'German'): Topic => ({ id, name, color: 'sage', goalMinutes: week, goalHistory: [], archived: false, order: 0, createdAt: 1 })
+const topic = (id: string, name = 'German'): Topic => ({ id, name, color: 'sage', archived: false, order: 0, createdAt: 1 })
 const deck = (id: string, topicId: string, name = 'Basics'): Deck =>
   ({ id, name, topicId, newPerDay: 10, reviewsPerDay: 100, directions: { imageToDe: false, enToDe: true, deToEn: true }, order: 0, createdAt: 1 }) as Deck
 const card = (id: string, deckId: string, german: string, english: string): Card => ({ id, deckId, type: 'word', german, english, createdAt: 1 }) as Card
@@ -147,7 +146,8 @@ describe('mergeIntoCloud', () => {
     const expected = { ...review('cA1', 'dA', 3, 5_000) }
     expect(server.record('reviews', 'cA1:enToDe')).toMatchObject({ data: expected, updatedAt: 9_000 })
     for (const database of [a, b]) {
-      expect(await database.reviews.toArray()).toEqual([expected])
+      // A synced browser also has its own new review for the deck's other direction.
+      expect(await database.reviews.get('cA1:enToDe')).toEqual(expected)
       const kept = await database.reviewLogs.toArray()
       expect(kept).toHaveLength(4)
       expect(kept.every((l) => l.cardId === 'cA1' && l.reviewId === 'cA1:enToDe')).toBe(true)
@@ -176,7 +176,7 @@ describe('mergeIntoCloud', () => {
     expect(await b.reviewLogs.count()).toBe(5)
     expect(mergeSummaryText(summary)).toBe('Added this browser’s practice progress.')
     await syncNow(a)
-    expect(await a.reviews.toArray()).toEqual([practised])
+    expect(await a.reviews.get('c1:enToDe')).toEqual(practised)
   })
 
   it('after a cloud reset, a first sign-in keeps the starter decks, cards, reviews and images here and in the cloud', async () => {
@@ -332,6 +332,77 @@ describe('mergeIntoCloud', () => {
     expect((await a.cards.toArray()).map((c) => c.id).sort()).toEqual(['c1', 'c2'])
     expect(await a.outbox.toArray()).toEqual([{ tbl: 'cards', id: 'c2', at: 1_000, stuck: expect.stringContaining('is too large.') }])
     expect((await a.meta.get('merged'))?.value).toBe(true)
+  })
+})
+
+describe('mergeIntoCloud as a Normal user', () => {
+  /** The cloud's Library, as an Admin's browser put it there: the starter's German deck with Hund and Katze, and a picture. */
+  async function adminLibrary() {
+    await a.topics.put(topic('tA'))
+    await a.decks.put(deck('dA', 'tA'))
+    await a.cards.bulkPut([card('cA1', 'dA', 'Hund', 'dog'), { ...card('cA2', 'dA', 'Katze', 'cat'), imageId: 'iA' }])
+    await a.images.put(image('iA'))
+    await mergeIntoCloud(a)
+  }
+
+  /** Browser b signed in as a Normal user, as signIn keeps the account. */
+  async function normalUser() {
+    server.role = 'normal'
+    await b.meta.put({ key: 'account', value: { email: server.email, role: 'normal' } })
+  }
+
+  it("merges this browser's Progress and uploads none of its Library", async () => {
+    await adminLibrary()
+    await normalUser()
+    // b has its own copy of the starter deck, practised, plus a card and a picture of its own.
+    await b.topics.put(topic('tB', 'German'))
+    await b.decks.put(deck('dB', 'tB'))
+    await b.cards.bulkPut([card('cB1', 'dB', 'Hund', 'dog'), { ...card('cB3', 'dB', 'Maus', 'mouse'), imageId: 'iB' }])
+    await b.images.put(image('iB', 'mouse bytes'))
+    await b.reviews.put(review('cB1', 'dB', 3, 500))
+    await b.reviewLogs.bulkPut(logs('l', 'cB1', 'dB', 3))
+    await b.tasks.put({ id: 'task1', title: 'Read a story', priority: 'medium', status: 'todo', order: 0, createdAt: 1 })
+
+    const summary = await mergeIntoCloud(b)
+
+    // Nothing was refused: no Library change went up.
+    expect(server.statuses).not.toContain(403)
+    expect(live('cards').map((r) => r.id).sort()).toEqual(['cA1', 'cA2'])
+    expect(live('decks').map((r) => r.id)).toEqual(['dA'])
+    expect(live('topics').map((r) => r.id)).toEqual(['tA'])
+    expect(live('images').map((r) => r.id)).toEqual(['iA'])
+    expect(server.blobs.has('iB')).toBe(false)
+    // The Progress went up, on the cloud's copy of the starter card.
+    expect(live('reviews').map((r) => r.id)).toEqual(['cA1:enToDe'])
+    expect(live('reviewLogs')).toHaveLength(3)
+    expect(live('reviewLogs').every((r) => (r.data as ReviewLog).cardId === 'cA1')).toBe(true)
+    expect(live('tasks').map((r) => r.id)).toEqual(['task1'])
+    expect(summary.added).toEqual({ reviews: 1, reviewLogs: 3, tasks: 1 })
+    expect(summary.folded).toMatchObject({ topics: 1, decks: 1, cards: 1 })
+  })
+
+  it("drops the Library items only this browser has, so it ends with the cloud's Library", async () => {
+    await adminLibrary()
+    await normalUser()
+    await b.topics.put(topic('tB', 'German'))
+    await b.decks.put(deck('dB', 'tB'))
+    await b.decks.put(deck('dMine', 'tB', 'My words'))
+    await b.cards.bulkPut([card('cB1', 'dB', 'Hund', 'dog'), { ...card('cB3', 'dMine', 'Maus', 'mouse'), imageId: 'iB' }])
+    await b.images.put(image('iB', 'mouse bytes'))
+    await b.stories.put({ id: 's1', title: 'Mein Tag', text: 'Ich lerne.', tags: [], createdAt: 1, updatedAt: 1 })
+    await b.tasks.put({ id: 'task1', title: 'Read a story', priority: 'medium', status: 'todo', order: 0, createdAt: 1 })
+
+    await mergeIntoCloud(b)
+
+    expect((await b.topics.toArray()).map((t) => t.id)).toEqual(['tA'])
+    expect((await b.decks.toArray()).map((d) => d.id)).toEqual(['dA'])
+    expect((await b.cards.toArray()).map((c) => c.id).sort()).toEqual(['cA1', 'cA2'])
+    expect((await b.images.toArray()).map((i) => i.id)).toEqual(['iA'])
+    expect(await b.stories.count()).toBe(0)
+    expect((await b.tasks.toArray()).map((t) => t.id)).toEqual(['task1'])
+    // Nothing waits to go up, and nothing is stuck.
+    expect(await b.outbox.count()).toBe(0)
+    expect((await b.meta.get('merged'))?.value).toBe(true)
   })
 })
 

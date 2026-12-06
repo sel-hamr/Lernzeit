@@ -20,7 +20,7 @@ function useServices(options: { account?: { email: string }; login?: jest.Mock }
   const login = options.login ?? jest.fn(async () => ({ email: 'a@b.c', token: 't' }))
   let token: string | null = null
   const tokens = { get: async () => token, set: async (t: string) => void (token = t), clear: async () => void (token = null) }
-  const api = { login, logout: jest.fn(async () => {}) }
+  const api = { login, logout: jest.fn(async () => {}), authStatus: jest.fn(async () => ({ signedIn: false })) }
   mockServices = { library, account: createAccountService({ library, api, tokens }) }
   return mockServices
 }

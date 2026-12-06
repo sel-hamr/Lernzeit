@@ -5,24 +5,82 @@ import { Button } from '@/components/ui/Button'
 import { Field, Input, Select, Textarea } from '@/components/ui/form'
 import { useFeedback } from '@/components/ui/feedback'
 import { useLanguage, useLearningText, useQuestions } from '@/data/hooks'
-import { DEFAULT_SET, deleteQuestion, parseWords, saveQuestion } from '@/data/questions'
+import { DEFAULT_SET, deleteQuestion, parseWords, saveMyAnswer, saveQuestion } from '@/data/questions'
 import { parseLevel, STORY_LEVELS } from '@/data/stories'
-import type { Question } from '@lernzeit/core/types'
+import type { QuestionWithAnswer } from '@lernzeit/core/types'
 import { groupBySet } from '@lernzeit/core/questions'
 
 interface EditorProps {
   open: boolean
-  question?: Question
+  question?: QuestionWithAnswer
   /** A new question starts in this set. */
   set?: string
   onClose: () => void
   onDeleted?: () => void
 }
 
-/** Adds a question, or edits `question`. */
-export function QuestionEditorDialog(props: EditorProps) {
+/**
+ * Adds a question, or edits `question`. The question is in the Library, and `answerOnly` (for those
+ * who do not change it, a Normal user) leaves just the User's own answer to write, their Progress.
+ */
+export function QuestionEditorDialog({ answerOnly, ...props }: EditorProps & { answerOnly?: boolean }) {
   // A fresh form each time it opens, so a closed draft never comes back.
-  return <QuestionEditor key={props.open ? (props.question?.id ?? 'new') : 'closed'} {...props} />
+  const key = props.open ? (props.question?.id ?? 'new') : 'closed'
+  if (answerOnly) return props.question ? <AnswerEditor key={key} {...props} question={props.question} /> : null
+  return <QuestionEditor key={key} {...props} />
+}
+
+/** The User's own answer to a question, and nothing of the question itself. */
+function AnswerEditor({ open, question, onClose }: EditorProps & { question: QuestionWithAnswer }) {
+  const learning = useLearningText()
+  const { toast } = useFeedback()
+  const formId = useId()
+  const [myAnswer, setMyAnswer] = useState(question.myAnswer ?? '')
+  const [saving, setSaving] = useState(false)
+
+  const save = async () => {
+    setSaving(true)
+    try {
+      await saveMyAnswer(question.id, myAnswer)
+      toast('Answer saved')
+      onClose()
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Could not save the answer', { tone: 'error' })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title="Your answer"
+      description={question.question}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button variant="primary" type="submit" form={formId} disabled={saving}>
+            Save answer
+          </Button>
+        </>
+      }
+    >
+      <form
+        id={formId}
+        onSubmit={(e) => {
+          e.preventDefault()
+          void save()
+        }}
+      >
+        <Field label="Your answer" htmlFor="answer-mine" hint="Your real answer, about your life. This is the one you practise.">
+          <Textarea id="answer-mine" rows={3} value={myAnswer} onChange={(e) => setMyAnswer(e.target.value)} placeholder="Ich bin Softwareentwickler." autoFocus {...learning} />
+        </Field>
+      </form>
+    </Dialog>
+  )
 }
 
 function QuestionEditor({ open, question, set: startSet, onClose, onDeleted }: EditorProps) {
@@ -48,10 +106,12 @@ function QuestionEditor({ open, question, set: startSet, onClose, onDeleted }: E
     if (!ready) return
     setSaving(true)
     try {
-      await saveQuestion(
-        { question: text, english, myAnswer, suggested, words: parseWords(words), set, level: parseLevel(level), tags: question?.tags ?? [] },
+      const saved = await saveQuestion(
+        { question: text, english, suggested, words: parseWords(words), set, level: parseLevel(level), tags: question?.tags ?? [] },
         question?.id,
       )
+      // The answer is the User's own, kept apart from the shared question.
+      if (myAnswer.trim() !== (question?.myAnswer ?? '')) await saveMyAnswer(saved.id, myAnswer)
       toast(question ? 'Question saved' : 'Question added')
       onClose()
     } catch (err) {

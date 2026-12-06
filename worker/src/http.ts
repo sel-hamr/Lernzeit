@@ -1,5 +1,15 @@
+import type { Context } from 'hono'
 import { createMiddleware } from 'hono/factory'
 import type { AppEnv } from './env.ts'
+
+/**
+ * The fields of the JSON object a request sent. A body that is not a JSON object reads as one with
+ * no fields, so each route says which field is missing.
+ */
+export async function jsonFields(c: Context<AppEnv>): Promise<Record<string, unknown>> {
+  const body: unknown = await c.req.json().catch(() => null)
+  return typeof body === 'object' && body !== null && !Array.isArray(body) ? { ...body } : {}
+}
 
 /** A Content-Type's media type without its parameters, lower-cased: `Image/PNG; q=1` → `image/png`. */
 export function mediaType(header: string | undefined): string {
@@ -7,7 +17,7 @@ export function mediaType(header: string | undefined): string {
 }
 
 /**
- * API answers carry sign-in tokens and the owner's data, so no browser or proxy may keep them.
+ * API answers carry sign-in tokens and the User's data, so no browser or proxy may keep them.
  * A route that wants caching (an image, by its immutable id) sets its own Cache-Control first.
  */
 export const noStore = createMiddleware<AppEnv>(async (c, next) => {

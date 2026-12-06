@@ -1,20 +1,21 @@
 /*
- * The cloud account on this browser. `meta.account` says who signed in here; the app shows the
- * sign-in page only while it is missing, so a browser that signed in before opens on its own data
- * offline too. `meta.merged` says this browser's library went into the cloud (firstSignIn.ts);
- * the sync engine runs only after that.
+ * The cloud account on this browser. `meta.account` says who signed in here and their role (role.ts);
+ * the app shows the sign-in page only while it is missing, so a browser that signed in before opens
+ * on its own data offline too, as the same role. `meta.merged` says this browser's library went into
+ * the cloud (firstSignIn.ts); the sync engine runs only after that.
  */
 import { useSyncExternalStore } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type LernzeitDB } from '@/db/db'
 import { SYNCED_KV_KEYS, SYNC_TABLES } from '@lernzeit/core/sync'
+import type { Role } from '@lernzeit/core/roles'
 import { OfflineError, SignedOutError, login, logout } from './api'
 import { startSync, stopSync, syncNow, withLock } from './engine'
 import { MERGED_KEY, mergeIntoCloud, type MergeSummary } from './firstSignIn'
 import { applyRemote } from './outbox'
+import { ACCOUNT_KEY, refreshRole, roleOf, type StoredAccount } from './role'
 import { getSyncStatus, subscribeSyncStatus } from './status'
 
-const ACCOUNT_KEY = 'account'
 /** The one `meta` row that outlives signing out. */
 const DEVICE_ID_KEY = 'deviceId'
 
@@ -22,13 +23,16 @@ export interface Account {
   email: string
   /** This browser's library is in the cloud, so it syncs. */
   merged: boolean
+  /** As the cloud last said (see role.ts). */
+  role: Role
 }
 
 /** The account signed in here, or null. Asks no server. */
 export async function readAccount(database: LernzeitDB = db): Promise<Account | null> {
   const [account, merged] = await database.meta.bulkGet([ACCOUNT_KEY, MERGED_KEY])
-  const email = (account?.value as { email?: unknown } | undefined)?.email
-  return typeof email === 'string' ? { email, merged: merged?.value === true } : null
+  const stored = account?.value as StoredAccount | undefined
+  if (typeof stored?.email !== 'string') return null
+  return { email: stored.email, merged: merged?.value === true, role: roleOf(stored) }
 }
 
 /** The account signed in here, null when none, undefined while loading. */
@@ -151,14 +155,18 @@ export async function cancelSignIn(database: LernzeitDB = db): Promise<void> {
 let stopAccount: (() => void) | undefined
 
 /**
- * Starts the sync engine (see startSync) for the signed-in account. When the server says the
- * session is gone, the account is forgotten here and the sign-in page shows; local data and the
- * outbox stay, so signing in again pushes them.
+ * Starts the sync engine (see startSync) for the signed-in account, and asks for the role again
+ * after each sync. When the server says the session is gone, the account is forgotten here and the
+ * sign-in page shows; local data and the outbox stay, so signing in again pushes them.
  */
 export function startAccountSync(database: LernzeitDB = db): void {
   if (stopAccount) return
+  let state = getSyncStatus().state
   const unsubscribe = subscribeSyncStatus(() => {
-    if (getSyncStatus().state !== 'signedOut') return
+    const previous = state
+    state = getSyncStatus().state
+    if (state === 'idle' && previous === 'syncing') void refreshRole(database)
+    if (state !== 'signedOut') return
     stopAccountSync()
     void database.meta.delete(ACCOUNT_KEY)
   })
@@ -175,13 +183,13 @@ export function stopAccountSync(): void {
 }
 
 /**
- * Signs in with the owner's email and password. The first time on this browser its library is
+ * Signs in with a User's email and password. The first time on this browser its library is
  * merged into the cloud (see runMerge); then syncing starts. A wrong password or a refused
  * sign-in throws an ApiError with the server's message, OfflineError without network.
  */
 export async function signIn(email: string, password: string, database: LernzeitDB = db): Promise<void> {
   const account = await login(email.trim(), password)
-  await database.meta.put({ key: ACCOUNT_KEY, value: { email: account.email } })
+  await database.meta.put({ key: ACCOUNT_KEY, value: { email: account.email, role: account.role } })
   if (!(await readAccount(database))?.merged && !(await runMerge(database))) return
   startAccountSync(database)
 }

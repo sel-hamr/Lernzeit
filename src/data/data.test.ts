@@ -17,9 +17,13 @@ import { DEFAULT_GROUP, deleteTopic, saveExerciseAnswer, saveTopic, STARTER_GRAM
 import { createTask, setColumnOrder, toggleTaskDone } from './tasks'
 import { recordTimeZone } from './timeZone'
 import { exportBackup, importCsvRows, parseCardPack, parseCardsCsv, prepareCardPack, restoreBackup, writeCardPack } from './io'
-import { deleteStory, markStoryOpened, markStoryRead, parseLevel, saveStory } from './stories'
+import { deleteStory, markStoryOpened, markStoryRead, parseLevel, readStory, saveStory } from './stories'
+import { createPrivateTopic, readTopics, updateTopic } from './topics'
+import { readDoc, saveDoc, setDocPinned } from './docs'
+import { DOC_ROOT } from '@lernzeit/core/docs'
+import { uniformGoals } from '@lernzeit/core/goals'
 import { recordGrammarTime, recordQuestionTime, recordReadingTime } from './timer'
-import { DEFAULT_SET, deleteQuestion, parseWords, saveQuestion, saveResponse } from './questions'
+import { DEFAULT_SET, deleteQuestion, parseWords, readQuestions, saveMyAnswer, saveQuestion, saveResponse } from './questions'
 import { formsOf, TENSES } from '@lernzeit/core/conjugation'
 import { drillQuestions, pickRound } from '@lernzeit/core/drills'
 import { buildTopicRound, exerciseProblem, parseExercise, parseInline, parseRule, wordsOf } from '@lernzeit/core/grammar'
@@ -62,7 +66,8 @@ async function germanTopics() {
 
 describe('German pack', () => {
   it('creates one German topic, with half an hour a day, however many levels are installed', async () => {
-    const topics = await database.topics.orderBy('order').toArray()
+    // The goal is the User's own Goal for the topic.
+    const topics = await readTopics(database)
     expect(topics.map((t) => [t.name, t.goalMinutes.mon])).toEqual([
       ['German', 30],
       ['AI', 120],
@@ -323,7 +328,7 @@ describe('flashcards', () => {
     await database.cards.update(card.id, { imageId: 'shared' })
     await database.cards.update(other.id, { imageId: 'alone' })
     await database.cards.update(third.id, { imageId: 'deck-shared' })
-    await database.docs.add({ id: 'doc', folderId: 'root', title: 'Hund', body: '![dog](image:shared) ![cow](image:deck-shared)', tags: [], status: 'toRead', pinned: false, createdAt: 1, updatedAt: 1 })
+    await database.docs.add({ id: 'doc', folderId: 'root', title: 'Hund', body: '![dog](image:shared) ![cow](image:deck-shared)', tags: [], createdAt: 1, updatedAt: 1 })
 
     await deleteCard(card.id, database)
     await deleteCard(other.id, database)
@@ -414,7 +419,8 @@ describe('stories', () => {
     // Newest first keeps the list's order: the longer first stories, then the easy ones by theme.
     expect(stories.slice(0, 4).map((s) => s.title)).toEqual(['Ein Tag in Berlin', 'Im Café', 'Der verlorene Schlüssel', 'Meine Familie'])
     expect(stories.at(-1)?.id).toBe('story-0103')
-    expect(stories.every((s) => s.topicId === stories[0].topicId && s.readCount === 0)).toBe(true)
+    expect(stories.every((s) => s.topicId === stories[0].topicId)).toBe(true)
+    expect(await database.storyReading.count()).toBe(0)
     expect(stories[0].topicId).toBe(await germanId())
     expect(await addStarterContent('stories', database)).toBe(0)
     await deleteStory('story-0002', database)
@@ -441,14 +447,15 @@ describe('stories', () => {
     expect(parseLevel(' b1')).toBe('B1')
     expect(parseLevel('D7')).toBeUndefined()
     const story = await saveStory({ title: '  Mein Tag ', text: '\nIch lerne Deutsch.\n', translation: '   ', level: 'B1', topicId: '', tags: ['me', ' me ', ''] }, undefined, database)
-    expect(story).toMatchObject({ title: 'Mein Tag', text: 'Ich lerne Deutsch.', translation: undefined, level: 'B1', topicId: undefined, tags: ['me'], readCount: 0 })
+    expect(story).toMatchObject({ title: 'Mein Tag', text: 'Ich lerne Deutsch.', translation: undefined, level: 'B1', topicId: undefined, tags: ['me'] })
     await markStoryRead(story.id, database)
     await markStoryOpened(story.id, database)
     vi.setSystemTime(at(2026, 10, 15, 9, 0))
     const edited = await saveStory({ title: 'Mein Tag', text: 'Ich lerne viel Deutsch.', level: undefined, tags: [] }, story.id, database)
-    expect(edited).toMatchObject({ id: story.id, createdAt: story.createdAt, readCount: 1, text: 'Ich lerne viel Deutsch.' })
+    expect(edited).toMatchObject({ id: story.id, createdAt: story.createdAt, text: 'Ich lerne viel Deutsch.' })
     expect(edited.updatedAt).toBeGreaterThan(story.updatedAt)
-    expect(edited.openedAt).toBe(at(2026, 10, 14, 14, 2).getTime())
+    // Reading it is the User's own, apart from the story: editing keeps it.
+    expect(await readStory(story.id, database)).toMatchObject({ readCount: 1, openedAt: at(2026, 10, 14, 14, 2).getTime() })
     await expect(saveStory({ title: ' ', text: 'x', tags: [] }, undefined, database)).rejects.toThrow('title')
     await expect(saveStory({ title: 'x', text: ' ', tags: [] }, undefined, database)).rejects.toThrow('needs some text')
   })
@@ -510,8 +517,8 @@ describe('questions', () => {
       expect(q.question, q.id).toMatch(/\?$/)
       expect(q.english && q.suggested, q.id).toBeTruthy()
       expect(q.words?.length, q.id).toBeGreaterThanOrEqual(4)
-      expect(q.myAnswer).toBeUndefined()
     }
+    expect(await database.answers.count()).toBe(0)
     expect(await addStarterContent('questions', database)).toBe(0)
     await deleteQuestion('question-0004', database)
     expect(await addStarterContent('questions', database)).toBe(1)
@@ -520,17 +527,20 @@ describe('questions', () => {
 
   it('saves a question tidied up, and keeps its date when edited', async () => {
     const question = await saveQuestion(
-      { set: '  ', question: ' Was ist dein Beruf? ', english: ' ', myAnswer: ' Ich bin Entwickler. ', suggested: '', level: 'a2' as 'A2', tags: ['x', ' x'] },
+      { set: '  ', question: ' Was ist dein Beruf? ', english: ' ', suggested: '', level: 'a2' as 'A2', tags: ['x', ' x'] },
       undefined,
       database,
     )
-    expect(question).toMatchObject({ set: DEFAULT_SET, question: 'Was ist dein Beruf?', english: undefined, myAnswer: 'Ich bin Entwickler.', suggested: undefined, words: undefined, level: 'A2', tags: ['x'] })
+    expect(question).toMatchObject({ set: DEFAULT_SET, question: 'Was ist dein Beruf?', english: undefined, suggested: undefined, words: undefined, level: 'A2', tags: ['x'] })
     expect(parseWords(' Lehrer, die  Ärztin;;\narbeiten als ')).toEqual(['Lehrer', 'die  Ärztin', 'arbeiten als'])
     const withWords = await saveQuestion({ set: 'Arbeit', question: 'Wo arbeitest du?', words: ['bei', ' die  Firma ', 'Bei', ''], tags: [] }, undefined, database)
     expect(withWords.words).toEqual(['bei', 'die Firma'])
     vi.setSystemTime(at(2026, 10, 15, 9, 0))
-    const edited = await saveQuestion({ ...question, set: ' Arbeit  und Schule ', myAnswer: 'Ich bin Softwareentwickler.' }, question.id, database)
-    expect(edited).toMatchObject({ id: question.id, set: 'Arbeit und Schule', createdAt: question.createdAt, myAnswer: 'Ich bin Softwareentwickler.' })
+    await saveMyAnswer(question.id, ' Ich bin Entwickler. ', database)
+    const edited = await saveQuestion({ ...question, set: ' Arbeit  und Schule ' }, question.id, database)
+    expect(edited).toMatchObject({ id: question.id, set: 'Arbeit und Schule', createdAt: question.createdAt })
+    // The User's own answer is kept apart from the question, tidied, and stays when it is edited.
+    expect((await readQuestions(database)).find((q) => q.id === question.id)?.myAnswer).toBe('Ich bin Entwickler.')
     expect(edited.updatedAt).toBeGreaterThan(question.updatedAt)
     await expect(saveQuestion({ set: 'x', question: '  ', tags: [] }, undefined, database)).rejects.toThrow('needs some text')
   })
@@ -936,5 +946,59 @@ describe('time zone setting', () => {
   it('writes nothing when signed out', async () => {
     await recordTimeZone(database, 'Europe/Berlin')
     expect(await zoneRow()).toBeUndefined()
+  })
+})
+
+describe('backups of the User’s own state', () => {
+  it('keeps answers, doc and story reading and Goals on the records, as backups always had them, and restores them as the User’s own', async () => {
+    await database.images.clear()
+    const topicId = await germanId()
+    const [question] = await readQuestions(database)
+    const story = await saveStory({ title: 'Im Park', text: 'Die Katze spielt.', tags: [], words: [] }, undefined, database)
+    const doc = await saveDoc({ title: 'Tipps', body: 'Lies.', folderId: DOC_ROOT, tags: [] }, undefined, database)
+    await saveMyAnswer(question.id, 'Ich heiße Sam.', database)
+    await markStoryRead(story.id, database)
+    await setDocPinned(doc.id, true, database)
+    await updateTopic(topicId, { goals: uniformGoals(25) }, database)
+
+    const backup = await exportBackup(database)
+    expect(backup.questions!.find((q) => q.id === question.id)).toMatchObject({ myAnswer: 'Ich heiße Sam.' })
+    expect(backup.stories!.find((s) => s.id === story.id)).toMatchObject({ readCount: 1 })
+    expect(backup.docs!.find((d) => d.id === doc.id)).toMatchObject({ pinned: true })
+    expect(backup.topics.find((t) => t.id === topicId)).toMatchObject({ goalMinutes: uniformGoals(25) })
+
+    const other = await signedInDb()
+    try {
+      await restoreBackup(JSON.parse(JSON.stringify(backup)), other)
+      expect((await readQuestions(other)).find((q) => q.id === question.id)?.myAnswer).toBe('Ich heiße Sam.')
+      expect((await readStory(story.id, other))?.readCount).toBe(1)
+      expect((await readDoc(doc.id, other))?.pinned).toBe(true)
+      expect((await readTopics(other)).find((t) => t.id === topicId)?.goalMinutes).toEqual(uniformGoals(25))
+      // The Library records hold none of it.
+      expect(await other.questions.get(question.id)).not.toHaveProperty('myAnswer')
+      expect(await other.topics.get(topicId)).not.toHaveProperty('goalMinutes')
+    } finally {
+      await other.delete()
+    }
+  })
+
+  it('keeps the User’s Private topics with their Goals, and restores them with the Study sessions on them', async () => {
+    await database.images.clear()
+    const gym = await createPrivateTopic({ name: 'Gym', color: 'teal', goals: uniformGoals(40) }, database)
+    await startTimer({ topicId: gym.id, mode: 'free' }, database)
+    vi.setSystemTime(at(2026, 10, 14, 14, 32))
+    expect(await stopTimer(database)).not.toBeNull()
+
+    const backup = await exportBackup(database)
+    const other = await signedInDb()
+    try {
+      await restoreBackup(JSON.parse(JSON.stringify(backup)), other)
+      expect((await readTopics(other)).find((t) => t.id === gym.id)).toMatchObject({ name: 'Gym', private: true, goalMinutes: uniformGoals(40) })
+      expect((await other.sessions.toArray()).filter((s) => s.topicId === gym.id)).toHaveLength(1)
+      // A Private topic is the User's own Progress, not a Library Topic.
+      expect(await other.topics.get(gym.id)).toBeUndefined()
+    } finally {
+      await other.delete()
+    }
   })
 })

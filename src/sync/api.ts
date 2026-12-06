@@ -4,6 +4,7 @@
  * time, SignedOutError on 401 and ApiError on any other refusal, with the server's message.
  */
 import { isResync } from '@lernzeit/core/syncRules'
+import type { Role } from '@lernzeit/core/roles'
 import type { PullResponse, PushResponse, SyncChange } from '@lernzeit/core/sync'
 
 export class ApiError extends Error {
@@ -42,9 +43,11 @@ export class OfflineError extends Error {
   }
 }
 
+
 export interface AuthStatus {
   signedIn: boolean
   email?: string
+  role?: Role
 }
 
 const defaultFetch: typeof fetch = (input, init) => fetch(input, init)
@@ -111,8 +114,8 @@ async function exchange<T>(path: string, init: RequestInit, read: Read<T>): Prom
   throw new ApiError(response.status, message ?? `The server answered ${response.status}.`)
 }
 
-function sendJson<T>(path: string, body: unknown, read: Read<T>): Promise<T> {
-  return request(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, read)
+function sendJson<T>(path: string, body: unknown, read: Read<T>, method = 'POST'): Promise<T> {
+  return request(path, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, read)
 }
 
 export function push(changes: SyncChange[]): Promise<PushResponse> {
@@ -132,9 +135,17 @@ export function getImage(id: string): Promise<Blob> {
   return request(`/images/${encodeURIComponent(id)}`, {}, (response) => response.blob(), IMAGE_TIMEOUT)
 }
 
-/** Tombstones every record in the cloud and drops every image. */
-export function resetCloud(): Promise<{ at: number }> {
-  return sendJson('/sync/reset', {}, json<{ at: number }>)
+/**
+ * Empties the cloud's Library and this User's Progress, with every image (Admins only). A restore
+ * names the backup's cards in `keepCards`, so everyone's Progress on them stays.
+ */
+export function resetCloud(keepCards?: string[]): Promise<{ at: number }> {
+  return sendJson('/sync/reset', keepCards ? { keepCards } : {}, json<{ at: number }>)
+}
+
+/** Empties this User's Progress in the cloud and leaves the Library alone. */
+export function resetProgressCloud(): Promise<{ at: number }> {
+  return sendJson('/sync/reset-progress', {}, json<{ at: number }>)
 }
 
 export function authStatus(): Promise<AuthStatus> {
@@ -142,9 +153,9 @@ export function authStatus(): Promise<AuthStatus> {
 }
 
 /** Signs this browser in. A wrong email or password is an ApiError with status 401, not SignedOutError. */
-export async function login(email: string, password: string): Promise<{ email: string }> {
+export async function login(email: string, password: string): Promise<{ email: string; role?: Role }> {
   try {
-    return await sendJson('/auth/login', { email, password }, json<{ email: string }>)
+    return await sendJson('/auth/login', { email, password }, json<{ email: string; role?: Role }>)
   } catch (error) {
     if (error instanceof SignedOutError) throw new ApiError(401, error.message)
     throw error
@@ -153,6 +164,14 @@ export async function login(email: string, password: string): Promise<{ email: s
 
 export async function logout(): Promise<void> {
   await request('/auth/logout', { method: 'POST' }, nothing)
+}
+
+/**
+ * Changes the signed-in User's password. This browser stays signed in, their other browsers and
+ * devices are signed out. A wrong current password is an ApiError with status 403.
+ */
+export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  await sendJson('/auth/password', { currentPassword, newPassword }, nothing)
 }
 
 /** A browser or device signed in to the account. `current` is this browser. */
@@ -194,4 +213,38 @@ export function listConnectedApps(): Promise<ConnectedApp[]> {
 /** Disconnects the app: its tokens stop working. */
 export async function disconnectApp(id: string): Promise<void> {
   await request(`/mcp/grants/${encodeURIComponent(id)}`, { method: 'DELETE' }, nothing)
+}
+
+// ---- Managing Users (Admins only; a Normal user gets ApiError 403) ----
+
+/** A User as an Admin sees them. `current` is the Admin looking. */
+export interface ManagedUser {
+  id: string
+  email: string
+  role: Role
+  current: boolean
+}
+
+export function listUsers(): Promise<ManagedUser[]> {
+  return request('/users', {}, json<ManagedUser[]>)
+}
+
+/** Adds a User with a first password. An email that already has a User is ApiError 409. */
+export function addUser(user: { email: string; role: Role; password: string }): Promise<ManagedUser> {
+  return sendJson('/users', user, json<ManagedUser>)
+}
+
+/** Gives a User another role. Taking the last Admin's role away is ApiError 409. */
+export function setUserRole(id: string, role: Role): Promise<ManagedUser> {
+  return sendJson(`/users/${encodeURIComponent(id)}`, { role }, json<ManagedUser>, 'PATCH')
+}
+
+/** Gives a User a new password and signs them out everywhere. */
+export async function resetUserPassword(id: string, password: string): Promise<void> {
+  await sendJson(`/users/${encodeURIComponent(id)}/password`, { password }, nothing)
+}
+
+/** Removes a User and deletes their Progress. Removing the last Admin is ApiError 409. */
+export async function removeUser(id: string): Promise<void> {
+  await request(`/users/${encodeURIComponent(id)}`, { method: 'DELETE' }, nothing)
 }

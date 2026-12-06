@@ -3,21 +3,41 @@ export type WeekGoals = Record<WeekdayKey, number>
 
 export type TopicColor = 'sage' | 'blue' | 'clay' | 'sand' | 'rose' | 'teal' | 'lilac' | 'stone'
 
+/** A Topic in the Library: its name and colour are shared. Each User's Goal for it is their Progress (TopicGoal). */
 export interface Topic {
   id: string
   name: string
   color: TopicColor
+  archived: boolean
+  order: number
+  createdAt: number
+}
+
+/** A Goal from one day on: the minutes per weekday that applied since `since` (YYYY-MM-DD). */
+export interface GoalChange {
+  since: string
+  goals: WeekGoals
+}
+
+/** A User's Goal for one Topic: Progress, one record per User and Topic, with the Topic's id. */
+export interface TopicGoal {
+  /** The Topic's id. */
+  id: string
   /** Current goal per weekday, in minutes. */
   goalMinutes: WeekGoals
   /**
    * Goals as they were over time, oldest first. Lets History judge past days
    * against the goal that applied then, not today's goal.
    */
-  goalHistory: { since: string; goals: WeekGoals }[]
-  archived: boolean
-  order: number
-  createdAt: number
+  goalHistory: GoalChange[]
+  updatedAt: number
 }
+
+/**
+ * A Topic with the signed-in User's Goal for it, as the screens show it. `private` marks one of the
+ * User's own Private topics (core's privateTopics.ts), which is their Progress and holds no Decks.
+ */
+export type TopicWithGoal = Topic & Pick<TopicGoal, 'goalMinutes' | 'goalHistory'> & { private?: true }
 
 export type SessionSource = 'timer' | 'flashcards' | 'reading' | 'questions' | 'grammar'
 
@@ -248,11 +268,21 @@ export interface Story {
   words?: StoryWord[]
   createdAt: number
   updatedAt: number
-  /** Last time the story was opened in the reader. */
-  openedAt?: number
+}
+
+/** How far a User got with a Library story: Progress, one record per User and story, with the story's id. */
+export interface StoryReading {
+  /** The story's id. */
+  id: string
   /** How many times it was marked as read. */
   readCount: number
+  /** Last time the story was opened in the reader. */
+  openedAt?: number
+  updatedAt: number
 }
+
+/** A story with the signed-in User's reading of it, as the screens show it. */
+export type StoryWithReading = Story & Pick<StoryReading, 'readCount' | 'openedAt'>
 
 export interface Question {
   id: string
@@ -261,8 +291,6 @@ export interface Question {
   /** In the language you learn. */
   question: string
   english?: string
-  /** The user's own answer, about their life. The one they practise. */
-  myAnswer?: string
   /** A model answer from a starter set or the AI. */
   suggested?: string
   /** Useful words for an answer, offered as hints in practice. */
@@ -272,6 +300,20 @@ export interface Question {
   createdAt: number
   updatedAt: number
 }
+
+/**
+ * A User's own answer to a Library Question, about their life: the one they practise. Progress, one
+ * record per User and Question, with the Question's id.
+ */
+export interface QuestionAnswer {
+  /** The Question's id. */
+  id: string
+  text: string
+  updatedAt: number
+}
+
+/** A Question with the signed-in User's own answer, as the screens show it. */
+export type QuestionWithAnswer = Question & { myAnswer?: string }
 
 /** One answer typed in practice. Kept so you can see how your answers changed. */
 export interface QuestionResponse {
@@ -460,11 +502,21 @@ export interface Doc {
   /** Markdown. A pasted image is written as ![name](image:<id>). */
   body: string
   tags: string[]
+  createdAt: number
+  updatedAt: number
+}
+
+/** Where a User is with a Library doc: Progress, one record per User and doc, with the doc's id. */
+export interface DocReading {
+  /** The doc's id. */
+  id: string
   status: DocStatus
   pinned: boolean
   /** How far down it was read, from 0 to 1. */
   position?: number
   openedAt?: number
-  createdAt: number
   updatedAt: number
 }
+
+/** A doc with the signed-in User's reading state, as the screens show it. */
+export type DocWithReading = Doc & Pick<DocReading, 'status' | 'pinned' | 'position' | 'openedAt'>

@@ -6,7 +6,7 @@
 import { compareWithAnswer, hintWords, lastAnswered, practiceOrder } from '@lernzeit/core/questions'
 import { formatDayMonthShort } from '@lernzeit/core/time'
 import { dayKeyAt } from '@lernzeit/core/today'
-import type { Question, QuestionResponse } from '@lernzeit/core/types'
+import type { QuestionResponse, QuestionWithAnswer } from '@lernzeit/core/types'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { ArrowRight, Languages, Lightbulb, MessageCircleQuestionMark, Pencil, Volume2 } from 'lucide-react-native'
 import { useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react'
@@ -17,6 +17,7 @@ import { useSettings } from '../data/settings'
 import { FadeInUp, haptics } from '../motion'
 import { useSay } from '../speech'
 import { defaultStoryTopicId } from '../stories/data'
+import { useCanEditLibrary } from '../libraryAccess'
 import { useLocalLibrary } from '../store/live'
 import { useActiveStudyTime } from '../study/studyTime'
 import { useTheme } from '../theme'
@@ -35,13 +36,14 @@ export function QuestionPracticePage() {
   return <Practice key={`${set ?? ''}:${round}`} set={set || undefined} questions={questions} responses={responses} onAgain={() => setRound((r) => r + 1)} />
 }
 
-function Practice({ set, questions, responses, onAgain }: { set?: string; questions: Question[]; responses: QuestionResponse[]; onAgain: () => void }) {
+function Practice({ set, questions, responses, onAgain }: { set?: string; questions: QuestionWithAnswer[]; responses: QuestionResponse[]; onAgain: () => void }) {
   const { colors, type, spacing, radius, shadow } = useTheme()
   const insets = useSafeAreaInsets()
   const router = useRouter()
   const library = useLocalLibrary()
   const settings = useSettings()
   const say = useSay()
+  const canEdit = useCanEditLibrary()
   // The order is fixed when the round starts; edits still show, because questions are looked up live.
   const [order] = useState(() => practiceOrder(set ? questions.filter((q) => q.set === set) : questions, lastAnswered(responses)).map((q) => q.id))
   const [index, setIndex] = useState(0)
@@ -118,7 +120,7 @@ function Practice({ set, questions, responses, onAgain }: { set?: string; questi
                 {[question.set, question.level].filter(Boolean).join(' · ')}
               </Text>
               <IconButton icon={Volume2} label="Play the question" variant="raised" size={36} onPress={() => say(question.question)} />
-              <IconButton icon={Pencil} label="Edit question" variant="raised" size={36} onPress={() => setEditing(true)} />
+              {canEdit ? <IconButton icon={Pencil} label="Edit question" variant="raised" size={36} onPress={() => setEditing(true)} /> : null}
             </View>
             <View style={{ gap: spacing.xs }}>
               <Text style={[type.title, styles.center, { fontSize: 26, lineHeight: 33, color: colors.ink }]}>{question.question}</Text>
@@ -214,7 +216,7 @@ function Practice({ set, questions, responses, onAgain }: { set?: string; questi
           )}
         </View>
       </KeyboardAvoidingView>
-      <QuestionSheet open={editing} question={question} sets={[]} onClose={() => setEditing(false)} onDeleted={reset} />
+      <QuestionSheet open={editing} answerOnly={!canEdit} question={question} sets={[]} onClose={() => setEditing(false)} onDeleted={reset} />
     </View>
   )
 }

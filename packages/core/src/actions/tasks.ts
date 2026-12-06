@@ -1,6 +1,6 @@
 import { MAX_TASKS_PER_LIST, type CreateTaskParams, type ListTasksParams, type ListTasksResult, type TaskSummary } from '../protocol'
-import type { Task, TaskStatus, Topic } from '../types'
-import { byOrder, findTopic, invalid, localDateTime, page, type ActionContext } from './shared'
+import type { Task, TaskStatus } from '../types'
+import { byOrder, findTopic, invalid, localDateTime, page, userTopics, type ActionContext } from './shared'
 
 const COLUMNS: readonly TaskStatus[] = ['backlog', 'todo', 'doing', 'done']
 
@@ -8,7 +8,7 @@ export async function listTasks({ status, topic, limit, offset }: ListTasksParam
   const range = page(limit, offset, MAX_TASKS_PER_LIST)
   if (status !== undefined && !COLUMNS.includes(status)) throw invalid('status must be backlog, todo, doing or done.')
   const linked = topic ? await findTopic(ctx, topic) : undefined
-  const [tasks, topics] = await Promise.all([ctx.store.list<Task>('tasks', status ? { status } : undefined), ctx.store.list<Topic>('topics')])
+  const [tasks, topics] = await Promise.all([ctx.store.list<Task>('tasks', status ? { status } : undefined), userTopics(ctx)])
   const names = new Map(topics.map((t) => [t.id, t.name]))
   const matches = tasks
     .filter((t) => !linked || t.topicId === linked.id)

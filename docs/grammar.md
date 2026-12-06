@@ -34,6 +34,7 @@ Each has a rule with tables, 3 or 4 examples with their English, and 12 to 16 ex
 - The starter topics are installed the first time the app opens with this feature, for new and existing users alike.
 - When the app ships a new version of them (`STARTER_GRAMMAR_VERSION` in [src/data/grammar.ts](../src/data/grammar.ts)), every starter topic **you have not edited** is updated once. Exercise ids stay with their exercise, so your scores are kept; an exercise that was removed takes its score with it.
 - A topic you edited is never changed. A topic you deleted stays deleted; **Starter topics** on the Grammar page adds back any that are missing.
+- All of this is for a browser used without signing in. A signed-in app neither installs nor updates the starter topics and shows no **Starter topics**, for any role: the cloud Library has them from the start ([cloud.md](cloud.md#create-an-admin)).
 
 ## The Grammar page
 
@@ -174,6 +175,7 @@ Card scores are kept per card and drill, and shared between topics: a noun you g
 
 - `score` rises by 2 for a wrong answer and falls by 1 for a right one, never below 0. `streak` counts right answers in a row and sets `due`.
 - Deleting a topic deletes its exercise scores. Deleting a card or a deck deletes its drill scores.
+- `grammarTopics` is in the shared Library, which only Admins change. `exerciseStats` and `drillStats` are each User's own Progress.
 - All three tables are in backups. Backups made before grammar restore without them.
 
 Practice and review time count toward the first deck's topic, for example German, like question practice does, unless a timer is already running for it. Each is saved as a session with a note such as *Grammar: Dativ* or *Grammar: Review*. **Settings → Count grammar practice as study time** turns it off.

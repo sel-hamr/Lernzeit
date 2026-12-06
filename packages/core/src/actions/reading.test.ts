@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Library } from '../fold'
-import type { ExerciseStat, GrammarTopic, QuestionResponse, Session, Story, Task } from '../types'
+import type { ExerciseStat, GrammarTopic, QuestionResponse, Session, Story, StoryReading, Task } from '../types'
 import { expectCode, makeStore, NOW, seedLibrary } from './fixture.test-utils'
 import { runAction } from './index'
 
 const DAY = 24 * 60 * 60 * 1000
 
 const story = (id: string, title: string, text: string, extra: Partial<Story> = {}): Story => ({
-  id, title, text, tags: [], createdAt: 1, updatedAt: 1, readCount: 0, ...extra,
+  id, title, text, tags: [], createdAt: 1, updatedAt: 1, ...extra,
 })
 
 const note = { word: 'Kaffee', sentence: 'Lena trinkt Kaffee.', baseForm: 'Kaffee', gender: 'der' as const, partOfSpeech: 'noun', translation: 'coffee' }
@@ -42,11 +42,13 @@ function seed(): Library {
   return {
     ...base,
     stories: [
-      story('s-old', 'Im Café', 'Lena trinkt Kaffee.\n\nSie ist müde.', { createdAt: NOW - 2 * DAY, level: 'A1', topicId: 'german', translation: 'Lena drinks coffee.\n\nShe is tired.', words: [note], readCount: 2, openedAt: NOW - DAY }),
+      story('s-old', 'Im Café', 'Lena trinkt Kaffee.\n\nSie ist müde.', { createdAt: NOW - 2 * DAY, level: 'A1', topicId: 'german', translation: 'Lena drinks coffee.\n\nShe is tired.', words: [note] }),
       story('s-new', 'Am Bahnhof', 'Der Zug kommt spät.', { createdAt: NOW - DAY, level: 'A2', tags: ['ai'] }),
       story('s-twin-1', 'Twin', 'Eins.', { createdAt: 5 }),
       story('s-twin-2', 'Twin', 'Zwei.', { createdAt: 6 }),
     ],
+    // The User's own reading of a story is their Progress.
+    storyReading: [{ id: 's-old', readCount: 2, openedAt: NOW - DAY, updatedAt: NOW - DAY }] satisfies StoryReading[],
     responses: [
       { id: 'r-1', questionId: 'q-1', text: 'Ich heisse Sam.', at: NOW - 2 * DAY },
       { id: 'r-2', questionId: 'q-1', text: 'Ich heiße Sam.', at: NOW - DAY },
@@ -126,8 +128,7 @@ describe('list_stories and read_story', () => {
 describe('list_questions', () => {
   it('reads every question with the sets, the user answer and the last practice answer', async () => {
     await runAction(store, 'create_questions', { set: 'Arbeit', questions: [{ question: 'Was bist du von Beruf?', suggested: 'Ich bin Lehrer.', words: ['der Arzt'] }] })
-    const q1 = (await store.get<{ myAnswer?: string }>('questions', 'q-1'))!
-    store.put('questions', { ...q1, myAnswer: 'Ich heiße Sam.' })
+    store.put('answers', { id: 'q-1', text: 'Ich heiße Sam.', updatedAt: NOW })
 
     const result = await runAction(store, 'list_questions', {})
     expect(result.sets).toEqual([

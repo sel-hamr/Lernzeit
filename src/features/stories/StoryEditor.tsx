@@ -4,7 +4,7 @@ import { Dialog } from '@/components/ui/Dialog'
 import { Button } from '@/components/ui/Button'
 import { Field, Input, Select, Textarea } from '@/components/ui/form'
 import { useFeedback } from '@/components/ui/feedback'
-import { useDecks, useLanguage, useLearningText, useTopics } from '@/data/hooks'
+import { useDecks, useLanguage, useLearningText, useLibraryTopics } from '@/data/hooks'
 import { deleteStory, parseLevel, pickStoryTopic, saveStory, STORY_LEVELS } from '@/data/stories'
 import type { Story } from '@lernzeit/core/types'
 import { countWords, splitParagraphs } from '@lernzeit/core/reader'
@@ -35,7 +35,7 @@ function StoryForm({ story, onClose, onSaved, onDeleted }: { story?: Story; onCl
   const learning = useLearningText()
   const language = useLanguage()
   const decks = useDecks()
-  const topics = useTopics()
+  const topics = useLibraryTopics()
   const { toast, confirm } = useFeedback()
   const [title, setTitle] = useState(story?.title ?? '')
   const [level, setLevel] = useState<string>(story?.level ?? '')

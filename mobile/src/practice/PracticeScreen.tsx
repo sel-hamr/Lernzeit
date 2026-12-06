@@ -20,6 +20,7 @@ import { gradeReview, recordReviewTime, removeReviewTime, savePracticeRun, undoG
 import { useSaveSettings, useSettings } from '../data/settings'
 import { newId } from '../data/ids'
 import { prepareSpeech, sayOptions, speak as speakText, stopSpeaking } from '../speech'
+import { useCanEditLibrary } from '../libraryAccess'
 import { useLocalLibrary } from '../store/live'
 import { useActiveTimer } from '../timer/hooks'
 import { zoneOf } from '../timer/timerStore'
@@ -56,6 +57,7 @@ export function PracticeScreen() {
   const params = useLocalSearchParams<{ decks?: string; dirs?: string; cards?: string; card?: string; day?: string }>()
   const router = useRouter()
   const library = useLocalLibrary()
+  const canEdit = useCanEditLibrary()
   const insets = useSafeAreaInsets()
   const { colors, type, spacing, radius, scheme } = useTheme()
   const settings = useSettings()
@@ -453,7 +455,7 @@ export function PracticeScreen() {
               />
             ))}
           </View>
-          {card ? (
+          {card && canEdit ? (
             <Button
               label="Edit card"
               variant="soft"

@@ -8,7 +8,7 @@
 import { readingMinutes, sentenceAt, splitParagraphs, type Piece } from '@lernzeit/core/reader'
 import { indexStoryWords, storyWordAt } from '@lernzeit/core/storyWords'
 import { count } from '@lernzeit/core/text'
-import type { Story } from '@lernzeit/core/types'
+import type { StoryWithReading } from '@lernzeit/core/types'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { BookOpen, Check, ChevronLeft, Ellipsis, Highlighter, Languages, Pause, Pencil, Play, SkipBack, SkipForward } from 'lucide-react-native'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -19,6 +19,7 @@ import { useSettings } from '../data/settings'
 import { FadeInUp, haptics, listEnter, listExit, Pressable } from '../motion'
 import { notice } from '../notice'
 import { prepareSpeech, sayOptions, speak, stopSpeaking, useSay } from '../speech'
+import { useCanEditLibrary } from '../libraryAccess'
 import { useLocalLibrary } from '../store/live'
 import { useActiveStudyTime } from '../study/studyTime'
 import { numbers, useTheme } from '../theme'
@@ -112,7 +113,7 @@ function useStoryPlayer(paragraphs: string[]) {
   return { playing, current, speed, playFrom, pause, toggle, step, nextSpeed }
 }
 
-function Reader({ story }: { story: Story }) {
+function Reader({ story }: { story: StoryWithReading }) {
   const theme = useTheme()
   const { colors, type, spacing, radius } = theme
   const insets = useSafeAreaInsets()
@@ -124,6 +125,7 @@ function Reader({ story }: { story: Story }) {
   const [highlights, setHighlights] = useState(true)
   const [translation, setTranslation] = useState(false)
   const [menu, setMenu] = useState(false)
+  const canEdit = useCanEditLibrary()
   const [compact, setCompact] = useState(false)
   const [selected, setSelected] = useState<{ paragraph: number; start: number } | null>(null)
 
@@ -280,18 +282,20 @@ function Reader({ story }: { story: Story }) {
           {story.translation ? <ToggleRow label="Translation" hint="Under each paragraph" value={translation} onChange={setTranslation} /> : null}
           <HighlightKey />
         </View>
-        <OptionRow
-          label="Edit story"
-          icon={
-            <Tile bg={colors.raised}>
-              <Pencil size={18} strokeWidth={1.8} color={colors.ink} />
-            </Tile>
-          }
-          onPress={() => {
-            setMenu(false)
-            router.push({ pathname: '/story/edit', params: { id: story.id } })
-          }}
-        />
+        {canEdit ? (
+          <OptionRow
+            label="Edit story"
+            icon={
+              <Tile bg={colors.raised}>
+                <Pencil size={18} strokeWidth={1.8} color={colors.ink} />
+              </Tile>
+            }
+            onPress={() => {
+              setMenu(false)
+              router.push({ pathname: '/story/edit', params: { id: story.id } })
+            }}
+          />
+        ) : null}
       </Sheet>
     </View>
   )

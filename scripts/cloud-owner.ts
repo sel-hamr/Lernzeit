@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 /**
- * `npm run cloud:owner`: sets the one owner account of the cloud Worker (there is no sign-up page).
+ * `npm run cloud:owner`: makes an email an Admin of the cloud Worker (there is no sign-up page).
  *
  * Asks for the email and the password (twice, hidden), hashes the password here with the Worker's
- * own `hashPassword`, and writes only the hash to D1 through wrangler. Running it again replaces
- * the owner: use it to change the password. That signs every browser and device out; the synced
- * data stays, since the owner keeps the same id.
+ * own `hashPassword`, and writes only the hash to D1 through wrangler (see cloud-owner-sql.ts). A
+ * new email becomes a new Admin. An existing one keeps its data, becomes an Admin and gets the new
+ * password: use it to change a password. That signs only that User's browsers and devices out.
+ * The first Admin of a fresh database also gets the German starter in the empty Library.
  *
  * For the local database only (`--local`), LERNZEIT_OWNER_EMAIL and LERNZEIT_OWNER_PASSWORD answer
  * instead when both are set, so a test owner for `npm run worker:dev` can be set without typing.
@@ -14,25 +15,27 @@
  * relative imports with extensions.
  */
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { Writable } from 'node:stream'
 import { fileURLToPath } from 'node:url'
-import { hashPassword, type StoredPassword } from '../worker/src/password.ts'
-
-/** The owner's id in every table. It never changes, so replacing the owner keeps the synced data. */
-export const OWNER_ID = 'owner'
+import { MIN_PASSWORD_LENGTH, hashPassword } from '../worker/src/password.ts'
+import { normalEmail } from '../worker/src/email.ts'
+import { cloudOwnerStatements } from './cloud-owner-sql.ts'
+import type { StarterFile } from './starter-sql.ts'
 const DATABASE = 'lernzeit'
-const MIN_PASSWORD_LENGTH = 10
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
+const STARTER = join(ROOT, 'public', 'starter', 'german.json')
 
 const USAGE = `Usage: npm run cloud:owner -- [--local]
 
-Sets the email and password of the one Lernzeit cloud account, replacing any
-owner set before and signing every browser and device out.
+Makes an email an Admin of the Lernzeit cloud, with a new password. A new
+email becomes a new Admin; an existing one keeps its data, becomes an Admin
+and is signed out on every browser and device. On a fresh database the first
+Admin also puts the German starter in the empty Library.
 
   --local     Write to the local D1 database (.wrangler/) instead of Cloudflare's.
               With it, LERNZEIT_OWNER_EMAIL and LERNZEIT_OWNER_PASSWORD are used
@@ -41,9 +44,8 @@ owner set before and signing every browser and device out.
 
 /** The email to store: trimmed and lower-case, as the Worker compares it. Throws when it is not an address. */
 export function checkEmail(input: string): string {
-  const email = input.trim().toLowerCase()
-  const control = [...email].some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)
-  if (control || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error(`"${input.trim()}" is not an email address.`)
+  const email = normalEmail(input)
+  if (email === null) throw new Error(`"${input.trim()}" is not an email address.`)
   return email
 }
 
@@ -62,18 +64,6 @@ export function ownerFromEnv(env: Record<string, string | undefined>, local: boo
   if (!local || !email || !password) return undefined
   checkPassword(password, password)
   return { email: checkEmail(email), password }
-}
-
-const sqlString = (text: string) => `'${text.replaceAll("'", "''")}'`
-
-/** The SQL that replaces the owner. It holds the hash and salt, never the password. */
-export function ownerSql(email: string, stored: StoredPassword, now: number): string {
-  const values = [sqlString(OWNER_ID), sqlString(email), sqlString(stored.hash), sqlString(stored.salt), Math.trunc(stored.iterations), Math.trunc(now)]
-  return (
-    'DELETE FROM auth_tokens;\n' +
-    'DELETE FROM owner;\n' +
-    `INSERT INTO owner (id, email, pass_hash, pass_salt, iterations, created_at) VALUES (${values.join(', ')});\n`
-  )
 }
 
 export function wranglerArgs(file: string, local: boolean): string[] {
@@ -156,10 +146,12 @@ async function main(args: string[]): Promise<number> {
   const { email, password } = ownerFromEnv(process.env, local) ?? (await askOwner())
 
   const stored = await hashPassword(password)
+  const starter = JSON.parse(readFileSync(STARTER, 'utf8')) as StarterFile
   const dir = mkdtempSync(join(tmpdir(), 'lernzeit-owner-'))
   const file = join(dir, 'owner.sql')
   try {
-    writeFileSync(file, ownerSql(email, stored, Date.now()), { mode: 0o600 })
+    const sql = cloudOwnerStatements(email, stored, Date.now(), crypto.randomUUID(), starter).join(';\n') + ';\n'
+    writeFileSync(file, sql, { mode: 0o600 })
     const status = wrangler(wranglerArgs(file, local))
     if (status !== 0) {
       console.error(`wrangler failed (exit ${status}). Nothing was changed if it stopped before running the SQL.`)
@@ -168,7 +160,7 @@ async function main(args: string[]): Promise<number> {
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
-  console.log(`The owner is now ${email}${local ? ' in the local database' : ''}. Every browser and device must sign in again.`)
+  console.log(`${email} is an Admin${local ? ' in the local database' : ''}. If they were signed in anywhere, they must sign in again.`)
   return 0
 }
 

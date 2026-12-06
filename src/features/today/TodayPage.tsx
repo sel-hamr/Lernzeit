@@ -6,6 +6,7 @@ import { Chip, Dot, EmptyState, PageHeader, PriorityChip, ProgressBar, Section, 
 import { CardImage } from '@/components/CardImage'
 import { CardGerman } from '@/components/GermanWord'
 import { useUI } from '@/app/ui'
+import { useCanEditLibrary } from '@/app/libraryAccess'
 import { useLanguage, usePracticeRuns, useSettings, useTasks, useTopics } from '@/data/hooks'
 import { useTodayProgress, type TopicProgress } from '@/data/progress'
 import { todaySubtitle } from '@lernzeit/core/today'
@@ -67,11 +68,12 @@ function DailyGoals() {
   const progress = useTodayProgress()
   const startTimer = useStartTimer()
   const navigate = useNavigate()
+  const canEdit = useCanEditLibrary()
   return (
     <Section data-tour="today-goals" className="flex flex-col px-6 pt-5 pb-2 @container">
       <SectionHeader title="Daily goals" action={<span className="text-small text-muted">Resets at midnight</span>} className="pb-2" />
       {progress.topics.length === 0 ? (
-        <EmptyState title="No topics yet" action={<Button onClick={() => navigate('/settings')}>Add a topic</Button>}>
+        <EmptyState title="No topics yet" action={canEdit && <Button onClick={() => navigate('/settings')}>Add a topic</Button>}>
           Topics hold your daily goals, for example {language.name} 30 min a day.
         </EmptyState>
       ) : (
@@ -142,12 +144,13 @@ function WordOfTheDay() {
   const settings = useSettings()
   const language = useLanguage()
   const { openCardEditor } = useUI()
+  const canEdit = useCanEditLibrary()
   if (!loaded) return <Section className="h-75" />
   if (!card) {
     return (
       <Section>
-        <EmptyState title="Word of the day" action={<Button variant="soft" icon={<Plus size={16} strokeWidth={1.8} />} onClick={() => openCardEditor()}>Add card</Button>}>
-          Add flashcards and a learned word will show up here every day.
+        <EmptyState title="Word of the day" action={canEdit && <Button variant="soft" icon={<Plus size={16} strokeWidth={1.8} />} onClick={() => openCardEditor()}>Add card</Button>}>
+          {canEdit ? 'Add flashcards and a learned word will show up here every day.' : 'Practise flashcards and a learned word will show up here every day.'}
         </EmptyState>
       </Section>
     )
@@ -259,6 +262,7 @@ export function TodayPage() {
   const practisedToday = practiceTotals((runs ?? []).filter((r) => r.day === progress.today))
   const streaks = useStreaks()
   const { openCardEditor } = useUI()
+  const canEdit = useCanEditLibrary()
   const navigate = useNavigate()
   const mainTopic = progress.topics[0]?.topic
   const streak = mainTopic ? (streaks?.get(mainTopic.id)?.current ?? 0) : 0
@@ -272,9 +276,11 @@ export function TodayPage() {
         subtitle={subtitle}
         actions={
           <>
-            <Button variant="soft" icon={<Plus size={16} strokeWidth={1.8} />} onClick={() => openCardEditor()}>
-              Add card
-            </Button>
+            {canEdit && (
+              <Button variant="soft" icon={<Plus size={16} strokeWidth={1.8} />} onClick={() => openCardEditor()}>
+                Add card
+              </Button>
+            )}
             <Button variant="primary" icon={<Play size={12} fill="currentColor" strokeWidth={0} />} onClick={() => navigate('/timer')}>
               {progress.timer ? 'Open timer' : 'Start timer'}
             </Button>

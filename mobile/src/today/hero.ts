@@ -1,6 +1,6 @@
 import { dayResult, indexMinutes } from '@lernzeit/core/goals'
 import { daysBetween, formatHM, startOfWeek, weekDays, weekdayOf, WEEKDAY_SHORT } from '@lernzeit/core/time'
-import type { PracticeRun, Session, Topic } from '@lernzeit/core/types'
+import type { PracticeRun, Session, TopicWithGoal } from '@lernzeit/core/types'
 
 /** One day of the hero's week strip. */
 export interface WeekBar {
@@ -25,7 +25,7 @@ export interface WeekBar {
  * day's goals (active topics only). `todayMinutes` replaces today's logged minutes, so a running
  * timer shows as it goes.
  */
-export function weekStrip(topics: readonly Topic[], sessions: readonly Session[], today: string, todayMinutes?: number): WeekBar[] {
+export function weekStrip(topics: readonly TopicWithGoal[], sessions: readonly Session[], today: string, todayMinutes?: number): WeekBar[] {
   const active = topics.filter((t) => !t.archived)
   const index = indexMinutes(sessions as Session[])
   const days = weekDays(startOfWeek(today)).map((day) => {

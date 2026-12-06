@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Section, SectionHeader } from '@/components/ui/primitives'
 import { Segmented } from '@/components/ui/form'
-import type { ReviewLog, Session, Topic } from '@lernzeit/core/types'
+import type { ReviewLog, Session, TopicWithGoal } from '@lernzeit/core/types'
 import { dotColor } from '@/lib/colors'
 import { hoursByPeriod } from '@lernzeit/core/history'
 import { addDays, formatDayMonthShort } from '@lernzeit/core/time'
@@ -48,7 +48,7 @@ function ChartTooltip({ active, payload, label, unit }: { active?: boolean; payl
 }
 
 /** Stacked bars: hours per topic per week or month. */
-export function HoursChart({ sessions, topics, today }: { sessions: Session[]; topics: Topic[]; today: string }) {
+export function HoursChart({ sessions, topics, today }: { sessions: Session[]; topics: TopicWithGoal[]; today: string }) {
   const [mode, setMode] = useState<'week' | 'month'>('week')
   const data = useMemo(() => hoursByPeriod(sessions, topics, mode, today, mode === 'week' ? 12 : 12), [sessions, topics, mode, today])
   const hasData = data.some((b) => topics.some((t) => Number(b[t.id]) > 0))

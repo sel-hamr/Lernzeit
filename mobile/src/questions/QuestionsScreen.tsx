@@ -3,7 +3,7 @@
  * your own answer once, then answer from memory and compare. Practise one set or all of them.
  */
 import { count } from '@lernzeit/core/text'
-import type { Question } from '@lernzeit/core/types'
+import type { QuestionWithAnswer } from '@lernzeit/core/types'
 import { useRouter } from 'expo-router'
 import { ChevronDown, Ellipsis, MessageCircleQuestionMark, Play, Plus, Sparkles } from 'lucide-react-native'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
@@ -12,6 +12,7 @@ import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSprin
 import { Screen } from '../components/Screen'
 import { FadeInUp, listEnter, listExit, listLayout, Pressable, RollingNumber, springs } from '../motion'
 import { useStarterPart } from '../starter/useStarterPart'
+import { useCanEditLibrary, useOffersStarter } from '../libraryAccess'
 import { numbers, useTheme } from '../theme'
 import { Badge, Button, Card, EmptyState, GroupedList, IconButton, OptionRow, Row, Sheet, Tile } from '../ui'
 import { useQuestions, useResponses } from './data'
@@ -23,9 +24,11 @@ export function QuestionsScreen() {
   const router = useRouter()
   const questions = useQuestions()
   const responses = useResponses()
-  const [editing, setEditing] = useState<{ question?: Question; set?: string } | null>(null)
+  const [editing, setEditing] = useState<{ question?: QuestionWithAnswer; set?: string } | null>(null)
   const [expanded, setExpanded] = useState<string[]>([])
   const [menu, setMenu] = useState(false)
+  const canEdit = useCanEditLibrary()
+  const offersStarter = useOffersStarter()
   const starter = useStarterPart('questions', ['question', 'questions'])
   const sets = useMemo(() => questionSets(questions), [questions])
   const answers = useMemo(() => answerCounts(responses), [responses])
@@ -36,10 +39,12 @@ export function QuestionsScreen() {
     <Screen
       title="Questions"
       right={
-        <View style={[styles.row, { gap: spacing.sm }]}>
-          <IconButton icon={Plus} label="New question" onPress={() => setEditing({})} />
-          <IconButton icon={Ellipsis} label="More" onPress={() => setMenu(true)} />
-        </View>
+        canEdit ? (
+          <View style={[styles.row, { gap: spacing.sm }]}>
+            <IconButton icon={Plus} label="New question" onPress={() => setEditing({})} />
+            {offersStarter ? <IconButton icon={Ellipsis} label="More" onPress={() => setMenu(true)} /> : null}
+          </View>
+        ) : undefined
       }
     >
       {!questions.length ? (
@@ -47,12 +52,14 @@ export function QuestionsScreen() {
           <EmptyState
             icon={MessageCircleQuestionMark}
             title="No questions yet"
-            body="Practise answering German questions, like in the speaking part of an exam. Write your own answer once, then answer from memory and compare."
+            body={canEdit ? 'Practise answering German questions, like in the speaking part of an exam. Write your own answer once, then answer from memory and compare.' : 'An Admin adds the questions. Then you practise answering them, like in the speaking part of an exam.'}
             action={
-              <View style={{ gap: spacing.sm, alignItems: 'center' }}>
-                <Button label="Add starter questions" icon={<Sparkles size={15} strokeWidth={1.8} color={colors.onPrimary} />} busy={starter.busy} onPress={starter.install} />
-                <Button label="Write a question" variant="soft" size="sm" onPress={() => setEditing({})} />
-              </View>
+              canEdit ? (
+                <View style={{ gap: spacing.sm, alignItems: 'center' }}>
+                  {offersStarter ? <Button label="Add starter questions" icon={<Sparkles size={15} strokeWidth={1.8} color={colors.onPrimary} />} busy={starter.busy} onPress={starter.install} /> : null}
+                  <Button label="Write a question" variant="soft" size="sm" onPress={() => setEditing({})} />
+                </View>
+              ) : undefined
             }
           />
         </FadeInUp>
@@ -79,7 +86,7 @@ export function QuestionsScreen() {
                       <Text style={[type.section, { color: colors.ink }]}>{set}</Text>
                       <Text style={[type.small, numbers, { color: colors.muted }]}>{line}</Text>
                     </View>
-                    <IconButton icon={Plus} label={`Add a question to ${set}`} variant="raised" size={40} onPress={() => setEditing({ set })} />
+                    {canEdit ? <IconButton icon={Plus} label={`Add a question to ${set}`} variant="raised" size={40} onPress={() => setEditing({ set })} /> : null}
                   </View>
                   <View style={[styles.row, { gap: spacing.sm }]}>
                     <Button label="Practise" size="sm" icon={<Play size={13} color={colors.onPrimary} fill={colors.onPrimary} />} onPress={() => practise(set)} style={styles.grow} />
@@ -123,8 +130,8 @@ export function QuestionsScreen() {
           })}
         </>
       )}
-      <QuestionSheet open={!!editing} question={editing?.question} set={editing?.set} sets={sets.map((s) => s.set)} onClose={() => setEditing(null)} />
-      <Sheet open={menu} onClose={() => setMenu(false)} title="Questions">
+      <QuestionSheet open={!!editing} answerOnly={!canEdit} question={editing?.question} set={editing?.set} sets={sets.map((s) => s.set)} onClose={() => setEditing(null)} />
+      <Sheet open={canEdit && offersStarter && menu} onClose={() => setMenu(false)} title="Questions">
         <OptionRow
           label={starter.busy ? 'Adding starter questions…' : 'Add starter questions'}
           detail="The ones you do not have yet"

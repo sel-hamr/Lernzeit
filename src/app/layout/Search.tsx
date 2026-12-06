@@ -4,7 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import clsx from 'clsx'
 import { FileText, ListTodo, Search } from 'lucide-react'
 import { db } from '@/db/db'
-import type { Card, Doc, Task } from '@lernzeit/core/types'
+import type { Card, DocWithReading, Task } from '@lernzeit/core/types'
 import { CardImage } from '@/components/CardImage'
 import { CardGerman } from '@/components/GermanWord'
 import { Kbd, PriorityChip } from '@/components/ui/primitives'
@@ -12,14 +12,15 @@ import { DOC_STATUS_LABEL, filterDocs } from '@lernzeit/core/docs'
 import { wordKind } from '@lernzeit/core/german'
 import { foldText as fold } from '@lernzeit/core/text'
 import { STATUS_LABEL } from '@/data/tasks'
+import { readDocs } from '@/data/docs'
 
-type Result = { kind: 'card'; card: Card } | { kind: 'task'; task: Task } | { kind: 'doc'; doc: Doc }
+type Result = { kind: 'card'; card: Card } | { kind: 'task'; task: Task } | { kind: 'doc'; doc: DocWithReading }
 
 function useSearch(query: string): Result[] {
   const q = fold(query.trim())
   const data = useLiveQuery(async () => {
-    if (!q) return { cards: [] as Card[], tasks: [] as Task[], docs: [] as Doc[] }
-    const [cards, tasks, docs] = await Promise.all([db.cards.toArray(), db.tasks.toArray(), db.docs.toArray()])
+    if (!q) return { cards: [] as Card[], tasks: [] as Task[], docs: [] as DocWithReading[] }
+    const [cards, tasks, docs] = await Promise.all([db.cards.toArray(), db.tasks.toArray(), readDocs(db)])
     return { cards, tasks, docs }
   }, [q])
   return useMemo(() => {

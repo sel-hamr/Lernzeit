@@ -33,7 +33,7 @@ A personal question has no single right answer, so **Your answer** is the one yo
 
 Each set is a card with its name, how many questions it has and how many have your answer. **Show questions** opens the list under the card, **Add** adds a question to the set, and **Practise** starts a round with it. **Practise all** at the top takes every question.
 
-Tap a question to edit it and write your answer.
+Tap a question to edit it and write your answer. Questions are in the shared Library, so only Admins add, edit and delete them; a Normal user's tap opens just their own answer to write.
 
 ## Practice
 
@@ -81,8 +81,11 @@ Questions are not flashcards: they have no FSRS reviews and no grades. So they h
 
 | Table | Fields | Index |
 |---|---|---|
-| `questions` | `id`, `set`, `question`, `english`, `myAnswer`, `suggested`, `words`, `level`, `tags`, `createdAt`, `updatedAt` | `id, set, createdAt` |
+| `questions` | `id`, `set`, `question`, `english`, `suggested`, `words`, `level`, `tags`, `createdAt`, `updatedAt` | `id, set, createdAt` |
+| `answers` | `id` (the question's id), `text`, `updatedAt` | `id` |
 | `responses` | `id`, `questionId`, `text`, `at` | `id, questionId, at` |
+
+- `questions` is in the Library, which every User shares. Your answer (`answers`, schema version 11) and the answers you type in practice (`responses`) are your Progress: only you see them, and each User has their own. Before Users, your answer was the question's `myAnswer` field; the app and the cloud move it into `answers`.
 
 - Deleting a question deletes its responses.
 - Sets are listed in the order their first question was added, and their questions oldest first.
@@ -105,7 +108,7 @@ Each has its English, a suggested answer and four to six useful words. **Your an
 
 ## AI
 
-The `create_questions` tool on the Claude connector ([mcp.md](mcp.md)) adds questions with English, a suggested answer and useful words to a set, and the `make_questions` prompt asks for a set on a theme ("make 10 A2 questions about work"). Claude never writes **Your answer**, and it cannot read your answers.
+The `create_questions` tool on the Claude connector ([mcp.md](mcp.md)) adds questions with English, a suggested answer and useful words to a set, and the `make_questions` prompt asks for a set on a theme ("make 10 A2 questions about work"). Claude never writes **Your answer**. It reads the connected User's own answers (`list_questions`), never another User's. Adding questions needs an Admin.
 
 ## Why this way
 

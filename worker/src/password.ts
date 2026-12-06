@@ -6,6 +6,27 @@
 /** The most iterations Workers' WebCrypto allows for PBKDF2; more throws. */
 export const PBKDF2_ITERATIONS = 100_000
 const SALT_BYTES = 16
+
+/** The fewest characters a new password may have, on the web and in `npm run cloud:owner`. */
+export const MIN_PASSWORD_LENGTH = 10
+/** The most characters a password may have; a longer one is refused before it is hashed. */
+export const MAX_PASSWORD_LENGTH = 1024
+
+/** What is wrong with a new password, in words, or null when it can be used. */
+export function newPasswordProblem(password: unknown): string | null {
+  if (typeof password !== 'string') return 'Send a password.'
+  if (password.length < MIN_PASSWORD_LENGTH) return `The password needs at least ${MIN_PASSWORD_LENGTH} characters.`
+  if (password.length > MAX_PASSWORD_LENGTH) return `The password can have at most ${MAX_PASSWORD_LENGTH} characters.`
+  return null
+}
+
+/** The new password a request sent, or what is wrong with it in words. */
+export function readNewPassword(value: unknown): { ok: true; password: string } | { ok: false; problem: string } {
+  const problem = newPasswordProblem(value)
+  if (problem !== null || typeof value !== 'string') return { ok: false, problem: problem ?? 'Send a password.' }
+  return { ok: true, password: value }
+}
+
 const HASH_BITS = 256
 
 export interface StoredPassword {

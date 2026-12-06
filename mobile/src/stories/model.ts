@@ -5,7 +5,7 @@
  */
 import { alignTranslation, annotate, buildLexicon, cardKnowledge, countWords, coverage, readingMinutes, splitParagraphs, wordStatus, type Coverage, type Knowledge, type Lexicon, type Piece, type WordStatus } from '@lernzeit/core/reader'
 import { count } from '@lernzeit/core/text'
-import type { Card, CardReview, Gender, Story } from '@lernzeit/core/types'
+import type { Card, CardReview, Gender, Story, StoryWithReading } from '@lernzeit/core/types'
 
 export interface Vocabulary {
   lexicon: Lexicon
@@ -66,7 +66,7 @@ export function difficulty(c: Coverage): { label: string; tone: DifficultyTone }
 export const readLabel = (readCount: number): string | undefined => (readCount <= 0 ? undefined : readCount === 1 ? 'Read once' : `Read ${readCount} times`)
 
 /** The lines on a story's tile. */
-export function storyTile(story: Story, vocabulary: Vocabulary) {
+export function storyTile(story: StoryWithReading, vocabulary: Vocabulary) {
   const { coverage: c, paragraphs } = annotateStory(story, vocabulary)
   return {
     coverage: c,
@@ -81,7 +81,7 @@ export function storyTile(story: Story, vocabulary: Vocabulary) {
 }
 
 /** Newest first, as on the web. */
-export const sortStories = (stories: Story[]): Story[] => [...stories].sort((a, b) => b.createdAt - a.createdAt)
+export const sortStories = <S extends Story>(stories: S[]): S[] => [...stories].sort((a, b) => b.createdAt - a.createdAt)
 
 /** The coverage bar's parts, in order. */
 export const COVERAGE_PARTS: { status: WordStatus; label: string }[] = [

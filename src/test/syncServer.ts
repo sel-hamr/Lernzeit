@@ -1,8 +1,13 @@
 /*
- * The Worker's sync API in memory, for tests: push, pull, reset, images and sign-in, with the same
+ * The Worker's sync API in memory, for tests: push, pull, the two resets, images and sign-in, with the same
  * rules as worker/src/sync.ts. Newest `updatedAt` wins (a tie goes to the later arrival), each push
  * takes one `seq` for every record it changes, and pulling walks `(seq, tbl, id)` from a cursor. A
  * cursor the database went back past (`timeTravel`) is answered with 409 `{ resync: true }`.
+ *
+ * As on the Worker, Library records are one copy every User shares and every other record is the
+ * signed-in User's own Progress (worker/src/partition.ts): `user` says who is signed in, and a pull
+ * hands out the Library and that User's Progress only. A User's own state that an older app still
+ * keeps on a Library record is left out of it (worker/src/changes.ts).
  */
 import {
   MAX_IMAGE_BYTES,
@@ -11,6 +16,7 @@ import {
   MAX_PUSH_CHANGES,
   MAX_RECORD_BYTES,
   SYNC_TABLES,
+  isLibraryTable,
   isSynced,
   recordId,
   type PullResponse,
@@ -18,8 +24,12 @@ import {
   type SyncChange,
   type SyncTable,
 } from '@lernzeit/core/sync'
+import { withoutPersonalFields } from '@lernzeit/core/personal'
+import { CARD_PROGRESS_TABLES } from '@lernzeit/core/cardPack'
 
 export interface ServerRecord {
+  /** The partition: LIBRARY for a Library record, the User's id for their Progress. */
+  owner: string
   tbl: SyncTable
   id: string
   data: unknown | null
@@ -61,23 +71,48 @@ export interface TestServer {
   beforeRequest?: (method: string, path: string) => void | Response | Promise<void | Response>
   /** A reason to refuse one pushed change with 400, as the Worker refuses a change it cannot store. */
   refuseChange?: (change: SyncChange) => string | undefined
-  /** Tombstones every record and drops every image, as `POST /api/sync/reset` does. */
-  reset(): number
+  /**
+   * The signed-in User's role, 'admin' unless set, as /api/auth/status says it. As a Normal user,
+   * as the Worker does, a push holding a Library change and an image upload are refused with 403.
+   */
+  role: 'admin' | 'normal'
+  /** The signed-in User's id, 'owner' (the first Admin) unless set. Their Progress is theirs alone. */
+  user: string
+  /** Signs in as another User (a Normal user unless `role` says): the next requests push and pull as them. */
+  signInAs(user: string, role?: 'admin' | 'normal'): void
+  /**
+   * As an Admin's `POST /api/sync/reset`: tombstones the Library with its image bytes and the Admin's
+   * own Progress, and every other User's Progress on the deleted cards except those in `keepCards`.
+   */
+  reset(keepCards?: readonly string[]): number
+  /** The body of each `POST /api/sync/reset`, in order. */
+  resets: unknown[]
+  /** Tombstones every Progress record and keeps the Library, as `POST /api/sync/reset-progress` does. */
+  resetProgress(): number
   /** The records, image bytes and counter as they are now. */
   snapshot(): ServerSnapshot
   /** Puts records, image bytes and the counter back to `snapshot`, as a D1 Time Travel restore does. */
   timeTravel(snapshot: ServerSnapshot): void
   signOut(): void
   signIn(): void
+  /** The record as the signed-in User sees it: the Library's, or their own Progress. */
   record(tbl: SyncTable, id: string): ServerRecord | undefined
+  /** Stores `record` as it is, in the Library or the signed-in User's Progress, as though it had been pushed. */
+  put(record: Omit<ServerRecord, 'owner'>): void
 }
 
+/** The partition of the Library, as on the Worker. */
+export const LIBRARY = '*library'
+
 const tables = new Set<string>(SYNC_TABLES)
+/** The Progress on a card, which goes with it (worker/src/reset.ts). */
+const CARD_PROGRESS = new Set<string>(CARD_PROGRESS_TABLES)
 const encoder = new TextEncoder()
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 const isJson = (request: Request) => (request.headers.get('Content-Type') ?? '').split(';')[0].trim().toLowerCase() === 'application/json'
-const keyOf = (tbl: string, id: string) => `${tbl}/${id}`
+const partitionOf = (tbl: string, user: string) => (tables.has(tbl) && isLibraryTable(tbl as SyncTable) ? LIBRARY : user)
+const keyOf = (owner: string, tbl: string, id: string) => `${owner}|${tbl}/${id}`
 
 type Cursor = [seq: number, tbl: string, id: string]
 
@@ -115,14 +150,24 @@ export function createTestServer(): TestServer {
     offline: false,
     clockOffset: 0,
     pageSize: MAX_PULL_CHANGES,
-    reset() {
-      const at = Date.now() + server.clockOffset
-      seq++
-      for (const record of server.records.values()) {
-        if (!record.deleted) Object.assign(record, { data: null, deleted: true, updatedAt: at, seq })
-      }
+    role: 'admin',
+    user: 'owner',
+    signInAs(user, role = 'normal') {
+      server.user = user
+      server.role = role
+      signedIn = true
+    },
+    resets: [],
+    reset(keepCards = []) {
+      const kept = new Set(keepCards)
+      const onDeletedCard = (record: ServerRecord) =>
+        CARD_PROGRESS.has(record.tbl) && !kept.has(String((record.data as { cardId?: unknown } | null)?.cardId))
+      const at = tombstone((record) => record.owner === LIBRARY || record.owner === server.user || onDeletedCard(record))
       server.blobs.clear()
       return at
+    },
+    resetProgress() {
+      return tombstone((record) => record.owner === server.user)
     },
     snapshot() {
       return { records: structuredClone(server.records), blobs: new Map(server.blobs), seq }
@@ -139,7 +184,11 @@ export function createTestServer(): TestServer {
       signedIn = true
     },
     record(tbl, id) {
-      return server.records.get(keyOf(tbl, id))
+      return server.records.get(keyOf(partitionOf(tbl, server.user), tbl, id))
+    },
+    put(record) {
+      const owner = partitionOf(record.tbl, server.user)
+      server.records.set(keyOf(owner, record.tbl, record.id), { ...record, owner })
     },
     fetch: async (input, init) => {
       if (server.offline) throw new TypeError('fetch failed')
@@ -152,15 +201,25 @@ export function createTestServer(): TestServer {
     },
   }
 
+  /** Tombstones the live records `which` picks, with one new seq. Returns the server's time. */
+  function tombstone(which: (record: ServerRecord) => boolean): number {
+    const at = Date.now() + server.clockOffset
+    seq++
+    for (const record of server.records.values()) {
+      if (!record.deleted && which(record)) Object.assign(record, { data: null, deleted: true, updatedAt: at, seq })
+    }
+    return at
+  }
+
   async function handle(request: Request, url: URL): Promise<Response> {
     const route = `${request.method} ${url.pathname}`
-    if (route === 'GET /api/auth/status') return json(signedIn ? { signedIn: true, email: server.email } : { signedIn: false })
+    if (route === 'GET /api/auth/status') return json(signedIn ? { signedIn: true, email: server.email, role: server.role } : { signedIn: false })
     if (route === 'POST /api/auth/login') {
       if (!isJson(request)) return json({ error: 'Send JSON (Content-Type: application/json).' }, 415)
       const body = (await request.json()) as { email?: string; password?: string }
       if (body.email?.trim().toLowerCase() !== server.email || body.password !== server.password) return json({ error: 'Wrong email or password' }, 401)
       signedIn = true
-      return json({ email: server.email })
+      return json({ email: server.email, role: server.role })
     }
     if (route === 'POST /api/auth/logout') {
       signedIn = false
@@ -177,10 +236,18 @@ export function createTestServer(): TestServer {
     if (route === 'GET /api/sync/pull') return pull(url)
     if (route === 'POST /api/sync/reset') {
       if (!isJson(request)) return json({ error: 'Send JSON (Content-Type: application/json).' }, 415)
-      return json({ at: server.reset() })
+      if (server.role === 'normal') return json({ error: 'Only an Admin can restore or delete the Library.' }, 403)
+      const body = (await request.json()) as { keepCards?: string[] }
+      server.resets.push(body)
+      return json({ at: server.reset(body?.keepCards) })
+    }
+    if (route === 'POST /api/sync/reset-progress') {
+      if (!isJson(request)) return json({ error: 'Send JSON (Content-Type: application/json).' }, 415)
+      return json({ at: server.resetProgress() })
     }
     const image = /^\/api\/images\/([^/]+)$/.exec(url.pathname)
     if (image && request.method === 'PUT') {
+      if (server.role === 'normal') return json({ error: 'Images are in the Library, which only Admins change.' }, 403)
       const type = (request.headers.get('Content-Type') ?? '').split(';')[0].trim().toLowerCase()
       if (!type.startsWith('image/')) return json({ error: 'Send the image with its type, such as Content-Type: image/png.' }, 415)
       const bytes = await request.arrayBuffer()
@@ -216,14 +283,22 @@ export function createTestServer(): TestServer {
       const refused = server.refuseChange?.(change as SyncChange)
       if (refused) return json({ error: `Change ${i} (${tbl}/${id}) ${refused}` }, 400)
     }
+    if (server.role === 'normal') {
+      const i = (changes as SyncChange[]).findIndex((change) => isLibraryTable(change.tbl))
+      if (i >= 0) {
+        const { tbl, id } = (changes as SyncChange[])[i]
+        return json({ error: `Change ${i} (${tbl}/${id}) is in the Library, which only Admins change.` }, 403)
+      }
+    }
     if (changes.length === 0) return json({ applied: 0 })
     seq++
     let applied = 0
     for (const change of changes as PulledChange[]) {
-      const key = keyOf(change.tbl, change.id)
+      const owner = partitionOf(change.tbl, server.user)
+      const key = keyOf(owner, change.tbl, change.id)
       const stored = server.records.get(key)
       if (stored && change.updatedAt < stored.updatedAt) continue
-      server.records.set(key, { tbl: change.tbl, id: change.id, data: change.deleted ? null : change.data, updatedAt: change.updatedAt, deleted: change.deleted, seq })
+      server.records.set(key, { owner, tbl: change.tbl, id: change.id, data: change.deleted ? null : withoutPersonalFields(change.tbl, change.data), updatedAt: change.updatedAt, deleted: change.deleted, seq })
       if (change.tbl === 'images' && change.deleted) server.blobs.delete(change.id)
       applied++
     }
@@ -234,14 +309,14 @@ export function createTestServer(): TestServer {
     const given = url.searchParams.get('cursor') ?? ''
     const cursor = decodeCursor(given)
     // As the Worker: a cursor past the counter, or whose own record is gone or older, went back in time.
-    const at = server.records.get(keyOf(cursor[1], cursor[2]))?.seq
+    const at = server.records.get(keyOf(partitionOf(cursor[1], server.user), cursor[1], cursor[2]))?.seq
     if (cursor[0] > 0 && (cursor[0] > seq || at === undefined || at < cursor[0])) return json({ error: 'Resync needed', resync: true }, 409)
     const limit = Math.min(Number(url.searchParams.get('limit') ?? MAX_PULL_CHANGES), server.pageSize)
-    const rest = [...server.records.values()].filter((record) => after(record, cursor)).sort(byPosition)
+    const rest = [...server.records.values()].filter((record) => (record.owner === LIBRARY || record.owner === server.user) && after(record, cursor)).sort(byPosition)
     const page = rest.slice(0, limit)
     const last = page.at(-1)
     const response: PullResponse = {
-      changes: page.map((record) => ({ ...record, data: structuredClone(record.data) })),
+      changes: page.map(({ tbl, id, data, updatedAt, deleted, seq }) => ({ tbl, id, data: structuredClone(data), updatedAt, deleted, seq })),
       cursor: last ? encodeCursor([last.seq, last.tbl, last.id]) : given,
       more: rest.length > limit,
     }

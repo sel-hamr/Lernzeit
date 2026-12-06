@@ -1,4 +1,5 @@
 import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider'
+import type { Role } from '@lernzeit/core/roles'
 
 export interface Env {
   DB: D1Database
@@ -11,5 +12,8 @@ export interface Env {
   OAUTH_PROVIDER: OAuthHelpers
 }
 
-/** The Worker's Hono environment: its bindings, and the owner that `requireOwner` signed in. */
-export type AppEnv = { Bindings: Env; Variables: { ownerId: string } }
+/**
+ * The Worker's Hono environment: its bindings, and what `requireUser` found: the User whose
+ * records the request works on (`userId`) and their role.
+ */
+export type AppEnv = { Bindings: Env; Variables: { userId: string; role: Role } }

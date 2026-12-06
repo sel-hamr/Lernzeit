@@ -9,6 +9,7 @@ import { CardImage } from '@/components/CardImage'
 import { CardGerman } from '@/components/GermanWord'
 import { Diff } from '@/components/Diff'
 import { useUI } from '@/app/ui'
+import { useCanEditLibrary } from '@/app/libraryAccess'
 import { db, newId, updateSettings } from '@/db/db'
 import type { Card, CardReview, Deck, Grade, PracticeDeckTime, PracticeKind, PracticeRun } from '@lernzeit/core/types'
 import { gradeReview, undoGrade } from '@/data/cards'
@@ -244,7 +245,8 @@ function SpeedButtons({ rate, onChange }: { rate: number; onChange: (rate: numbe
 }
 
 /** Phones: the speed buttons and Edit card in a small menu on the card. Escape or a tap outside closes it. */
-function CardMenu({ rate, onRate, onEdit }: { rate: number; onRate: (rate: number) => void; onEdit: () => void }) {
+/** The phone's menu on the card: the speaking speed, and Edit card when `onEdit` is given. */
+function CardMenu({ rate, onRate, onEdit }: { rate: number; onRate: (rate: number) => void; onEdit?: () => void }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   const panelId = useId()
@@ -272,7 +274,7 @@ function CardMenu({ rate, onRate, onEdit }: { rate: number; onRate: (rate: numbe
     >
       <button
         type="button"
-        aria-label="Speed and edit"
+        aria-label={onEdit ? 'Speed and edit' : 'Speaking speed'}
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         onClick={() => setOpen((o) => !o)}
@@ -284,16 +286,18 @@ function CardMenu({ rate, onRate, onEdit }: { rate: number; onRate: (rate: numbe
         <div id={panelId} className="absolute top-full right-0 z-20 mt-1 flex w-max animate-fade-in flex-col gap-1.5 rounded-row border border-line bg-main p-1.5 shadow-popup">
           <span className="px-1.5 pt-0.5 text-chip text-muted">Speaking speed</span>
           <SpeedButtons rate={rate} onChange={onRate} />
-          <button
-            type="button"
-            onClick={() => {
-              setOpen(false)
-              onEdit()
-            }}
-            className="flex h-9 items-center gap-2 rounded-img px-2 text-small text-ink-2 hover:bg-field hover:text-ink"
-          >
-            <Pencil size={15} strokeWidth={1.8} aria-hidden /> Edit card
-          </button>
+          {onEdit && (
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false)
+                onEdit()
+              }}
+              className="flex h-9 items-center gap-2 rounded-img px-2 text-small text-ink-2 hover:bg-field hover:text-ink"
+            >
+              <Pencil size={15} strokeWidth={1.8} aria-hidden /> Edit card
+            </button>
+          )}
         </div>
       )}
     </div>
@@ -401,6 +405,7 @@ export default function ReviewPage() {
   const { state: locationState } = useLocation()
   const navigate = useNavigate()
   const { openCardEditor } = useUI()
+  const canEdit = useCanEditLibrary()
   const cardParam = params.get('card') ?? undefined
   // The decks, directions and cards chosen in the Review dialog. Kept by value, so it changes only with the address.
   const query = params.toString()
@@ -783,12 +788,16 @@ export default function ReviewPage() {
                 </button>
                 <div className="hidden items-center gap-1 md:flex">
                   <SpeedButtons rate={settings.speechRate} onChange={changeRate} />
-                  <span aria-hidden className="mx-1 h-4 w-px bg-line" />
-                  <button type="button" onClick={() => openCardEditor({ cardId: card.id })} aria-label="Edit card" className="flex size-8 items-center justify-center rounded-full hover:bg-field hover:text-ink">
-                    <Pencil size={15} strokeWidth={1.8} />
-                  </button>
+                  {canEdit && (
+                    <>
+                      <span aria-hidden className="mx-1 h-4 w-px bg-line" />
+                      <button type="button" onClick={() => openCardEditor({ cardId: card.id })} aria-label="Edit card" className="flex size-8 items-center justify-center rounded-full hover:bg-field hover:text-ink">
+                        <Pencil size={15} strokeWidth={1.8} />
+                      </button>
+                    </>
+                  )}
                 </div>
-                <CardMenu rate={settings.speechRate} onRate={changeRate} onEdit={() => openCardEditor({ cardId: card.id })} />
+                <CardMenu rate={settings.speechRate} onRate={changeRate} onEdit={canEdit ? () => openCardEditor({ cardId: card.id }) : undefined} />
               </div>
             </div>
 
@@ -990,6 +999,7 @@ function SessionDone({
 }) {
   const navigate = useNavigate()
   const { openCardEditor } = useUI()
+  const canEdit = useCanEditLibrary()
   // Picked cards that were all deleted before the round began.
   if (reviewed === 0 && kind === 'picked') {
     return (
@@ -1038,13 +1048,15 @@ function SessionDone({
               <Button variant="outline" onClick={() => navigate('/flashcards')}>
                 Back to flashcards
               </Button>
-              <Button variant="primary" onClick={() => openCardEditor()}>
-                Add card
-              </Button>
+              {canEdit && (
+                <Button variant="primary" onClick={() => openCardEditor()}>
+                  Add card
+                </Button>
+              )}
             </div>
           }
         >
-          Add a word to start practising.
+          {canEdit ? 'Add a word to start practising.' : 'Once an Admin adds cards, they are here to practise.'}
         </EmptyState>
       </div>
     )

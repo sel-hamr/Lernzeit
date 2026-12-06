@@ -1,5 +1,6 @@
 import { db, newId, type LernzeitDB } from '@/db/db'
-import type { Doc, DocFolder, DocStatus, StoredImage } from '@lernzeit/core/types'
+import type { Doc, DocFolder, DocReading, DocStatus, DocWithReading, StoredImage } from '@lernzeit/core/types'
+import { docReadingWith, withDocReading, withDocReadings } from '@lernzeit/core/personal'
 import { DOC_ROOT, docImageIds, folderSubtree, normalizeDoc, unusedImages } from '@lernzeit/core/docs'
 import { foldText } from '@lernzeit/core/text'
 
@@ -26,8 +27,6 @@ export async function saveDoc(input: DocInput, existingId?: string, database: Le
   const previous = existingId ? await database.docs.get(existingId) : undefined
   const now = Date.now()
   const doc: Doc = {
-    status: 'toRead',
-    pinned: false,
     createdAt: now,
     ...previous,
     id: previous?.id ?? newId(),
@@ -42,21 +41,39 @@ export async function saveDoc(input: DocInput, existingId?: string, database: Le
   return doc
 }
 
-/** These changes are not edits, so `updatedAt` stays. */
+/** Every doc with the signed-in User's reading state, last opened first. */
+export async function readDocs(database: LernzeitDB = db): Promise<DocWithReading[]> {
+  const [docs, readings] = await Promise.all([database.docs.toArray(), database.docReading.toArray()])
+  return withDocReadings(docs, readings).sort((a, b) => (b.openedAt ?? b.updatedAt) - (a.openedAt ?? a.updatedAt))
+}
+
+/** The doc with the User's reading state, null when there is no such doc. */
+export async function readDoc(id: string, database: LernzeitDB = db): Promise<DocWithReading | null> {
+  const [doc, reading] = await Promise.all([database.docs.get(id), database.docReading.get(id)])
+  return doc ? withDocReading(doc, reading) : null
+}
+
+/** Opening, the status, the pin and the reading position are the User's own (Progress), not edits of the doc. */
+async function patchReading(id: string, patch: Partial<Omit<DocReading, 'id' | 'updatedAt'>>, database: LernzeitDB) {
+  await database.transaction('rw', database.docReading, async () => {
+    await database.docReading.put(docReadingWith(id, await database.docReading.get(id), patch, Date.now()))
+  })
+}
+
 export async function markDocOpened(id: string, database: LernzeitDB = db) {
-  await database.docs.update(id, { openedAt: Date.now() })
+  await patchReading(id, { openedAt: Date.now() }, database)
 }
 
 export async function setDocStatus(id: string, status: DocStatus, database: LernzeitDB = db) {
-  await database.docs.update(id, { status })
+  await patchReading(id, { status }, database)
 }
 
 export async function setDocPinned(id: string, pinned: boolean, database: LernzeitDB = db) {
-  await database.docs.update(id, { pinned })
+  await patchReading(id, { pinned }, database)
 }
 
 export async function setDocPosition(id: string, position: number, database: LernzeitDB = db) {
-  await database.docs.update(id, { position })
+  await patchReading(id, { position }, database)
 }
 
 export async function moveDoc(id: string, folderId: string, database: LernzeitDB = db) {
@@ -67,7 +84,10 @@ export async function moveDoc(id: string, folderId: string, database: LernzeitDB
 export async function deleteDoc(id: string, database: LernzeitDB = db) {
   const doc = await database.docs.get(id)
   if (!doc) return
-  await database.docs.delete(id)
+  await database.transaction('rw', database.docs, database.docReading, async () => {
+    await database.docs.delete(id)
+    await database.docReading.delete(id)
+  })
   await removeUnusedDocImages(docImageIds(doc.body), database)
 }
 
@@ -110,8 +130,9 @@ export async function countDocFolder(id: string, database: LernzeitDB = db): Pro
 export async function deleteDocFolder(id: string, database: LernzeitDB = db) {
   const ids = [...folderSubtree(await database.docFolders.toArray(), id)]
   const docs = await database.docs.where('folderId').anyOf(ids).toArray()
-  await database.transaction('rw', database.docFolders, database.docs, async () => {
+  await database.transaction('rw', [database.docFolders, database.docs, database.docReading], async () => {
     await database.docs.bulkDelete(docs.map((d) => d.id))
+    await database.docReading.bulkDelete(docs.map((d) => d.id))
     await database.docFolders.bulkDelete(ids)
   })
   await removeUnusedDocImages(docs.flatMap((d) => docImageIds(d.body)), database)

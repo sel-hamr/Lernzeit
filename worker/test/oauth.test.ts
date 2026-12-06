@@ -5,13 +5,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { oauthOptions } from '../src/index.ts'
 import { REGISTER_LIMIT, SIGN_IN_BUDGET } from '../src/rateLimit.ts'
 import { DEFAULT_REDIRECT_HOSTS, redirectAllowed, redirectHosts } from '../src/redirects.ts'
-import { EMAIL, PASSWORD, clearSyncData, deviceToken, freshIp, login, seedOwner, sessionCookie } from './helpers.ts'
+import { EMAIL, PASSWORD, clearSyncData, deviceToken, freshIp, login, seedOwner, seedUser, sessionCookie } from './helpers.ts'
 import {
   Browser,
   ORIGIN,
   REDIRECT,
   RESOURCE,
   authorizeUrl,
+  callTool,
   connect,
   exchange,
   mcp,
@@ -196,7 +197,7 @@ describe('connecting Claude', () => {
     for (let attempt = 1; attempt <= 10; attempt++) {
       const wrong = await browser.allow('not the password', ip)
       expect(wrong.status).toBe(401)
-      expect(browser.html).toContain('Wrong password')
+      expect(browser.html).toContain('Wrong email or password')
       expect(browser.html).toContain('Allow Claude to use your Lernzeit?')
     }
     const limited = await browser.allow(PASSWORD, ip)
@@ -240,11 +241,11 @@ describe('connecting Claude', () => {
     expect(grants[0]).toMatchObject({ userId: 'owner', scope: ['lernzeit'], metadata: { client: 'Claude Desktop' } })
   })
 
-  it('a token stops working when the owner is set again (npm run cloud:owner), and so does its refresh token', async () => {
+  it("a token stops working when the User's password is set again (npm run cloud:owner), and so does its refresh token", async () => {
     const { clientId, tokens } = await connect()
     expect((await mcp('tools/list', tokens.access_token)).status).toBe(200)
 
-    await env.DB.prepare('UPDATE owner SET created_at = created_at + 1').run()
+    await env.DB.prepare('UPDATE users SET password_set_at = password_set_at + 1').run()
 
     const refused = await mcp('tools/list', tokens.access_token)
     expect(refused.status).toBe(401)
@@ -277,9 +278,9 @@ describe('connecting Claude', () => {
     }
   })
 
-  it('a token whose owner row is gone is refused', async () => {
+  it('a token whose User is gone is refused', async () => {
     const { tokens } = await connect()
-    await env.DB.prepare('DELETE FROM owner').run()
+    await env.DB.prepare('DELETE FROM users').run()
     expect((await mcp('tools/list', tokens.access_token)).status).toBe(401)
   })
 
@@ -291,11 +292,87 @@ describe('connecting Claude', () => {
     expect((await mcp('tools/list', tokens.access_token)).status).toBe(401)
   })
 
-  it('a new authorization after the owner changed works again', async () => {
+  describe('a grant made by the Worker before Users', () => {
+    /** A grant as that Worker stored it: `{ ownerId, ownerCreatedAt }` for the one owner, now the first Admin (id 'owner'). Its access token. */
+    async function oldGrant(ownerCreatedAt: number): Promise<string> {
+      const oauth = getOAuthApi(oauthOptions(ORIGIN), env)
+      const clientId = await register()
+      const { verifier, challenge } = await pkce()
+      const request = await oauth.parseAuthRequest(new Request(authorizeUrl(clientId, challenge)))
+      const props = { ownerId: 'owner', ownerCreatedAt }
+      const { redirectTo } = await oauth.completeAuthorization({ request, userId: 'owner', scope: ['lernzeit'], props, metadata: { client: 'Claude' } })
+      const code = new URL(redirectTo).searchParams.get('code')!
+      const response = await exchange({ grant_type: 'authorization_code', code, redirect_uri: REDIRECT, client_id: clientId, code_verifier: verifier, resource: RESOURCE })
+      expect(response.status).toBe(200)
+      return (await response.json<Tokens>()).access_token
+    }
+
+    const passwordSetAt = async () => (await env.DB.prepare("SELECT password_set_at AS at FROM users WHERE id = 'owner'").first<{ at: number }>())!.at
+
+    it("keeps working: migrations/0004 gave the first Admin the owner's time", async () => {
+      const token = await oldGrant(await passwordSetAt())
+      expect((await mcp('tools/list', token)).status).toBe(200)
+    })
+
+    it('stops when the first Admin sets a new password, as any grant', async () => {
+      const token = await oldGrant((await passwordSetAt()) - 1)
+      expect((await mcp('tools/list', token)).status).toBe(401)
+    })
+  })
+
+  it('a new authorization after the password changed works again', async () => {
     await connect()
-    await env.DB.prepare('UPDATE owner SET created_at = created_at + 1').run()
+    await env.DB.prepare('UPDATE users SET password_set_at = password_set_at + 1').run()
     const { tokens } = await connect()
     expect((await mcp('tools/list', tokens.access_token)).status).toBe(200)
+  })
+})
+
+describe('connecting Claude as any User', () => {
+  const grantsOf = async (userId: string) => (await getOAuthApi(oauthOptions(ORIGIN), env).listUserGrants(userId)).items
+
+  beforeEach(async () => {
+    await seedUser({ id: 'sam', email: 'sam@example.com', role: 'normal' })
+  })
+
+  it('a Normal user signs in with their email and password, and the grant is theirs', async () => {
+    const { clientId, tokens } = await connect('Claude', REDIRECT, 'sam@example.com')
+    expect((await grantsOf('sam')).filter((grant) => grant.clientId === clientId)).toMatchObject([{ userId: 'sam' }])
+    expect((await grantsOf('owner')).some((grant) => grant.clientId === clientId)).toBe(false)
+    expect((await mcp('tools/list', tokens.access_token)).status).toBe(200)
+  })
+
+  it("a Normal user's Claude is refused a Library write, and the role is read on every call", async () => {
+    const { tokens } = await connect('Claude', REDIRECT, 'sam@example.com')
+    const refused = await callTool(tokens.access_token, 'create_deck', { name: 'Küche' })
+    expect(refused.isError).toBe(true)
+    expect(refused.content[0].text).toMatch(/\[admin_only\]/)
+
+    await env.DB.prepare("UPDATE users SET role = 'admin' WHERE id = 'sam'").run()
+    expect((await callTool(tokens.access_token, 'create_deck', { name: 'Küche' })).isError).toBeUndefined()
+  })
+
+  it("a User's new password stops only their own grants", async () => {
+    const sam = await connect('Claude', REDIRECT, 'sam@example.com')
+    const owner = await connect()
+    await env.DB.prepare("UPDATE users SET password_set_at = password_set_at + 1 WHERE id = 'sam'").run()
+    expect((await mcp('tools/list', sam.tokens.access_token)).status).toBe(401)
+    expect((await mcp('tools/list', owner.tokens.access_token)).status).toBe(200)
+  })
+
+  it('a wrong email is refused like a wrong password, and the email is read without case or spaces', async () => {
+    const clientId = await register()
+    const browser = new Browser()
+    await browser.open(authorizeUrl(clientId, (await pkce()).challenge))
+    const wrong = await browser.allow(PASSWORD, undefined, 'nobody@example.com')
+    expect(wrong.status).toBe(401)
+    expect(browser.html).toContain('Wrong email or password')
+    // Nor is one that is not an address any different.
+    const notAnAddress = await browser.allow(PASSWORD, undefined, 'not an address')
+    expect(notAnAddress.status).toBe(401)
+    expect(browser.html).toContain('Wrong email or password')
+    const allowed = await browser.allow(PASSWORD, undefined, '  Sam@Example.com ')
+    expect(allowed.status).toBe(302)
   })
 })
 
@@ -559,7 +636,7 @@ describe('the API next to OAuth', () => {
 
     const signedIn = await login({ email: EMAIL, password: PASSWORD })
     const status = await SELF.fetch(`${ORIGIN}/api/auth/status`, { headers: { Cookie: sessionCookie(signedIn) } })
-    expect(await status.json()).toEqual({ signedIn: true, email: EMAIL })
+    expect(await status.json()).toEqual({ signedIn: true, email: EMAIL, role: 'admin' })
 
     const devices = await SELF.fetch(`${ORIGIN}/api/auth/devices`, { headers: { Authorization: `Bearer ${await deviceToken()}` } })
     expect(devices.status).toBe(200)

@@ -2,12 +2,42 @@ import { SELF } from 'cloudflare:test'
 import { env } from 'cloudflare:workers'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { hashPassword } from '../src/password.ts'
-import { EMAIL, FIXED_SALT, PASSWORD, freshIp, login, seedOwner, sessionCookie } from './helpers.ts'
+import { EMAIL, FIXED_SALT, PASSWORD, freshIp, login, seedOwner, seedUser, sessionCookie } from './helpers.ts'
 
 // The same constant is asserted in scripts/cloud-owner.test.ts under Node, so both runtimes agree.
 const FIXED_HASH = 'ecl4blu17pBoxkrH63Kux00yUmxC0OKrKmdgPsjX0+A='
 
 beforeEach(seedOwner)
+
+describe('Users with roles', () => {
+  const NORMAL = 'sam@example.com'
+
+  it('a Normal user signs in next to the Admin, and status gives each their own email and role', async () => {
+    await seedUser({ id: 'sam', email: NORMAL, role: 'normal' })
+    const admin = sessionCookie(await login({ email: EMAIL, password: PASSWORD }))
+    const normal = sessionCookie(await login({ email: NORMAL, password: PASSWORD }))
+
+    const statusOf = async (cookie: string) => (await SELF.fetch('https://x/api/auth/status', { headers: { Cookie: cookie } })).json()
+    expect(await statusOf(admin)).toEqual({ signedIn: true, email: EMAIL, role: 'admin' })
+    expect(await statusOf(normal)).toEqual({ signedIn: true, email: NORMAL, role: 'normal' })
+  })
+
+  it('signing in answers with the role, so an app knows it before its first sync', async () => {
+    await seedUser({ id: 'sam', email: NORMAL, role: 'normal' })
+    expect(await (await login({ email: NORMAL, password: PASSWORD })).json()).toEqual({ email: NORMAL, role: 'normal' })
+    const device = await (await login({ email: EMAIL, password: PASSWORD, device: { name: 'Admin phone' } })).json()
+    expect(device).toEqual({ email: EMAIL, role: 'admin', token: expect.any(String) })
+  })
+
+  it("a User's devices list holds only their own browsers and devices", async () => {
+    await seedUser({ id: 'sam', email: NORMAL, role: 'normal' })
+    await login({ email: EMAIL, password: PASSWORD, device: { name: 'Admin phone' } })
+    const { token } = await (await login({ email: NORMAL, password: PASSWORD, device: { name: 'Sam phone' } })).json<{ token: string }>()
+
+    const list = await (await SELF.fetch('https://x/api/auth/devices', { headers: { Authorization: `Bearer ${token}` } })).json<{ name: string }[]>()
+    expect(list.map((device) => device.name)).toEqual(['Sam phone'])
+  })
+})
 
 describe('password hashing in Workers', () => {
   it('makes the same hash for a fixed salt as Node does', async () => {
@@ -19,7 +49,7 @@ describe('sign-in', () => {
   it('login with the right password sets an HttpOnly Secure SameSite=Lax cookie and status says signedIn', async () => {
     const response = await login({ email: EMAIL, password: PASSWORD })
     expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({ email: EMAIL })
+    expect(await response.json()).toEqual({ email: EMAIL, role: 'admin' })
 
     const header = response.headers.get('Set-Cookie') ?? ''
     expect(header).toMatch(/^lz_session=[A-Za-z0-9_-]{43};/)
@@ -30,7 +60,7 @@ describe('sign-in', () => {
     expect(header).toContain('Max-Age=34560000')
 
     const status = await SELF.fetch('https://x/api/auth/status', { headers: { Cookie: sessionCookie(response) } })
-    expect(await status.json()).toEqual({ signedIn: true, email: EMAIL })
+    expect(await status.json()).toEqual({ signedIn: true, email: EMAIL, role: 'admin' })
   })
 
   it('status without a session says signed out', async () => {
@@ -43,7 +73,17 @@ describe('sign-in', () => {
     expect(response.status).toBe(200)
   })
 
-  it('login with device returns a token and no cookie; the Bearer token passes requireOwner', async () => {
+  it('an email that is not an address is a wrong sign-in, and counts against the limit like one', async () => {
+    const ip = freshIp()
+    for (let n = 0; n < 10; n++) {
+      const response = await login({ email: 'not an address', password: PASSWORD }, ip)
+      expect(response.status).toBe(401)
+      expect(await response.json()).toEqual({ error: 'Wrong email or password' })
+    }
+    expect((await login({ email: EMAIL, password: PASSWORD }, ip)).status).toBe(429)
+  })
+
+  it('login with device returns a token and no cookie; the Bearer token passes requireUser', async () => {
     const response = await login({ email: EMAIL, password: PASSWORD, device: { name: 'Pixel 8' } })
     expect(response.status).toBe(200)
     expect(response.headers.get('Set-Cookie')).toBeNull()
@@ -61,7 +101,7 @@ describe('sign-in', () => {
     expect(list[0].lastUsedAt).toBeTypeOf('number')
 
     const status = await SELF.fetch('https://x/api/auth/status', { headers: { Authorization: `Bearer ${body.token}` } })
-    expect(await status.json()).toEqual({ signedIn: true, email: EMAIL })
+    expect(await status.json()).toEqual({ signedIn: true, email: EMAIL, role: 'admin' })
   })
 
   it('stores only the SHA-256 of a token, never the token', async () => {
@@ -236,5 +276,58 @@ describe('sign-in', () => {
     const response = await SELF.fetch('https://x/api/sync/pull')
     expect(response.status).toBe(401)
     expect(await response.json()).toEqual({ error: 'Signed out' })
+  })
+})
+
+describe('changing your own password', () => {
+  function changePassword(headers: Record<string, string>, body: unknown, ip = freshIp()): Promise<Response> {
+    return SELF.fetch('https://x/api/auth/password', {
+      method: 'POST',
+      headers: { ...headers, 'Content-Type': 'application/json', 'CF-Connecting-IP': ip },
+      body: JSON.stringify(body),
+    })
+  }
+
+  it('takes the current password, keeps this browser signed in and signs out the other devices', async () => {
+    const browser = { Cookie: sessionCookie(await login({ email: EMAIL, password: PASSWORD })) }
+    const { token } = await (await login({ email: EMAIL, password: PASSWORD, device: { name: 'Pixel 8' } })).json<{ token: string }>()
+
+    const response = await changePassword(browser, { currentPassword: PASSWORD, newPassword: 'a new password' })
+    expect(response.status).toBe(204)
+
+    expect((await SELF.fetch('https://x/api/auth/devices', { headers: browser })).status).toBe(200)
+    expect((await SELF.fetch('https://x/api/auth/devices', { headers: { Authorization: `Bearer ${token}` } })).status).toBe(401)
+    expect((await login({ email: EMAIL, password: PASSWORD })).status).toBe(401)
+    expect((await login({ email: EMAIL, password: 'a new password' })).status).toBe(200)
+  })
+
+  it('works for a Normal user too', async () => {
+    await seedUser({ id: 'sam', email: 'sam@example.com', role: 'normal' })
+    const browser = { Cookie: sessionCookie(await login({ email: 'sam@example.com', password: PASSWORD })) }
+    expect((await changePassword(browser, { currentPassword: PASSWORD, newPassword: 'a new password' })).status).toBe(204)
+    expect((await login({ email: 'sam@example.com', password: 'a new password' })).status).toBe(200)
+    expect((await login({ email: EMAIL, password: PASSWORD })).status).toBe(200)
+  })
+
+  it('refuses a wrong current password, under the sign-in rate limit', async () => {
+    const browser = { Cookie: sessionCookie(await login({ email: EMAIL, password: PASSWORD })) }
+    const ip = freshIp()
+    for (let attempt = 1; attempt <= 10; attempt++) {
+      const wrong = await changePassword(browser, { currentPassword: 'wrong password', newPassword: 'a new password' }, ip)
+      expect(wrong.status).toBe(403)
+      expect(await wrong.json()).toEqual({ error: 'The current password is wrong.' })
+    }
+    const blocked = await changePassword(browser, { currentPassword: PASSWORD, newPassword: 'a new password' }, ip)
+    expect(blocked.status).toBe(429)
+    expect((await login({ email: EMAIL, password: PASSWORD })).status).toBe(200)
+  })
+
+  it('keeps the password rules and needs a session', async () => {
+    const browser = { Cookie: sessionCookie(await login({ email: EMAIL, password: PASSWORD })) }
+    const short = await changePassword(browser, { currentPassword: PASSWORD, newPassword: 'short' })
+    expect(short.status).toBe(400)
+    expect(await short.json()).toEqual({ error: 'The password needs at least 10 characters.' })
+    expect((await changePassword({}, { currentPassword: PASSWORD, newPassword: 'a new password' })).status).toBe(401)
+    expect((await login({ email: EMAIL, password: PASSWORD })).status).toBe(200)
   })
 })

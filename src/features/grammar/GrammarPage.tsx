@@ -7,6 +7,7 @@ import { buttonClass } from '@/components/ui/buttonClass'
 import { Segmented } from '@/components/ui/form'
 import { Chip, EmptyState, PageHeader, ProgressBar, Section } from '@/components/ui/primitives'
 import { useFeedback } from '@/components/ui/feedback'
+import { useCanEditLibrary, useOffersStarter } from '@/app/libraryAccess'
 import { addStarterContent } from '@/data/languages'
 import { useExerciseStats, useGrammarTopics, useLearningText, useNow } from '@/data/hooks'
 import type { ExerciseStat, GrammarTopic } from '@lernzeit/core/types'
@@ -162,6 +163,8 @@ export default function GrammarPage() {
   const stats = useExerciseStats()
   const navigate = useNavigate()
   const { toast } = useFeedback()
+  const canEdit = useCanEditLibrary()
+  const offersStarter = useOffersStarter()
   const [editing, setEditing] = useState(false)
   const [installing, setInstalling] = useState(false)
   const [bySection, setBySection] = useStoredToggle('lernzeit-grammar-sections', false)
@@ -190,16 +193,18 @@ export default function GrammarPage() {
         title="Grammar"
         subtitle={total ? `${mastered} of ${count(total, 'topic')} mastered` : undefined}
         actions={
-          <>
-            {total > 0 && (
-              <Button variant="ghost" disabled={installing} icon={<Sparkles size={15} strokeWidth={1.8} />} onClick={() => void addStarter()} title="Adds the starter topics you do not have yet">
-                Starter topics
+          canEdit && (
+            <>
+              {offersStarter && total > 0 && (
+                <Button variant="ghost" disabled={installing} icon={<Sparkles size={15} strokeWidth={1.8} />} onClick={() => void addStarter()} title="Adds the starter topics you do not have yet">
+                  Starter topics
+                </Button>
+              )}
+              <Button variant="soft" icon={<Plus size={16} strokeWidth={1.8} />} onClick={() => setEditing(true)}>
+                New topic
               </Button>
-            )}
-            <Button variant="soft" icon={<Plus size={16} strokeWidth={1.8} />} onClick={() => setEditing(true)}>
-              New topic
-            </Button>
-          </>
+            </>
+          )
         }
       />
 
@@ -209,17 +214,23 @@ export default function GrammarPage() {
             icon={<BookA size={20} strokeWidth={1.6} />}
             title="No grammar topics yet"
             action={
-              <div className="flex flex-wrap justify-center gap-2">
-                <Button variant="outline" disabled={installing} icon={<Sparkles size={15} strokeWidth={1.8} />} onClick={() => void addStarter()}>
-                  Add starter topics
-                </Button>
-                <Button variant="soft" icon={<Plus size={16} strokeWidth={1.8} />} onClick={() => setEditing(true)}>
-                  Write a topic
-                </Button>
-              </div>
+              canEdit && (
+                <div className="flex flex-wrap justify-center gap-2">
+                  {offersStarter && (
+                    <Button variant="outline" disabled={installing} icon={<Sparkles size={15} strokeWidth={1.8} />} onClick={() => void addStarter()}>
+                      Add starter topics
+                    </Button>
+                  )}
+                  <Button variant="soft" icon={<Plus size={16} strokeWidth={1.8} />} onClick={() => setEditing(true)}>
+                    Write a topic
+                  </Button>
+                </div>
+              )
             }
           >
-            Each topic has the rule, examples and exercises. The starter topics cover A1 to B1.
+            {canEdit
+              ? `Each topic has the rule, examples and exercises.${offersStarter ? ' The starter topics cover A1 to B1.' : ''}`
+              :'Each topic has the rule, examples and exercises. They show up here once an Admin adds them.'}
           </EmptyState>
         </div>
       ) : (
@@ -262,7 +273,7 @@ export default function GrammarPage() {
         </>
       )}
 
-      <TopicEditorDialog open={editing} onClose={() => setEditing(false)} onCreated={(t) => navigate(topicPath(t.id))} />
+      {canEdit && <TopicEditorDialog open={editing} onClose={() => setEditing(false)} onCreated={(t) => navigate(topicPath(t.id))} />}
     </>
   )
 }

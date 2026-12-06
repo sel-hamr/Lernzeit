@@ -8,12 +8,17 @@
  * same records under the same ids. It merges, never replaces: an upload the cloud ends up without
  * stays here and goes up again.
  *
+ * A Normal user cannot change the Library, so for them only this phone's Progress goes up (folded
+ * onto the cloud's starter copies all the same). Its Library items are not uploaded, and those only
+ * this phone had go with the rest of its copy: it ends up with the cloud's Library.
+ *
  * Everything before the last step only reads here, so a failure leaves the phone as it was and the
  * merge simply runs again on the next sync. The last step writes everything in one transaction.
  */
 import { foldLibraries, uploadTime, type FoldResult, type Library } from '@lernzeit/core/fold'
-import { MAX_PUSH_BYTES, MAX_PUSH_CHANGES, SYNC_TABLES, isSynced, recordId, type ImageMeta, type PulledChange, type SyncChange, type SyncTable } from '@lernzeit/core/sync'
+import { MAX_PUSH_BYTES, MAX_PUSH_CHANGES, SYNC_TABLES, isLibraryTable, isSynced, recordId, type ImageMeta, type PulledChange, type SyncChange, type SyncTable } from '@lernzeit/core/sync'
 import { acceptablePulled, batchChanges, changeBytes, refusal, splitOnRefusal } from '@lernzeit/core/syncRules'
+import { readAccount } from '../account'
 import type { ImageFile, LocalLibrary, OutboxEntry } from '../store/library'
 import {
   CURSOR_KEY,
@@ -79,7 +84,8 @@ export async function mergeIntoCloud(context: SyncContext): Promise<void> {
   const cursor = await pullInto(context, cloud, '')
 
   const fold = foldLibraries(readLocal(library), cloudLibrary(cloud))
-  const list = uploads(library, fold, cloud)
+  const changesLibrary = readAccount(library)?.role !== 'normal'
+  const list = uploads(library, fold, cloud).filter(({ change }) => changesLibrary || !isLibraryTable(change.tbl))
   const refused = await upload(context, list)
 
   // What the cloud holds now: the state above and everything since, ours included.

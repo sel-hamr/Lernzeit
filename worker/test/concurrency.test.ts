@@ -12,6 +12,7 @@ import { createD1Store } from '../src/store.ts'
 import { clearSyncData } from './helpers.ts'
 
 const OWNER = 'owner'
+const ADMIN = { id: OWNER, role: 'admin' } as const
 
 beforeEach(async () => {
   await clearSyncData()
@@ -66,21 +67,21 @@ function json<T>(result: CallToolResult): T {
 const pushTask = (id: string) =>
   applyChanges(env.DB, OWNER, [{ tbl: 'tasks', id, data: { id, title: 'From the phone' }, updatedAt: 1, deleted: false }])
 
-const taskTitles = async () => (await (await createD1Store(env.DB, OWNER)).list<{ title: string }>('tasks')).map((task) => task.title).sort()
+const taskTitles = async () => (await (await createD1Store(env.DB, OWNER, 'admin')).list<{ title: string }>('tasks')).map((task) => task.title).sort()
 
 describe('tool calls at the same time', () => {
   it('two add_grammar calls on one topic keep both sets of exercises', async () => {
-    json(await runTool(env.DB, OWNER, 'add_grammar', { topic: 'Dativ', rule: 'Some verbs take the dative.' }))
+    json(await runTool(env.DB, ADMIN, 'add_grammar', { topic: 'Dativ', rule: 'Some verbs take the dative.' }))
     const [a, b] = interleaved()
     const results = await Promise.all([
-      runTool(a.db, OWNER, 'add_grammar', { topic: 'Dativ', exercises: [{ text: 'Ich helfe {{dem|den}} Mann.' }, { text: 'Er dankt {{der|die}} Frau.' }] }),
-      runTool(b.db, OWNER, 'add_grammar', { topic: 'Dativ', exercises: [{ text: 'Wir folgen {{dem|den}} Weg.' }] }),
+      runTool(a.db, ADMIN, 'add_grammar', { topic: 'Dativ', exercises: [{ text: 'Ich helfe {{dem|den}} Mann.' }, { text: 'Er dankt {{der|die}} Frau.' }] }),
+      runTool(b.db, ADMIN, 'add_grammar', { topic: 'Dativ', exercises: [{ text: 'Wir folgen {{dem|den}} Weg.' }] }),
     ])
     expect(results.map((result) => json<{ added: number }>(result).added)).toEqual([2, 1])
     // One of them was refused once and ran again.
     expect(a.commits() + b.commits()).toBe(3)
 
-    const [topic] = await (await createD1Store(env.DB, OWNER)).list<GrammarTopic>('grammarTopics')
+    const [topic] = await (await createD1Store(env.DB, OWNER, 'admin')).list<GrammarTopic>('grammarTopics')
     expect(topic.exercises.map((exercise) => exercise.text).sort()).toEqual(
       ['Er dankt {{der|die}} Frau.', 'Ich helfe {{dem|den}} Mann.', 'Wir folgen {{dem|den}} Weg.'].sort(),
     )
@@ -88,11 +89,11 @@ describe('tool calls at the same time', () => {
 
   it('two create_deck calls with one name make one deck', async () => {
     const [a, b] = interleaved()
-    const results = await Promise.all([runTool(a.db, OWNER, 'create_deck', { name: 'Küche' }), runTool(b.db, OWNER, 'create_deck', { name: 'Küche' })])
+    const results = await Promise.all([runTool(a.db, ADMIN, 'create_deck', { name: 'Küche' }), runTool(b.db, ADMIN, 'create_deck', { name: 'Küche' })])
     const created = results.map((result) => json<{ created: boolean; deck: { id: string } }>(result))
     expect(created.map((result) => result.created).sort()).toEqual([false, true])
     expect(created[0].deck.id).toBe(created[1].deck.id)
-    const decks = await (await createD1Store(env.DB, OWNER)).list<{ name: string }>('decks')
+    const decks = await (await createD1Store(env.DB, OWNER, 'admin')).list<{ name: string }>('decks')
     expect(decks.filter((deck) => deck.name === 'Küche')).toHaveLength(1)
   })
 
@@ -100,14 +101,14 @@ describe('tool calls at the same time', () => {
     const { db, commits } = watchedDb(async (commit) => {
       if (commit === 1) await pushTask('t-pushed')
     })
-    json(await runTool(db, OWNER, 'create_task', { title: 'Lernen' }))
+    json(await runTool(db, ADMIN, 'create_task', { title: 'Lernen' }))
     expect(commits()).toBe(2)
     expect(await taskTitles()).toEqual(['From the phone', 'Lernen'])
   })
 
   it('gives up after a few tries with an error the AI can pass on, having written nothing', async () => {
     const { db, commits } = watchedDb((commit) => pushTask(`t-${commit}`).then(() => {}))
-    const result = await runTool(db, OWNER, 'create_task', { title: 'Lernen' })
+    const result = await runTool(db, ADMIN, 'create_task', { title: 'Lernen' })
     expect(result).toEqual({ content: [{ type: 'text', text: 'Lernzeit was busy; try again. [busy]' }], isError: true })
     expect(commits()).toBe(MAX_TOOL_ATTEMPTS)
     expect(await taskTitles()).not.toContain('Lernen')

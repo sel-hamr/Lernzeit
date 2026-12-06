@@ -1,5 +1,6 @@
 /**
- * The owner's library in D1, as the AI tools read and write it (`LibraryStore` in core
+ * A User's view of the library in D1 (the shared Library and their own Progress, see partition.ts),
+ * as the AI tools read and write it (`LibraryStore` in core
  * library.ts, whose memory store has the same behaviour; library.contract.test-utils.ts tests both).
  *
  * Reads go to the live `records` rows with the filter compiled to SQL, so a tool reads only the
@@ -13,14 +14,16 @@
  * path a device's push takes: newest `updatedAt` wins, so a browser edit stamped after the tool's
  * write still wins when it is pushed.
  *
- * A store reads the owner's change counter when it opens, and `commit()` stores its writes only if
+ * A store reads the database's change counter when it opens, and `commit()` stores its writes only if
  * nothing (another tool call, a device's push) was written since: otherwise it throws BusyError
  * and stores none of them, and the call is run again on a new store (mcp/tools.ts). Without this,
  * two calls at once would each rewrite a record from what they read, and one's changes would vanish.
  */
 import { checkFilter, stageWrites, type Filter, type LibraryReader, type LibraryStore } from '@lernzeit/core/library'
-import { MAX_PUSH_CHANGES, SYNC_TABLES, type SyncChange, type SyncTable } from '@lernzeit/core/sync'
-import { applyChanges, validateChanges } from './changes.ts'
+import { MAX_PUSH_CHANGES, SYNC_TABLES, isLibraryTable, type SyncChange, type SyncTable } from '@lernzeit/core/sync'
+import type { Role } from '@lernzeit/core/roles'
+import { CURRENT_SEQ, applyChanges, validateChanges } from './changes.ts'
+import { partitionOf } from './partition.ts'
 
 /** A filter field goes into the SQL as a JSON path, so it must be a plain name. */
 const FIELD_NAME = /^[A-Za-z][A-Za-z0-9]*$/
@@ -28,7 +31,7 @@ const FIELD_NAME = /^[A-Za-z][A-Za-z0-9]*$/
 const tables = new Set<string>(SYNC_TABLES)
 
 /**
- * The SQL that picks the owner's live rows of `tbl` matching `filter`, with its parameters.
+ * The SQL that picks the live rows of `tbl` in `partition` (partition.ts) matching `filter`, with its parameters.
  *
  * Its text is what the partial indexes of migrations/0002_json_indexes.sql match, so keep the two
  * in step: the table as a literal (`tbl = 'reviews'`, so SQLite can tell an index's `WHERE tbl =
@@ -38,10 +41,10 @@ const tables = new Set<string>(SYNC_TABLES)
  * are and booleans as 1 and 0, which is how json_extract returns JSON true and false. `null`
  * matches a missing field too.
  */
-export function whereClause(owner: string, tbl: SyncTable, filter: Filter = {}): { sql: string; params: (string | number)[] } {
+export function whereClause(partition: string, tbl: SyncTable, filter: Filter = {}): { sql: string; params: (string | number)[] } {
   if (!tables.has(tbl)) throw new Error(`There is no table ${JSON.stringify(tbl)}.`)
   checkFilter(filter)
-  const params: (string | number)[] = [owner]
+  const params: (string | number)[] = [partition]
   const parts = ['owner = ?1', `tbl = '${tbl}'`, 'deleted = 0']
   for (const [field, value] of Object.entries(filter)) {
     if (!FIELD_NAME.test(field)) throw new Error(`Cannot filter on the field ${JSON.stringify(field)}: use letters and digits only.`)
@@ -80,31 +83,31 @@ function batcher(db: D1Database) {
   }
 }
 
-function storedReader(db: D1Database, owner: string): LibraryReader & { seq(): Promise<number> } {
+function storedReader(db: D1Database, userId: string): LibraryReader & { seq(): Promise<number> } {
   const query = batcher(db)
   const parse = <T>(rows: { data: string }[]) => rows.map((row) => JSON.parse(row.data) as T)
   return {
     async list<T>(tbl: SyncTable, filter?: Filter) {
-      const where = whereClause(owner, tbl, filter)
+      const where = whereClause(partitionOf(tbl, userId), tbl, filter)
       return parse<T>(await query<{ data: string }>(`SELECT data FROM records WHERE ${where.sql}`, where.params))
     },
     // The same WHERE as list, so the same indexes serve it; the rows' JSON is never parsed.
     async listIds(tbl: SyncTable, filter?: Filter) {
-      const where = whereClause(owner, tbl, filter)
+      const where = whereClause(partitionOf(tbl, userId), tbl, filter)
       return (await query<{ id: string }>(`SELECT id FROM records WHERE ${where.sql}`, where.params)).map((row) => row.id)
     },
     async get<T>(tbl: SyncTable, id: string) {
-      const rows = await query<{ data: string }>('SELECT data FROM records WHERE owner = ?1 AND tbl = ?2 AND id = ?3 AND deleted = 0', [owner, tbl, id])
+      const rows = await query<{ data: string }>('SELECT data FROM records WHERE owner = ?1 AND tbl = ?2 AND id = ?3 AND deleted = 0', [partitionOf(tbl, userId), tbl, id])
       return parse<T>(rows)[0]
     },
     async count(tbl: SyncTable, filter?: Filter) {
-      const where = whereClause(owner, tbl, filter)
+      const where = whereClause(partitionOf(tbl, userId), tbl, filter)
       const [row] = await query<{ n: number }>(`SELECT COUNT(*) AS n FROM records WHERE ${where.sql}`, where.params)
       return row.n
     },
-    /** The owner's change counter, 0 before the first write. */
+    /** The change counter, 0 before the first write. */
     async seq() {
-      const [row] = await query<{ seq: number | null }>('SELECT (SELECT seq FROM counters WHERE owner = ?1) AS seq', [owner])
+      const [row] = await query<{ seq: number | null }>(`SELECT ${CURRENT_SEQ} AS seq`, [])
       return row.seq ?? 0
     },
   }
@@ -121,8 +124,15 @@ function knownTimeZone(zone: unknown): string | undefined {
   }
 }
 
+/** A Normal user's write touched the Library, which only Admins change. Nothing of it was stored. */
+export class LibraryRefused extends Error {
+  constructor() {
+    super('Only an Admin can change the Library.')
+  }
+}
+
 /**
- * The owner's library in D1, for one tool call. Its `timeZone` is the synced `kv/timeZone`, or
+ * The User `userId`'s view of the library in D1, for one tool call. Its `timeZone` is the synced `kv/timeZone`, or
  * the `timeZone` in `kv/settings` (where devices on an older build saved it), or UTC when there is
  * none Intl knows.
  *
@@ -130,10 +140,12 @@ function knownTimeZone(zone: unknown): string | undefined {
  * writes off the store before it writes them, so when it throws they are gone rather than left for
  * a later commit to store half a failed call. `commit()` stamps every change with `now()`, the
  * server's clock (`now` is there for tests), and writes nothing when nothing is staged. It throws
- * BusyError, having stored nothing, when the owner's counter moved since the store was made.
+ * BusyError, having stored nothing, when the counter moved since the store was made, and
+ * LibraryRefused, having stored nothing, when `role` is not an Admin's and a change is in the
+ * Library: like a device's push, a Normal user's Claude changes only their own Progress.
  */
-export async function createD1Store(db: D1Database, owner: string, options: { now?: () => number } = {}): Promise<LibraryStore> {
-  const stored = storedReader(db, owner)
+export async function createD1Store(db: D1Database, userId: string, role: Role, options: { now?: () => number } = {}): Promise<LibraryStore> {
+  const stored = storedReader(db, userId)
   // One batch: the counter, then the zone records, so every read of the call comes after the counter's.
   const [seq, zone, settings] = await Promise.all([
     stored.seq(),
@@ -155,11 +167,12 @@ export async function createD1Store(db: D1Database, owner: string, options: { no
       const staged = staging.changes()
       staging.clear()
       if (staged.length === 0) return
+      if (role !== 'admin' && staged.some(({ tbl }) => isLibraryTable(tbl))) throw new LibraryRefused()
       const updatedAt = now()
       const changes: SyncChange[] = staged.map(({ tbl, id, data }) => ({ tbl, id, data, updatedAt, deleted: data === null }))
       // A push's rules for each record (its id, its size). A tool call may write more records than one push may carry.
       for (let i = 0; i < changes.length; i += MAX_PUSH_CHANGES) validateChanges(changes.slice(i, i + MAX_PUSH_CHANGES))
-      await applyChanges(db, owner, changes, { expectSeq: seq })
+      await applyChanges(db, userId, changes, { expectSeq: seq })
     },
     timeZone,
     now,

@@ -14,6 +14,7 @@ import { useCards } from '../cards/data'
 import { RuleText } from '../components/RuleText'
 import { Screen } from '../components/Screen'
 import { AnimatedBar, FadeInUp, Pressable } from '../motion'
+import { useCanEditLibrary } from '../libraryAccess'
 import { useSay } from '../speech'
 import { numbers, useTheme } from '../theme'
 import { Badge, Button, Card, EmptyState, IconButton } from '../ui'
@@ -46,6 +47,7 @@ function Topic({ topic }: { topic: GrammarTopic }) {
   const cards = useCards()
   const stats = useExerciseStats()
   const say = useSay()
+  const canEdit = useCanEditLibrary()
   const [showExercises, setShowExercises] = useState(false)
   const fitting = useMemo(() => (topic.drill ? cards.filter((c) => drillQuestions(c, topic.drill!.kind, topic.drill!.tense).length) : []), [cards, topic.drill])
   const progress = useMemo(() => topicProgress(topic, new Map(stats.map((s) => [s.id, s]))), [topic, stats])
@@ -54,7 +56,7 @@ function Topic({ topic }: { topic: GrammarTopic }) {
   return (
     <Screen
       title={topic.title}
-      right={<IconButton icon={Pencil} label="Edit topic" onPress={() => router.push({ pathname: '/grammar/edit', params: { id: topic.id } })} />}
+      right={canEdit ? <IconButton icon={Pencil} label="Edit topic" onPress={() => router.push({ pathname: '/grammar/edit', params: { id: topic.id } })} /> : undefined}
       footer={<Button label="Practise" size="lg" icon={<Play size={15} color={colors.onPrimary} fill={colors.onPrimary} />} disabled={!canPractise} haptic="tap" onPress={() => router.push({ pathname: '/grammar/practice', params: { topic: topic.id } })} />}
     >
       <FadeInUp index={0}>

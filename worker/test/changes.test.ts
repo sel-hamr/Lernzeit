@@ -2,6 +2,7 @@ import { env } from 'cloudflare:workers'
 import type { SyncChange } from '@lernzeit/core/sync'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { BusyError, ChangeError, applyChanges, validateChanges } from '../src/changes.ts'
+import { LIBRARY } from '../src/partition.ts'
 import { clearSyncData, seedOwner } from './helpers.ts'
 
 beforeEach(async () => {
@@ -18,7 +19,8 @@ describe('applyChanges', () => {
     const second = await applyChanges(env.DB, 'owner', [card('c', 1)])
     expect(second.seq).toBe(first.seq + 1)
 
-    const { results } = await env.DB.prepare('SELECT id, data, seq FROM records WHERE owner = ? ORDER BY id').bind('owner').all<{ id: string; data: string; seq: number }>()
+    // Cards are Library records, so they land in the shared Library, not the writer's partition.
+    const { results } = await env.DB.prepare('SELECT id, data, seq FROM records WHERE owner = ? ORDER BY id').bind(LIBRARY).all<{ id: string; data: string; seq: number }>()
     expect(results.map((r) => [r.id, r.seq])).toEqual([['a', first.seq], ['b', first.seq], ['c', second.seq]])
     expect(JSON.parse(results[0].data)).toEqual({ id: 'a', front: 'a' })
   })
@@ -32,7 +34,7 @@ describe('applyChanges', () => {
   })
 
   it('deleting an image removes its bytes', async () => {
-    await env.DB.prepare("INSERT INTO blobs (owner, id, type, bytes) VALUES ('owner', 'i1', 'image/png', x'00')").run()
+    await env.DB.prepare("INSERT INTO blobs (owner, id, type, bytes) VALUES (?, 'i1', 'image/png', x'00')").bind(LIBRARY).run()
     const meta = { id: 'i1', width: 1, height: 1, fit: 'contain', type: 'image/png' }
     await applyChanges(env.DB, 'owner', [{ tbl: 'images', id: 'i1', data: meta, updatedAt: 1, deleted: false }])
     expect(await env.DB.prepare("SELECT 1 FROM blobs WHERE id = 'i1'").first()).not.toBeNull()

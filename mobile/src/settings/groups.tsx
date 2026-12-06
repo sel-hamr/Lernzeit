@@ -3,19 +3,20 @@
  * appearance and reminders, each a titled white grouped list. Shared settings sync; this device's
  * own (voice, theme, reminders) stay here (DEVICE_SETTING_KEYS), as on the web.
  */
-import { describeGoals, uniformGoals, withGoalChange } from '@lernzeit/core/goals'
+import { describeGoals, uniformGoals } from '@lernzeit/core/goals'
 import { formatHM, WEEKDAYS, WEEKDAY_LONG } from '@lernzeit/core/time'
-import type { Deck, EndSound, ThemePref, TimerMode, Topic, TopicColor, WeekGoals } from '@lernzeit/core/types'
+import type { Deck, EndSound, ThemePref, TimerMode, TopicColor, TopicWithGoal, WeekGoals } from '@lernzeit/core/types'
 import * as Speech from 'expo-speech'
 import { Download, Layers, Plus, Trash2, Volume2 } from 'lucide-react-native'
 import { useEffect, useState } from 'react'
 import { Alert, StyleSheet, Text, View } from 'react-native'
-import { newId } from '../data/ids'
 import { confirmDelete, notice } from '../notice'
 import { sayOptions, speak } from '../speech'
 import { useToday } from '../data/useToday'
+import { createPrivateTopic, createTopic, deletePrivateTopic, readTopics, TOPIC_TABLES, updateTopic } from '../data/topics'
 import { useSaveSettings, useSettings } from '../data/settings'
 import { enabledFeatureIds, FEATURES } from '../features'
+import { useCanEditLibrary, useCanMakePrivateTopics } from '../libraryAccess'
 import { useLiveQuery, useLocalLibrary } from '../store/live'
 import { TOPIC_COLOR_KEYS, useTheme } from '../theme'
 import { setUpNotifications } from '../timer/notify'
@@ -54,13 +55,22 @@ export function ActionRow({ label, icon, onPress, tone = 'normal', busy, disable
 
 // ---------------------------------------------------------------- Topics
 
+/**
+ * The topics with their daily goals. Everyone sets their goals; adding and changing Library Topics is
+ * for those who change the Library, and every signed-in User adds, changes and deletes their own
+ * Private topics.
+ */
 export function TopicsGroup() {
   const library = useLocalLibrary()
   const { topics: palettes } = useTheme()
   const today = useToday()
-  const topics = useLiveQuery(['topics'], (l) => l.list<Topic>('topics').sort((a, b) => a.order - b.order), [])
-  const [editing, setEditing] = useState<Topic | 'new'>()
+  const topics = useLiveQuery(TOPIC_TABLES, readTopics, [])
+  const [editing, setEditing] = useState<TopicWithGoal | 'new' | 'newPrivate'>()
+  const canEdit = useCanEditLibrary()
+  const canMakePrivate = useCanMakePrivateTopics()
   const fmt = (m: number) => formatHM(m)
+  const topic = typeof editing === 'object' ? editing : undefined
+  const isPrivate = topic ? !!topic.private : editing === 'newPrivate'
   return (
     <>
       <Section animate title="Topics and daily goals" hint="Study time is logged against a topic; each has a goal per weekday.">
@@ -68,40 +78,65 @@ export function TopicsGroup() {
           ...topics.map((t) => (
             <View key={t.id} style={{ opacity: t.archived ? 0.55 : 1 }}>
               <Row
-                title={t.name + (t.archived ? ' (archived)' : '')}
+                title={t.name + (t.private ? ' (private)' : '') + (t.archived ? ' (archived)' : '')}
                 subtitle={describeGoals(t.goalMinutes, fmt)}
                 left={<View style={[styles.dot, { backgroundColor: (palettes[t.color] ?? palettes.stone).dot }]} />}
                 chevron
                 onPress={() => setEditing(t)}
-                accessibilityLabel={`Edit ${t.name}`}
+                accessibilityLabel={canEdit || t.private ? `Edit ${t.name}` : `Daily goal for ${t.name}`}
               />
             </View>
           )),
-          <ActionRow key="add" label="Add a topic" icon={Plus} tone="accent" onPress={() => setEditing('new')} />,
+          ...(canEdit ? [<ActionRow key="add" label="Add a topic" icon={Plus} tone="accent" onPress={() => setEditing('new')} />] : []),
+          ...(canMakePrivate ? [<ActionRow key="addPrivate" label="New private topic" icon={Plus} onPress={() => setEditing('newPrivate')} />] : []),
         ]}
       </Section>
       {editing ? (
         <TopicSheet
-          topic={editing === 'new' ? undefined : editing}
+          topic={topic}
+          isPrivate={isPrivate}
+          goalOnly={!!topic && !canEdit && !isPrivate}
           onClose={() => setEditing(undefined)}
           onSave={(input) => {
-            if (editing === 'new') {
-              const order = Math.max(-1, ...topics.map((t) => t.order)) + 1
-              library.put('topics', { id: newId(), name: input.name, color: input.color, goalMinutes: input.goals, goalHistory: [{ since: today, goals: input.goals }], archived: false, order, createdAt: Date.now() } satisfies Topic)
-            } else {
-              let next: Topic = { ...editing, name: input.name || editing.name, color: input.color, archived: input.archived }
-              next = withGoalChange(next, input.goals, today)
-              library.put('topics', next)
-            }
+            // The goals are the User's own Goal; a Normal user changes nothing else of a Library Topic.
+            if (!topic) (isPrivate ? createPrivateTopic : createTopic)(library, input, today)
+            else if (!canEdit && !isPrivate) updateTopic(library, topic.id, { goals: input.goals }, today)
+            else updateTopic(library, topic.id, input, today)
             setEditing(undefined)
           }}
+          onDelete={
+            topic && isPrivate
+              ? () => {
+                  deletePrivateTopic(library, topic.id)
+                  setEditing(undefined)
+                }
+              : undefined
+          }
         />
       ) : null}
     </>
   )
 }
 
-function TopicSheet({ topic, onClose, onSave }: { topic?: Topic; onClose: () => void; onSave: (input: { name: string; color: TopicColor; goals: WeekGoals; archived: boolean }) => void }) {
+/**
+ * Adds or edits a topic. `goalOnly`: a Normal user's Library Topic, whose daily goals they set and
+ * leave the rest as it is. `isPrivate`: one of the User's Private topics, which `onDelete` deletes.
+ */
+function TopicSheet({
+  topic,
+  isPrivate,
+  goalOnly,
+  onClose,
+  onSave,
+  onDelete,
+}: {
+  topic?: TopicWithGoal
+  isPrivate?: boolean
+  goalOnly?: boolean
+  onClose: () => void
+  onSave: (input: { name: string; color: TopicColor; goals: WeekGoals; archived: boolean }) => void
+  onDelete?: () => void
+}) {
   const { colors, type, spacing, radius, topics: palettes } = useTheme()
   const [name, setName] = useState(topic?.name ?? '')
   const [color, setColor] = useState<TopicColor>(topic?.color ?? 'sage')
@@ -111,7 +146,7 @@ function TopicSheet({ topic, onClose, onSave }: { topic?: Topic; onClose: () => 
     <Sheet
       open
       onClose={onClose}
-      title={topic ? 'Edit topic' : 'New topic'}
+      title={goalOnly && topic ? `Daily goal for ${topic.name}` : `${topic ? 'Edit' : 'New'} ${isPrivate ? 'private topic' : 'topic'}`}
       footer={
         <View style={[styles.row, { gap: spacing.sm }]}>
           <Button label="Cancel" variant="soft" onPress={onClose} style={styles.grow} />
@@ -120,12 +155,16 @@ function TopicSheet({ topic, onClose, onSave }: { topic?: Topic; onClose: () => 
       }
     >
       <View style={{ gap: spacing.md, paddingHorizontal: spacing.md, paddingBottom: spacing.md }}>
-        <Field label="Name" value={name} onChangeText={setName} placeholder="German" />
-        <View style={[styles.wrap, { gap: spacing.sm }]}>
-          {TOPIC_COLOR_KEYS.map((c) => (
-            <Chip key={c} label={c} selected={color === c} color={palettes[c].dot} onPress={() => setColor(c)} />
-          ))}
-        </View>
+        {goalOnly ? null : (
+          <>
+            <Field label="Name" value={name} onChangeText={setName} placeholder="German" />
+            <View style={[styles.wrap, { gap: spacing.sm }]}>
+              {TOPIC_COLOR_KEYS.map((c) => (
+                <Chip key={c} label={c} selected={color === c} color={palettes[c].dot} onPress={() => setColor(c)} />
+              ))}
+            </View>
+          </>
+        )}
         <Text style={[type.small, { color: colors.muted, paddingHorizontal: 4 }]}>Daily goal per weekday</Text>
         <View style={{ backgroundColor: colors.raised, borderRadius: radius.block, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs }}>
           {WEEKDAYS.map((d) => (
@@ -133,7 +172,17 @@ function TopicSheet({ topic, onClose, onSave }: { topic?: Topic; onClose: () => 
           ))}
         </View>
         <Button label="Same as Monday every day" variant="soft" size="sm" onPress={() => setGoals(uniformGoals(goals.mon))} />
-        {topic ? <ToggleRow label="Archived" hint="Leaves Today and the timer; its history stays." value={archived} onChange={setArchived} /> : null}
+        {topic && !goalOnly ? <ToggleRow label="Archived" hint="Leaves Today and the timer; its history stays." value={archived} onChange={setArchived} /> : null}
+        {isPrivate ? <Text style={[type.small, { color: colors.muted, paddingHorizontal: 4 }]}>Only you see a private topic.</Text> : null}
+        {topic && onDelete ? (
+          <Button
+            label="Delete topic"
+            variant="soft"
+            size="sm"
+            icon={<Trash2 size={16} strokeWidth={1.8} color={colors.dangerInk} />}
+            onPress={() => confirmDelete(`Delete “${topic.name}”?`, 'All of its study sessions are deleted too. To keep the history, archive the topic instead.', onDelete)}
+          />
+        ) : null}
       </View>
     </Sheet>
   )
@@ -146,6 +195,7 @@ export function DecksGroup() {
   const { colors } = useTheme()
   const decks = useLiveQuery(['decks'], (l) => l.list<Deck>('decks').sort((a, b) => a.order - b.order), [])
   const [editing, setEditing] = useState<Deck>()
+  const canEdit = useCanEditLibrary()
   if (decks.length === 0) return null
   return (
     <>
@@ -160,13 +210,13 @@ export function DecksGroup() {
                 <Layers size={18} strokeWidth={1.8} color={colors.ink} />
               </Tile>
             }
-            chevron
-            onPress={() => setEditing(d)}
-            accessibilityLabel={`Edit deck ${d.name}`}
+            chevron={canEdit}
+            onPress={canEdit ? () => setEditing(d) : undefined}
+            accessibilityLabel={canEdit ? `Edit deck ${d.name}` : undefined}
           />
         ))}
       </Section>
-      {editing ? <DeckSheet deck={editing} onClose={() => setEditing(undefined)} onSave={(next) => (library.put('decks', next), setEditing(undefined))} /> : null}
+      {editing && canEdit ? <DeckSheet deck={editing} onClose={() => setEditing(undefined)} onSave={(next) => (library.put('decks', next), setEditing(undefined))} /> : null}
     </>
   )
 }

@@ -2,7 +2,7 @@ import { getOAuthApi } from '@cloudflare/workers-oauth-provider'
 import { SELF } from 'cloudflare:test'
 import { env } from 'cloudflare:workers'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { PASSWORD, EMAIL, clearSyncData, login, seedOwner, sessionCookie, deviceToken } from './helpers.ts'
+import { PASSWORD, EMAIL, clearSyncData, login, seedOwner, seedUser, sessionCookie, deviceToken } from './helpers.ts'
 import { oauthOptions } from '../src/index.ts'
 import { ORIGIN, connect, mcp } from './oauthHelpers.ts'
 
@@ -11,7 +11,9 @@ beforeEach(async () => {
   await clearSyncData()
   // The OAuth store outlives a test; start each one with nothing connected.
   const oauth = getOAuthApi(oauthOptions(ORIGIN), env)
-  for (const grant of (await oauth.listUserGrants('owner')).items) await oauth.revokeGrant(grant.id, 'owner')
+  for (const user of ['owner', 'sam']) {
+    for (const grant of (await oauth.listUserGrants(user)).items) await oauth.revokeGrant(grant.id, user)
+  }
 })
 
 const GRANTS = `${ORIGIN}/api/mcp/grants`
@@ -70,6 +72,38 @@ describe('the connected apps', () => {
   it('Disconnect of an unknown grant is a 404', async () => {
     const response = await SELF.fetch(`${GRANTS}/nothing`, { method: 'DELETE', headers: await bearer() })
     expect(response.status).toBe(404)
+  })
+})
+
+describe("each User's connected apps", () => {
+  async function samHeaders(): Promise<Record<string, string>> {
+    const response = await login({ email: 'sam@example.com', password: PASSWORD, device: { name: 'Phone' } })
+    return { Authorization: `Bearer ${(await response.json<{ token: string }>()).token}` }
+  }
+
+  beforeEach(async () => {
+    await seedUser({ id: 'sam', email: 'sam@example.com', role: 'normal' })
+  })
+
+  it("show only the signed-in User's own apps", async () => {
+    await connect('Claude Desktop')
+    await connect('Claude Code', undefined, 'sam@example.com')
+    const names = async (headers: Record<string, string>) => (await (await SELF.fetch(GRANTS, { headers })).json<Grant[]>()).map((grant) => grant.clientName)
+    expect(await names(await samHeaders())).toEqual(['Claude Code'])
+    expect(await names(await bearer())).toEqual(['Claude Desktop'])
+  })
+
+  it("Disconnect works on the User's own apps only", async () => {
+    const owner = await connect('Claude Desktop')
+    const sam = await connect('Claude Code', undefined, 'sam@example.com')
+    const headers = await samHeaders()
+    const [ownerGrant] = await (await SELF.fetch(GRANTS, { headers: await bearer() })).json<Grant[]>()
+    expect((await SELF.fetch(`${GRANTS}/${encodeURIComponent(ownerGrant.id)}`, { method: 'DELETE', headers })).status).toBe(404)
+    expect((await mcp('tools/list', owner.tokens.access_token)).status).toBe(200)
+
+    const [samGrant] = await (await SELF.fetch(GRANTS, { headers })).json<Grant[]>()
+    expect((await SELF.fetch(`${GRANTS}/${encodeURIComponent(samGrant.id)}`, { method: 'DELETE', headers })).status).toBe(204)
+    expect((await mcp('tools/list', sam.tokens.access_token)).status).toBe(401)
   })
 })
 

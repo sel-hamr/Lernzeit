@@ -2,8 +2,9 @@ import { goalFor, isGoalHit } from '../goals'
 import { MAX_STUDY_DAYS, MAX_STUDY_MINUTES, type GetStudyTimeParams, type LogStudyTimeParams, type SessionSummary, type StudyTimeResult } from '../protocol'
 import { manualSessions } from '../sessions'
 import { addDays, dateKeyIn, daysBetween, MINUTE, parseLocalDateTimeIn } from '../time'
-import type { Session, Topic } from '../types'
-import { byOrder, findTopic, invalid, localDateTime, type ActionContext } from './shared'
+import { withGoals } from '../personal'
+import type { Session, TopicGoal } from '../types'
+import { findTopic, invalid, localDateTime, userTopics, type ActionContext } from './shared'
 import { DATE_KEY_RE } from './tasks'
 
 const isDateKey = (day: string) => DATE_KEY_RE.test(day) && !Number.isNaN(Date.parse(day))
@@ -21,12 +22,15 @@ export async function getStudyTime({ from, to, topic }: GetStudyTimeParams, ctx:
   if (daysBetween(first, last) + 1 > MAX_STUDY_DAYS) throw invalid(`Ask for at most ${MAX_STUDY_DAYS} days at once.`)
 
   const linked = topic ? await findTopic(ctx, topic) : undefined
-  const [allTopics, sessions] = await Promise.all([
-    ctx.store.list<Topic>('topics'),
+  const [everyTopic, goals, sessions] = await Promise.all([
+    userTopics(ctx),
+    ctx.store.list<TopicGoal>('goals'),
     ctx.store.list<Session>('sessions', linked ? { topicId: linked.id } : undefined),
   ])
+  // The Library's and the User's Private topics, in order, with the User's own Goal for each.
   // Archived topics still count for the time studied, but not for goals.
-  const topics = linked ? [linked] : allTopics.sort(byOrder)
+  const allTopics = withGoals(everyTopic, goals)
+  const topics = linked ? allTopics.filter((t) => t.id === linked.id) : allTopics
   const names = new Map(allTopics.map((t) => [t.id, t.name]))
   const inRange = sessions.filter((s) => s.date >= first && s.date <= last)
 

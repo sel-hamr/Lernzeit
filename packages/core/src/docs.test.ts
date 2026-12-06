@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import type { Doc, DocFolder } from './types'
+import type { DocFolder, DocWithReading } from './types'
 import { DOC_ROOT, unusedImages, docDateLabel, docExcerpt, docImageId, docImageIds, filterDocs, opensWithTitle, firstHeading, folderChoices, folderPath, folderSubtree, parseTags, titleFromMarkdown } from './docs'
 
 const folder = (id: string, name: string, parentId = DOC_ROOT): DocFolder => ({ id, name, parentId, createdAt: 0, updatedAt: 0 })
-const doc = (id: string, title: string, body = '', extra: Partial<Doc> = {}): Doc => ({
+const doc = (id: string, title: string, body = '', extra: Partial<DocWithReading> = {}): DocWithReading => ({
   id,
   title,
   body,

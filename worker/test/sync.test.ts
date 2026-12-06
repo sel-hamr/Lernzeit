@@ -329,6 +329,7 @@ describe('sync responses', () => {
       ['/api/sync/pull', {}],
       ['/api/sync/push', { method: 'POST' }],
       ['/api/sync/reset', { method: 'POST' }],
+      ['/api/sync/reset-progress', { method: 'POST' }],
     ] as const) {
       const response = await SELF.fetch(`https://x${path}`, init)
       expect(response.status, path).toBe(401)

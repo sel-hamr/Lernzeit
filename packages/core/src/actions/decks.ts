@@ -21,7 +21,8 @@ export async function listDecks(_params: unknown, ctx: ActionContext): Promise<D
 export async function createDeck({ name, topic }: CreateDeckParams, ctx: ActionContext): Promise<CreateDeckResult> {
   const trimmed = name.trim()
   if (!trimmed) throw invalid('A deck needs a name.')
-  const linked = topic ? await findTopic(ctx, topic) : undefined
+  // A Deck is a Library item: it counts toward a Library Topic, never a Private topic.
+  const linked = topic ? await findTopic(ctx, topic, { library: true }) : undefined
   const decks = await sortedDecks(ctx)
   const existing = [...decks].sort(byId).find((d) => key(d.name) === key(trimmed))
   if (existing) return { deck: await describeDeck(ctx, existing), created: false }

@@ -9,6 +9,7 @@ import { Dialog } from '@/components/ui/Dialog'
 import { CardImage } from '@/components/CardImage'
 import { CardGerman } from '@/components/GermanWord'
 import { useUI } from '@/app/ui'
+import { useCanEditLibrary } from '@/app/libraryAccess'
 import { INCOMPLETE_TAG } from '@/data/cards'
 import { useCards, useDecks, useLanguage, useLogsForCard, usePracticeRuns, useSettings, useTopics } from '@/data/hooks'
 import type { Card, Deck, Topic } from '@lernzeit/core/types'
@@ -88,6 +89,7 @@ function CardDetail({ card, deck }: { card: Card; deck?: Deck }) {
   const logs = useLogsForCard(card.id)
   const navigate = useNavigate()
   const { openCardEditor } = useUI()
+  const canEdit = useCanEditLibrary()
   const directions = deck ? directionsFor(card, deck) : []
   const allDirections = card.type === 'cloze' ? (['cloze'] as const) : (['imageToDe', 'enToDe', 'deToEn'] as const)
   const say = () => speak(germanText(card), voiceOptions(settings))
@@ -145,9 +147,11 @@ function CardDetail({ card, deck }: { card: Card; deck?: Deck }) {
         </div>
       </div>
       <div className="flex gap-2 px-2">
-        <Button variant="outline" className="flex-1" onClick={() => openCardEditor({ cardId: card.id })}>
-          Edit card
-        </Button>
+        {canEdit && (
+          <Button variant="outline" className="flex-1" onClick={() => openCardEditor({ cardId: card.id })}>
+            Edit card
+          </Button>
+        )}
         <Button variant="primary" className="flex-1" onClick={() => navigate(`/flashcards/review?card=${card.id}`)}>
           Practise card
         </Button>
@@ -161,6 +165,7 @@ export function LibraryPage() {
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const { openCardEditor } = useUI()
+  const canEdit = useCanEditLibrary()
   const cards = useCards()
   const decks = useDecks()
   const topics = useTopics(true)
@@ -260,18 +265,22 @@ export function LibraryPage() {
         subtitle={cards && subtitle}
         actions={
           <>
-            <Button variant="ghost" iconOnly aria-label="Import cards" title="Import cards (CSV or card pack)" onClick={() => setImportOpen(true)}>
-              <Upload size={18} strokeWidth={1.7} />
-            </Button>
+            {canEdit && (
+              <Button variant="ghost" iconOnly aria-label="Import cards" title="Import cards (CSV or card pack)" onClick={() => setImportOpen(true)}>
+                <Upload size={18} strokeWidth={1.7} />
+              </Button>
+            )}
             <Button variant="ghost" iconOnly aria-label="Practice history" title="Practice history" onClick={() => setHistoryOpen(true)}>
               <History size={18} strokeWidth={1.7} />
             </Button>
             <Button variant="ghost" iconOnly aria-label="Practice days" title="Practice days: the words of each day" onClick={() => navigate('/flashcards/days')}>
               <CalendarDays size={18} strokeWidth={1.7} />
             </Button>
-            <Button variant="soft" icon={<Plus size={16} strokeWidth={1.8} />} onClick={() => openCardEditor({ deckId: deck?.id })}>
-              Add card
-            </Button>
+            {canEdit && (
+              <Button variant="soft" icon={<Plus size={16} strokeWidth={1.8} />} onClick={() => openCardEditor({ deckId: deck?.id })}>
+                Add card
+              </Button>
+            )}
             {/* Opens the directions popup for the open deck, or every deck on All. */}
             <Button data-tour="flashcards-practise" variant="primary" disabled={!cardsHere} onClick={() => setPractiseOpen(true)}>
               {deck ? 'Practise deck' : 'Practise'}
@@ -284,16 +293,18 @@ export function LibraryPage() {
       <div className="flex flex-col gap-3">
         <div data-tour="flashcards-decks" className="flex min-w-0 items-center gap-1.5">
           <DeckTabs value={deckFilter} onChange={setDeck} tabs={deckOptions} />
-          <Button
-            variant="ghost"
-            size="sm"
-            iconOnly
-            aria-label={deck ? 'Deck settings' : 'New deck'}
-            title={deck ? 'Deck settings' : 'New deck'}
-            onClick={() => setDeckDialog({ id: deck?.id ?? null })}
-          >
-            {deck ? <Settings2 size={17} strokeWidth={1.7} /> : <FolderPlus size={17} strokeWidth={1.7} />}
-          </Button>
+          {canEdit && (
+            <Button
+              variant="ghost"
+              size="sm"
+              iconOnly
+              aria-label={deck ? 'Deck settings' : 'New deck'}
+              title={deck ? 'Deck settings' : 'New deck'}
+              onClick={() => setDeckDialog({ id: deck?.id ?? null })}
+            >
+              {deck ? <Settings2 size={17} strokeWidth={1.7} /> : <FolderPlus size={17} strokeWidth={1.7} />}
+            </Button>
+          )}
         </div>
         <div className="flex items-center gap-2">
           {/* Same height and fill as the deck tabs above it. */}
@@ -333,7 +344,8 @@ export function LibraryPage() {
             icon={<Copy size={20} strokeWidth={1.6} />}
             title={filter ? 'No cards match' : 'No cards here yet'}
             action={
-              !filter && (
+              !filter &&
+              canEdit && (
                 <div className="flex gap-2">
                   <Button variant="outline" icon={<Upload size={15} strokeWidth={1.8} />} onClick={() => setImportOpen(true)}>
                     Import cards
@@ -345,7 +357,7 @@ export function LibraryPage() {
               )
             }
           >
-            {filter ? 'Try another word.' : 'Add a word with its picture, or import a list from a spreadsheet.'}
+            {filter ? 'Try another word.' : canEdit ? 'Add a word with its picture, or import a list from a spreadsheet.' : 'An Admin adds the cards.'}
           </EmptyState>
         </div>
       ) : (
@@ -420,8 +432,12 @@ export function LibraryPage() {
           {selected && <CardDetail card={selected} deck={deckById.get(selected.deckId)} />}
         </Dialog>
       )}
-      <DeckDialog open={!!deckDialog} deckId={deckDialog?.id ?? null} onClose={() => setDeckDialog(null)} onCreated={(created) => setDeck(created.id)} />
-      <ImportCsvDialog open={importOpen} onClose={() => setImportOpen(false)} defaultDeckId={deck?.id} />
+      {canEdit && (
+        <>
+          <DeckDialog open={!!deckDialog} deckId={deckDialog?.id ?? null} onClose={() => setDeckDialog(null)} onCreated={(created) => setDeck(created.id)} />
+          <ImportCsvDialog open={importOpen} onClose={() => setImportOpen(false)} defaultDeckId={deck?.id} />
+        </>
+      )}
       <PractiseDialog deck={deck} open={practiseOpen} onClose={() => setPractiseOpen(false)} />
       <PracticeHistoryDialog open={historyOpen} onClose={() => setHistoryOpen(false)} />
     </>

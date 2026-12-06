@@ -23,7 +23,7 @@ describe('docs', () => {
     expect(folders.find((f) => f.name === 'Italian')?.parentId).toBe(recipes.id)
     expect(await store.get<Doc>('docs', doc.id)).toEqual({
       id: doc.id, folderId: folders.find((f) => f.name === 'Italian')!.id, title: 'Pasta', body: '# Pasta\n\nBoil water.', tags: ['food', AI_TAG],
-      status: 'toRead', pinned: false, createdAt: NOW, updatedAt: NOW,
+      createdAt: NOW, updatedAt: NOW,
     })
   })
 

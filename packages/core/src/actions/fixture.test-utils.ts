@@ -8,7 +8,7 @@ import type { Library } from '../fold'
 import { createMemoryStore } from '../library'
 import { BridgeError, type BridgeErrorCode } from '../protocol'
 import { newReview } from '../srs'
-import type { Card, Deck, DeckDirections, Question, Topic } from '../types'
+import type { Card, Deck, DeckDirections, Question, Topic, TopicGoal } from '../types'
 
 export const TIME_ZONE = 'Europe/Berlin'
 /** 15 October 2026, 10:00 in Berlin. */
@@ -18,8 +18,10 @@ const ALL: DeckDirections = { imageToDe: true, enToDe: true, deToEn: true }
 const week = { mon: 30, tue: 30, wed: 30, thu: 30, fri: 30, sat: 30, sun: 30 }
 
 const topic = (id: string, name: string, order: number): Topic => ({
-  id, name, color: 'blue', goalMinutes: week, goalHistory: [{ since: '2026-01-01', goals: week }], archived: false, order, createdAt: 1,
+  id, name, color: 'blue', archived: false, order, createdAt: 1,
 })
+/** The User's own Goal for a topic. */
+const goal = (id: string): TopicGoal => ({ id, goalMinutes: week, goalHistory: [{ since: '2026-01-01', goals: week }], updatedAt: 1 })
 const deck = (id: string, name: string, order: number, topicId: string, directions = ALL): Deck => ({
   id, name, topicId, newPerDay: 15, reviewsPerDay: 150, directions, order, createdAt: 1,
 })
@@ -47,6 +49,7 @@ export function seedLibrary(): Library {
   ]
   return {
     topics: [topic('german', 'German', 0), topic('ai', 'AI', 1)],
+    goals: [goal('german'), goal('ai')],
     decks,
     cards,
     reviews: cards.map((c) => newReview(c, 'enToDe', 1)),

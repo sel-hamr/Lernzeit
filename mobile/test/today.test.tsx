@@ -29,16 +29,9 @@ const open = (library: LocalLibrary) =>
     </LocalLibraryProvider>,
   )
 
-const topic = (id: string, name: string, color: string, goal = GOALS, order = 0) => ({
-  id,
-  name,
-  color,
-  goalMinutes: goal,
-  goalHistory: [],
-  archived: false,
-  order,
-  createdAt: Date.UTC(2026, 0, 1),
-})
+const topic = (id: string, name: string, color: string, order = 0) => ({ id, name, color, archived: false, order, createdAt: Date.UTC(2026, 0, 1) })
+/** The User's own Goal for a topic. */
+const goal = (id: string, goalMinutes = GOALS) => ({ id, goalMinutes, goalHistory: [], updatedAt: 1 })
 
 const session = (id: string, topicId: string, minutes: number, start: number, extra = {}) => ({
   id,
@@ -68,7 +61,9 @@ describe('Today, with nothing yet', () => {
 describe('Today, filled', () => {
   function fill(library: LocalLibrary) {
     library.put('topics', topic('german', 'German', 'clay'))
-    library.put('topics', topic('coding', 'Coding', 'blue', { ...GOALS, thu: 60 }, 1))
+    library.put('topics', topic('coding', 'Coding', 'blue', 1))
+    library.put('goals', goal('german'))
+    library.put('goals', goal('coding', { ...GOALS, thu: 60 }))
     library.put('sessions', session('s1', 'german', 70, NOON - 180 * MINUTE, { note: 'verbs' }))
     library.put('sessions', session('s2', 'coding', 60, NOON - 90 * MINUTE))
     library.put('cards', { id: 'c1', deckId: 'd', type: 'word', english: 'dog', german: 'Hund', gender: 'der', plural: 'Hunde', exampleDe: 'Der Hund bellt.', emoji: '🐶', tags: [], createdAt: 0, updatedAt: 0 })

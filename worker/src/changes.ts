@@ -1,8 +1,13 @@
 /**
  * Writing records: the one path every write takes, whether a device pushes it (`POST /api/sync/push`)
  * or the MCP server makes it. `validateChanges` checks what comes in; `applyChanges` stores it with
- * newest `updatedAt` winning per record (a tie goes to the later arrival), stamps every record it
- * changes with one new `seq` from the owner's counter, and drops the bytes of images it deleted.
+ * newest `updatedAt` winning per record (a tie goes to the later arrival), puts each record in its
+ * partition (the shared Library or the User's Progress, see partition.ts), stamps every record it
+ * changes with one new `seq` from the database's one counter, and drops the bytes of images it deleted.
+ * Deleting a Library card deletes every User's Progress on it in the same write (see CARD_PROGRESS_TABLES).
+ * A Library record comes in without the fields that are a User's own (a Question's answer, doc and
+ * story reading, a Topic's Goal: PERSONAL_FIELDS in core's personal.ts), which an older app still
+ * sends: they live in the User's Progress now, and kept on the Library every User would read them.
  *
  * A tool call writes only if nothing else wrote since it started (`expectSeq`): D1 gives a call no
  * isolation, and an action rewrites whole records it read (a grammar topic with its exercises), so
@@ -18,28 +23,32 @@ import {
   type SyncChange,
   type SyncTable,
 } from '@lernzeit/core/sync'
+import { CARD_PROGRESS_TABLES } from '@lernzeit/core/cardPack'
+import { withoutPersonalFields } from '@lernzeit/core/personal'
+import { COUNTER, LIBRARY, LIBRARY_TABLES_SQL } from './partition.ts'
 
 /**
  * D1 takes strings of at most 2 MB. The changes go to D1 as one JSON string in which each record's
  * data is a JSON string again, so its escapes are escaped twice and it can outgrow the body.
  */
-const D1_MAX_VALUE_BYTES = 2_000_000
+export const D1_MAX_VALUE_BYTES = 2_000_000
 
-export const BUMP_COUNTER = 'INSERT INTO counters (owner, seq) VALUES (?1, 1) ON CONFLICT (owner) DO UPDATE SET seq = seq + 1'
-const CURRENT_SEQ = '(SELECT seq FROM counters WHERE owner = ?1)'
+export const BUMP_COUNTER = `INSERT INTO counters (owner, seq) VALUES ('${COUNTER}', 1) ON CONFLICT (owner) DO UPDATE SET seq = seq + 1`
+export const CURRENT_SEQ = `(SELECT seq FROM counters WHERE owner = '${COUNTER}')`
 
 /**
- * BUMP_COUNTER for a write that expects the counter at ?2: anything else sets it to NULL, which
- * counters.seq refuses, so the batch fails and D1 rolls all of it back. With ?2 = 0 (an owner
- * nothing was written for) any row at all is a later write. When the counter row is missing while
- * a seq is expected, the records' NOT NULL seq refuses the write the same way.
+ * BUMP_COUNTER for a write that expects the counter at ?1: anything else sets it to NULL, which
+ * counters.seq refuses, so the batch fails and D1 rolls all of it back. With ?1 = 0 (nothing was
+ * written yet) any row at all is a later write. When the counter row is missing while a seq is
+ * expected, the records' NOT NULL seq refuses the write the same way.
  */
-const BUMP_COUNTER_FROM_NOTHING = 'INSERT INTO counters (owner, seq) VALUES (?1, 1) ON CONFLICT (owner) DO UPDATE SET seq = NULL'
-const BUMP_COUNTER_FROM = 'UPDATE counters SET seq = CASE WHEN seq = ?2 THEN seq + 1 ELSE NULL END WHERE owner = ?1'
+const BUMP_COUNTER_FROM_NOTHING = `INSERT INTO counters (owner, seq) VALUES ('${COUNTER}', 1) ON CONFLICT (owner) DO UPDATE SET seq = NULL`
+const BUMP_COUNTER_FROM = `UPDATE counters SET seq = CASE WHEN seq = ?1 THEN seq + 1 ELSE NULL END WHERE owner = '${COUNTER}'`
 const MOVED_ON = /NOT NULL constraint failed: (counters|records)\.seq/
 
+/** ?1 is the User writing: their Progress goes to their partition, Library records to the Library's. */
 const UPSERT_RECORDS = `INSERT INTO records (owner, tbl, id, data, updated_at, deleted, seq)
-SELECT ?1, j.value ->> 'tbl', j.value ->> 'id', j.value ->> 'data', j.value ->> 'updatedAt', j.value ->> 'deleted',
+SELECT CASE WHEN j.value ->> 'tbl' IN (${LIBRARY_TABLES_SQL}) THEN '${LIBRARY}' ELSE ?1 END, j.value ->> 'tbl', j.value ->> 'id', j.value ->> 'data', j.value ->> 'updatedAt', j.value ->> 'deleted',
        ${CURRENT_SEQ}
 FROM json_each(?2) AS j WHERE true
 ON CONFLICT (owner, tbl, id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at,
@@ -47,8 +56,39 @@ ON CONFLICT (owner, tbl, id) DO UPDATE SET data = excluded.data, updated_at = ex
 WHERE excluded.updated_at >= records.updated_at`
 
 /** The bytes of the images this write deleted go with them. */
-const DELETE_TOMBSTONED_BLOBS = `DELETE FROM blobs WHERE owner = ?1 AND id IN (SELECT id FROM records WHERE owner = ?1 AND tbl = 'images'
-  AND deleted = 1 AND seq = ${CURRENT_SEQ})`
+const DELETE_TOMBSTONED_BLOBS = `DELETE FROM blobs WHERE owner = '${LIBRARY}' AND id IN (SELECT id FROM records WHERE owner = '${LIBRARY}'
+  AND tbl = 'images' AND deleted = 1 AND seq = ${CURRENT_SEQ})`
+
+/**
+ * One statement per card Progress table (reviews, review logs, drill scores) that turns every User's
+ * live rows matching `cards`, a condition on the row, into tombstones at `updatedAt`, stamped with
+ * the current `seq` so each User's devices pull the deletes. Deleting cards through a push uses it,
+ * and so does an Admin's reset (reset.ts).
+ */
+export function tombstoneCardProgress(updatedAt: string, cards: string): string[] {
+  return CARD_PROGRESS_TABLES.map(
+    (tbl) => `UPDATE records SET data = NULL, deleted = 1, updated_at = ${updatedAt}, seq = ${CURRENT_SEQ}
+WHERE owner IN (SELECT id FROM users) AND tbl = '${tbl}' AND deleted = 0
+  AND ${cards}`,
+  )
+}
+
+/** The deleted Library card a card Progress row (`records`) is about, in the subquery `card`. */
+const ITS_CARD = `card.owner = '${LIBRARY}' AND card.tbl = 'cards' AND card.id = json_extract(records.data, '$.cardId')`
+
+/**
+ * Every User's Progress on the Library cards this write deleted becomes tombstones with the same
+ * `seq`. ?1 is a JSON array of the ids of the cards the write sends as deleted; only those whose
+ * tombstone was stored count (newest wins, so an older delete is not). Each statement looks up
+ * every User's live rows of each card in that table's index on (owner, cardId) (migrations/0002),
+ * so a write without card deletes reads nothing. The tombstone's time never goes back from the
+ * record's own.
+ */
+const TOMBSTONE_CARD_PROGRESS = tombstoneCardProgress(
+  `MAX(updated_at, (SELECT card.updated_at FROM records AS card WHERE ${ITS_CARD}))`,
+  `json_extract(data, '$.cardId') IN (SELECT value FROM json_each(?1))
+  AND EXISTS (SELECT 1 FROM records AS card WHERE ${ITS_CARD} AND card.deleted = 1 AND card.seq = ${CURRENT_SEQ})`,
+)
 
 const READ_SEQ = `SELECT ${CURRENT_SEQ} AS seq`
 
@@ -74,7 +114,7 @@ export class ChangeError extends Error {
   }
 }
 
-/** Something else wrote for the owner after `expectSeq`, so nothing of this write was stored. */
+/** Something else was written after `expectSeq`, so nothing of this write was stored. */
 export class BusyError extends Error {
   constructor() {
     super('The library changed while the call ran.')
@@ -105,25 +145,27 @@ function validateChange(change: unknown, i: number): SyncChange {
   const field = tbl === 'kv' ? 'key' : 'id'
   if (recordId(tbl as SyncTable, data) !== id) throw bad(`has data whose ${field} is not "${id}".`)
   if (encoder.encode(JSON.stringify(data)).byteLength > MAX_RECORD_BYTES) throw bad(`(${tbl}/${id}) is over ${MAX_RECORD_BYTES} bytes.`)
-  return { tbl: tbl as SyncTable, id, data, updatedAt, deleted: false }
+  return { tbl: tbl as SyncTable, id, data: withoutPersonalFields(tbl, data), updatedAt, deleted: false }
 }
 
 /**
- * Stores validated changes for the owner in one batch. Returns how many records changed and the
- * `seq` stamped on them (the owner's current counter when there was nothing to write).
+ * Stores validated changes from the User `userId` in one batch, Library records in the shared
+ * Library and the rest in the User's Progress. Whether the User may change the Library is the
+ * caller's to check. Returns how many records changed and the `seq` stamped on them (the current
+ * counter when there was nothing to write).
  *
- * With `expectSeq` (the owner's counter when the caller read the library, 0 for none), it stores
- * them only if the counter is still there, and otherwise throws BusyError having stored nothing.
- * A device's push leaves it out: newest `updatedAt` wins per record.
+ * With `expectSeq` (the counter when the caller read the library, 0 for none), it stores them only
+ * if the counter is still there, and otherwise throws BusyError having stored nothing. A device's
+ * push leaves it out: newest `updatedAt` wins per record.
  */
 export async function applyChanges(
   db: D1Database,
-  owner: string,
+  userId: string,
   changes: SyncChange[],
   options: { expectSeq?: number } = {},
 ): Promise<{ applied: number; seq: number }> {
   if (changes.length === 0) {
-    const row = await db.prepare(READ_SEQ).bind(owner).first<{ seq: number | null }>()
+    const row = await db.prepare(READ_SEQ).first<{ seq: number | null }>()
     return { applied: 0, seq: row?.seq ?? 0 }
   }
   const stored: StoredChange[] = changes.map((change) => ({
@@ -137,16 +179,23 @@ export async function applyChanges(
   if (encoder.encode(payload).byteLength > D1_MAX_VALUE_BYTES) {
     throw new ChangeError('That push is too large to store at once. Push fewer changes at a time.', 413)
   }
+  const deletedCards = JSON.stringify(changes.flatMap((change) => (change.tbl === 'cards' && change.deleted ? [change.id] : [])))
   const { expectSeq } = options
   const bump =
     expectSeq === undefined
-      ? db.prepare(BUMP_COUNTER).bind(owner)
+      ? db.prepare(BUMP_COUNTER)
       : expectSeq === 0
-        ? db.prepare(BUMP_COUNTER_FROM_NOTHING).bind(owner)
-        : db.prepare(BUMP_COUNTER_FROM).bind(owner, expectSeq)
+        ? db.prepare(BUMP_COUNTER_FROM_NOTHING)
+        : db.prepare(BUMP_COUNTER_FROM).bind(expectSeq)
   let results: D1Result[]
   try {
-    results = await db.batch([bump, db.prepare(UPSERT_RECORDS).bind(owner, payload), db.prepare(DELETE_TOMBSTONED_BLOBS).bind(owner), db.prepare(READ_SEQ).bind(owner)])
+    results = await db.batch([
+      bump,
+      db.prepare(UPSERT_RECORDS).bind(userId, payload),
+      db.prepare(DELETE_TOMBSTONED_BLOBS),
+      ...TOMBSTONE_CARD_PROGRESS.map((sql) => db.prepare(sql).bind(deletedCards)),
+      db.prepare(READ_SEQ),
+    ])
   } catch (error) {
     if (expectSeq !== undefined) {
       if (error instanceof Error && MOVED_ON.test(error.message)) throw new BusyError()
@@ -155,7 +204,7 @@ export async function applyChanges(
       // If the re-read fails too, the batch's own error is the root cause and is the one thrown.
       let current: number | undefined
       try {
-        current = (await db.prepare(READ_SEQ).bind(owner).first<{ seq: number | null }>())?.seq ?? 0
+        current = (await db.prepare(READ_SEQ).first<{ seq: number | null }>())?.seq ?? 0
       } catch {
         throw error
       }
@@ -163,6 +212,7 @@ export async function applyChanges(
     }
     throw error
   }
-  const [, upserted, , current] = results
+  const upserted = results[1]
+  const current = results[results.length - 1]
   return { applied: upserted.meta.changes, seq: (current.results[0] as { seq: number }).seq }
 }

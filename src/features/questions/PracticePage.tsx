@@ -7,12 +7,13 @@ import { LetterButtons } from '@/components/LetterButtons'
 import { PillToggle } from '@/components/ui/form'
 import { EmptyState, Kbd } from '@/components/ui/primitives'
 import { Diff } from '@/components/Diff'
+import { useCanEditLibrary } from '@/app/libraryAccess'
 import { useDecks, useLearningText, useQuestions, useResponses, useSettings, useTopics } from '@/data/hooks'
 import { saveResponse } from '@/data/questions'
 import { pickStoryTopic } from '@/data/stories'
 import { useActiveStudyTime, type ActiveRun } from '@/data/studyTime'
 import { recordQuestionTime } from '@/data/timer'
-import type { Question, QuestionResponse } from '@lernzeit/core/types'
+import type { QuestionResponse, QuestionWithAnswer } from '@lernzeit/core/types'
 import { isTypingTarget, useStoredToggle } from '@/lib/browser'
 import { compareWithAnswer, hintWords, lastAnswered, practiceOrder, type Comparison } from '@lernzeit/core/questions'
 import { speak, stopSpeaking, voiceOptions, warmUpVoice } from '@/data/voice'
@@ -51,7 +52,7 @@ export default function PracticePage() {
   )
 }
 
-function Practice({ set, questions, responses, onAgain }: { set?: string; questions: Question[]; responses: QuestionResponse[]; onAgain: () => void }) {
+function Practice({ set, questions, responses, onAgain }: { set?: string; questions: QuestionWithAnswer[]; responses: QuestionResponse[]; onAgain: () => void }) {
   const learning = useLearningText()
   const navigate = useNavigate()
   const settings = useSettings()
@@ -65,6 +66,7 @@ function Practice({ set, questions, responses, onAgain }: { set?: string; questi
   const [response, setResponse] = useState<QuestionResponse | null>(null)
   const [tally, setTally] = useState<Tally>({ answered: 0, shown: 0, skipped: 0 })
   const [editing, setEditing] = useState(false)
+  const canEdit = useCanEditLibrary()
   const [showEnglish, setShowEnglish] = useStoredToggle('lernzeit-questions-english', false)
   const [showWords, setShowWords] = useState(false)
   const inputRef = useRef<HTMLTextAreaElement>(null)
@@ -193,9 +195,11 @@ function Practice({ set, questions, responses, onAgain }: { set?: string; questi
             <IconButton label="Play the question" onClick={() => say(question.question)}>
               <Volume2 size={16} strokeWidth={1.8} />
             </IconButton>
-            <IconButton label="Edit question" onClick={() => setEditing(true)}>
-              <Pencil size={15} strokeWidth={1.8} />
-            </IconButton>
+            {canEdit && (
+              <IconButton label="Edit question" onClick={() => setEditing(true)}>
+                <Pencil size={15} strokeWidth={1.8} />
+              </IconButton>
+            )}
           </div>
         </div>
 
@@ -344,7 +348,7 @@ function Practice({ set, questions, responses, onAgain }: { set?: string; questi
         </div>
       </div>
 
-      <QuestionEditorDialog open={editing} question={question} onClose={() => setEditing(false)} onDeleted={reset} />
+      <QuestionEditorDialog open={editing} question={question} answerOnly={!canEdit} onClose={() => setEditing(false)} onDeleted={reset} />
     </Shell>
   )
 }

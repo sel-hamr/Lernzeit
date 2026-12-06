@@ -1,5 +1,5 @@
 /**
- * Where an OAuth client may send the owner back to: the only hosts Lernzeit gives access to.
+ * Where an OAuth client may send the User back to: the only hosts Lernzeit gives access to.
  * Claude on the web, desktop and phone calls back to claude.ai or claude.com; Claude Code and other
  * local apps call back to a port on this computer. Anything else is refused at registration and
  * on the authorize page, so a stranger cannot register "Claude" with their own redirect.

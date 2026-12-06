@@ -5,6 +5,7 @@ import type { AppEnv, Env } from './env.ts'
 import { noStore } from './http.ts'
 import { grants, mcpInfo } from './grants.ts'
 import { images } from './images.ts'
+import { manageUsers } from './manageUsers.ts'
 import { MCP_PATH, SCOPE, authorize, mcpApi } from './oauth.ts'
 import { BUDGET_SPENT, REGISTER_LIMIT, withinLimit, withinSignInBudget } from './rateLimit.ts'
 import { describeRedirectHosts, redirectAllowed, redirectHosts } from './redirects.ts'
@@ -19,6 +20,7 @@ app.route('/api/sync', sync)
 app.route('/api/images', images)
 app.route('/api/mcp/info', mcpInfo)
 app.route('/api/mcp/grants', grants)
+app.route('/api/users', manageUsers)
 app.all('/api/*', (c) => c.json({ error: 'Not found' }, 404))
 app.route('/', authorize)
 // The provider answers its own discovery documents; any other (openid-configuration, say) is not

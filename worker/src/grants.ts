@@ -1,17 +1,18 @@
 /**
- * The apps connected to /mcp, for the web app's Settings: which clients the owner allowed, and a
- * way to disconnect one. Only names and dates leave here, never a token. The OAuth provider keeps
- * the grants; its helpers are on `env.OAUTH_PROVIDER` (see index.ts), and every grant belongs to
- * the owner (`OWNER_ID`).
+ * The apps connected to /mcp, for the web app's Settings: which clients the signed-in User allowed,
+ * and a way to disconnect one. Only names and dates leave here, never a token. The OAuth provider
+ * keeps the grants; its helpers are on `env.OAUTH_PROVIDER` (see index.ts), and each grant belongs
+ * to the User who allowed it (its OAuth user id is theirs), so a User sees and disconnects only
+ * their own.
  */
 import { Hono } from 'hono'
-import { requireOwner } from './auth.ts'
+import { requireUser } from './auth.ts'
 import type { AppEnv } from './env.ts'
-import { MCP_PATH, OWNER_ID } from './oauth.ts'
+import { MCP_PATH } from './oauth.ts'
 
 export const grants = new Hono<AppEnv>()
 
-grants.use('*', requireOwner)
+grants.use('*', requireUser)
 
 // Without the provider (plain http off loopback, see index.ts) nothing can be connected.
 grants.use('*', async (c, next) => {
@@ -19,9 +20,9 @@ grants.use('*', async (c, next) => {
   await next()
 })
 
-/** The owner's grants, newest first. A grant stored without a client name shows as "Unknown app". */
+/** The User's grants, newest first. A grant stored without a client name shows as "Unknown app". */
 grants.get('/', async (c) => {
-  const { items } = await c.env.OAUTH_PROVIDER.listUserGrants(OWNER_ID, { limit: 100 })
+  const { items } = await c.env.OAUTH_PROVIDER.listUserGrants(c.get('userId'), { limit: 100 })
   const list = items
     .map((grant) => ({
       id: grant.id,
@@ -35,9 +36,10 @@ grants.get('/', async (c) => {
 
 grants.delete('/:id', async (c) => {
   const id = c.req.param('id')
-  const { items } = await c.env.OAUTH_PROVIDER.listUserGrants(OWNER_ID, { limit: 1000 })
+  const userId = c.get('userId')
+  const { items } = await c.env.OAUTH_PROVIDER.listUserGrants(userId, { limit: 1000 })
   if (!items.some((grant) => grant.id === id)) return c.json({ error: 'No such app' }, 404)
-  await c.env.OAUTH_PROVIDER.revokeGrant(id, OWNER_ID)
+  await c.env.OAUTH_PROVIDER.revokeGrant(id, userId)
   return c.body(null, 204)
 })
 
@@ -49,6 +51,6 @@ grants.delete('/:id', async (c) => {
  */
 export const mcpInfo = new Hono<AppEnv>()
 
-mcpInfo.use('*', requireOwner)
+mcpInfo.use('*', requireUser)
 
 mcpInfo.get('/', (c) => c.json({ url: `${new URL(c.req.url).origin}${MCP_PATH}` }))

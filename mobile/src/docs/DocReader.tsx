@@ -5,7 +5,7 @@
  */
 import { countWords } from '@lernzeit/core/reader'
 import { DOC_ROOT, DOC_STATUS_LABEL, docDateLabel, docReadingMinutes, folderPath } from '@lernzeit/core/docs'
-import type { Doc } from '@lernzeit/core/types'
+import type { DocWithReading } from '@lernzeit/core/types'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { Check, ChevronLeft, Ellipsis, FileText, FolderInput, ListTree, Pencil, Pin, PinOff, RotateCcw, Share2, Trash2 } from 'lucide-react-native'
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react'
@@ -13,6 +13,7 @@ import { ScrollView, Share, StyleSheet, Text, View, type NativeScrollEvent, type
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { FadeInUp, haptics } from '../motion'
 import { confirmDelete, notice } from '../notice'
+import { useCanEditLibrary } from '../libraryAccess'
 import { useLocalLibrary } from '../store/live'
 import { numbers, useTheme } from '../theme'
 import { Badge, Button, Card, EmptyState, IconButton, OptionRow, Sheet, Tile } from '../ui'
@@ -40,13 +41,14 @@ export function DocReaderPage() {
   return <Reader key={doc.id} doc={doc} />
 }
 
-function Reader({ doc }: { doc: Doc }) {
+function Reader({ doc }: { doc: DocWithReading }) {
   const { colors, type, spacing } = useTheme()
   const insets = useSafeAreaInsets()
   const router = useRouter()
   const library = useLocalLibrary()
   const folders = useDocFolders()
   const [menu, setMenu] = useState(false)
+  const canEdit = useCanEditLibrary()
   const [contents, setContents] = useState(false)
   const [moving, setMoving] = useState(false)
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null)
@@ -85,12 +87,13 @@ function Reader({ doc }: { doc: Doc }) {
     if (!isRead) haptics.success()
   }
 
+  // Editing, moving and deleting change the Library: an Admin's only. Pinning and marking are the reader's own.
   const actions = [
-    { label: 'Edit', icon: Pencil, run: () => router.push({ pathname: '/doc/edit', params: { id: doc.id } }) },
+    ...(canEdit ? [{ label: 'Edit', icon: Pencil, run: () => router.push({ pathname: '/doc/edit', params: { id: doc.id } }) }] : []),
     ...(headings.length >= MIN_CONTENTS ? [{ label: 'Contents', icon: ListTree, run: () => setContents(true) }] : []),
-    { label: 'Move', icon: FolderInput, run: () => setMoving(true) },
+    ...(canEdit ? [{ label: 'Move', icon: FolderInput, run: () => setMoving(true) }] : []),
     { label: 'Share the Markdown', icon: Share2, run: share },
-    { label: 'Delete', icon: Trash2, run: remove },
+    ...(canEdit ? [{ label: 'Delete', icon: Trash2, run: remove }] : []),
   ]
 
   return (
@@ -138,7 +141,7 @@ function Reader({ doc }: { doc: Doc }) {
       </ScrollView>
       <View style={[styles.row, { paddingHorizontal: spacing.pageX, paddingTop: spacing.sm, paddingBottom: insets.bottom + spacing.md, gap: spacing.sm }]}>
         <Button label={isRead ? 'Mark to read' : 'Mark as read'} variant={isRead ? 'soft' : 'primary'} size="lg" icon={isRead ? <RotateCcw size={16} strokeWidth={1.8} color={colors.ink} /> : <Check size={17} strokeWidth={2.2} color={colors.onPrimary} />} onPress={toggleRead} style={styles.grow} />
-        <Button label="Edit" variant="soft" size="lg" icon={<Pencil size={16} strokeWidth={1.8} color={colors.ink} />} onPress={() => router.push({ pathname: '/doc/edit', params: { id: doc.id } })} />
+        {canEdit ? <Button label="Edit" variant="soft" size="lg" icon={<Pencil size={16} strokeWidth={1.8} color={colors.ink} />} onPress={() => router.push({ pathname: '/doc/edit', params: { id: doc.id } })} /> : null}
       </View>
 
       <Sheet open={menu} onClose={() => setMenu(false)} title={doc.title}>
@@ -172,7 +175,7 @@ function Reader({ doc }: { doc: Doc }) {
         ))}
       </Sheet>
       <FolderPicker
-        open={moving}
+        open={canEdit && moving}
         title="Move to"
         folders={folders}
         current={doc.folderId ?? DOC_ROOT}

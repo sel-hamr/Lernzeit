@@ -1,17 +1,62 @@
 # Cloud sync
 
-Your library lives in your own Cloudflare account, and every browser or phone you sign in on keeps an offline copy. One Cloudflare Worker serves the app and the sync API, and a D1 database holds the data.
+The Library and every User's Progress live in your own Cloudflare account, and every browser or phone a User signs in on keeps an offline copy. One Cloudflare Worker serves the app and the sync API, and a D1 database holds the data.
 
 ## What is in the cloud
 
 | Part | Where | Job |
 |---|---|---|
 | The app | `dist/`, served by the Worker | The same app you run locally |
-| `/api` | [worker/](../worker) (Hono) | Sign-in, sync, images, devices |
-| Database | Cloudflare D1, named `lernzeit` | Every record, every image, the owner and the devices |
+| `/api` | [worker/](../worker) (Hono) | Sign-in, sync, images, devices, Users |
+| Database | Cloudflare D1, named `lernzeit` | The Library, each User's Progress, every image, the Users and their devices |
 | Offline copy | IndexedDB in each browser | What the app reads and writes. Works with no connection |
 
-There is one account, the owner. There is no sign-up page: you create the owner yourself (see [Create the owner](#create-the-owner)). Images are stored in D1 too, so there is no R2 bucket to set up.
+Images are stored in D1 too, so there is no R2 bucket to set up.
+
+## Users and roles
+
+Everyone with an account is a User, either an **Admin** or a **Normal user** (see [GLOSSARY.md](../GLOSSARY.md) and [the ADR](adr/0001-shared-library-per-user-progress.md)). There is no sign-up page: you create the first Admin yourself (see [Create an Admin](#create-an-admin)), and Admins add the other Users on the web (see [Manage Users and passwords](#manage-users-and-passwords)).
+
+| | Admin | Normal user |
+|---|---|---|
+| Read and practise the Library | Yes | Yes |
+| Change the Library (Topics, decks, cards, images, stories, questions, grammar topics, doc folders and docs), on the web, on Android or through Claude | Yes | No |
+| Their own Progress, Private topics included | Yes | Yes |
+| Restore backup, Delete all data | Yes | No |
+| Reset my Progress, change their own password | Yes | Yes |
+| Manage Users (web only) | Yes | No |
+
+The apps leave out the controls a Normal user cannot use, but that is not the protection: the Worker refuses a Normal user's Library change in sync (403), in an image upload and through Claude, and refuses user management, Restore backup and Delete all data to anyone but an Admin. The role is read on every request, so a role an Admin changes counts from that User's next sync; the apps show the new role after it.
+
+## The Library and Progress
+
+The **Library** is one copy every User shares. **Progress** is everything one User does while studying, and it is theirs alone:
+
+| Library (shared, Admins change it) | Progress (one per User, only they see and change it) |
+|---|---|
+| Topics, with their name and colour | Each Topic's Goal and goal history, and Private topics |
+| Decks, with their directions and daily limits | Card ratings: reviews, review logs and drill scores |
+| Cards and their images | Practice history |
+| Stories | Each story's read count and when it was last opened |
+| Questions | The User's own answer to each question, and the answers typed in practice |
+| Grammar topics | Grammar exercise scores |
+| Doc folders and docs | Each doc's read status, pin, reading position and when it was last opened |
+| | Study sessions, Tasks and synced settings |
+
+In D1 the Library is one partition and each User's Progress is a partition of their own (`worker/src/partition.ts`). A device pulls the Library and its own User's Progress, never another User's, so Users never see each other's Progress. Admins cannot see it either.
+
+- **Editing a Library card keeps everyone's Progress on it.** Moving a card to another deck keeps it too.
+- **Deleting a Library card deletes every User's Progress on it** (its reviews, review logs and drill scores).
+- **New cards start new for everyone.** After each sync, a device makes its User's reviews for Library cards they have none for yet, such as cards an Admin just added or a direction an Admin turned on.
+- **Normal users cannot change the Library, not even privately.** The only thing they make is a Private topic.
+
+### Private topics
+
+A Private topic is a Topic a User makes for themselves, in **Settings → Topics and daily goals → New private topic** on the web or Android. It is part of their Progress: only they see it, it syncs only to their devices, and the list marks it private. It holds no decks or stories, so the pickers for those offer the Library's Topics only. Study sessions, Goals and Tasks take a Private topic like any other. Every signed-in User can make, rename, archive and delete their own, and sets their own Goal on every Topic, Library or private; a browser used without signing in has no Library to share, so its Topics are its own already.
+
+### Library changes from a Normal user
+
+A Normal user's devices never offer to change the Library. A Library change can still be waiting on a device, for example one made offline while the User was an Admin and sent after an Admin made them a Normal user. The Worker refuses it, the app splits the push down to that change, and it stays on the device as **can't be uploaded** (see [Changes the cloud refuses](#changes-the-cloud-refuses)), with the reason *"…is in the Library, which only Admins change."* Everything else keeps syncing.
 
 ## How sync works
 
@@ -43,7 +88,8 @@ The first time a browser signs in, it merges what it already has into the cloud,
 - **Duplicates are folded.** The same thing under different ids (the German topic, or a deck or card you added in both browsers) is folded into the cloud's copy: topics match by name, decks by name inside the topic, and cards by their words inside the deck. Stories, questions, grammar topics and docs with the same content fold too. The extra items that only this browser has stay.
 - **Practice progress keeps the more-practised side.** For each card's review state (also for drill and grammar-exercise scores) the side with more reviews or answers is kept, the later one on a tie, whichever browser changed it last. Every review log from both sides is kept.
 - A question you answered yourself folds only into a copy with the same answer.
-- **It only adds.** A first sign-in never deletes this browser's data: a record the cloud deleted (after **Delete all data**, or a delete on another device) comes back if this browser still has it.
+- **It only adds.** An Admin's first sign-in never deletes this browser's data: a record the cloud deleted (after **Delete all data**, or a delete on another device) comes back if this browser still has it.
+- **A Normal user sends up only Progress.** They cannot change the Library, so their browser's Library items are not uploaded. Its Progress still folds onto the cloud's copies (reviews of starter cards, for example), and the browser ends up with the cloud's Library: decks, cards, stories and the like that only this browser had are gone from it.
 
 If the cloud can't be reached, the merge says so, and **Use offline for now** opens the app on this browser's data with sync off. The merge runs again when the browser is back online, or the next time the app starts.
 
@@ -59,29 +105,40 @@ When both browsers were used before signing in, the merge decides record by reco
 
 ## What syncs and what stays on the device
 
-| Syncs | Stays on each device |
-|---|---|
-| Cards, decks, reviews and practice history | The Thorsten voice and its speech-clip cache |
-| Stories, questions, grammar topics and your answers | Voice engine and voice choice, speaking speed |
-| Docs and their images | Theme |
-| Tasks, topics, goals and study sessions | Reminders and their times |
-| The other settings (features on and off, timer lengths) | The tour state |
+| Syncs to every User's devices (the Library) | Syncs to the User's own devices (Progress) | Stays on each device |
+|---|---|---|
+| Topics, decks and cards | Reviews, review logs, drill scores and practice history | The Thorsten voice and its speech-clip cache |
+| Stories, questions and grammar topics | Story reading, answers and grammar exercise scores | Voice engine and voice choice, speaking speed |
+| Doc folders, docs and their images | Doc reading state (read, pinned, position) | Theme |
+| | Goals, Private topics, Tasks and Study sessions | Reminders and their times |
+| | The other settings (features on and off, timer lengths) | The tour state |
 
 Only the device that started a timer rings when it ends, so two open browsers do not both play the bell.
 
 ## Devices and signing out
 
-**Settings → Account** lists the browsers that are signed in, with when each was last used. **Remove** signs one out: it has to sign in again to sync, and its own copy of the library stays on it.
+**Settings → Account** lists the browsers that are signed in, with when each was last used. **Remove** signs one out: it has to sign in again to sync, and its own copy stays on it.
 
-**Sign out** on this browser signs it out and clears its copy of the library. It syncs first. If some changes could not be uploaded, it asks **Sign out anyway?**, because signing out would lose them.
+**Sign out** on this browser signs it out and clears its copy of the Library and Progress. It syncs first. If some changes could not be uploaded, it asks **Sign out anyway?**, because signing out would lose them.
 
 Sign-in is rate limited: after 10 failed tries from one address, it refuses for 15 minutes.
 
 ## Restore and reset
 
-**Restore backup** (Settings → Your data) and **Delete all data** apply to every device: the other devices get the restored or emptied library on their next sync. Delete all data needs you to type `reset`.
+Settings → Your data has three ways to start over. Each needs a sign-in and the cloud, asks first, and reaches every device at its next sync.
 
-After a reset, the tour state and the speech-clip cache stay on each device, because they are not part of the library.
+| | Who sees it | The Library | Your Progress | Other Users' Progress |
+| --- | --- | --- | --- | --- |
+| **Restore backup** | Admins | Replaced by the backup's | Replaced by the backup's | Kept, except on cards the backup does not have |
+| **Delete all data** | Admins | Deleted | Deleted | Kept, except on cards (all of them are deleted) |
+| **Reset my Progress** | Every User | Kept | Deleted | Kept |
+
+- **Restore backup** and **Delete all data** act on the shared Library, so only Admins have them, and the cloud refuses them from a Normal user (`POST /api/sync/reset` answers 403). Delete all data needs you to type `reset`. Deleting a card deletes every User's Progress on it (its reviews, review logs and drill scores), as it does when an Admin deletes one card. A restore tells the cloud which cards its backup has, so everyone keeps their Progress on those cards; it goes only for cards the backup does not have. The rest of the other Users' Progress (Study sessions, Goals, Private topics, Tasks, answers, scores, settings) is theirs and is never touched.
+- **Reset my Progress** (`POST /api/sync/reset-progress`) deletes only your own Progress: card ratings, practice history, answers, scores, doc and story reading state, Study sessions, Goals, Private topics, Tasks and settings. The Library and everyone else stay as they are. Your devices make fresh reviews for the Library's cards at their next sync, so every card starts new.
+
+Local-only use (never signed in) is as before: it shows Restore backup and Delete all data, which ask you to sign in first, and no Reset my Progress.
+
+After a reset, the tour state and the speech-clip cache stay on each device, because they are not synced.
 
 ### Undo a bad restore or reset with Time Travel
 
@@ -96,17 +153,27 @@ npx wrangler d1 time-travel restore lernzeit --timestamp=<unix seconds or RFC333
 
 This changes the cloud, not the devices, and the devices resync by themselves. On its next sync each device sees that the cloud went back past what it had pulled (the cloud answers its pull with `409 { "resync": true }`) and merges its copy in again, as on a first sign-in: what it has that the restored cloud lacks goes back up as whole records, and it takes in the rest. Edits to records that still exist in the restored cloud are rolled back: the cloud's older version wins for those. So after undoing a bad **reset**, devices that kept their data put it back too. To undo a bad **restore** on every device, also use **Restore backup** on one device afterwards: it sets the library you choose everywhere.
 
-## Change the owner password
+## Manage Users and passwords
 
-Run `npm run cloud:owner` again and type a new password. It replaces the owner, keeps all your data, and **signs every device out**, so each one signs in again. Apps connected to the MCP endpoint, such as Claude, are disconnected too: their next call is refused, and they ask for the new password.
+Admins manage Users on the web, in **Settings → Users**: add a User (email, role and a first password of at least 10 characters), change a role, reset a password, or remove a User. There is always at least one Admin, so the last Admin cannot be removed or made a Normal user. A role change counts from that User's next sync. Resetting a password signs that User out on every browser, phone and connected app. Removing a User signs them out everywhere and deletes their Progress, and the Library stays as it is; the web app asks first and names them. Admins see each User's email and role, never their Progress. The Android app has no user management, and the cloud refuses it to a Normal user (`/api/users` answers 403).
 
-## Create the owner
+Every User changes their own password in **Settings → Account → Change password**, with the current one. That browser stays signed in; their other browsers, phones and connected apps are signed out.
+
+## Change an Admin's password from the command line
+
+If no Admin can sign in any more, run `npm run cloud:owner` again with the same email and type a new password. It keeps all of that User's data and **signs that User's devices out**, so each one signs in again. Other Users stay signed in. Apps connected to the MCP endpoint, such as Claude, are disconnected too: their next call is refused, and they ask for the new password.
+
+## Create an Admin
 
 ```bash
 npm run cloud:owner
 ```
 
-It asks for your email and a password of at least 10 characters (typed twice, hidden). Only a hash of the password is stored. For the local database add `--local`:
+It makes the email an Admin: a new email becomes a new Admin, and an existing one (even a Normal user) becomes an Admin with the new password. It asks for the email and a password of at least 10 characters (typed twice, hidden). Only a hash of the password is stored.
+
+On a fresh database, the first Admin also gets the German starter (`public/starter/german.json`) put into the empty Library: its decks, cards with their pictures, stories, questions and grammar topics, under a German topic, with the same ids the apps give them. It belongs to no User and holds nobody's Progress, so every User sees it on their first sign-in and no signed-in app offers it. A database that already has Users or Library records is left alone: running `cloud:owner` again, even after **Delete all data**, does not bring the starter back. A browser used without signing in still offers the starter on its own.
+
+For the local database add `--local`:
 
 ```bash
 npm run cloud:owner -- --local
@@ -121,7 +188,7 @@ With `--local`, it uses `LERNZEIT_OWNER_EMAIL` and `LERNZEIT_OWNER_PASSWORD` ins
 To work against a local Worker instead:
 
 1. Start it: `npm run worker:dev`. It applies the migrations to a local D1 (in `.wrangler/`) and serves the API on `http://127.0.0.1:8787`.
-2. Create a local owner: `npm run cloud:owner -- --local`.
+2. Create a local Admin: `npm run cloud:owner -- --local`. On the empty local database it also puts the German starter in the Library.
 3. Create `.env.local` (not committed) with `LERNZEIT_CLOUD_URL=http://127.0.0.1:8787`. Vite reads `.env.local` after `.env`, so it wins. A `LERNZEIT_CLOUD_URL` set in the shell wins over both.
 4. Start `npm run dev` in another terminal, and restart it whenever you change the address.
 
@@ -137,7 +204,7 @@ npx wrangler d1 create lernzeit
 npx wrangler kv namespace create OAUTH_KV
 ```
 
-Put the printed `database_id` in [wrangler.jsonc](../wrangler.jsonc) under `d1_databases`, and the KV namespace's `id` under `kv_namespaces` (binding `OAUTH_KV`: it holds the sign-ins of the apps connected to `/mcp`, see [mcp.md](mcp.md)). Then create the tables (this applies every migration in `worker/migrations/`), deploy, and create the owner:
+Put the printed `database_id` in [wrangler.jsonc](../wrangler.jsonc) under `d1_databases`, and the KV namespace's `id` under `kv_namespaces` (binding `OAUTH_KV`: it holds the sign-ins of the apps connected to `/mcp`, see [mcp.md](mcp.md)). Then create the tables (this applies every migration in `worker/migrations/`), deploy, and create the first Admin, which also puts the German starter in the Library:
 
 ```bash
 npx wrangler d1 migrations apply lernzeit --remote
@@ -152,8 +219,35 @@ Each time after:
 - Code changed: `npm run build && npx wrangler deploy`.
 - A new file in `worker/migrations/`: `npx wrangler d1 migrations apply lernzeit --remote` first, then deploy.
 
+## Upgrading an existing deployment
+
+A deployment from before Users has one owner account. Migrations 0004 to 0006 turn it into Users with a shared Library:
+
+| Migration | What it does |
+|---|---|
+| `0004_users.sql` | Makes the owner the first Admin, with the same id, email and password, and drops the `owner` table. Signed-in browsers, phones and Claude connections stay signed in |
+| `0005_shared_library.sql` | Moves the owner's library into the shared Library. Their reviews, Study sessions, Tasks and settings stay as their Progress |
+| `0006_personal_progress.sql` | Moves the owner's own state off Library records into their Progress: question answers, doc and story reading state, and each Topic's Goal |
+
+Apply them and deploy the new Worker straight after:
+
+```bash
+npx wrangler d1 migrations apply lernzeit --remote
+npm run build && npx wrangler deploy
+```
+
+Do not leave time between the two. The old Worker stops signing anyone in, and stops syncing, once 0004 has dropped the `owner` table, and the new Worker needs the tables the migrations make. If Workers Builds deploys `main` for you, apply the migrations just before the merge that brings this version to `main`.
+
+Then:
+
+- **Install the new Android build** on every phone. An older build may break after 0006, because Library Topics no longer carry goal minutes (each User's Goal is in their Progress now).
+- **Reload open web tabs**, so they run the new web app; an installed PWA updates itself when it next starts.
+- **Add the other Users** in **Settings → Users**. They start with no Progress.
+
+Nothing else changes for the owner: they sign in as before, now as an Admin, and see their library, reviews and history as they were.
+
 The Worker answers `/api/*`, and `/mcp` with its OAuth routes (`/authorize`, `/token`, `/register`, `/.well-known/*`). Every other request is served from `dist/` straight away, and client-side routes such as `/flashcards` get `index.html`. Open the address on your phone and choose **Add to Home screen**.
 
 ## Claude
 
-The Worker also serves an MCP endpoint at `/mcp`, behind an OAuth sign-in with your Lernzeit password, so Claude on your phone, on the web, in Claude Desktop or in Claude Code can add to your library without a computer running. What it saves goes to the same database and reaches your devices on the next sync. [mcp.md](mcp.md) has the setup.
+The Worker also serves an MCP endpoint at `/mcp`, behind an OAuth sign-in with your Lernzeit email and password, so Claude on your phone, on the web, in Claude Desktop or in Claude Code can read Lernzeit and add to it without a computer running. Claude works as the User who connected it, with their role: an Admin's Claude can change the Library, and a Normal user's reads it and writes only their own Tasks and study time. What it saves goes to the same database and reaches the devices on the next sync. [mcp.md](mcp.md) has the setup.

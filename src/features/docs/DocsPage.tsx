@@ -4,10 +4,11 @@ import { ChevronLeft, FileText, Folder, FolderInput, FolderPlus, Pencil, Pin, Pl
 import { Button } from '@/components/ui/Button'
 import { Segmented } from '@/components/ui/form'
 import { useFeedback } from '@/components/ui/feedback'
+import { useCanEditLibrary } from '@/app/libraryAccess'
 import { Chip, EmptyState, PageHeader, SectionHeader } from '@/components/ui/primitives'
 import { countDocFolder, createDocFolder, deleteDocFolder, moveDocFolder, renameDocFolder } from '@/data/docs'
 import { useDocFolders, useDocs } from '@/data/hooks'
-import type { Doc, DocFolder, DocStatus } from '@lernzeit/core/types'
+import type { DocFolder, DocStatus, DocWithReading } from '@lernzeit/core/types'
 import { DOC_ROOT, DOC_STATUS_LABEL, docDateLabel, docExcerpt, docReadingMinutes, filterDocs, folderPath, folderSubtree, folderTrail } from '@lernzeit/core/docs'
 import { countWords } from '@lernzeit/core/reader'
 import { count } from '@lernzeit/core/text'
@@ -18,7 +19,7 @@ const CONTINUE_TILES = 3
 const TILE_GRID = 'grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-4'
 const TILE = 'rounded-section border border-line bg-main transition-[border-color,background-color] hover:border-line-strong hover:bg-soft'
 
-function DocTile({ doc, folders, showFolder }: { doc: Doc; folders: DocFolder[]; showFolder?: boolean }) {
+function DocTile({ doc, folders, showFolder }: { doc: DocWithReading; folders: DocFolder[]; showFolder?: boolean }) {
   const path = showFolder ? folderPath(folders, doc.folderId) : ''
   return (
     <Link to={`/docs/${doc.id}`} className={`group flex flex-col gap-3 p-5 ${TILE}`}>
@@ -75,6 +76,7 @@ export function DocsPage() {
   const docs = useDocs()
   const folders = useDocFolders()
   const { confirm, toast } = useFeedback()
+  const canEdit = useCanEditLibrary()
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState<StatusFilter>('all')
@@ -136,21 +138,23 @@ export function DocsPage() {
       title={folder?.name ?? 'Docs'}
       subtitle={folder ? count(itemsIn(folder.id), 'item') : `${count(docs.length, 'doc')} · save Markdown and read it like a README`}
       actions={
-        <>
-          {folder && (
-            <div className="flex items-center">
-              <Button variant="ghost" iconOnly aria-label="Rename folder" title="Rename folder" icon={<Pencil size={16} strokeWidth={1.8} />} onClick={() => setDialog('rename')} />
-              <Button variant="ghost" iconOnly aria-label="Move folder" title="Move folder" icon={<FolderInput size={16} strokeWidth={1.8} />} onClick={() => setDialog('move')} />
-              <Button variant="ghost" iconOnly aria-label="Delete folder" title="Delete folder" icon={<Trash2 size={16} strokeWidth={1.8} />} onClick={() => void removeFolder()} />
-            </div>
-          )}
-          <Button variant="outline" icon={<FolderPlus size={15} strokeWidth={1.8} />} onClick={() => setDialog('newFolder')}>
-            New folder
-          </Button>
-          <Button data-tour="docs-new" variant="soft" icon={<Plus size={16} strokeWidth={1.8} />} onClick={() => navigate(folderId ? `/docs/new?folder=${folderId}` : '/docs/new')}>
-            New doc
-          </Button>
-        </>
+        canEdit && (
+          <>
+            {folder && (
+              <div className="flex items-center">
+                <Button variant="ghost" iconOnly aria-label="Rename folder" title="Rename folder" icon={<Pencil size={16} strokeWidth={1.8} />} onClick={() => setDialog('rename')} />
+                <Button variant="ghost" iconOnly aria-label="Move folder" title="Move folder" icon={<FolderInput size={16} strokeWidth={1.8} />} onClick={() => setDialog('move')} />
+                <Button variant="ghost" iconOnly aria-label="Delete folder" title="Delete folder" icon={<Trash2 size={16} strokeWidth={1.8} />} onClick={() => void removeFolder()} />
+              </div>
+            )}
+            <Button variant="outline" icon={<FolderPlus size={15} strokeWidth={1.8} />} onClick={() => setDialog('newFolder')}>
+              New folder
+            </Button>
+            <Button data-tour="docs-new" variant="soft" icon={<Plus size={16} strokeWidth={1.8} />} onClick={() => navigate(folderId ? `/docs/new?folder=${folderId}` : '/docs/new')}>
+              New doc
+            </Button>
+          </>
+        )
       }
     />
   )
@@ -255,19 +259,21 @@ export function DocsPage() {
                 icon={<FileText size={20} strokeWidth={1.6} />}
                 title={folder ? 'This folder is empty' : 'No docs yet'}
                 action={
-                  <Button variant="soft" icon={<Plus size={16} strokeWidth={1.8} />} onClick={() => navigate(folderId ? `/docs/new?folder=${folderId}` : '/docs/new')}>
-                    New doc
-                  </Button>
+                  canEdit && (
+                    <Button variant="soft" icon={<Plus size={16} strokeWidth={1.8} />} onClick={() => navigate(folderId ? `/docs/new?folder=${folderId}` : '/docs/new')}>
+                      New doc
+                    </Button>
+                  )
                 }
               >
-                Paste your Markdown text and read it like a README.
+                {canEdit ? 'Paste your Markdown text and read it like a README.' : 'Docs to read show up here once an Admin adds them.'}
               </EmptyState>
             </div>
           )}
         </>
       )}
 
-      {dialog === 'newFolder' && (
+      {canEdit && dialog === 'newFolder' && (
         <FolderNameDialog
           title={folder ? `New folder in ${folder.name}` : 'New folder'}
           action="Create"
@@ -275,10 +281,10 @@ export function DocsPage() {
           onSave={(name) => createDocFolder(name, currentId)}
         />
       )}
-      {dialog === 'rename' && folder && (
+      {canEdit && dialog === 'rename' && folder && (
         <FolderNameDialog title="Rename folder" action="Save" initial={folder.name} onClose={() => setDialog(null)} onSave={(name) => renameDocFolder(folder.id, name)} />
       )}
-      {dialog === 'move' && folder && (
+      {canEdit && dialog === 'move' && folder && (
         <MoveDialog
           title={`Move "${folder.name}"`}
           folders={folders}

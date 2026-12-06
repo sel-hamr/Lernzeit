@@ -6,6 +6,11 @@
  * the same records under the same ids. It merges, never replaces: an upload
  * the cloud ends up without stays here and goes up again.
  *
+ * A Normal user cannot change the Library, so for them only this browser's
+ * Progress goes up (folded onto the cloud's starter copies all the same). Its
+ * Library items are not uploaded, and those only this browser had go with the
+ * rest of its copy: it ends up with the cloud's Library.
+ *
  * Steps 1–4 only read here, so a failure there leaves the browser as it was
  * and the merge can simply run again. Step 5 writes everything in one
  * transaction.
@@ -18,6 +23,7 @@ import {
   SYNCED_KV_KEYS,
   SYNC_TABLES,
   imageMeta,
+  isLibraryTable,
   isSynced,
   recordId,
   splitSettings,
@@ -32,6 +38,7 @@ import { getImage, pull, push, putImage } from './api'
 import { CURSOR_KEY, IMAGE_REFUSALS, MISSING_IMAGES_KEY, PUSH_REFUSALS, refusedBy, type MissingImage } from './engine'
 import { acceptablePulled, batchChanges, changeBytes, refusal, splitOnRefusal } from '@lernzeit/core/syncRules'
 import { applyRemote } from './outbox'
+import { readRole } from './role'
 
 /** `meta` key set once this browser's library is in the cloud. Until then the sync engine must not run. */
 export const MERGED_KEY = 'merged'
@@ -79,7 +86,8 @@ export async function mergeIntoCloud(database: LernzeitDB = db, onStep?: (step: 
   const liveBefore = new Set([...cloud].flatMap(([key, change]) => (change.deleted ? [] : [key])))
 
   onStep?.('Uploading this browser’s data')
-  const list = uploads(fold, cloud, blobs)
+  const changesLibrary = (await readRole(database)) !== 'normal'
+  const list = uploads(fold, cloud, blobs).filter(({ change }) => changesLibrary || !isLibraryTable(change.tbl))
   const refused = await upload(list)
 
   // What the cloud holds now: the state above and everything since, ours included. The same as

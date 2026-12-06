@@ -16,6 +16,8 @@ import { AccountProvider, backfillLastAccount, useAccount } from '../src/account
 import { CrashScreen } from '../src/components/CrashScreen'
 import { stackAnimation } from '../src/motion'
 import { createServices } from '../src/services'
+import { followRoleOnSync } from '../src/role'
+import { useCanEditLibrary } from '../src/libraryAccess'
 import { LocalLibraryProvider } from '../src/store/live'
 import { SyncEngineProvider } from '../src/sync/engineContext'
 import { startSyncTriggers } from '../src/sync/triggers'
@@ -56,10 +58,16 @@ export default function RootLayout() {
   // Phones that signed in before the other-account guard learn who they belong to.
   useEffect(() => backfillLastAccount(services.library), [services])
 
-  // Sync from the start, on local data: the screens never wait for the cloud.
+  // Sync from the start, on local data: the screens never wait for the cloud. Each sync asks for the role again.
   useEffect(() => {
-    const { engine, library } = services
-    return engine ? startSyncTriggers({ engine, library }) : undefined
+    const { engine, library, account } = services
+    if (!engine) return
+    const stopTriggers = startSyncTriggers({ engine, library })
+    const stopRole = followRoleOnSync(account)
+    return () => {
+      stopTriggers()
+      stopRole()
+    }
   }, [services])
 
   // If the fonts fail to load, the app still opens, in the system font.
@@ -85,6 +93,7 @@ function Screens() {
   const { scheme, colors } = useTheme()
   // An account in the store means signed in, even offline; only its absence shows the sign-in screen.
   const signedIn = useAccount() !== null
+  const canEditLibrary = useCanEditLibrary()
 
   // The window behind the screens (seen during transitions and the keyboard) matches the theme.
   const reduced = useReducedMotion()
@@ -105,22 +114,25 @@ function Screens() {
           <Stack.Screen name="more/[id]" />
           <Stack.Screen name="search" />
           <Stack.Screen name="card/[id]" />
-          <Stack.Screen name="card/edit" />
           <Stack.Screen name="practice" />
           <Stack.Screen name="practice-history" />
           <Stack.Screen name="practice-days" />
           <Stack.Screen name="practice-day" />
-          <Stack.Screen name="import-csv" />
           <Stack.Screen name="settings" />
           <Stack.Screen name="story/[id]" />
-          <Stack.Screen name="story/edit" />
           <Stack.Screen name="grammar/[id]" />
-          <Stack.Screen name="grammar/edit" />
           <Stack.Screen name="grammar/practice" />
           <Stack.Screen name="questions/practice" />
           <Stack.Screen name="doc/[id]" />
-          <Stack.Screen name="doc/edit" />
           <Stack.Screen name="docs/[folder]" />
+          {/* The editors change the Library: shut for a Normal user (libraryAccess.ts). */}
+          <Stack.Protected guard={canEditLibrary}>
+            <Stack.Screen name="card/edit" />
+            <Stack.Screen name="import-csv" />
+            <Stack.Screen name="story/edit" />
+            <Stack.Screen name="grammar/edit" />
+            <Stack.Screen name="doc/edit" />
+          </Stack.Protected>
         </Stack.Protected>
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="sign-in" />
