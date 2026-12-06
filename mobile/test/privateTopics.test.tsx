@@ -2,17 +2,21 @@
  * Private topics on the Android screens, as on the web (src/app/privateTopics.test.ts). A User made
  * a Private topic on another phone; after a sync it shows next to the Library's Topics where a
  * Topic is picked for Study sessions and Goals, and not where a Library item (a story) is attached
- * to a Topic. Making, renaming and deleting a Private topic is open to every User (the app is used
- * signed in only).
+ * to a Topic. Making, renaming and deleting a Private topic is open to every signed-in User; a phone
+ * with no account offers none, as the web.
  */
 import { uniformGoals } from '@lernzeit/core/goals'
 import type { Topic } from '@lernzeit/core/types'
-import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library'
+import { fireEvent, render, renderRouter, screen, waitFor } from 'expo-router/testing-library'
 import { Alert, type AlertButton } from 'react-native'
 import { createPrivateTopic, createTopic } from '../src/data/topics'
 import type { Services } from '../src/services'
+import { TopicsGroup } from '../src/settings/groups'
+import { createLocalLibrary } from '../src/store/library'
+import { LocalLibraryProvider } from '../src/store/live'
 import { setSyncStatus } from '../src/sync/status'
 import { routes } from './routes'
+import { nodeSqliteAdapter } from './store/nodeSqlite'
 import { createCloud, createPhone, type Phone } from './sync/phone'
 
 let mockServices: Services
@@ -107,5 +111,17 @@ describe('making, renaming and deleting Private topics', () => {
     await renderRouter(routes, { initialUrl: '/settings' })
     expect(await screen.findByRole('button', { name: 'Add a topic' })).toBeTruthy()
     expect(button('New private topic')).toBeTruthy()
+  })
+
+  it('a phone with no account offers none, as the web: its Topics are its own already', async () => {
+    const library = createLocalLibrary(nodeSqliteAdapter())
+    createTopic(library, { name: 'Deutsch', color: 'blue', goals: uniformGoals(30) }, TODAY)
+    await render(
+      <LocalLibraryProvider library={library}>
+        <TopicsGroup />
+      </LocalLibraryProvider>,
+    )
+    expect(await screen.findByRole('button', { name: 'Add a topic' })).toBeTruthy()
+    expect(button('New private topic')).toBeNull()
   })
 })

@@ -15,6 +15,15 @@ export function canEditLibrary(account: Account | null): boolean {
 }
 
 /**
+ * Whether this phone offers Private topics, as the web: every signed-in User, Admin or Normal user,
+ * may make their own (GLOSSARY.md). With no account there is no Library to share, so its Topics are
+ * its own already.
+ */
+export function canMakePrivateTopics(account: Account | null): boolean {
+  return account !== null
+}
+
+/**
  * Whether this phone offers the starter (the welcome's German and the Add starter buttons). Only
  * with no account: a signed-in phone never offers or seeds it, whatever the role, because the cloud
  * Library has it from the start (`npm run cloud:owner`, docs/cloud.md).
@@ -26,6 +35,11 @@ export function canOfferStarter(account: Account | null): boolean {
 /** Whether the screens offer to change the Library. Live: a role changed at a sync shows at once. */
 export function useCanEditLibrary(): boolean {
   return canEditLibrary(useAccount())
+}
+
+/** Whether the screens offer to make Private topics: only with an account. */
+export function useCanMakePrivateTopics(): boolean {
+  return canMakePrivateTopics(useAccount())
 }
 
 /** Whether the screens offer the starter: only with no account. */

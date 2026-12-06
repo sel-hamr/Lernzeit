@@ -16,7 +16,7 @@ import { useToday } from '../data/useToday'
 import { createPrivateTopic, createTopic, deletePrivateTopic, readTopics, TOPIC_TABLES, updateTopic } from '../data/topics'
 import { useSaveSettings, useSettings } from '../data/settings'
 import { enabledFeatureIds, FEATURES } from '../features'
-import { useCanEditLibrary } from '../libraryAccess'
+import { useCanEditLibrary, useCanMakePrivateTopics } from '../libraryAccess'
 import { useLiveQuery, useLocalLibrary } from '../store/live'
 import { TOPIC_COLOR_KEYS, useTheme } from '../theme'
 import { setUpNotifications } from '../timer/notify'
@@ -57,7 +57,8 @@ export function ActionRow({ label, icon, onPress, tone = 'normal', busy, disable
 
 /**
  * The topics with their daily goals. Everyone sets their goals; adding and changing Library Topics is
- * for those who change the Library, and every User adds, changes and deletes their own Private topics.
+ * for those who change the Library, and every signed-in User adds, changes and deletes their own
+ * Private topics.
  */
 export function TopicsGroup() {
   const library = useLocalLibrary()
@@ -66,6 +67,7 @@ export function TopicsGroup() {
   const topics = useLiveQuery(TOPIC_TABLES, readTopics, [])
   const [editing, setEditing] = useState<TopicWithGoal | 'new' | 'newPrivate'>()
   const canEdit = useCanEditLibrary()
+  const canMakePrivate = useCanMakePrivateTopics()
   const fmt = (m: number) => formatHM(m)
   const topic = typeof editing === 'object' ? editing : undefined
   const isPrivate = topic ? !!topic.private : editing === 'newPrivate'
@@ -86,7 +88,7 @@ export function TopicsGroup() {
             </View>
           )),
           ...(canEdit ? [<ActionRow key="add" label="Add a topic" icon={Plus} tone="accent" onPress={() => setEditing('new')} />] : []),
-          <ActionRow key="addPrivate" label="New private topic" icon={Plus} onPress={() => setEditing('newPrivate')} />,
+          ...(canMakePrivate ? [<ActionRow key="addPrivate" label="New private topic" icon={Plus} onPress={() => setEditing('newPrivate')} />] : []),
         ]}
       </Section>
       {editing ? (
