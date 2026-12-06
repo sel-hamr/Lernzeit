@@ -92,5 +92,11 @@ it in `mobile/app.config.ts`, so raise the version before each release you insta
 
 ## Sign-in
 
-The app signs in to the cloud at `https://lernzeit.selhamr9.workers.dev` with the owner account. A
-build for another server sets `LERNZEIT_API_URL` before building (see `mobile/app.config.ts`).
+The app signs in to the cloud at `https://lernzeit.selhamr9.workers.dev` as a User, Admin or Normal
+user ([cloud.md](cloud.md#users-and-roles)). A Normal user's app leaves out the editors and the
+other controls that change the Library; managing Users is on the web only. A build for another
+server sets `LERNZEIT_API_URL` before building (see `mobile/app.config.ts`).
+
+After upgrading a deployment from before Users, install the new build on every phone: an older
+build may break once Library Topics no longer carry goal minutes
+([cloud.md](cloud.md#upgrading-an-existing-deployment)).

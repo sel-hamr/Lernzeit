@@ -15,7 +15,7 @@ Read short German stories with your decks. Every word that is in a deck is highl
 | Prompt | [src/lib/storyPrompt.ts](../src/lib/storyPrompt.ts) | Picks a deck's words and builds the prompt for Claude |
 | AI | [packages/core/src/actions/](../packages/core/src/actions), [worker/src/mcp/tools.ts](../worker/src/mcp/tools.ts) | The `create_story` tool and the `write_story` prompt |
 
-Stories are a Dexie table (`stories`, schema version 2), included in backups. Backups made before stories still restore. Teaching notes are the story's `words` field, so they need no schema change and go into backups with it.
+Stories are a Dexie table (`stories`, schema version 2), included in backups. Backups made before stories still restore. Stories are in the shared Library, so only Admins add, edit and delete them (and only Admins see **Write with AI**). How often you read a story and when you last opened it are your own Progress, in `storyReading` (schema version 11). Teaching notes are the story's `words` field, so they need no schema change and go into backups with it.
 
 ## How words are matched
 
@@ -77,14 +77,14 @@ The speaker plays the word as it stands in the story, and the two parts of a spl
 
 ## Write with AI
 
-Claude writes the story and saves it to your library through the connector ([mcp.md](mcp.md)). Lernzeit puts your words into the prompt, but only a few: a prompt that listed whole decks (800 words for an 80-word story) made Claude cram unrelated words into stilted sentences.
+Claude writes the story and saves it to the Library through the connector ([mcp.md](mcp.md)). Saving needs an Admin, so only Admins see **Write with AI**. Lernzeit puts your words into the prompt, but only a few: a prompt that listed whole decks (800 words for an 80-word story) made Claude cram unrelated words into stilted sentences.
 
 1. Pick a level, a length, a theme and the decks (all by default). The level and length are remembered; the first time, the level is the highest one installed from the pack. The level drives the prompt: what Short, Medium and Long mean (80 to 170 words at A1, 150 to 350 at B1, up to 1,000 at C2), the sentence length and grammar, how many practice words the story uses (6 at A1, 10 at B1) and how many new words may come in (3 at A1, 8 at B1).
 2. The words. **Decks you picked** (`chooseDeckWords`): every word of those decks, the decks mixed in turn, and Claude must use each one, however many there are; the story grows to give each word room (about 8 story words per word at A1, up to 11 above B1) and Claude checks the list word by word before saving. **All decks** (`chooseStoryWords`): a pool of 20 **practice words**, picked at random from the words you are learning and topped up with the next new words of the deck when few are being learned. Claude uses as many of them as the story allows, at least the level's minimum (6 at A1, 8 at A2, 10 at B1, 12 above). Then a sample of 60 known words to lean on, and the next few new words. **Other words** picks another mix. Without a theme, Claude chooses a situation that fits the words.
 3. The prompt asks for a story before the words: a named main character who wants something, a start in the middle of the action, a surprise and an ending that pays off, and no textbook openings or lists. Claude rereads it as a learner of the level, and writes it without asking questions first.
 4. **Open in Claude** (web) opens a new claude.ai chat with the prompt typed in, and copies it too, in case the chat opens empty. **Copy prompt** and **See the prompt** are next to it. The phone shares the prompt to the Claude app.
 5. The prompt ends by asking Claude to save the story with `create_story` (title, level, German text, English translation, teaching notes, full ones on every practice word it used) and to reply in two lines rather than repeat the story. The story gets the tag `ai`.
-6. On the web, the dialog says whether Claude is connected to your library and links to **Settings → Claude** if not. When the story has synced here, step 3 shows its title and **Read it** opens it.
+6. On the web, the dialog says whether Claude is connected to Lernzeit and links to **Settings → Claude** if not. When the story has synced here, step 3 shows its title and **Read it** opens it.
 
 ## Reading time
 
