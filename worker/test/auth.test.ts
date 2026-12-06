@@ -73,7 +73,7 @@ describe('sign-in', () => {
     expect(response.status).toBe(200)
   })
 
-  it('login with device returns a token and no cookie; the Bearer token passes requireOwner', async () => {
+  it('login with device returns a token and no cookie; the Bearer token passes requireUser', async () => {
     const response = await login({ email: EMAIL, password: PASSWORD, device: { name: 'Pixel 8' } })
     expect(response.status).toBe(200)
     expect(response.headers.get('Set-Cookie')).toBeNull()

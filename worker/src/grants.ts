@@ -6,13 +6,13 @@
  * their own.
  */
 import { Hono } from 'hono'
-import { requireOwner } from './auth.ts'
+import { requireUser } from './auth.ts'
 import type { AppEnv } from './env.ts'
 import { MCP_PATH } from './oauth.ts'
 
 export const grants = new Hono<AppEnv>()
 
-grants.use('*', requireOwner)
+grants.use('*', requireUser)
 
 // Without the provider (plain http off loopback, see index.ts) nothing can be connected.
 grants.use('*', async (c, next) => {
@@ -22,7 +22,7 @@ grants.use('*', async (c, next) => {
 
 /** The User's grants, newest first. A grant stored without a client name shows as "Unknown app". */
 grants.get('/', async (c) => {
-  const { items } = await c.env.OAUTH_PROVIDER.listUserGrants(c.get('ownerId'), { limit: 100 })
+  const { items } = await c.env.OAUTH_PROVIDER.listUserGrants(c.get('userId'), { limit: 100 })
   const list = items
     .map((grant) => ({
       id: grant.id,
@@ -36,7 +36,7 @@ grants.get('/', async (c) => {
 
 grants.delete('/:id', async (c) => {
   const id = c.req.param('id')
-  const userId = c.get('ownerId')
+  const userId = c.get('userId')
   const { items } = await c.env.OAUTH_PROVIDER.listUserGrants(userId, { limit: 1000 })
   if (!items.some((grant) => grant.id === id)) return c.json({ error: 'No such app' }, 404)
   await c.env.OAUTH_PROVIDER.revokeGrant(id, userId)
@@ -51,6 +51,6 @@ grants.delete('/:id', async (c) => {
  */
 export const mcpInfo = new Hono<AppEnv>()
 
-mcpInfo.use('*', requireOwner)
+mcpInfo.use('*', requireUser)
 
 mcpInfo.get('/', (c) => c.json({ url: `${new URL(c.req.url).origin}${MCP_PATH}` }))

@@ -3,8 +3,8 @@
  * hash and salt, never the password. Kept apart from cloud-owner.ts, which needs Node, so the
  * Worker tests can run these statements against the real schema.
  *
- * - A new email becomes a new Admin. The very first User gets the id `owner`, the one MCP grants
- *   use until Claude can sign in any User.
+ * - A new email becomes a new Admin. The very first User gets the id `owner`, which the one owner
+ *   of the Worker before Users had, so that owner's data and MCP grants stay theirs.
  * - An existing email (Admin or Normal user) keeps its id and synced data, becomes an Admin, gets
  *   the new password, and its browsers and devices are signed out. A new `password_set_at` also
  *   stops its MCP grants. Other Users are left alone.
@@ -17,7 +17,10 @@
 import type { StoredPassword } from '../worker/src/password.ts'
 import { starterStatements, type StarterFile } from './starter-sql.ts'
 
-/** The id of the first User, and the OAuth user every MCP grant belongs to for now. */
+/**
+ * The id of the first User: the one owner's id before Users. Every MCP grant carries the id of the
+ * User who signed in to allow it (worker/src/oauth.ts); grants from before Users carry this one.
+ */
 export const FIRST_USER_ID = 'owner'
 
 const sqlString = (text: string) => `'${text.replaceAll("'", "''")}'`

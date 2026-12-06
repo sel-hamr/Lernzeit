@@ -5,7 +5,7 @@
  */
 import { Hono } from 'hono'
 import { createMiddleware } from 'hono/factory'
-import { requireOwner, type Role } from './auth.ts'
+import { requireUser, type Role } from './auth.ts'
 import { normalEmail } from './email.ts'
 import type { AppEnv } from './env.ts'
 import { requireJson } from './http.ts'
@@ -24,12 +24,12 @@ const requireAdmin = createMiddleware<AppEnv>(async (c, next) => {
   await next()
 })
 
-manageUsers.use('*', requireOwner, requireAdmin)
+manageUsers.use('*', requireUser, requireAdmin)
 
 /** Every User by email; `current` marks the Admin asking, so the web app can show "You". */
 manageUsers.get('/', async (c) => {
   const { results } = await c.env.DB.prepare('SELECT id, email, role FROM users ORDER BY email').all<{ id: string; email: string; role: Role }>()
-  return c.json(results.map((user) => ({ ...user, current: user.id === c.get('ownerId') })))
+  return c.json(results.map((user) => ({ ...user, current: user.id === c.get('userId') })))
 })
 
 /** Adds a User with an email, a role and a first password, which they can change later. */
@@ -56,7 +56,7 @@ manageUsers.patch('/:id', requireJson, async (c) => {
   if (result === 'no_such_user') return c.json(NO_SUCH_USER, 404)
   const user = await c.env.DB.prepare('SELECT id, email, role FROM users WHERE id = ?').bind(id).first<{ id: string; email: string; role: Role }>()
   if (!user) return c.json(NO_SUCH_USER, 404)
-  return c.json({ ...user, current: user.id === c.get('ownerId') })
+  return c.json({ ...user, current: user.id === c.get('userId') })
 })
 
 /** Gives a User a new password, for one who forgot theirs, and signs them out everywhere. */

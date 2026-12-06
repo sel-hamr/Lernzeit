@@ -29,7 +29,7 @@ import {
   type PushResponse,
   type SyncTable,
 } from '@lernzeit/core/sync'
-import { requireOwner } from './auth.ts'
+import { requireUser } from './auth.ts'
 import { CURRENT_SEQ, ChangeError, applyChanges, validateChanges } from './changes.ts'
 import type { AppEnv } from './env.ts'
 import { requireJson } from './http.ts'
@@ -84,7 +84,7 @@ function parseLimit(text: string | undefined): number {
 
 export const sync = new Hono<AppEnv>()
 
-sync.use('*', requireOwner)
+sync.use('*', requireUser)
 
 sync.onError((error, c) => {
   if (error instanceof BadRequest) return c.json({ error: error.message }, 400)
@@ -112,7 +112,7 @@ sync.post('/push', requireJson, async (c) => {
     const i = changes.findIndex((change) => isLibraryTable(change.tbl))
     if (i >= 0) return c.json({ error: `Change ${i} (${changes[i].tbl}/${changes[i].id}) is in the Library, which only Admins change.` }, 403)
   }
-  const { applied } = await applyChanges(c.env.DB, c.get('ownerId'), changes)
+  const { applied } = await applyChanges(c.env.DB, c.get('userId'), changes)
   return c.json({ applied } satisfies PushResponse)
 })
 
@@ -122,9 +122,9 @@ sync.get('/pull', async (c) => {
   const limit = parseLimit(c.req.query('limit'))
 
   const db = c.env.DB
-  const owner = c.get('ownerId')
-  const cursorPartition = tbl === '' ? owner : partitionOf(tbl as SyncTable, owner)
-  const [check, page] = await db.batch<unknown>([db.prepare(CURSOR_CHECK).bind(cursorPartition, tbl, id), db.prepare(PULL).bind(owner, seq, tbl, id, limit + 1)])
+  const userId = c.get('userId')
+  const cursorPartition = tbl === '' ? userId : partitionOf(tbl as SyncTable, userId)
+  const [check, page] = await db.batch<unknown>([db.prepare(CURSOR_CHECK).bind(cursorPartition, tbl, id), db.prepare(PULL).bind(userId, seq, tbl, id, limit + 1)])
   const { counter, at } = check.results[0] as { counter: number | null; at: number | null }
   // No counter counts as 0: nothing was pushed, so no cursor past the start is valid.
   if (seq > 0 && (seq > (counter ?? 0) || at === null || at < seq)) return c.json({ error: 'Resync needed', resync: true }, 409)
@@ -151,10 +151,10 @@ sync.get('/pull', async (c) => {
 sync.post('/reset', requireJson, async (c) => {
   if (c.get('role') !== 'admin') return c.json({ error: 'Only an Admin can restore or delete the Library.' }, 403)
   const keepCards = parseKeepCards(await c.req.json().catch(() => Promise.reject(new BadRequest('That is not valid JSON.'))))
-  return c.json({ at: await resetLibrary(c.env.DB, c.get('ownerId'), keepCards) })
+  return c.json({ at: await resetLibrary(c.env.DB, c.get('userId'), keepCards) })
 })
 
 /** Reset my Progress, for every User: empties their own Progress and leaves the Library alone (reset.ts). */
 sync.post('/reset-progress', requireJson, async (c) => {
-  return c.json({ at: await resetProgress(c.env.DB, c.get('ownerId')) })
+  return c.json({ at: await resetProgress(c.env.DB, c.get('userId')) })
 })

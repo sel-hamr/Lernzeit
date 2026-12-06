@@ -6,7 +6,7 @@
  * One change counter numbers every write in the database, whichever partition it lands in, so a
  * device can pull the Library and its own Progress as one ordered stream with one cursor.
  *
- * The keys start with `*`, which no User id does (ids are `owner` or a UUID).
+ * The keys start with `*`, which no User id does (the first User's is `owner`, every other one a UUID).
  */
 import { LIBRARY_TABLES, isLibraryTable, type SyncTable } from '@lernzeit/core/sync'
 

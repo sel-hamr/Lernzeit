@@ -12,7 +12,7 @@ export interface Env {
 }
 
 /**
- * The Worker's Hono environment: its bindings, and what `requireOwner` found: the User whose
- * records the request works on (`ownerId`) and their role.
+ * The Worker's Hono environment: its bindings, and what `requireUser` found: the User whose
+ * records the request works on (`userId`) and their role.
  */
-export type AppEnv = { Bindings: Env; Variables: { ownerId: string; role: 'admin' | 'normal' } }
+export type AppEnv = { Bindings: Env; Variables: { userId: string; role: 'admin' | 'normal' } }

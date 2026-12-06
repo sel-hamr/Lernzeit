@@ -7,7 +7,7 @@ export function mediaType(header: string | undefined): string {
 }
 
 /**
- * API answers carry sign-in tokens and the owner's data, so no browser or proxy may keep them.
+ * API answers carry sign-in tokens and the User's data, so no browser or proxy may keep them.
  * A route that wants caching (an image, by its immutable id) sets its own Cache-Control first.
  */
 export const noStore = createMiddleware<AppEnv>(async (c, next) => {

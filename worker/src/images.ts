@@ -5,7 +5,7 @@
  */
 import { Hono } from 'hono'
 import { MAX_ID_LENGTH, MAX_IMAGE_BYTES } from '@lernzeit/core/sync'
-import { requireOwner } from './auth.ts'
+import { requireUser } from './auth.ts'
 import type { AppEnv } from './env.ts'
 import { mediaType } from './http.ts'
 import { LIBRARY } from './partition.ts'
@@ -14,7 +14,7 @@ const IMAGE_TYPE = /^image\/[a-z0-9][a-z0-9.+-]*$/
 
 export const images = new Hono<AppEnv>()
 
-images.use('*', requireOwner)
+images.use('*', requireUser)
 
 images.put('/:id', async (c) => {
   if (c.get('role') !== 'admin') return c.json({ error: 'Images are in the Library, which only Admins change.' }, 403)

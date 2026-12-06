@@ -136,13 +136,13 @@ async function findSession(c: Context<AppEnv>): Promise<Session | null> {
 }
 
 /**
- * Lets the request through only with a valid session cookie or Bearer token, and sets `ownerId`
+ * Lets the request through only with a valid session cookie or Bearer token, and sets `userId`
  * (the User whose records the request works on) and `role`.
  */
-export const requireOwner = createMiddleware<AppEnv>(async (c, next) => {
+export const requireUser = createMiddleware<AppEnv>(async (c, next) => {
   const session = await findSession(c)
   if (!session) return c.json(SIGNED_OUT, 401)
-  c.set('ownerId', session.userId)
+  c.set('userId', session.userId)
   c.set('role', session.role)
   await next()
 })
@@ -221,22 +221,22 @@ auth.post('/logout', async (c) => {
  * The browsers and devices signed in. A device's id is the start of its token's hash; `current`
  * marks the one asking, so it can show as "This browser".
  */
-auth.get('/devices', requireOwner, async (c) => {
+auth.get('/devices', requireUser, async (c) => {
   const { results } = await c.env.DB.prepare(
     'SELECT substr(token_hash, 1, 12) AS id, kind, name, created_at AS createdAt, last_used_at AS lastUsedAt FROM auth_tokens WHERE user_id = ? ORDER BY last_used_at DESC',
   )
-    .bind(c.get('ownerId'))
+    .bind(c.get('userId'))
     .all<{ id: string; kind: 'web' | 'device'; name: string; createdAt: number; lastUsedAt: number }>()
-  // requireOwner found a session, so the request carries a token.
+  // requireUser found a session, so the request carries a token.
   const currentId = (await sha256Hex(presentedToken(c)!)).slice(0, 12)
   return c.json(results.map((device) => ({ ...device, current: device.id === currentId })))
 })
 
-auth.delete('/devices/:id', requireOwner, async (c) => {
+auth.delete('/devices/:id', requireUser, async (c) => {
   const id = c.req.param('id')
   if (!/^[0-9a-f]{12}$/.test(id)) return c.json({ error: 'No such device' }, 404)
   const result = await c.env.DB.prepare('DELETE FROM auth_tokens WHERE user_id = ? AND substr(token_hash, 1, 12) = ?')
-    .bind(c.get('ownerId'), id)
+    .bind(c.get('userId'), id)
     .run()
   if (result.meta.changes === 0) return c.json({ error: 'No such device' }, 404)
   return c.json({ ok: true })
@@ -248,17 +248,17 @@ auth.delete('/devices/:id', requireOwner, async (c) => {
  * are their MCP grants (a new `password_set_at`). A wrong current password is 403, not 401, which
  * would read as signed out.
  */
-auth.post('/password', requireOwner, requireJson, async (c) => {
+auth.post('/password', requireUser, requireJson, async (c) => {
   const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null
   const problem = newPasswordProblem(body?.newPassword)
   if (problem) return c.json({ error: problem }, 400)
   const current = typeof body?.currentPassword === 'string' ? body.currentPassword : ''
 
   const db = c.env.DB
-  const check = await checkPassword(db, clientIp(c.req.raw), { id: c.get('ownerId') }, current)
+  const check = await checkPassword(db, clientIp(c.req.raw), { id: c.get('userId') }, current)
   if (!check.ok) return check.reason === 'too_many' ? c.json(TOO_MANY, 429) : c.json({ error: 'The current password is wrong.' }, 403)
   await check.forgetAttempt.run()
-  // requireOwner found a session, so the request carries a token.
+  // requireUser found a session, so the request carries a token.
   await setPassword(db, check.user.id, body?.newPassword as string, await sha256Hex(presentedToken(c)!))
   return c.body(null, 204)
 })

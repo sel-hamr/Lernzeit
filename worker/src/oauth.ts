@@ -10,7 +10,7 @@
  *   form cannot be forged from another site or replayed. The password is checked by the same code,
  *   and under the same rate limit, as `/api/auth/login`.
  * - `mcpApi`, which /mcp reaches with a valid token. A grant remembers when its User's password
- *   was set (`ownerCreatedAt`); a new password (theirs, or `npm run cloud:owner` for the first
+ *   was set (`passwordSetAt`); a new password (theirs, or `npm run cloud:owner` for the first
  *   Admin) stops every grant of that User made before it, and revokes it, on its next call.
  */
 import { AuthorizationError, CimdFetchError, insufficientScope, type ConsentDescription, type OAuthResourceContext } from '@cloudflare/workers-oauth-provider'
@@ -29,9 +29,25 @@ export const MCP_PATH = '/mcp'
 /** What a grant carries to every /mcp call. */
 export interface McpProps {
   /** The User the grant belongs to, which is also its OAuth user id. */
-  ownerId: string
+  userId: string
   /** The User's `password_set_at` when the grant was made. A new password stops the grant. */
+  passwordSetAt: number
+}
+
+/**
+ * What a grant made by the Worker before Users carries: the one owner's id and the `created_at`
+ * of their row. The owner is now the first Admin with the same id, and migrations/0004 gave them
+ * that time as their `password_set_at`, so such a grant counts as theirs until their password
+ * changes, as any grant.
+ */
+interface PreUsersProps {
+  ownerId: string
   ownerCreatedAt: number
+}
+
+/** The User and password time a grant carries, whichever Worker made it. Either may be missing from a broken grant. */
+function grantOf(props: Partial<McpProps & PreUsersProps> | undefined): { userId: unknown; passwordSetAt: unknown } {
+  return { userId: props?.userId ?? props?.ownerId, passwordSetAt: props?.passwordSetAt ?? props?.ownerCreatedAt }
 }
 
 const EXPIRED = 'This page has expired or was already used. Start again from the app you are connecting.'
@@ -184,7 +200,7 @@ authorize.post('/authorize', async (c) => {
 
     await check.forgetAttempt.run()
     const client = await oauth.lookupClient(approved.request.clientId)
-    const props: McpProps = { ownerId: check.user.id, ownerCreatedAt: check.user.passwordSetAt }
+    const props: McpProps = { userId: check.user.id, passwordSetAt: check.user.passwordSetAt }
     const { redirectTo } = await oauth.completeAuthorization({
       request: approved.request, // from storage, never from the form
       userId: check.user.id,
@@ -220,20 +236,20 @@ function signInAgain(request: Request): Response {
  */
 export const mcpApi = {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-    const { props, auth } = ctx as unknown as OAuthResourceContext<Partial<McpProps> | undefined>
+    const { props, auth } = ctx as unknown as OAuthResourceContext<Partial<McpProps & PreUsersProps> | undefined>
     if (!auth.scope.includes(SCOPE)) return insufficientScope(auth, [SCOPE])
 
-    const ownerId = props?.ownerId
-    const owner =
-      typeof ownerId === 'string'
-        ? await env.DB.prepare('SELECT password_set_at AS createdAt, role FROM users WHERE id = ?').bind(ownerId).first<{ createdAt: number; role: Role }>()
+    const { userId, passwordSetAt } = grantOf(props)
+    const user =
+      typeof userId === 'string'
+        ? await env.DB.prepare('SELECT password_set_at AS passwordSetAt, role FROM users WHERE id = ?').bind(userId).first<{ passwordSetAt: number; role: Role }>()
         : null
-    if (!owner || typeof ownerId !== 'string' || owner.createdAt !== props?.ownerCreatedAt) {
+    if (!user || typeof userId !== 'string' || user.passwordSetAt !== passwordSetAt) {
       // Revoke the grant too, so its refresh token cannot mint new access tokens that fail the same way.
       const token = await env.OAUTH_PROVIDER.unwrapToken(auth.token)
       if (token) await env.OAUTH_PROVIDER.revokeGrant(token.grantId, token.userId)
       return signInAgain(request)
     }
-    return mcpFetch(request, env, { id: ownerId, role: owner.role })
+    return mcpFetch(request, env, { id: userId, role: user.role })
   },
 }

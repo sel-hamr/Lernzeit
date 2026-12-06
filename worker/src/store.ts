@@ -31,7 +31,7 @@ const FIELD_NAME = /^[A-Za-z][A-Za-z0-9]*$/
 const tables = new Set<string>(SYNC_TABLES)
 
 /**
- * The SQL that picks the live rows of `tbl` in the partition `owner` (partition.ts) matching `filter`, with its parameters.
+ * The SQL that picks the live rows of `tbl` in `partition` (partition.ts) matching `filter`, with its parameters.
  *
  * Its text is what the partial indexes of migrations/0002_json_indexes.sql match, so keep the two
  * in step: the table as a literal (`tbl = 'reviews'`, so SQLite can tell an index's `WHERE tbl =
@@ -41,10 +41,10 @@ const tables = new Set<string>(SYNC_TABLES)
  * are and booleans as 1 and 0, which is how json_extract returns JSON true and false. `null`
  * matches a missing field too.
  */
-export function whereClause(owner: string, tbl: SyncTable, filter: Filter = {}): { sql: string; params: (string | number)[] } {
+export function whereClause(partition: string, tbl: SyncTable, filter: Filter = {}): { sql: string; params: (string | number)[] } {
   if (!tables.has(tbl)) throw new Error(`There is no table ${JSON.stringify(tbl)}.`)
   checkFilter(filter)
-  const params: (string | number)[] = [owner]
+  const params: (string | number)[] = [partition]
   const parts = ['owner = ?1', `tbl = '${tbl}'`, 'deleted = 0']
   for (const [field, value] of Object.entries(filter)) {
     if (!FIELD_NAME.test(field)) throw new Error(`Cannot filter on the field ${JSON.stringify(field)}: use letters and digits only.`)
@@ -83,25 +83,25 @@ function batcher(db: D1Database) {
   }
 }
 
-function storedReader(db: D1Database, owner: string): LibraryReader & { seq(): Promise<number> } {
+function storedReader(db: D1Database, userId: string): LibraryReader & { seq(): Promise<number> } {
   const query = batcher(db)
   const parse = <T>(rows: { data: string }[]) => rows.map((row) => JSON.parse(row.data) as T)
   return {
     async list<T>(tbl: SyncTable, filter?: Filter) {
-      const where = whereClause(partitionOf(tbl, owner), tbl, filter)
+      const where = whereClause(partitionOf(tbl, userId), tbl, filter)
       return parse<T>(await query<{ data: string }>(`SELECT data FROM records WHERE ${where.sql}`, where.params))
     },
     // The same WHERE as list, so the same indexes serve it; the rows' JSON is never parsed.
     async listIds(tbl: SyncTable, filter?: Filter) {
-      const where = whereClause(partitionOf(tbl, owner), tbl, filter)
+      const where = whereClause(partitionOf(tbl, userId), tbl, filter)
       return (await query<{ id: string }>(`SELECT id FROM records WHERE ${where.sql}`, where.params)).map((row) => row.id)
     },
     async get<T>(tbl: SyncTable, id: string) {
-      const rows = await query<{ data: string }>('SELECT data FROM records WHERE owner = ?1 AND tbl = ?2 AND id = ?3 AND deleted = 0', [partitionOf(tbl, owner), tbl, id])
+      const rows = await query<{ data: string }>('SELECT data FROM records WHERE owner = ?1 AND tbl = ?2 AND id = ?3 AND deleted = 0', [partitionOf(tbl, userId), tbl, id])
       return parse<T>(rows)[0]
     },
     async count(tbl: SyncTable, filter?: Filter) {
-      const where = whereClause(partitionOf(tbl, owner), tbl, filter)
+      const where = whereClause(partitionOf(tbl, userId), tbl, filter)
       const [row] = await query<{ n: number }>(`SELECT COUNT(*) AS n FROM records WHERE ${where.sql}`, where.params)
       return row.n
     },
@@ -132,7 +132,7 @@ export class LibraryRefused extends Error {
 }
 
 /**
- * The User `owner`'s view of the library in D1, for one tool call. Its `timeZone` is the synced `kv/timeZone`, or
+ * The User `userId`'s view of the library in D1, for one tool call. Its `timeZone` is the synced `kv/timeZone`, or
  * the `timeZone` in `kv/settings` (where devices on an older build saved it), or UTC when there is
  * none Intl knows.
  *
@@ -144,8 +144,8 @@ export class LibraryRefused extends Error {
  * LibraryRefused, having stored nothing, when `role` is not an Admin's and a change is in the
  * Library: like a device's push, a Normal user's Claude changes only their own Progress.
  */
-export async function createD1Store(db: D1Database, owner: string, role: Role, options: { now?: () => number } = {}): Promise<LibraryStore> {
-  const stored = storedReader(db, owner)
+export async function createD1Store(db: D1Database, userId: string, role: Role, options: { now?: () => number } = {}): Promise<LibraryStore> {
+  const stored = storedReader(db, userId)
   // One batch: the counter, then the zone records, so every read of the call comes after the counter's.
   const [seq, zone, settings] = await Promise.all([
     stored.seq(),
@@ -172,7 +172,7 @@ export async function createD1Store(db: D1Database, owner: string, role: Role, o
       const changes: SyncChange[] = staged.map(({ tbl, id, data }) => ({ tbl, id, data, updatedAt, deleted: data === null }))
       // A push's rules for each record (its id, its size). A tool call may write more records than one push may carry.
       for (let i = 0; i < changes.length; i += MAX_PUSH_CHANGES) validateChanges(changes.slice(i, i + MAX_PUSH_CHANGES))
-      await applyChanges(db, owner, changes, { expectSeq: seq })
+      await applyChanges(db, userId, changes, { expectSeq: seq })
     },
     timeZone,
     now,

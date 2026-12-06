@@ -314,7 +314,7 @@ claude.ai and claude.com cover Claude on the web, desktop and phone. A listed ho
 | `clientRegistrationTTL` | 30 days | A registration nobody uses for 30 days expires; token requests renew one in use |
 | Access token lifetime | The library's default | Not set in Lernzeit's code |
 
-Every grant carries the time its User's password was set (`ownerCreatedAt`, from `users.password_set_at`). A new password for that User (changed in Settings, reset by an Admin, or `npm run cloud:owner` for the first Admin) changes it, so on the next `/mcp` call each older grant of that User fails the check, is revoked together with its refresh token, and gets a 401 that says *"The Lernzeit password changed. Connect again."* (`mcpApi` in `worker/src/oauth.ts`). Disconnecting one app in Settings revokes its grant; KV can take up to a minute to reach every location.
+Every grant carries the time its User's password was set (`passwordSetAt`, from `users.password_set_at`). A new password for that User (changed in Settings, reset by an Admin, or `npm run cloud:owner` for the first Admin) changes it, so on the next `/mcp` call each older grant of that User fails the check, is revoked together with its refresh token, and gets a 401 that says *"The Lernzeit password changed. Connect again."* (`mcpApi` in `worker/src/oauth.ts`). Disconnecting one app in Settings revokes its grant; KV can take up to a minute to reach every location.
 
 ### Rate limits
 

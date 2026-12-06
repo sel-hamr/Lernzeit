@@ -292,6 +292,34 @@ describe('connecting Claude', () => {
     expect((await mcp('tools/list', tokens.access_token)).status).toBe(401)
   })
 
+  describe('a grant made by the Worker before Users', () => {
+    /** A grant as that Worker stored it: `{ ownerId, ownerCreatedAt }` for the one owner, now the first Admin (id 'owner'). Its access token. */
+    async function oldGrant(ownerCreatedAt: number): Promise<string> {
+      const oauth = getOAuthApi(oauthOptions(ORIGIN), env)
+      const clientId = await register()
+      const { verifier, challenge } = await pkce()
+      const request = await oauth.parseAuthRequest(new Request(authorizeUrl(clientId, challenge)))
+      const props = { ownerId: 'owner', ownerCreatedAt }
+      const { redirectTo } = await oauth.completeAuthorization({ request, userId: 'owner', scope: ['lernzeit'], props, metadata: { client: 'Claude' } })
+      const code = new URL(redirectTo).searchParams.get('code')!
+      const response = await exchange({ grant_type: 'authorization_code', code, redirect_uri: REDIRECT, client_id: clientId, code_verifier: verifier, resource: RESOURCE })
+      expect(response.status).toBe(200)
+      return (await response.json<Tokens>()).access_token
+    }
+
+    const passwordSetAt = async () => (await env.DB.prepare("SELECT password_set_at AS at FROM users WHERE id = 'owner'").first<{ at: number }>())!.at
+
+    it("keeps working: migrations/0004 gave the first Admin the owner's time", async () => {
+      const token = await oldGrant(await passwordSetAt())
+      expect((await mcp('tools/list', token)).status).toBe(200)
+    })
+
+    it('stops when the first Admin sets a new password, as any grant', async () => {
+      const token = await oldGrant((await passwordSetAt()) - 1)
+      expect((await mcp('tools/list', token)).status).toBe(401)
+    })
+  })
+
   it('a new authorization after the password changed works again', async () => {
     await connect()
     await env.DB.prepare('UPDATE users SET password_set_at = password_set_at + 1').run()
