@@ -14,6 +14,11 @@ export interface Backup {
   version: 1
   exportedAt: number
   topics: Topic[]
+  /**
+   * The signed-in User's Private topics, each with their Goal on it as `topics` has. Missing in
+   * backups made before Private topics; older versions ignore it.
+   */
+  privateTopics?: Topic[]
   sessions: Session[]
   decks: Deck[]
   cards: Card[]
@@ -45,7 +50,7 @@ export function assertBackup(value: unknown): asserts value is Backup {
   if (!b || b.app !== 'lernzeit' || typeof b.version !== 'number') throw new Error('This is not a Lernzeit backup file')
   if (b.version > 1) throw new Error('This backup comes from a newer version of Lernzeit')
   for (const key of arrays) if (!Array.isArray(b[key])) throw new Error(`The backup is missing "${key}"`)
-  for (const key of ['stories', 'questions', 'responses', 'drillStats', 'grammarTopics', 'exerciseStats', 'practiceRuns', 'docFolders', 'docs'] as const) {
+  for (const key of ['privateTopics', 'stories', 'questions', 'responses', 'drillStats', 'grammarTopics', 'exerciseStats', 'practiceRuns', 'docFolders', 'docs'] as const) {
     if (b[key] !== undefined && !Array.isArray(b[key])) throw new Error(`The backup has broken "${key}"`)
   }
 }
@@ -53,7 +58,7 @@ export function assertBackup(value: unknown): asserts value is Backup {
 /** Throws a readable error when a table of the backup holds one id twice. */
 export function assertUniqueIds(backup: Backup): void {
   const tables = {
-    topics: backup.topics, sessions: backup.sessions, decks: backup.decks, cards: backup.cards, reviews: backup.reviews,
+    topics: backup.topics, privateTopics: backup.privateTopics, sessions: backup.sessions, decks: backup.decks, cards: backup.cards, reviews: backup.reviews,
     reviewLogs: backup.reviewLogs, tasks: backup.tasks, stories: backup.stories, questions: backup.questions, responses: backup.responses,
     drillStats: backup.drillStats, grammarTopics: backup.grammarTopics, exerciseStats: backup.exerciseStats, practiceRuns: backup.practiceRuns,
     docFolders: backup.docFolders, docs: backup.docs, images: backup.images,

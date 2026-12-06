@@ -18,7 +18,7 @@ import { createTask, setColumnOrder, toggleTaskDone } from './tasks'
 import { recordTimeZone } from './timeZone'
 import { exportBackup, importCsvRows, parseCardPack, parseCardsCsv, prepareCardPack, restoreBackup, writeCardPack } from './io'
 import { deleteStory, markStoryOpened, markStoryRead, parseLevel, readStory, saveStory } from './stories'
-import { readTopics, updateTopic } from './topics'
+import { createPrivateTopic, readTopics, updateTopic } from './topics'
 import { readDoc, saveDoc, setDocPinned } from './docs'
 import { DOC_ROOT } from '@lernzeit/core/docs'
 import { uniformGoals } from '@lernzeit/core/goals'
@@ -977,6 +977,26 @@ describe('backups of the User’s own state', () => {
       // The Library records hold none of it.
       expect(await other.questions.get(question.id)).not.toHaveProperty('myAnswer')
       expect(await other.topics.get(topicId)).not.toHaveProperty('goalMinutes')
+    } finally {
+      await other.delete()
+    }
+  })
+
+  it('keeps the User’s Private topics with their Goals, and restores them with the Study sessions on them', async () => {
+    await database.images.clear()
+    const gym = await createPrivateTopic({ name: 'Gym', color: 'teal', goals: uniformGoals(40) }, database)
+    await startTimer({ topicId: gym.id, mode: 'free' }, database)
+    vi.setSystemTime(at(2026, 10, 14, 14, 32))
+    expect(await stopTimer(database)).not.toBeNull()
+
+    const backup = await exportBackup(database)
+    const other = await signedInDb()
+    try {
+      await restoreBackup(JSON.parse(JSON.stringify(backup)), other)
+      expect((await readTopics(other)).find((t) => t.id === gym.id)).toMatchObject({ name: 'Gym', private: true, goalMinutes: uniformGoals(40) })
+      expect((await other.sessions.toArray()).filter((s) => s.topicId === gym.id)).toHaveLength(1)
+      // A Private topic is the User's own Progress, not a Library Topic.
+      expect(await other.topics.get(gym.id)).toBeUndefined()
     } finally {
       await other.delete()
     }

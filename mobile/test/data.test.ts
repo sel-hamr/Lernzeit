@@ -1,6 +1,7 @@
 import type { Card, Topic } from '@lernzeit/core/types'
 import { uniformGoals } from '@lernzeit/core/goals'
-import { createTopic, readTopics } from '../src/data/topics'
+import { createPrivateTopic, createTopic, readTopics } from '../src/data/topics'
+import { startTimer, stopTimer } from '../src/timer/timerStore'
 import { readDoc, setDocPinned } from '../src/docs/data'
 import { readQuestions, saveMyAnswer } from '../src/questions/data'
 import { markStoryRead, readStory } from '../src/stories/data'
@@ -88,6 +89,22 @@ describe('backup, restore and reset', () => {
     // The Library records hold none of it.
     expect(other.get('questions', 'q1')).not.toHaveProperty('myAnswer')
     expect(other.get('topics', topic.id)).not.toHaveProperty('goalMinutes')
+  })
+
+  it('keeps the User’s Private topics with their Goals, and restores them with the Study sessions on them', async () => {
+    const files = createMemoryFiles()
+    const library = signedIn()
+    const gym = createPrivateTopic(library, { name: 'Gym', color: 'teal', goals: uniformGoals(40) }, '2026-12-01')
+    startTimer(library, { topicId: gym.id, mode: 'free' }, 1_000_000)
+    expect(stopTimer(library, 1_000_000 + 30 * 60_000)).not.toBeNull()
+
+    const backup = await exportBackup(library, files)
+    const other = signedIn()
+    await restoreBackup(other, api(), files, JSON.parse(JSON.stringify(backup)))
+    expect(readTopics(other)).toMatchObject([{ id: gym.id, name: 'Gym', private: true, goalMinutes: uniformGoals(40) }])
+    expect(other.list('sessions', { topicId: gym.id })).toHaveLength(1)
+    // A Private topic is the User's own Progress, not a Library Topic.
+    expect(other.get('topics', gym.id)).toBeUndefined()
   })
 
   it('leaves the library alone when the cloud cannot be reset, and says why', async () => {

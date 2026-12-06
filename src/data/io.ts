@@ -211,7 +211,7 @@ export async function exportBackup(database: LernzeitDB = db): Promise<Backup> {
     database.images.toArray(),
     getSettings(database),
   ])
-  const [goals, storyReading, answers, docReading] = await Promise.all([database.goals.toArray(), database.storyReading.toArray(), database.answers.toArray(), database.docReading.toArray()])
+  const [privateTopics, goals, storyReading, answers, docReading] = await Promise.all([database.privateTopics.toArray(), database.goals.toArray(), database.storyReading.toArray(), database.answers.toArray(), database.docReading.toArray()])
   return {
     app: 'lernzeit',
     version: 1,
@@ -228,8 +228,8 @@ export async function exportBackup(database: LernzeitDB = db): Promise<Backup> {
     exerciseStats,
     practiceRuns,
     docFolders,
-    // The User's own answers, reading state and Goals, on the records as backups keep them.
-    ...withPersonalState({ topics, stories, questions, docs }, { goals, storyReading, answers, docReading }),
+    // The User's own answers, reading state and Goals, on the records as backups keep them, and their Private topics.
+    ...withPersonalState({ topics, privateTopics, stories, questions, docs }, { goals, storyReading, answers, docReading }),
     images: await Promise.all(
       images.map(async (img) => ({ id: img.id, width: img.width, height: img.height, fit: img.fit, dataUrl: await blobToDataUrl(img.blob) })),
     ),
@@ -342,6 +342,7 @@ export async function restoreBackup(raw: unknown, database: LernzeitDB = db): Pr
   const own = splitPersonalState(backup)
   await replaceLibrary(database, 'restore a backup', 'Restore failed.', async () => {
     await database.topics.bulkAdd(own.topics)
+    await database.privateTopics.bulkAdd(own.privateTopics)
     await database.sessions.bulkAdd(backup.sessions)
     await database.decks.bulkAdd(backup.decks)
     await database.cards.bulkAdd(backup.cards)

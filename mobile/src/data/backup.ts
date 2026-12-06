@@ -79,9 +79,9 @@ export async function exportBackup(library: LocalLibrary, files: ImageFiles): Pr
     exerciseStats: all('exerciseStats'),
     practiceRuns: all('practiceRuns'),
     docFolders: all('docFolders'),
-    // The User's own answers, reading state and Goals, on the records as backups keep them.
+    // The User's own answers, reading state and Goals, on the records as backups keep them, and their Private topics.
     ...withPersonalState(
-      { topics: all('topics'), stories: all('stories'), questions: all('questions'), docs: all('docs') },
+      { topics: all('topics'), privateTopics: all('privateTopics'), stories: all('stories'), questions: all('questions'), docs: all('docs') },
       { goals: all('goals'), storyReading: all('storyReading'), answers: all('answers'), docReading: all('docReading') },
     ),
     images,
@@ -170,6 +170,7 @@ export async function restoreBackup(library: LocalLibrary, api: Api, files: Imag
       for (const row of rows ?? []) library.put(tbl, row)
     }
     put('topics', own.topics)
+    put('privateTopics', own.privateTopics)
     put('sessions', backup.sessions)
     put('decks', backup.decks)
     put('cards', backup.cards)

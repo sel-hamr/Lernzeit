@@ -196,6 +196,8 @@ export function movePersonalFields(tbl: string, rows: Record<string, unknown>[])
 /** The Library records a backup keeps the User's own state on. */
 export interface PersonalRows {
   topics: Topic[]
+  /** The User's Private topics: their own Progress, with their Goal kept on them as on `topics`. */
+  privateTopics: Topic[]
   stories: Story[]
   questions: Question[]
   docs: Doc[]
@@ -216,6 +218,7 @@ export interface PersonalProgress {
 export function withPersonalState(rows: PersonalRows, progress: PersonalProgress) {
   return {
     topics: withGoals(rows.topics, progress.goals),
+    privateTopics: withGoals(rows.privateTopics, progress.goals),
     stories: withStoryReadings(rows.stories, progress.storyReading),
     questions: withAnswers(rows.questions, progress.answers),
     docs: withDocReadings(rows.docs, progress.docReading),
@@ -225,10 +228,18 @@ export function withPersonalState(rows: PersonalRows, progress: PersonalProgress
 /** A backup's records as they are stored: the Library records without the User's own state, and the Progress records it makes. */
 export function splitPersonalState(rows: Partial<PersonalRows>): PersonalRows & { progress: { tbl: SyncTable; row: object }[] } {
   const progress: { tbl: SyncTable; row: object }[] = []
-  const split = <T>(tbl: keyof PersonalRows, list: T[] | undefined): T[] => {
+  const split = <T>(tbl: PersonalTable, list: T[] | undefined): T[] => {
     const moved = movePersonalFields(tbl, (list ?? []) as Record<string, unknown>[])
     progress.push(...moved.progress)
     return moved.rows as T[]
   }
-  return { topics: split('topics', rows.topics), stories: split('stories', rows.stories), questions: split('questions', rows.questions), docs: split('docs', rows.docs), progress }
+  return {
+    topics: split('topics', rows.topics),
+    // A Private topic keeps its Goal in `goals` under its id, as a Library Topic does.
+    privateTopics: split('topics', rows.privateTopics),
+    stories: split('stories', rows.stories),
+    questions: split('questions', rows.questions),
+    docs: split('docs', rows.docs),
+    progress,
+  }
 }
