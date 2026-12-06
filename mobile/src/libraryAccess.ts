@@ -14,7 +14,21 @@ export function canEditLibrary(account: Account | null): boolean {
   return account?.role !== 'normal'
 }
 
+/**
+ * Whether this phone offers the starter (the welcome's German and the Add starter buttons). Only
+ * with no account: a signed-in phone never offers or seeds it, whatever the role, because the cloud
+ * Library has it from the start (`npm run cloud:owner`, docs/cloud.md).
+ */
+export function canOfferStarter(account: Account | null): boolean {
+  return account === null
+}
+
 /** Whether the screens offer to change the Library. Live: a role changed at a sync shows at once. */
 export function useCanEditLibrary(): boolean {
   return canEditLibrary(useAccount())
+}
+
+/** Whether the screens offer the starter: only with no account. */
+export function useOffersStarter(): boolean {
+  return canOfferStarter(useAccount())
 }

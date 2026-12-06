@@ -2,7 +2,8 @@ import 'fake-indexeddb/auto'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { getSettings, LernzeitDB } from '@/db/db'
+import { getSettings, KV_KEYS, LernzeitDB } from '@/db/db'
+import { updateStarterData } from './languages'
 import { setFetch } from '@/sync/api'
 import { signedIn, useTestCloud } from '@/test/cloud'
 import { resetAllData } from './io'
@@ -59,6 +60,14 @@ describe('welcome offer, signed in', () => {
   it('is not offered after deleting all data either', async () => {
     await resetAllData(database)
     expect(await shouldOfferStarter(database)).toBe(false)
+  })
+
+  it('is not seeded by the updates for installs from before packs', async () => {
+    // As a browser seeded before packs, then signed in: the cloud Library is the one to follow.
+    await database.kv.put({ key: KV_KEYS.seeded, value: 1 })
+    await updateStarterData(database)
+    expect(await database.grammarTopics.count()).toBe(0)
+    expect((await getSettings(database)).levels).toEqual([])
   })
 })
 

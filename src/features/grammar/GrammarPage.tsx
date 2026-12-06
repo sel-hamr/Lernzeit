@@ -7,7 +7,7 @@ import { buttonClass } from '@/components/ui/buttonClass'
 import { Segmented } from '@/components/ui/form'
 import { Chip, EmptyState, PageHeader, ProgressBar, Section } from '@/components/ui/primitives'
 import { useFeedback } from '@/components/ui/feedback'
-import { useCanEditLibrary } from '@/app/libraryAccess'
+import { useCanEditLibrary, useOffersStarter } from '@/app/libraryAccess'
 import { addStarterContent } from '@/data/languages'
 import { useExerciseStats, useGrammarTopics, useLearningText, useNow } from '@/data/hooks'
 import type { ExerciseStat, GrammarTopic } from '@lernzeit/core/types'
@@ -164,6 +164,7 @@ export default function GrammarPage() {
   const navigate = useNavigate()
   const { toast } = useFeedback()
   const canEdit = useCanEditLibrary()
+  const offersStarter = useOffersStarter()
   const [editing, setEditing] = useState(false)
   const [installing, setInstalling] = useState(false)
   const [bySection, setBySection] = useStoredToggle('lernzeit-grammar-sections', false)
@@ -194,7 +195,7 @@ export default function GrammarPage() {
         actions={
           canEdit && (
             <>
-              {total > 0 && (
+              {offersStarter && total > 0 && (
                 <Button variant="ghost" disabled={installing} icon={<Sparkles size={15} strokeWidth={1.8} />} onClick={() => void addStarter()} title="Adds the starter topics you do not have yet">
                   Starter topics
                 </Button>
@@ -215,9 +216,11 @@ export default function GrammarPage() {
             action={
               canEdit && (
                 <div className="flex flex-wrap justify-center gap-2">
-                  <Button variant="outline" disabled={installing} icon={<Sparkles size={15} strokeWidth={1.8} />} onClick={() => void addStarter()}>
-                    Add starter topics
-                  </Button>
+                  {offersStarter && (
+                    <Button variant="outline" disabled={installing} icon={<Sparkles size={15} strokeWidth={1.8} />} onClick={() => void addStarter()}>
+                      Add starter topics
+                    </Button>
+                  )}
                   <Button variant="soft" icon={<Plus size={16} strokeWidth={1.8} />} onClick={() => setEditing(true)}>
                     Write a topic
                   </Button>
@@ -225,7 +228,9 @@ export default function GrammarPage() {
               )
             }
           >
-            {canEdit ? 'Each topic has the rule, examples and exercises. The starter topics cover A1 to B1.' : 'Each topic has the rule, examples and exercises. They show up here once an Admin adds them.'}
+            {canEdit
+              ? `Each topic has the rule, examples and exercises.${offersStarter ? ' The starter topics cover A1 to B1.' : ''}`
+              :'Each topic has the rule, examples and exercises. They show up here once an Admin adds them.'}
           </EmptyState>
         </div>
       ) : (

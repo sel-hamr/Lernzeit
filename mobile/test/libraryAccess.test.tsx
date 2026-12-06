@@ -236,6 +236,40 @@ describe('Questions', () => {
   })
 })
 
+describe('the starter', () => {
+  // The cloud Library has the starter from the start (`npm run cloud:owner`): a signed-in phone never offers it.
+  const PAGES = [
+    { url: '/stories', empty: 'No stories yet', offer: 'Add starter stories', write: 'Write a story', item: ['stories', { id: 's1', title: 'Im Park', text: 'Die Katze spielt im Park.', tags: [], createdAt: 1, updatedAt: 1 }], shown: 'Im Park' },
+    { url: '/more/questions', empty: 'No questions yet', offer: 'Add starter questions', write: 'Write a question', item: ['questions', { id: 'q1', set: 'Sich vorstellen', question: 'Wie heißt du?', tags: [], createdAt: 1, updatedAt: 1 }], shown: 'Sich vorstellen' },
+    { url: '/more/grammar', empty: 'No grammar topics yet', offer: 'Add starter topics', write: 'Write a topic', item: ['grammarTopics', { id: 'g1', title: 'Der Dativ', group: 'Cases', rule: 'Nach mit kommt der Dativ.', examples: [], exercises: [], createdAt: 1, updatedAt: 1 }], shown: 'Der Dativ' },
+  ] as const
+
+  it('is not offered to an Admin with an empty Library', async () => {
+    signedInAs('admin')
+    for (const page of PAGES) {
+      await renderRouter(routes, { initialUrl: page.url })
+      expect(await screen.findByText(page.empty)).toBeTruthy()
+      expect(button(page.write)).toBeTruthy()
+      expect(button(page.offer)).toBeNull()
+      await screen.unmount()
+    }
+  })
+
+  it('is not offered to an Admin from the pages’ menus either', async () => {
+    const { library } = signedInAs('admin')
+    for (const page of PAGES) {
+      library.put(page.item[0], page.item[1])
+      await renderRouter(routes, { initialUrl: page.url })
+      expect((await screen.findAllByText(page.shown)).length).toBeGreaterThan(0)
+      const more = button('More')
+      if (more) await fireEvent.press(more)
+      // A menu's rows show once it has slid up, so the offer is given that long to show.
+      await expect(screen.findByRole('button', { name: new RegExp(`^${page.offer}`) }, { timeout: 500 })).rejects.toThrow()
+      await screen.unmount()
+    }
+  })
+})
+
 describe('Docs', () => {
   const folder = { id: 'f1', name: 'Notizen', parentId: 'root', createdAt: 1, updatedAt: 1 }
   const doc = { id: 'doc1', folderId: 'f1', title: 'Lesetipps', body: '# Lesetipps\n\nBücher.', tags: [], createdAt: 1, updatedAt: 1 }

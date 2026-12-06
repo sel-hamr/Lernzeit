@@ -23,13 +23,23 @@ function canMakePrivateTopics(account: Account | null | undefined): boolean {
   return !!account
 }
 
-const LibraryAccess = createContext({ canEdit: true, privateTopics: false })
+/**
+ * Whether this browser offers the starter (the welcome's German, the Starter buttons and Settings →
+ * Starter content). Only local-only use: a signed-in app never offers or seeds it, whatever the
+ * role, because the cloud Library has it from the start (`npm run cloud:owner`, docs/cloud.md).
+ */
+function canOfferStarter(account: Account | null | undefined): boolean {
+  return !account
+}
 
-/** Tells the pages below whether the account signed in here may change the Library. */
+const LibraryAccess = createContext({ canEdit: true, privateTopics: false, starter: true })
+
+/** Tells the pages below what the account signed in here (or none) may change and is offered. */
 export function LibraryAccessProvider({ account, children }: { account: Account | null | undefined; children?: ReactNode }) {
   const canEdit = canEditLibrary(account)
   const privateTopics = canMakePrivateTopics(account)
-  const value = useMemo(() => ({ canEdit, privateTopics }), [canEdit, privateTopics])
+  const starter = canOfferStarter(account)
+  const value = useMemo(() => ({ canEdit, privateTopics, starter }), [canEdit, privateTopics, starter])
   return <LibraryAccess.Provider value={value}>{children}</LibraryAccess.Provider>
 }
 
@@ -43,4 +53,10 @@ export function useCanEditLibrary(): boolean {
 // eslint-disable-next-line react-refresh/only-export-components
 export function useCanMakePrivateTopics(): boolean {
   return useContext(LibraryAccess).privateTopics
+}
+
+/** Whether the screens offer the starter: only without signing in. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function useOffersStarter(): boolean {
+  return useContext(LibraryAccess).starter
 }

@@ -12,7 +12,7 @@ import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSprin
 import { Screen } from '../components/Screen'
 import { FadeInUp, listEnter, listExit, listLayout, Pressable, RollingNumber, springs } from '../motion'
 import { useStarterPart } from '../starter/useStarterPart'
-import { useCanEditLibrary } from '../libraryAccess'
+import { useCanEditLibrary, useOffersStarter } from '../libraryAccess'
 import { numbers, useTheme } from '../theme'
 import { Badge, Button, Card, EmptyState, GroupedList, IconButton, OptionRow, Row, Sheet, Tile } from '../ui'
 import { useQuestions, useResponses } from './data'
@@ -28,6 +28,7 @@ export function QuestionsScreen() {
   const [expanded, setExpanded] = useState<string[]>([])
   const [menu, setMenu] = useState(false)
   const canEdit = useCanEditLibrary()
+  const offersStarter = useOffersStarter()
   const starter = useStarterPart('questions', ['question', 'questions'])
   const sets = useMemo(() => questionSets(questions), [questions])
   const answers = useMemo(() => answerCounts(responses), [responses])
@@ -41,7 +42,7 @@ export function QuestionsScreen() {
         canEdit ? (
           <View style={[styles.row, { gap: spacing.sm }]}>
             <IconButton icon={Plus} label="New question" onPress={() => setEditing({})} />
-            <IconButton icon={Ellipsis} label="More" onPress={() => setMenu(true)} />
+            {offersStarter ? <IconButton icon={Ellipsis} label="More" onPress={() => setMenu(true)} /> : null}
           </View>
         ) : undefined
       }
@@ -55,7 +56,7 @@ export function QuestionsScreen() {
             action={
               canEdit ? (
                 <View style={{ gap: spacing.sm, alignItems: 'center' }}>
-                  <Button label="Add starter questions" icon={<Sparkles size={15} strokeWidth={1.8} color={colors.onPrimary} />} busy={starter.busy} onPress={starter.install} />
+                  {offersStarter ? <Button label="Add starter questions" icon={<Sparkles size={15} strokeWidth={1.8} color={colors.onPrimary} />} busy={starter.busy} onPress={starter.install} /> : null}
                   <Button label="Write a question" variant="soft" size="sm" onPress={() => setEditing({})} />
                 </View>
               ) : undefined
@@ -130,7 +131,7 @@ export function QuestionsScreen() {
         </>
       )}
       <QuestionSheet open={!!editing} answerOnly={!canEdit} question={editing?.question} set={editing?.set} sets={sets.map((s) => s.set)} onClose={() => setEditing(null)} />
-      <Sheet open={canEdit && menu} onClose={() => setMenu(false)} title="Questions">
+      <Sheet open={canEdit && offersStarter && menu} onClose={() => setMenu(false)} title="Questions">
         <OptionRow
           label={starter.busy ? 'Adding starter questions…' : 'Add starter questions'}
           detail="The ones you do not have yet"

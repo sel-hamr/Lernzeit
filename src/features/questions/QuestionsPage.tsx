@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/Button'
 import { buttonClass } from '@/components/ui/buttonClass'
 import { Chip, EmptyState, PageHeader, Section } from '@/components/ui/primitives'
 import { useFeedback } from '@/components/ui/feedback'
-import { useCanEditLibrary } from '@/app/libraryAccess'
+import { useCanEditLibrary, useOffersStarter } from '@/app/libraryAccess'
 import { useLanguage, useLearningText, useQuestions, useResponses } from '@/data/hooks'
 import { addStarterContent } from '@/data/languages'
 import type { QuestionWithAnswer } from '@lernzeit/core/types'
@@ -53,6 +53,7 @@ export default function QuestionsPage() {
   const responses = useResponses()
   const { toast } = useFeedback()
   const canEdit = useCanEditLibrary()
+  const offersStarter = useOffersStarter()
   const [editing, setEditing] = useState<{ question?: QuestionWithAnswer; set?: string } | null>(null)
   const [installing, setInstalling] = useState(false)
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
@@ -92,7 +93,7 @@ export default function QuestionsPage() {
         subtitle={`${count(total, 'question')} · ${prepared} with your answer`}
         actions={
           <>
-            {canEdit && total > 0 && (
+            {canEdit && offersStarter && total > 0 && (
               <Button
                 variant="ghost"
                 disabled={installing}
@@ -126,9 +127,11 @@ export default function QuestionsPage() {
             action={
               canEdit && (
                 <div className="flex flex-wrap justify-center gap-2">
-                  <Button variant="outline" disabled={installing} icon={<Sparkles size={15} strokeWidth={1.8} />} onClick={() => void addStarter()}>
-                    Add starter questions
-                  </Button>
+                  {offersStarter && (
+                    <Button variant="outline" disabled={installing} icon={<Sparkles size={15} strokeWidth={1.8} />} onClick={() => void addStarter()}>
+                      Add starter questions
+                    </Button>
+                  )}
                   <Button variant="soft" icon={<Plus size={16} strokeWidth={1.8} />} onClick={() => setEditing({})}>
                     Write a question
                   </Button>

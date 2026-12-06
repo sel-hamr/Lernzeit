@@ -254,11 +254,55 @@ describe('Settings', () => {
   it('lets an Admin add and edit topics and decks', async () => {
     const page = await show(SettingsPage, 'admin')
     await page.findText('Tiere')
-    expect(page.controls()).toEqual(expect.arrayContaining(['Add topic', 'New deck', 'Import', 'Add a level']))
+    expect(page.controls()).toEqual(expect.arrayContaining(['Add topic', 'New deck', 'Import']))
     await page.click(page.controls().find((name) => name.startsWith('Deutsch'))!)
     await page.findText('Every day')
     expect(page.container.querySelector('#topic-name')).not.toBeNull()
     expect(page.controls()).toEqual(expect.arrayContaining(['Archive', 'Delete topic']))
+  })
+})
+
+describe('the starter', () => {
+  // The cloud Library has the starter from the start (`npm run cloud:owner`): signed-in apps never offer it.
+  const OFFERS = ['Starter stories', 'Starter questions', 'Starter topics', 'Add a level']
+  const EMPTY_OFFERS = ['Add starter stories', 'Add starter questions', 'Add starter topics']
+
+  const offersOn = async (viewer: Viewer) => {
+    const offered: string[] = []
+    for (const [page, text] of [[StoriesPage, 'Der Hund'], [QuestionsPage, 'Sich vorstellen'], [GrammarPage, 'Der Dativ'], [SettingsPage, 'Tiere']] as const) {
+      const shown = await show(page, viewer)
+      await shown.findText(text)
+      offered.push(...shown.controls().filter((name) => OFFERS.includes(name)))
+      shown.unmount()
+      screen = undefined
+    }
+    return offered
+  }
+
+  const emptyOffersOn = async (viewer: Viewer) => {
+    const offered: string[] = []
+    for (const [page, text] of [[StoriesPage, 'No stories yet'], [QuestionsPage, 'No questions yet'], [GrammarPage, 'No grammar topics yet']] as const) {
+      const shown = await show(page, viewer)
+      await shown.findText(text)
+      offered.push(...shown.controls().filter((name) => EMPTY_OFFERS.includes(name)))
+      shown.unmount()
+      screen = undefined
+    }
+    return offered
+  }
+
+  const emptyLibrary = () => Promise.all([db.stories.clear(), db.questions.clear(), db.grammarTopics.clear()])
+
+  it('is offered to no signed-in User, Admin or Normal user', async () => {
+    for (const viewer of ['admin', 'normal'] as const) expect(await offersOn(viewer)).toEqual([])
+    await emptyLibrary()
+    for (const viewer of ['admin', 'normal'] as const) expect(await emptyOffersOn(viewer)).toEqual([])
+  })
+
+  it('is offered as today without signing in', async () => {
+    expect(await offersOn('local')).toEqual(OFFERS)
+    await emptyLibrary()
+    expect(await emptyOffersOn('local')).toEqual(EMPTY_OFFERS)
   })
 })
 

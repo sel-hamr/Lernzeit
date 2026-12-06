@@ -4,7 +4,7 @@ import { BookOpen, Plus, Sparkles, WandSparkles } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Chip, EmptyState, PageHeader } from '@/components/ui/primitives'
 import { useFeedback } from '@/components/ui/feedback'
-import { useCanEditLibrary } from '@/app/libraryAccess'
+import { useCanEditLibrary, useOffersStarter } from '@/app/libraryAccess'
 import { useLanguage, useLearningText, useStories } from '@/data/hooks'
 import { addStarterContent } from '@/data/languages'
 import type { StoryWithReading } from '@lernzeit/core/types'
@@ -58,6 +58,7 @@ export default function StoriesPage() {
   const navigate = useNavigate()
   const { toast } = useFeedback()
   const canEdit = useCanEditLibrary()
+  const offersStarter = useOffersStarter()
   const [editorOpen, setEditorOpen] = useState(false)
   const [aiOpen, setAiOpen] = useState(false)
   const [installing, setInstalling] = useState(false)
@@ -82,7 +83,7 @@ export default function StoriesPage() {
         actions={
           canEdit && (
             <>
-              {total > 0 && (
+              {offersStarter && total > 0 && (
                 <Button
                   variant="ghost"
                   disabled={installing}
@@ -112,9 +113,11 @@ export default function StoriesPage() {
             action={
               canEdit && (
                 <div className="flex flex-wrap justify-center gap-2">
-                  <Button variant="outline" disabled={installing} icon={<Sparkles size={15} strokeWidth={1.8} />} onClick={() => void addStarter()}>
-                    Add starter stories
-                  </Button>
+                  {offersStarter && (
+                    <Button variant="outline" disabled={installing} icon={<Sparkles size={15} strokeWidth={1.8} />} onClick={() => void addStarter()}>
+                      Add starter stories
+                    </Button>
+                  )}
                   <Button variant="outline" icon={<WandSparkles size={15} strokeWidth={1.8} />} onClick={() => setAiOpen(true)}>
                     Write with AI
                   </Button>

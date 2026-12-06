@@ -14,7 +14,7 @@ import { Screen } from '../components/Screen'
 import { AnimatedBar, AnimatedRing, FadeInUp, RollingNumber } from '../motion'
 import { useStarterPart } from '../starter/useStarterPart'
 import { useNow } from '../timer/hooks'
-import { useCanEditLibrary } from '../libraryAccess'
+import { useCanEditLibrary, useOffersStarter } from '../libraryAccess'
 import { numbers, useTheme } from '../theme'
 import { Badge, Button, Card, EmptyState, GroupedList, IconButton, OptionRow, Row, SectionHeader, Segmented, Sheet, Tile } from '../ui'
 import { useExerciseStats, useGrammarTopics } from './data'
@@ -27,6 +27,7 @@ export function GrammarScreen() {
   const [bySection, setBySection] = useState(false)
   const [menu, setMenu] = useState(false)
   const canEdit = useCanEditLibrary()
+  const offersStarter = useOffersStarter()
   const starter = useStarterPart('grammarTopics', ['topic', 'topics'])
   const statsById = useMemo(() => new Map(stats.map((s) => [s.id, s])), [stats])
   const progress = useMemo(() => new Map(topics.map((t) => [t.id, topicProgress(t, statsById)])), [topics, statsById])
@@ -37,7 +38,7 @@ export function GrammarScreen() {
   const right = canEdit ? (
     <View style={[styles.row, { gap: spacing.sm }]}>
       <IconButton icon={Plus} label="New topic" onPress={() => router.push('/grammar/edit')} />
-      <IconButton icon={Ellipsis} label="More" onPress={() => setMenu(true)} />
+      {offersStarter ? <IconButton icon={Ellipsis} label="More" onPress={() => setMenu(true)} /> : null}
     </View>
   ) : undefined
 
@@ -48,11 +49,11 @@ export function GrammarScreen() {
           <EmptyState
             icon={BookA}
             title="No grammar topics yet"
-            body={canEdit ? 'Each topic has the rule, examples and exercises. The starter topics cover A1 to B1.' : 'An Admin adds the topics. Each has the rule, examples and exercises.'}
+            body={canEdit ? `Each topic has the rule, examples and exercises.${offersStarter ? ' The starter topics cover A1 to B1.' : ''}` : 'An Admin adds the topics. Each has the rule, examples and exercises.'}
             action={
               canEdit ? (
                 <View style={{ gap: spacing.sm, alignItems: 'center' }}>
-                  <Button label="Add starter topics" icon={<Sparkles size={15} strokeWidth={1.8} color={colors.onPrimary} />} busy={starter.busy} onPress={starter.install} />
+                  {offersStarter ? <Button label="Add starter topics" icon={<Sparkles size={15} strokeWidth={1.8} color={colors.onPrimary} />} busy={starter.busy} onPress={starter.install} /> : null}
                   <Button label="Write a topic" variant="soft" size="sm" onPress={() => router.push('/grammar/edit')} />
                 </View>
               ) : undefined
@@ -84,7 +85,7 @@ export function GrammarScreen() {
           ))}
         </>
       )}
-      <Sheet open={canEdit && menu} onClose={() => setMenu(false)} title="Grammar">
+      <Sheet open={canEdit && offersStarter && menu} onClose={() => setMenu(false)} title="Grammar">
         <OptionRow
           label={starter.busy ? 'Adding starter topics…' : 'Add starter topics'}
           detail="The ones you do not have yet"
