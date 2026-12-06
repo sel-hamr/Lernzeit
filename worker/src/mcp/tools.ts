@@ -273,7 +273,8 @@ export function registerTools(server: McpServer, env: Env, user: Pick<User, 'id'
     'list_topics',
     {
       title: 'List topics',
-      description: 'Lists the study topics, such as German and AI. Study time and decks belong to a topic.',
+      description:
+        "Lists the study topics, such as German and AI: the shared library's, then the User's own private topics. Study time and tasks belong to any topic; decks and stories only to a library topic.",
             annotations: look,
     },
     () => run('list_topics', {}),

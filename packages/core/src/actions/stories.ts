@@ -159,7 +159,8 @@ export async function createStory({ title, text, translation, level, tags, topic
 
   const notes = words && sortStoryWords(words, text)
   const report = notes && { words: { saved: notes.saved.length, skipped: notes.skipped } }
-  const linked = topic ? await findTopic(ctx, topic) : undefined
+  // A story is a Library item: it counts toward a Library Topic, never a Private topic.
+  const linked = topic ? await findTopic(ctx, topic, { library: true }) : undefined
   const existing = (await ctx.store.list<Story>('stories')).sort(byId).find((s) => s.text === text.trim())
   if (existing) {
     // This is how a story gets better notes, so a call whose notes all failed leaves the old ones alone.

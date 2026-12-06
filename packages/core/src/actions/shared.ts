@@ -42,12 +42,25 @@ export async function sortedDecks(ctx: ActionContext): Promise<Deck[]> {
   return (await ctx.store.list<Deck>('decks')).sort(byOrder)
 }
 
-export async function activeTopics(ctx: ActionContext): Promise<Topic[]> {
-  return (await ctx.store.list<Topic>('topics')).sort(byOrder).filter((t) => !t.archived)
+/**
+ * Every Topic the User has: the Library's, then their own Private topics (core's privateTopics.ts),
+ * each in its order. The store reads the Library and the User's own Progress only, so another
+ * User's Private topics are never among them.
+ */
+export async function userTopics(ctx: ActionContext): Promise<Topic[]> {
+  const [library, own] = await Promise.all([ctx.store.list<Topic>('topics'), ctx.store.list<Topic>('privateTopics')])
+  return [...library.sort(byOrder), ...own.sort(byOrder)]
 }
 
-export async function findTopic(ctx: ActionContext, nameOrId: string): Promise<Topic> {
-  const topics = await activeTopics(ctx)
+/** The User's active Topics. `library`: the Library's only, the ones a Library item (a Deck, a story) may count toward. */
+export async function activeTopics(ctx: ActionContext, { library = false } = {}): Promise<Topic[]> {
+  const topics = library ? (await ctx.store.list<Topic>('topics')).sort(byOrder) : await userTopics(ctx)
+  return topics.filter((t) => !t.archived)
+}
+
+/** A Topic by id or name, a Library Topic before a Private topic of the same name. `library`: the Library's only. */
+export async function findTopic(ctx: ActionContext, nameOrId: string, options: { library?: boolean } = {}): Promise<Topic> {
+  const topics = await activeTopics(ctx, options)
   const topic = topics.find((t) => t.id === nameOrId) ?? topics.find((t) => key(t.name) === key(nameOrId))
   if (!topic) throw new BridgeError('topic_not_found', `No topic named "${nameOrId}". Topics: ${nameList(topics)}.`)
   return topic

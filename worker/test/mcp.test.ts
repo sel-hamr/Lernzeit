@@ -210,6 +210,44 @@ describe("Claude follows the User's role", () => {
     expect(tasks.map((task: { title: string }) => task.title)).toEqual(['Admin task'])
   })
 
+  describe('Private topics', () => {
+    const privateTopic = (id: string, name: string) => ({ id, name, color: 'clay', archived: false, order: 0, createdAt: 1 })
+    const names = (result: { content: { text: string }[] }) => JSON.parse(textOf(result)).map((t: { name: string }) => t.name)
+
+    beforeEach(async () => {
+      await seedLibrary('sam', { privateTopics: [privateTopic('pt-gym', 'Gym')] })
+      await seedLibrary('owner', { privateTopics: [privateTopic('pt-chess', 'Chess')] })
+    })
+
+    it("each User's Claude lists their own Private topics after the Library's, never another User's", async () => {
+      expect(names(await callAs(SAM, 'list_topics', {}))).toEqual(['German', 'Gym'])
+      expect(names(await call('list_topics', {}))).toEqual(['German', 'Chess'])
+    })
+
+    it("a Normal user's Claude adds a Task and logs study time against their Private topic, as their Progress", async () => {
+      expect((await callAs(SAM, 'create_task', { title: 'Leg day', topic: 'Gym' })).isError).toBeUndefined()
+      expect((await callAs(SAM, 'log_study_time', { topic: 'gym', minutes: 45 })).isError).toBeUndefined()
+
+      const { tasks } = JSON.parse(textOf(await callAs(SAM, 'list_tasks', {})))
+      expect(tasks).toEqual(expect.arrayContaining([expect.objectContaining({ title: 'Leg day', topic: 'Gym' })]))
+      const time = JSON.parse(textOf(await callAs(SAM, 'get_study_time', {})))
+      expect(time.topics).toEqual(expect.arrayContaining([expect.objectContaining({ topic: 'Gym', minutes: 45 })]))
+      expect(time.days.at(-1).topics).toMatchObject({ Gym: 45 })
+    })
+
+    it("another User's Private topic cannot be found", async () => {
+      const refused = await callAs(SAM, 'log_study_time', { topic: 'Chess', minutes: 10 })
+      expect(refused.isError).toBe(true)
+      expect(textOf(refused)).toMatch(/No topic named "Chess"/)
+    })
+
+    it('a Library item cannot count toward a Private topic', async () => {
+      const refused = await call('create_deck', { name: 'Openings', topic: 'Chess' })
+      expect(refused.isError).toBe(true)
+      expect(textOf(refused)).toMatch(/No topic named "Chess"/)
+    })
+  })
+
   it('serves a guide that says what each role can do', async () => {
     const { contents } = await rpcAs(SAM)('resources/read', { uri: 'lernzeit://guide' })
     const guide: string = contents[0].text
