@@ -158,7 +158,7 @@ describe('Library images', () => {
 
 describe('Claude (MCP) writes', () => {
   it("a card an Admin's Claude makes reaches a Normal user, and its Progress stays the Admin's", async () => {
-    const store = await createD1Store(env.DB, 'owner')
+    const store = await createD1Store(env.DB, 'owner', 'admin')
     store.put('cards', { id: 'der-loeffel', deckId: 'd1', german: 'der Löffel' })
     store.put('reviews', { id: 'der-loeffel:enToDe', cardId: 'der-loeffel' })
     await store.commit()
@@ -196,7 +196,7 @@ describe('deleting a Library card', () => {
   })
 
   it("an Admin's Claude deleting a card deletes every User's Progress on it too", async () => {
-    const store = await createD1Store(env.DB, 'owner')
+    const store = await createD1Store(env.DB, 'owner', 'admin')
     store.remove('cards', 'c2')
     await store.commit()
     expect(await live(sam)).toEqual(['cards/c1', ...progressIds('c1')])

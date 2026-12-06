@@ -20,7 +20,8 @@
  * two calls at once would each rewrite a record from what they read, and one's changes would vanish.
  */
 import { checkFilter, stageWrites, type Filter, type LibraryReader, type LibraryStore } from '@lernzeit/core/library'
-import { MAX_PUSH_CHANGES, SYNC_TABLES, type SyncChange, type SyncTable } from '@lernzeit/core/sync'
+import { MAX_PUSH_CHANGES, SYNC_TABLES, isLibraryTable, type SyncChange, type SyncTable } from '@lernzeit/core/sync'
+import type { Role } from './auth.ts'
 import { CURRENT_SEQ, applyChanges, validateChanges } from './changes.ts'
 import { partitionOf } from './partition.ts'
 
@@ -123,6 +124,13 @@ function knownTimeZone(zone: unknown): string | undefined {
   }
 }
 
+/** A Normal user's write touched the Library, which only Admins change. Nothing of it was stored. */
+export class LibraryRefused extends Error {
+  constructor() {
+    super('Only an Admin can change the Library.')
+  }
+}
+
 /**
  * The User `owner`'s view of the library in D1, for one tool call. Its `timeZone` is the synced `kv/timeZone`, or
  * the `timeZone` in `kv/settings` (where devices on an older build saved it), or UTC when there is
@@ -132,9 +140,11 @@ function knownTimeZone(zone: unknown): string | undefined {
  * writes off the store before it writes them, so when it throws they are gone rather than left for
  * a later commit to store half a failed call. `commit()` stamps every change with `now()`, the
  * server's clock (`now` is there for tests), and writes nothing when nothing is staged. It throws
- * BusyError, having stored nothing, when the counter moved since the store was made.
+ * BusyError, having stored nothing, when the counter moved since the store was made, and
+ * LibraryRefused, having stored nothing, when `role` is not an Admin's and a change is in the
+ * Library: like a device's push, a Normal user's Claude changes only their own Progress.
  */
-export async function createD1Store(db: D1Database, owner: string, options: { now?: () => number } = {}): Promise<LibraryStore> {
+export async function createD1Store(db: D1Database, owner: string, role: Role, options: { now?: () => number } = {}): Promise<LibraryStore> {
   const stored = storedReader(db, owner)
   // One batch: the counter, then the zone records, so every read of the call comes after the counter's.
   const [seq, zone, settings] = await Promise.all([
@@ -157,6 +167,7 @@ export async function createD1Store(db: D1Database, owner: string, options: { no
       const staged = staging.changes()
       staging.clear()
       if (staged.length === 0) return
+      if (role !== 'admin' && staged.some(({ tbl }) => isLibraryTable(tbl))) throw new LibraryRefused()
       const updatedAt = now()
       const changes: SyncChange[] = staged.map(({ tbl, id, data }) => ({ tbl, id, data, updatedAt, deleted: data === null }))
       // A push's rules for each record (its id, its size). A tool call may write more records than one push may carry.

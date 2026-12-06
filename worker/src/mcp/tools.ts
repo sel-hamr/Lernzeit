@@ -35,9 +35,10 @@ import {
 } from '@lernzeit/core/protocol'
 import type { StoryLevel, StoryWord } from '@lernzeit/core/types'
 import { runAction } from '@lernzeit/core/actions'
+import type { User } from '../auth.ts'
 import { BusyError, ChangeError } from '../changes.ts'
 import type { Env } from '../env.ts'
-import { createD1Store } from '../store.ts'
+import { LibraryRefused, createD1Store } from '../store.ts'
 
 const topicField = z.string().min(1).describe('Topic name from list_topics, e.g. "German".')
 
@@ -206,9 +207,18 @@ const SAVE_FAILED = 'Lernzeit could not do that. Try again.'
  */
 export const MAX_TOOL_ATTEMPTS = 4
 
+/** What a Normal user's call to a tool that changes the Library answers. */
+const ADMIN_ONLY = {
+  code: 'admin_only',
+  message:
+    'Only an Admin can change the Library (decks, cards, stories, questions, grammar and docs). This user is a Normal user: they can read it, ' +
+    'and add their own tasks (create_task) and study time (log_study_time). Offer the material in the chat instead, or suggest asking an Admin to add it.',
+}
+
 /** A message for a failed call, in words the AI can act on. Returns undefined for a cause it cannot explain. */
 export function explain(error: unknown): { code: string; message: string } | undefined {
   if (error instanceof BridgeError) return toErrorBody(error)
+  if (error instanceof LibraryRefused) return ADMIN_ONLY
   // A write too large for one D1 value. Any other ChangeError is a record the action itself built wrong.
   if (error instanceof ChangeError && error.status === 413) {
     return {
@@ -220,15 +230,16 @@ export function explain(error: unknown): { code: string; message: string } | und
 }
 
 /**
- * Runs one tool call for the owner on a store of its own. When the library changed while it ran
- * (BusyError: another call or a device's push wrote first), it runs again on a new store, up to
- * MAX_TOOL_ATTEMPTS runs in all, so concurrent calls never lose each other's writes.
+ * Runs one tool call for `user` on a store of its own, which refuses a Library write unless they
+ * are an Admin. When the library changed while it ran (BusyError: another call or a device's push
+ * wrote first), it runs again on a new store, up to MAX_TOOL_ATTEMPTS runs in all, so concurrent
+ * calls never lose each other's writes.
  */
-export async function runTool<A extends ActionName>(db: D1Database, ownerId: string, action: A, params: ActionParams<A>): Promise<CallToolResult> {
+export async function runTool<A extends ActionName>(db: D1Database, user: Pick<User, 'id' | 'role'>, action: A, params: ActionParams<A>): Promise<CallToolResult> {
   try {
     for (let attempt = 1; ; attempt++) {
       try {
-        return reply(await runAction(await createD1Store(db, ownerId), action, params))
+        return reply(await runAction(await createD1Store(db, user.id, user.role), action, params))
       } catch (error) {
         if (!(error instanceof BusyError) || attempt >= MAX_TOOL_ATTEMPTS) throw error
         // A short random wait, so calls that collided do not collide again in step.
@@ -245,11 +256,18 @@ export async function runTool<A extends ActionName>(db: D1Database, ownerId: str
 }
 
 /**
- * Registers the Lernzeit tools. Each call makes its own D1 store for the owner (a store serves one
- * call: runAction commits what it staged, and the store must not be reused afterwards).
+ * Registers the Lernzeit tools for `user`. Each call makes its own D1 store for them (a store serves
+ * one call: runAction commits what it staged, and the store must not be reused afterwards).
+ *
+ * Every User gets the same tools. The ones that change the Library (`change`) answer a Normal user
+ * with ADMIN_ONLY before running anything, even when the call would have changed nothing (a deck
+ * that already exists); the store refuses their Library writes as well, so a tool that writes the
+ * Library through `run` by mistake still stores nothing of it.
  */
-export function registerTools(server: McpServer, env: Env, ownerId: string) {
-  const run = <A extends ActionName>(action: A, params: ActionParams<A>): Promise<CallToolResult> => runTool(env.DB, ownerId, action, params)
+export function registerTools(server: McpServer, env: Env, user: Pick<User, 'id' | 'role'>) {
+  const run = <A extends ActionName>(action: A, params: ActionParams<A>): Promise<CallToolResult> => runTool(env.DB, user, action, params)
+  const change = <A extends ActionName>(action: A, params: ActionParams<A>): Promise<CallToolResult> =>
+    user.role === 'admin' ? run(action, params) : Promise.resolve(failure(ADMIN_ONLY))
 
   server.registerTool(
     'list_topics',
@@ -299,7 +317,7 @@ export function registerTools(server: McpServer, env: Env, ownerId: string) {
       }),
       annotations: { ...add, idempotentHint: true },
     },
-    (params) => run('create_deck', params),
+    (params) => change('create_deck', params),
   )
 
   server.registerTool(
@@ -313,7 +331,7 @@ export function registerTools(server: McpServer, env: Env, ownerId: string) {
       }),
       annotations: { ...add, idempotentHint: true },
     },
-    (params) => run('create_cards', params),
+    (params) => change('create_cards', params),
   )
 
   server.registerTool(
@@ -328,7 +346,7 @@ export function registerTools(server: McpServer, env: Env, ownerId: string) {
       }),
       annotations: { ...add, idempotentHint: true },
     },
-    (params) => run('move_cards', params),
+    (params) => change('move_cards', params),
   )
 
   server.registerTool(
@@ -342,7 +360,7 @@ export function registerTools(server: McpServer, env: Env, ownerId: string) {
       }),
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },
-    (params) => run('delete_cards', params),
+    (params) => change('delete_cards', params),
   )
 
   server.registerTool(
@@ -358,7 +376,7 @@ export function registerTools(server: McpServer, env: Env, ownerId: string) {
       }),
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },
-    (params) => run('delete_deck', params),
+    (params) => change('delete_deck', params),
   )
 
   server.registerTool(
@@ -414,7 +432,7 @@ export function registerTools(server: McpServer, env: Env, ownerId: string) {
       }),
       annotations: { ...add, idempotentHint: true },
     },
-    (params) => run('create_story', params),
+    (params) => change('create_story', params),
   )
 
   server.registerTool(
@@ -445,7 +463,7 @@ export function registerTools(server: McpServer, env: Env, ownerId: string) {
       }),
       annotations: { ...add, idempotentHint: true },
     },
-    (params) => run('create_questions', params),
+    (params) => change('create_questions', params),
   )
 
   server.registerTool(
@@ -497,7 +515,7 @@ export function registerTools(server: McpServer, env: Env, ownerId: string) {
       }),
       annotations: { ...add, idempotentHint: true },
     },
-    (params) => run('add_grammar', params),
+    (params) => change('add_grammar', params),
   )
 
   server.registerTool(
@@ -543,7 +561,7 @@ export function registerTools(server: McpServer, env: Env, ownerId: string) {
       }),
       annotations: { ...add, idempotentHint: true },
     },
-    (params) => run('create_doc', params),
+    (params) => change('create_doc', params),
   )
 
   server.registerTool(

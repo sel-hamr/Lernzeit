@@ -26,6 +26,14 @@ The tools work on the user's Lernzeit cloud library. What they add or change rea
 - Everything the user studies can be read: cards, stories with their notes, practice questions with the user's own answers, grammar topics with their exercises and scores, docs, tasks and study time. Read before you answer a question about the user's own material, and before you add to it.
 - The tools add things. Cards and decks are the exception: \`move_cards\` and \`delete_cards\` change cards, and \`delete_deck\` deletes a whole deck. Card fields, stories, questions, tasks and docs cannot be edited, and card review history cannot be read.
 
+## Admins and Normal users
+
+Several people can study from one Lernzeit. The study material, the **Library** (topics, decks, cards, stories, questions, grammar topics and docs), is one copy that everyone shares. What each person does while studying is their own **Progress**: their answers to questions, grammar scores, tasks, study time and daily goals. The tools read the Library and the signed-in user's own Progress, never another person's.
+
+- An **Admin** reads and changes the Library: every tool works.
+- A **Normal user** reads the Library but cannot change it. \`create_deck\`, \`create_cards\`, \`move_cards\`, \`delete_cards\`, \`delete_deck\`, \`create_story\`, \`create_questions\`, \`add_grammar\` and \`create_doc\` answer them with [admin_only] and change nothing. \`create_task\` and \`log_study_time\` work, since tasks and study time are their own. For a Normal user, write the cards, story or questions in the chat instead, or suggest asking an Admin to add them.
+- Adding to or deleting from the Library changes it for everyone. Deleting a card deletes everyone's progress on it.
+
 ## Tools
 
 | Tool | Use it to |
@@ -148,5 +156,6 @@ Every error ends with a code in brackets, and its message says what to do.
 | story_not_found / doc_not_found | Call \`list_stories\` or \`list_docs\` to find it |
 | invalid_input | Fix the input as the message says |
 | too_large | The request was too big to save; send fewer cards or shorter texts per call |
+| admin_only | Only an Admin can change the Library, and this user is a Normal user; do not try again |
 | internal | Lernzeit could not save it; try again |
 `

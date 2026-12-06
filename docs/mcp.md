@@ -1,8 +1,18 @@
 # Claude and MCP
 
-Lets Claude (on your phone, claude.ai, Claude Desktop or Claude Code) add cards, decks, stories, practice questions, grammar, docs, tasks and study time to Lernzeit, read your whole library (cards, stories, questions with your answers, grammar with your scores, tasks and study time), move cards, and delete the cards or decks you name.
+Lets Claude (on your phone, claude.ai, Claude Desktop or Claude Code) read Lernzeit (the shared Library of cards, stories, questions, grammar and docs, with your own answers, grammar scores, tasks and study time) and add your tasks and study time. For an Admin it also adds cards, decks, stories, practice questions, grammar and docs to the Library, moves cards, and deletes the cards or decks you name.
 
-Claude talks to your own Lernzeit Worker. The Worker serves an [MCP](https://modelcontextprotocol.io) endpoint at `/mcp`, behind a sign-in with your Lernzeit password, and saves into the same cloud database the app syncs with ([cloud.md](cloud.md)). Nothing runs on your computer and no browser tab has to stay open.
+Claude talks to your own Lernzeit Worker. The Worker serves an [MCP](https://modelcontextprotocol.io) endpoint at `/mcp`, behind a sign-in with your Lernzeit email and password, and saves into the same cloud database the app syncs with ([cloud.md](cloud.md)). Nothing runs on your computer and no browser tab has to stay open.
+
+## Admins and Normal users
+
+Claude works as the User who connected it, with that User's role (see [GLOSSARY.md](../GLOSSARY.md) and [the ADR](adr/0001-shared-library-per-user-progress.md)):
+
+- It reads the Library, which everyone shares, and that User's own Progress: their answers in `list_questions`, their grammar scores, Tasks, study time and Goals. Never another User's.
+- **Admin:** every tool works, as before. What it adds to or deletes from the Library changes it for everyone, and deleting a card deletes every User's progress on it.
+- **Normal user:** the tools that change the Library (`create_deck`, `create_cards`, `move_cards`, `delete_cards`, `delete_deck`, `create_story`, `create_questions`, `add_grammar`, `create_doc`) answer with an error ending in `[admin_only]` and change nothing. `create_task` and `log_study_time` work, since they write the User's own Progress. Claude is told this when it connects, so it offers the material in the chat instead.
+
+The Worker refuses a Normal user's Library write where the write is stored, the same way it refuses one in a device's sync, so it does not depend on Claude obeying. The role is read on every call: a role change counts from Claude's next call, with no need to connect again.
 
 ## Connect Claude
 
@@ -12,7 +22,7 @@ Open **Settings → Claude** in Lernzeit. It shows the connector address, your W
 
 1. Open **Settings → Connectors → Add custom connector**.
 2. Paste the address and add it.
-3. Claude opens the Lernzeit sign-in page. Type your Lernzeit password and choose **Allow**.
+3. Claude opens the Lernzeit sign-in page. Type your Lernzeit email and password and choose **Allow**.
 
 Add it once on any of them; a connector added on claude.ai shows up in the phone app too.
 
@@ -31,9 +41,9 @@ Earlier versions ran a local MCP server, set up by `npm run mcp:setup` or `lz mc
 - **Claude Code:** `claude mcp remove lernzeit` (add `-s user` or `-s project` if it says the server is in another scope), then the `claude mcp add --transport http lernzeit …` command.
 - **Claude Desktop:** open `claude_desktop_config.json` (**Settings → Developer → Edit Config**), delete the `lernzeit` entry under `mcpServers`, save, and restart Claude Desktop. Then add the connector in **Settings → Connectors**.
 
-### The password page
+### The sign-in page
 
-`/authorize` is a plain page served by the Worker, with no script on it. It names the app that asks and the host it will send access to, and it allows only when you type the owner password. The password is checked by the same code, and under the same limit (10 wrong tries per address in 15 minutes), as signing in to the app. Allowing gives the app a token pair; Claude keeps them, Lernzeit stores only hashes.
+`/authorize` is a plain page served by the Worker, with no script on it. It names the app that asks and the host it will send access to, and it allows only when you type the email and password of a Lernzeit User, Admin or Normal user. The connection belongs to that User. The password is checked by the same code, and under the same limit (10 wrong tries per address in 15 minutes), as signing in to the app; a wrong email and a wrong password both show "Wrong email or password". Allowing gives the app a token pair; Claude keeps them, Lernzeit stores only hashes.
 
 Connecting needs the `https` address of Lernzeit. On `npm run worker:dev` the page works on `localhost` too, but not on a LAN address over plain `http`.
 
@@ -44,7 +54,7 @@ Examples are in the [README](../README.md#what-you-can-ask-claude). Behind them 
 | Tool | Does |
 |---|---|
 | `list_topics`, `list_decks`, `list_grammar_topics` | Look before adding |
-| `create_deck`, `create_cards` | Add decks and cards, tagged `ai`; a German word already in the deck is skipped. Up to 100 cards per call |
+| `create_deck`, `create_cards` | Add decks and cards, tagged `ai`; a German word already in the deck is skipped. Up to 100 cards per call. Admins only, like every tool that adds to, moves or deletes Library material |
 | `list_cards`, `move_cards` | Read cards (never their review progress) and move them to another deck with their progress |
 | `delete_cards`, `delete_deck` | Delete the cards or the deck you name. They cannot be undone, so Claude names them back to you first |
 | `list_stories`, `read_story` | List stories and read one with its translation and, if asked, its word notes |
@@ -72,10 +82,10 @@ Dates and times Claude saves (study sessions, due dates) use the time zone of th
 
 ## Disconnecting
 
-- **One app:** **Settings → Claude → Connected apps → Disconnect**. Its tokens stop working within about a minute (the grants live in Cloudflare KV, which takes up to a minute to reach every location), and it asks for your password again if you connect it again. What it saved stays.
-- **Every app:** run `npm run cloud:owner` and set a new password ([cloud.md](cloud.md)). Every app connected before the change is refused on its next call and disconnected.
+- **One app:** **Settings → Claude → Connected apps → Disconnect**. Each User sees and disconnects only the apps they connected themselves. Its tokens stop working within about a minute (the grants live in Cloudflare KV, which takes up to a minute to reach every location), and it asks for your email and password again if you connect it again. What it saved stays.
+- **Every app of one User:** a new password for that User: changed in Settings, reset by an Admin, or for the first Admin also `npm run cloud:owner` ([cloud.md](cloud.md)). Every app that User connected before the change is refused on its next call and disconnected; other Users' apps keep working. Removing a User disconnects all of theirs.
 
-The list comes from `GET /api/mcp/grants` (name and date, never a token), and **Disconnect** is `DELETE /api/mcp/grants/:id`. Both need you to be signed in to the app.
+The list comes from `GET /api/mcp/grants` (name and date, never a token), and **Disconnect** is `DELETE /api/mcp/grants/:id`. Both need you to be signed in to the app, and both act on your own apps only.
 
 ## Which sites may receive access: `OAUTH_REDIRECT_HOSTS`
 

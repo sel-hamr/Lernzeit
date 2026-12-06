@@ -177,4 +177,4 @@ The Worker answers `/api/*`, and `/mcp` with its OAuth routes (`/authorize`, `/t
 
 ## Claude
 
-The Worker also serves an MCP endpoint at `/mcp`, behind an OAuth sign-in with your Lernzeit password, so Claude on your phone, on the web, in Claude Desktop or in Claude Code can add to your library without a computer running. What it saves goes to the same database and reaches your devices on the next sync. [mcp.md](mcp.md) has the setup.
+The Worker also serves an MCP endpoint at `/mcp`, behind an OAuth sign-in with your Lernzeit email and password, so Claude on your phone, on the web, in Claude Desktop or in Claude Code can add to your library without a computer running. What it saves goes to the same database and reaches your devices on the next sync. [mcp.md](mcp.md) has the setup.

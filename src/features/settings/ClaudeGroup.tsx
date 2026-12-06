@@ -49,7 +49,7 @@ export function ClaudeGroup() {
       <div className="flex flex-col gap-3 text-small text-ink-2">
         <div className="flex flex-col gap-1">
           <span className="text-body font-medium text-ink">Claude on your phone, on claude.ai or in Claude Desktop</span>
-          <span>Open Settings → Connectors → Add custom connector, paste the address, then sign in with your Lernzeit password.</span>
+          <span>Open Settings → Connectors → Add custom connector, paste the address, then sign in with your Lernzeit email and password.</span>
         </div>
         <div className="flex flex-col gap-1.5">
           <span className="text-body font-medium text-ink">Claude Code</span>
@@ -108,7 +108,7 @@ function ConnectedApps() {
   const disconnect = async (app: ConnectedApp) => {
     const ok = await confirm({
       title: `Disconnect ${app.clientName}?`,
-      body: 'It can no longer reach your library. Connect it again, with your Lernzeit password, to let it back in. What it already saved stays.',
+      body: 'It can no longer reach your library. Connect it again, with your Lernzeit email and password, to let it back in. What it already saved stays.',
       confirmLabel: 'Disconnect',
       danger: true,
     })

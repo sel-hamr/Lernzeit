@@ -1,10 +1,12 @@
 import { env } from 'cloudflare:workers'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { mcpFetch } from '../src/mcp/handler.ts'
+import { uniformGoals } from '@lernzeit/core/goals'
 import { LIBRARY } from '../src/partition.ts'
-import { clearSyncData, seedOwner } from './helpers.ts'
+import { clearSyncData, seedLibrary, seedOwner, seedUser } from './helpers.ts'
 
-const OWNER = 'owner'
+const OWNER = { id: 'owner', role: 'admin' } as const
+const SAM = { id: 'sam', role: 'normal' } as const
 
 interface Rpc {
   // The tests read deep into the results, so they are typed loosely.
@@ -12,27 +14,31 @@ interface Rpc {
   (method: string, params?: Record<string, unknown>): Promise<any>
 }
 
-/** One JSON-RPC call over the Worker's MCP endpoint, as a 2025-era client sends it. */
-const rpc: Rpc = async (method, params = {}) => {
-  const response = await mcpFetch(
-    new Request('https://x/mcp', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
-    }),
-    env,
-    OWNER,
-  )
-  expect(response.status).toBe(200)
-  const text = await response.text()
-  // A reply is one JSON body or one SSE event.
-  const json = text.startsWith('{') ? text : (/^data: (.*)$/m.exec(text)?.[1] ?? text)
-  const message = JSON.parse(json) as { result?: unknown; error?: unknown }
-  if (message.error) throw new Error(JSON.stringify(message.error))
-  return message.result
-}
+/** One JSON-RPC call over the Worker's MCP endpoint for `user`, as a 2025-era client sends it. */
+const rpcAs =
+  (user: { id: string; role: 'admin' | 'normal' }): Rpc =>
+  async (method, params = {}) => {
+    const response = await mcpFetch(
+      new Request('https://x/mcp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+      }),
+      env,
+      user,
+    )
+    expect(response.status).toBe(200)
+    const text = await response.text()
+    // A reply is one JSON body or one SSE event.
+    const json = text.startsWith('{') ? text : (/^data: (.*)$/m.exec(text)?.[1] ?? text)
+    const message = JSON.parse(json) as { result?: unknown; error?: unknown }
+    if (message.error) throw new Error(JSON.stringify(message.error))
+    return message.result
+  }
 
-const call = (name: string, args: Record<string, unknown>) => rpc('tools/call', { name, arguments: args })
+const rpc = rpcAs(OWNER)
+const callAs = (user: { id: string; role: 'admin' | 'normal' }, name: string, args: Record<string, unknown>) => rpcAs(user)('tools/call', { name, arguments: args })
+const call = (name: string, args: Record<string, unknown>) => callAs(OWNER, name, args)
 const textOf = (result: { content: { text: string }[] }) => result.content.map((c) => c.text).join('\n')
 
 beforeEach(async () => {
@@ -125,5 +131,97 @@ describe('the MCP endpoint', () => {
     const result = await call('create_cards', { deck: 'Big', cards })
     expect(result.isError).toBe(true)
     expect(textOf(result)).toMatch(/too large.*Split the request/s)
+  })
+})
+
+describe("Claude follows the User's role", () => {
+  const today = new Date().toISOString().slice(0, 10)
+  const session = (id: string, minutes: number) => ({ id, topicId: 't1', start: Date.now() - minutes * 60_000, end: Date.now(), minutes, date: today, source: 'timer' })
+  const goal = (minutes: number) => ({ id: 't1', goalMinutes: uniformGoals(minutes), goalHistory: [], updatedAt: 1 })
+  const libraryRows = async () => (await env.DB.prepare('SELECT tbl, id, data, deleted FROM records WHERE owner = ? ORDER BY tbl, id').bind(LIBRARY).all()).results
+
+  beforeEach(async () => {
+    await seedUser({ id: 'sam', email: 'sam@example.com', role: 'normal' })
+    await seedLibrary('owner', {
+      topics: [{ id: 't1', name: 'German', color: 'sage', archived: false, order: 0, createdAt: 1 }],
+      decks: [
+        { id: 'd1', name: 'Küche', topicId: 't1', newPerDay: 10, reviewsPerDay: 100, directions: { imageToDe: false, enToDe: true, deToEn: false }, order: 0, createdAt: 1 },
+      ],
+      cards: [{ id: 'c1', deckId: 'd1', type: 'word', german: 'Löffel', english: 'spoon', tags: [], createdAt: 1 }],
+      questions: [{ id: 'q1', set: 'Arbeit', question: 'Was machst du?', tags: [], createdAt: 1, updatedAt: 1 }],
+      answers: [{ id: 'q1', text: 'Ich bin Admin.', updatedAt: 1 }],
+      tasks: [{ id: 'task-admin', title: 'Admin task', priority: 'medium', status: 'todo', order: 0, createdAt: 1 }],
+      sessions: [session('s-admin', 30)],
+      goals: [goal(60)],
+    })
+    await seedLibrary('sam', {
+      answers: [{ id: 'q1', text: 'Ich lerne Deutsch.', updatedAt: 1 }],
+      tasks: [{ id: 'task-sam', title: 'Sam task', priority: 'medium', status: 'todo', order: 0, createdAt: 1 }],
+      sessions: [session('s-sam', 10)],
+      goals: [goal(20)],
+    })
+  })
+
+  it.each([
+    ['create_deck', { name: 'Bad' }],
+    ['create_cards', { deck: 'Küche', cards: [{ german: 'Gabel', english: 'fork' }] }],
+    ['move_cards', { deck: 'Küche', to: 'Bad', cards: ['c1'] }],
+    ['delete_cards', { deck: 'Küche', cards: ['c1'] }],
+    ['delete_deck', { deck: 'Küche', cardCount: 1 }],
+    ['create_story', { title: 'Im Café', text: 'Ich trinke Kaffee.' }],
+    ['create_questions', { set: 'Arbeit', questions: [{ question: 'Wo arbeitest du?' }] }],
+    ['add_grammar', { topic: 'Dativ', rule: 'helfen takes the dative.' }],
+    ['create_doc', { body: '# Notes' }],
+  ])("a Normal user's Claude is refused %s, as a tool error that says why, and the Library stays as it was", async (tool, args) => {
+    const before = await libraryRows()
+    const refused = await callAs(SAM, tool, args)
+    expect(refused.isError).toBe(true)
+    expect(textOf(refused)).toMatch(/Only an Admin can change the Library.*\[admin_only\]/s)
+    expect(await libraryRows()).toEqual(before)
+  })
+
+  it("an Admin's Claude still changes the Library", async () => {
+    expect((await call('create_cards', { deck: 'Küche', cards: [{ german: 'Gabel', english: 'fork' }] })).isError).toBeUndefined()
+    expect((await call('delete_cards', { deck: 'Küche', cards: ['c1'] })).isError).toBeUndefined()
+  })
+
+  it("a Normal user's Claude reads the Library with their own answers, never another User's", async () => {
+    const { questions } = JSON.parse(textOf(await callAs(SAM, 'list_questions', {})))
+    expect(questions).toMatchObject([{ id: 'q1', question: 'Was machst du?', myAnswer: 'Ich lerne Deutsch.' }])
+    expect(JSON.parse(textOf(await call('list_questions', {}))).questions[0].myAnswer).toBe('Ich bin Admin.')
+    expect(JSON.parse(textOf(await callAs(SAM, 'list_cards', {}))).cards).toMatchObject([{ german: 'Löffel' }])
+  })
+
+  it("a Normal user's Claude reads their own Tasks, study time and Goals only", async () => {
+    const { tasks } = JSON.parse(textOf(await callAs(SAM, 'list_tasks', {})))
+    expect(tasks.map((task: { title: string }) => task.title)).toEqual(['Sam task'])
+    const time = JSON.parse(textOf(await callAs(SAM, 'get_study_time', {})))
+    expect(time.totalMinutes).toBe(10)
+    expect(time.days.at(-1)).toMatchObject({ date: today, minutes: 10, goalMinutes: 20 })
+  })
+
+  it("a Normal user's Claude adds Tasks and study time to their own Progress", async () => {
+    expect((await callAs(SAM, 'create_task', { title: 'Read a story', topic: 'German' })).isError).toBeUndefined()
+    expect((await callAs(SAM, 'log_study_time', { topic: 'German', minutes: 15 })).isError).toBeUndefined()
+    const sams = (await env.DB.prepare("SELECT tbl FROM records WHERE owner = 'sam' AND tbl IN ('tasks', 'sessions')").all<{ tbl: string }>()).results
+    expect(sams.filter((row) => row.tbl === 'tasks')).toHaveLength(2)
+    expect(sams.filter((row) => row.tbl === 'sessions').length).toBeGreaterThan(1)
+    const { tasks } = JSON.parse(textOf(await call('list_tasks', {})))
+    expect(tasks.map((task: { title: string }) => task.title)).toEqual(['Admin task'])
+  })
+
+  it('serves a guide that says what each role can do', async () => {
+    const { contents } = await rpcAs(SAM)('resources/read', { uri: 'lernzeit://guide' })
+    const guide: string = contents[0].text
+    expect(guide).toMatch(/## Admins and Normal users/)
+    expect(guide).toMatch(/\[admin_only\]/)
+  })
+
+  it("tells a Normal user's Claude that it can read but not change the Library", async () => {
+    const hello = { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } }
+    const normal = await rpcAs(SAM)('initialize', hello)
+    expect(normal.instructions).toMatch(/Normal user/)
+    expect(normal.instructions).toMatch(/create_task and log_study_time/)
+    expect((await rpc('initialize', hello)).instructions).not.toMatch(/Normal user/)
   })
 })

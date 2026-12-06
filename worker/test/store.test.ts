@@ -6,7 +6,7 @@ import { libraryStoreContract } from '@lernzeit/core/library.contract.test-utils
 import { beforeEach, describe, expect, it } from 'vitest'
 import { BusyError, applyChanges } from '../src/changes.ts'
 import { COUNTER, LIBRARY } from '../src/partition.ts'
-import { createD1Store, whereClause } from '../src/store.ts'
+import { LibraryRefused, createD1Store, whereClause } from '../src/store.ts'
 import { clearSyncData, countingDb, seedLibrary } from './helpers.ts'
 
 let owners = 0
@@ -16,7 +16,7 @@ const freshOwner = () => `store-owner-${++owners}`
 libraryStoreContract('the D1 store', async (seed: Library) => {
   const owner = freshOwner()
   await seedLibrary(owner, seed)
-  return { store: await createD1Store(env.DB, owner), reopen: () => createD1Store(env.DB, owner) }
+  return { store: await createD1Store(env.DB, owner, 'admin'), reopen: () => createD1Store(env.DB, owner, 'admin') }
 })
 
 interface StoredRow {
@@ -43,7 +43,7 @@ describe('createD1Store', () => {
   it('commits every staged change at once, stamped with the server time and one seq', async () => {
     const owner = freshOwner()
     await seedLibrary(owner, { decks: [{ id: 'd1', name: 'One' }], cards: [{ id: 'c1', deckId: 'd1' }] })
-    const store = await createD1Store(env.DB, owner, { now: () => 5000 })
+    const store = await createD1Store(env.DB, owner, 'admin', { now: () => 5000 })
     store.put('cards', { id: 'c2', deckId: 'd1' })
     store.put('decks', { id: 'd1', name: 'Uno' })
     store.remove('cards', 'c1')
@@ -59,7 +59,7 @@ describe('createD1Store', () => {
 
   it('stamps with Date.now() unless told otherwise, and hands out that clock', async () => {
     const owner = freshOwner()
-    const store = await createD1Store(env.DB, owner)
+    const store = await createD1Store(env.DB, owner, 'admin')
     const before = Date.now()
     expect(store.now()).toBeGreaterThanOrEqual(before)
     store.put('decks', { id: 'd1', name: 'One' })
@@ -71,7 +71,7 @@ describe('createD1Store', () => {
 
   it('makes no write when nothing is staged', async () => {
     const owner = freshOwner()
-    const store = await createD1Store(env.DB, owner)
+    const store = await createD1Store(env.DB, owner, 'admin')
     await store.commit()
     expect(await counter()).toBeUndefined()
     expect(await storedRows(LIBRARY)).toEqual([])
@@ -80,7 +80,7 @@ describe('createD1Store', () => {
   it('does not write a newer stored record over with an older stamp', async () => {
     const owner = freshOwner()
     await seedLibrary(owner, { decks: [{ id: 'd1', name: 'Newer' }] }, 9000)
-    const store = await createD1Store(env.DB, owner, { now: () => 5000 })
+    const store = await createD1Store(env.DB, owner, 'admin', { now: () => 5000 })
     store.put('decks', { id: 'd1', name: 'Older' })
     await store.commit()
     expect(await store.get('decks', 'd1')).toEqual({ id: 'd1', name: 'Newer' })
@@ -88,7 +88,7 @@ describe('createD1Store', () => {
 
   it('drops its staged writes when a commit fails, so a later commit cannot write them', async () => {
     const owner = freshOwner()
-    const store = await createD1Store(env.DB, owner, { now: () => 5000 })
+    const store = await createD1Store(env.DB, owner, 'admin', { now: () => 5000 })
     store.put('decks', { id: 'd1', name: 'One' })
     store.put('docs', { id: 'big', title: 'Big', body: 'x'.repeat(1_100_000) })
     await expect(store.commit()).rejects.toThrow(/docs\/big.*over/)
@@ -107,11 +107,11 @@ describe('createD1Store', () => {
     const other = freshOwner()
     await seedLibrary(owner, { decks: [{ id: 'd1', name: 'Shared' }], tasks: [{ id: 't1', title: 'Mine' }] })
     await seedLibrary(other, { decks: [{ id: 'd2', name: 'Shared too' }], tasks: [{ id: 't1', title: 'Theirs' }, { id: 't2', title: 'Theirs too' }] })
-    const removing = await createD1Store(env.DB, owner)
+    const removing = await createD1Store(env.DB, owner, 'admin')
     removing.remove('decks', 'd1')
     await removing.commit()
 
-    const store = await createD1Store(env.DB, owner)
+    const store = await createD1Store(env.DB, owner, 'admin')
     expect(await store.list('decks')).toEqual([{ id: 'd2', name: 'Shared too' }])
     expect(await store.get('decks', 'd1')).toBeUndefined()
     expect(await store.list('tasks')).toEqual([{ id: 't1', title: 'Mine' }])
@@ -119,10 +119,28 @@ describe('createD1Store', () => {
     expect(await store.count('tasks')).toBe(1)
   })
 
+  it("refuses a Normal user's write that touches the Library and stores none of it, and stores their Progress", async () => {
+    const owner = freshOwner()
+    await seedLibrary(owner, { decks: [{ id: 'd1', name: 'Shared' }] })
+    const before = await storedRows(LIBRARY)
+
+    const mixed = await createD1Store(env.DB, owner, 'normal')
+    mixed.put('tasks', { id: 't1', title: 'Mine' })
+    mixed.remove('decks', 'd1')
+    await expect(mixed.commit()).rejects.toBeInstanceOf(LibraryRefused)
+    expect(await storedRows(LIBRARY)).toEqual(before)
+    expect(await storedRows(owner)).toEqual([])
+
+    const progress = await createD1Store(env.DB, owner, 'normal')
+    progress.put('tasks', { id: 't1', title: 'Mine' })
+    await progress.commit()
+    expect((await storedRows(owner)).map((row) => `${row.tbl}/${row.id}`)).toEqual(['tasks/t1'])
+  })
+
   it('refuses to filter on a field name that is not plain letters and digits', async () => {
     const owner = freshOwner()
     await seedLibrary(owner, { decks: [{ id: 'd1', name: 'One' }] })
-    const store = await createD1Store(env.DB, owner)
+    const store = await createD1Store(env.DB, owner, 'admin')
     for (const field of ["name') OR 1=1 --", 'a.b', '$.name', '', '1name', 'na me', 'name"']) {
       await expect(store.list('decks', { [field]: 'One' })).rejects.toThrow(/field/)
       await expect(store.count('decks', { [field]: 'One' })).rejects.toThrow(/field/)
@@ -137,7 +155,7 @@ describe('createD1Store', () => {
       cards: Array.from({ length: 120 }, (_, i) => ({ id: `c${i}`, deckId: `d${i % 60}` })),
     })
     const { db, queries: counted } = countingDb()
-    const store = await createD1Store(db, owner)
+    const store = await createD1Store(db, owner, 'admin')
     expect(counted()).toBe(1) // the settings
 
     const counts = await Promise.all(Array.from({ length: 60 }, (_, i) => store.count('cards', { deckId: `d${i}` })))
@@ -155,7 +173,7 @@ describe('createD1Store', () => {
       prepare: (sql: string) => env.DB.prepare(sql),
       batch: (statements: D1PreparedStatement[]) => (++calls === 1 ? env.DB.batch(statements) : Promise.reject(new Error('D1 is down'))),
     } as unknown as D1Database
-    const store = await createD1Store(failing, owner)
+    const store = await createD1Store(failing, owner, 'admin')
     const results = await Promise.allSettled([store.list('decks'), store.get('cards', 'c1'), store.count('topics')])
     expect(results.map((r) => r.status === 'rejected' && (r.reason as Error).message)).toEqual(['D1 is down', 'D1 is down', 'D1 is down'])
   })
@@ -165,8 +183,8 @@ describe('createD1Store when the library changes under it', () => {
   it('refuses to commit once another write landed after it opened, and writes none of its changes', async () => {
     const owner = freshOwner()
     await seedLibrary(owner, { decks: [{ id: 'd1', name: 'One' }] })
-    const first = await createD1Store(env.DB, owner)
-    const second = await createD1Store(env.DB, owner)
+    const first = await createD1Store(env.DB, owner, 'admin')
+    const second = await createD1Store(env.DB, owner, 'admin')
     first.put('decks', { id: 'd2', name: 'Two' })
     second.put('decks', { id: 'd3', name: 'Three' })
     second.put('decks', { id: 'd1', name: 'Uno' })
@@ -179,7 +197,7 @@ describe('createD1Store when the library changes under it', () => {
   it('counts a device push as such a write', async () => {
     const owner = freshOwner()
     await seedLibrary(owner, { decks: [{ id: 'd1', name: 'One' }] })
-    const store = await createD1Store(env.DB, owner)
+    const store = await createD1Store(env.DB, owner, 'admin')
     store.put('decks', { id: 'd2', name: 'Two' })
     await applyChanges(env.DB, owner, [{ tbl: 'cards', id: 'c1', data: { id: 'c1', deckId: 'd1' }, updatedAt: 1, deleted: false }])
     await expect(store.commit()).rejects.toBeInstanceOf(BusyError)
@@ -188,8 +206,8 @@ describe('createD1Store when the library changes under it', () => {
 
   it('sees the conflict on an owner with no writes yet, too', async () => {
     const owner = freshOwner()
-    const first = await createD1Store(env.DB, owner)
-    const second = await createD1Store(env.DB, owner)
+    const first = await createD1Store(env.DB, owner, 'admin')
+    const second = await createD1Store(env.DB, owner, 'admin')
     first.put('decks', { id: 'd1', name: 'One' })
     second.put('decks', { id: 'd2', name: 'Two' })
     await first.commit()
@@ -201,8 +219,8 @@ describe('createD1Store when the library changes under it', () => {
   it('commits when nothing else wrote, and a store that only read never conflicts', async () => {
     const owner = freshOwner()
     await seedLibrary(owner, { decks: [{ id: 'd1', name: 'One' }] })
-    const reader = await createD1Store(env.DB, owner)
-    const writer = await createD1Store(env.DB, owner)
+    const reader = await createD1Store(env.DB, owner, 'admin')
+    const writer = await createD1Store(env.DB, owner, 'admin')
     await reader.list('decks')
     writer.put('decks', { id: 'd2', name: 'Two' })
     await writer.commit()
@@ -217,33 +235,33 @@ describe('createD1Store time zone', () => {
   it('reads the owner’s time zone from its own synced record, kv/timeZone', async () => {
     const owner = freshOwner()
     await seedLibrary(owner, { kv: [{ key: 'timeZone', value: 'Europe/Berlin' }, { key: 'settings', value: { theme: 'dark', timeZone: 'Asia/Tokyo' } }] })
-    expect((await createD1Store(env.DB, owner)).timeZone).toBe('Europe/Berlin')
+    expect((await createD1Store(env.DB, owner, 'admin')).timeZone).toBe('Europe/Berlin')
   })
 
   it('falls back to the zone in settings, which older devices saved there, when kv/timeZone is missing', async () => {
     const owner = freshOwner()
-    expect((await createD1Store(env.DB, owner)).timeZone).toBe('UTC')
+    expect((await createD1Store(env.DB, owner, 'admin')).timeZone).toBe('UTC')
     await seedLibrary(owner, { kv: [{ key: 'settings', value: { theme: 'dark', timeZone: 'Africa/Casablanca' } }] })
-    expect((await createD1Store(env.DB, owner)).timeZone).toBe('Africa/Casablanca')
+    expect((await createD1Store(env.DB, owner, 'admin')).timeZone).toBe('Africa/Casablanca')
   })
 
   it('uses the settings zone when kv/timeZone is not a zone Intl knows', async () => {
     const owner = freshOwner()
     await seedLibrary(owner, { kv: [{ key: 'timeZone', value: 'Mars/Olympus' }, { key: 'settings', value: { timeZone: 'Asia/Tokyo' } }] })
-    expect((await createD1Store(env.DB, owner)).timeZone).toBe('Asia/Tokyo')
+    expect((await createD1Store(env.DB, owner, 'admin')).timeZone).toBe('Asia/Tokyo')
   })
 
   it('falls back to UTC when neither zone is one Intl knows', async () => {
     const owner = freshOwner()
     await seedLibrary(owner, { kv: [{ key: 'timeZone', value: 'Mars/Olympus' }, { key: 'settings', value: { timeZone: 'Moon/Tranquility' } }] })
-    expect((await createD1Store(env.DB, owner)).timeZone).toBe('UTC')
+    expect((await createD1Store(env.DB, owner, 'admin')).timeZone).toBe('UTC')
   })
 
   it('opens with one batch when only the settings hold the zone', async () => {
     const owner = freshOwner()
     await seedLibrary(owner, { kv: [{ key: 'settings', value: { timeZone: 'Asia/Tokyo' } }] })
     const { db, queries } = countingDb()
-    await createD1Store(db, owner)
+    await createD1Store(db, owner, 'admin')
     expect(queries()).toBe(1)
   })
 
@@ -251,17 +269,17 @@ describe('createD1Store time zone', () => {
     for (const timeZone of ['Mars/Olympus', '', 42, null, { zone: 'Europe/Berlin' }]) {
       const owner = freshOwner()
       await seedLibrary(owner, zone(timeZone))
-      expect((await createD1Store(env.DB, owner)).timeZone).toBe('UTC')
+      expect((await createD1Store(env.DB, owner, 'admin')).timeZone).toBe('UTC')
     }
   })
 
   it('falls back to UTC when the time zone was deleted', async () => {
     const owner = freshOwner()
     await seedLibrary(owner, zone('Europe/Berlin'))
-    const store = await createD1Store(env.DB, owner)
+    const store = await createD1Store(env.DB, owner, 'admin')
     store.remove('kv', 'timeZone')
     await store.commit()
-    expect((await createD1Store(env.DB, owner)).timeZone).toBe('UTC')
+    expect((await createD1Store(env.DB, owner, 'admin')).timeZone).toBe('UTC')
   })
 })
 

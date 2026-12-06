@@ -5,13 +5,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { oauthOptions } from '../src/index.ts'
 import { REGISTER_LIMIT, SIGN_IN_BUDGET } from '../src/rateLimit.ts'
 import { DEFAULT_REDIRECT_HOSTS, redirectAllowed, redirectHosts } from '../src/redirects.ts'
-import { EMAIL, PASSWORD, clearSyncData, deviceToken, freshIp, login, seedOwner, sessionCookie } from './helpers.ts'
+import { EMAIL, PASSWORD, clearSyncData, deviceToken, freshIp, login, seedOwner, seedUser, sessionCookie } from './helpers.ts'
 import {
   Browser,
   ORIGIN,
   REDIRECT,
   RESOURCE,
   authorizeUrl,
+  callTool,
   connect,
   exchange,
   mcp,
@@ -196,7 +197,7 @@ describe('connecting Claude', () => {
     for (let attempt = 1; attempt <= 10; attempt++) {
       const wrong = await browser.allow('not the password', ip)
       expect(wrong.status).toBe(401)
-      expect(browser.html).toContain('Wrong password')
+      expect(browser.html).toContain('Wrong email or password')
       expect(browser.html).toContain('Allow Claude to use your Lernzeit?')
     }
     const limited = await browser.allow(PASSWORD, ip)
@@ -296,6 +297,50 @@ describe('connecting Claude', () => {
     await env.DB.prepare('UPDATE users SET password_set_at = password_set_at + 1').run()
     const { tokens } = await connect()
     expect((await mcp('tools/list', tokens.access_token)).status).toBe(200)
+  })
+})
+
+describe('connecting Claude as any User', () => {
+  const grantsOf = async (userId: string) => (await getOAuthApi(oauthOptions(ORIGIN), env).listUserGrants(userId)).items
+
+  beforeEach(async () => {
+    await seedUser({ id: 'sam', email: 'sam@example.com', role: 'normal' })
+  })
+
+  it('a Normal user signs in with their email and password, and the grant is theirs', async () => {
+    const { clientId, tokens } = await connect('Claude', REDIRECT, 'sam@example.com')
+    expect((await grantsOf('sam')).filter((grant) => grant.clientId === clientId)).toMatchObject([{ userId: 'sam' }])
+    expect((await grantsOf('owner')).some((grant) => grant.clientId === clientId)).toBe(false)
+    expect((await mcp('tools/list', tokens.access_token)).status).toBe(200)
+  })
+
+  it("a Normal user's Claude is refused a Library write, and the role is read on every call", async () => {
+    const { tokens } = await connect('Claude', REDIRECT, 'sam@example.com')
+    const refused = await callTool(tokens.access_token, 'create_deck', { name: 'Küche' })
+    expect(refused.isError).toBe(true)
+    expect(refused.content[0].text).toMatch(/\[admin_only\]/)
+
+    await env.DB.prepare("UPDATE users SET role = 'admin' WHERE id = 'sam'").run()
+    expect((await callTool(tokens.access_token, 'create_deck', { name: 'Küche' })).isError).toBeUndefined()
+  })
+
+  it("a User's new password stops only their own grants", async () => {
+    const sam = await connect('Claude', REDIRECT, 'sam@example.com')
+    const owner = await connect()
+    await env.DB.prepare("UPDATE users SET password_set_at = password_set_at + 1 WHERE id = 'sam'").run()
+    expect((await mcp('tools/list', sam.tokens.access_token)).status).toBe(401)
+    expect((await mcp('tools/list', owner.tokens.access_token)).status).toBe(200)
+  })
+
+  it('a wrong email is refused like a wrong password, and the email is read without case or spaces', async () => {
+    const clientId = await register()
+    const browser = new Browser()
+    await browser.open(authorizeUrl(clientId, (await pkce()).challenge))
+    const wrong = await browser.allow(PASSWORD, undefined, 'nobody@example.com')
+    expect(wrong.status).toBe(401)
+    expect(browser.html).toContain('Wrong email or password')
+    const allowed = await browser.allow(PASSWORD, undefined, '  Sam@Example.com ')
+    expect(allowed.status).toBe(302)
   })
 })
 
