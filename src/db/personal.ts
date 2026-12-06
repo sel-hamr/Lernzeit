@@ -10,17 +10,17 @@
  * then the screens ignore the old fields.
  */
 import type { Transaction } from 'dexie'
-import { movePersonalFields, PERSONAL_TABLES } from '@lernzeit/core/personal'
+import { movePersonalFields, PROGRESS_TABLE_OF } from '@lernzeit/core/personal'
 
 /** The `meta` key the first sign-in sets (MERGED_KEY in src/sync/firstSignIn.ts). */
 const MERGED = 'merged'
 
 export async function moveOwnFields(tx: Transaction): Promise<void> {
   if ((await tx.table('meta').get(MERGED))?.value) return
-  for (const tbl of Object.keys(PERSONAL_TABLES) as (keyof typeof PERSONAL_TABLES)[]) {
+  for (const tbl of Object.keys(PROGRESS_TABLE_OF) as (keyof typeof PROGRESS_TABLE_OF)[]) {
     const before = (await tx.table(tbl).toArray()) as Record<string, unknown>[]
     const { rows, progress } = movePersonalFields(tbl, before)
     await tx.table(tbl).bulkPut(rows.filter((row, i) => row !== before[i]))
-    await tx.table(PERSONAL_TABLES[tbl]).bulkPut(progress.map(({ row }) => row))
+    await tx.table(PROGRESS_TABLE_OF[tbl]).bulkPut(progress.map(({ row }) => row))
   }
 }

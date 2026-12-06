@@ -38,21 +38,22 @@ export const PERSONAL_FIELDS = {
   topics: ['goalMinutes', 'goalHistory'],
 } as const satisfies Partial<Record<SyncTable, readonly string[]>>
 
-/** Where each of those Library tables keeps the User's own state now. */
-export const PERSONAL_TABLES = {
+/** The Progress table where each of those Library tables keeps the User's own state now. */
+export const PROGRESS_TABLE_OF = {
   questions: 'answers',
   docs: 'docReading',
   stories: 'storyReading',
   topics: 'goals',
 } as const satisfies Record<keyof typeof PERSONAL_FIELDS, SyncTable>
 
-type PersonalTable = keyof typeof PERSONAL_FIELDS
+/** A Library table whose records held a User's own fields before. */
+type LibraryTableWithPersonalFields = keyof typeof PERSONAL_FIELDS
 
-const isPersonalTable = (tbl: string): tbl is PersonalTable => Object.hasOwn(PERSONAL_FIELDS, tbl)
+const hasPersonalFields = (tbl: string): tbl is LibraryTableWithPersonalFields => Object.hasOwn(PERSONAL_FIELDS, tbl)
 
 /** `row` without the fields that are a User's own; the same row when it has none of them. */
 export function withoutPersonalFields<T>(tbl: string, row: T): T {
-  if (!isPersonalTable(tbl) || typeof row !== 'object' || row === null) return row
+  if (!hasPersonalFields(tbl) || typeof row !== 'object' || row === null) return row
   const fields: readonly string[] = PERSONAL_FIELDS[tbl]
   if (!fields.some((field) => Object.hasOwn(row, field))) return row
   const kept = { ...row } as Record<string, unknown>
@@ -148,7 +149,7 @@ const num = (v: unknown): number | undefined => (typeof v === 'number' && Number
  * the Library record's time. Undefined when it held only defaults (no answer, unread, unpinned...).
  */
 export function personalRecordOf(tbl: string, row: Record<string, unknown>): { tbl: SyncTable; row: object } | undefined {
-  if (!isPersonalTable(tbl) || typeof row.id !== 'string') return undefined
+  if (!hasPersonalFields(tbl) || typeof row.id !== 'string') return undefined
   const id = row.id
   const updatedAt = num(row.updatedAt) ?? num(row.createdAt) ?? 0
   switch (tbl) {
@@ -186,7 +187,7 @@ export function personalRecordOf(tbl: string, row: Record<string, unknown>): { t
  * Progress records those fields make. Rows of other tables pass as they are.
  */
 export function movePersonalFields(tbl: string, rows: Record<string, unknown>[]): { rows: Record<string, unknown>[]; progress: { tbl: SyncTable; row: object }[] } {
-  if (!isPersonalTable(tbl)) return { rows, progress: [] }
+  if (!hasPersonalFields(tbl)) return { rows, progress: [] }
   const progress = rows.flatMap((row) => personalRecordOf(tbl, row) ?? [])
   return { rows: rows.map((row) => withoutPersonalFields(tbl, row)), progress }
 }
@@ -228,7 +229,7 @@ export function withPersonalState(rows: PersonalRows, progress: PersonalProgress
 /** A backup's records as they are stored: the Library records without the User's own state, and the Progress records it makes. */
 export function splitPersonalState(rows: Partial<PersonalRows>): PersonalRows & { progress: { tbl: SyncTable; row: object }[] } {
   const progress: { tbl: SyncTable; row: object }[] = []
-  const split = <T>(tbl: PersonalTable, list: T[] | undefined): T[] => {
+  const split = <T>(tbl: LibraryTableWithPersonalFields, list: T[] | undefined): T[] => {
     const moved = movePersonalFields(tbl, (list ?? []) as Record<string, unknown>[])
     progress.push(...moved.progress)
     return moved.rows as T[]
