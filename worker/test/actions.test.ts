@@ -43,7 +43,7 @@ async function pullAll(): Promise<PulledChange[]> {
 }
 
 /** A store for one tool call, as the MCP server makes it. */
-const store = (now: number) => createD1Store(env.DB, OWNER, { now: () => now })
+const store = (now: number) => createD1Store(env.DB, OWNER, 'admin', { now: () => now })
 
 describe('the tool actions on D1', () => {
   it('creates a deck and its cards, which a device then pulls, each call under one seq', async () => {
@@ -183,7 +183,7 @@ describe('D1 queries per tool call', () => {
 
   async function queries<A extends Parameters<typeof runAction>[1]>(action: A, params: Parameters<typeof runAction<A>>[2]): Promise<number> {
     const { db, queries: counted } = countingDb()
-    await runAction(await createD1Store(db, OWNER, { now: () => 5000 }), action, params)
+    await runAction(await createD1Store(db, OWNER, 'admin', { now: () => 5000 }), action, params)
     return counted()
   }
 

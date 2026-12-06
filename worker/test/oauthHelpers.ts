@@ -1,7 +1,7 @@
 /** The OAuth flow as Claude drives it, for the tests that need a connected client. */
 import { SELF } from 'cloudflare:test'
 import { expect } from 'vitest'
-import { PASSWORD, freshIp } from './helpers.ts'
+import { EMAIL, PASSWORD, freshIp } from './helpers.ts'
 
 export const ORIGIN = 'https://x'
 export const RESOURCE = `${ORIGIN}/mcp`
@@ -110,8 +110,9 @@ export class Browser {
     return response
   }
 
-  allow(password: string, ip?: string): Promise<Response> {
-    return this.submit({ password, decision: 'allow' }, ip)
+  /** Signs in on the page as the User with `email` (the first Admin unless named) and allows. */
+  allow(password: string, ip?: string, email = EMAIL): Promise<Response> {
+    return this.submit({ email, password, decision: 'allow' }, ip)
   }
 }
 
@@ -130,13 +131,13 @@ export interface Tokens {
   scope: string
 }
 
-/** Registers a client, allows it with the owner's password and returns its tokens. */
-export async function connect(name = 'Claude', redirect = REDIRECT): Promise<{ clientId: string; tokens: Tokens }> {
+/** Registers a client, allows it as the User with `email` (the first Admin unless named) and returns its tokens. */
+export async function connect(name = 'Claude', redirect = REDIRECT, email = EMAIL): Promise<{ clientId: string; tokens: Tokens }> {
   const clientId = await register(name, redirect)
   const { verifier, challenge } = await pkce()
   const browser = new Browser()
   await browser.open(authorizeUrl(clientId, challenge, 'state-123', redirect))
-  const allowed = await browser.allow(PASSWORD)
+  const allowed = await browser.allow(PASSWORD, undefined, email)
   expect(allowed.status).toBe(302)
   const location = new URL(allowed.headers.get('Location')!)
   expect(`${location.origin}${location.pathname}`).toBe(redirect)
@@ -146,7 +147,7 @@ export async function connect(name = 'Claude', redirect = REDIRECT): Promise<{ c
   return { clientId, tokens: await response.json<Tokens>() }
 }
 
-export function mcp(method: string, token?: string): Promise<Response> {
+export function mcp(method: string, token?: string, params: Record<string, unknown> = {}): Promise<Response> {
   return SELF.fetch(RESOURCE, {
     method: 'POST',
     headers: {
@@ -154,12 +155,24 @@ export function mcp(method: string, token?: string): Promise<Response> {
       Accept: 'application/json, text/event-stream',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params: {} }),
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
   })
 }
 
-export async function toolNames(response: Response): Promise<string[]> {
+/** The JSON-RPC result of a reply, which is one JSON body or one SSE event. */
+async function resultOf<T>(response: Response): Promise<T> {
   const text = await response.text()
   const json = text.startsWith('{') ? text : (/^data: (.*)$/m.exec(text)?.[1] ?? text)
-  return (JSON.parse(json) as { result: { tools: { name: string }[] } }).result.tools.map((tool) => tool.name)
+  return (JSON.parse(json) as { result: T }).result
+}
+
+export async function toolNames(response: Response): Promise<string[]> {
+  return (await resultOf<{ tools: { name: string }[] }>(response)).tools.map((tool) => tool.name)
+}
+
+/** Calls one tool with the token and returns its result. */
+export async function callTool(token: string, name: string, args: Record<string, unknown>): Promise<{ isError?: boolean; content: { text: string }[] }> {
+  const response = await mcp('tools/call', token, { name, arguments: args })
+  expect(response.status).toBe(200)
+  return resultOf(response)
 }

@@ -206,7 +206,7 @@ https://lernzeit.selhamr9.workers.dev/mcp
 
 The web app shows it under **Settings → Claude** with a Copy button.
 
-**claude.ai, Claude Desktop and Claude on your phone.** Open **Settings → Connectors**, add a custom connector, and paste the address. Claude opens the Lernzeit password page; type the owner password and choose **Allow**. A connector added on claude.ai also shows up in the phone app.
+**claude.ai, Claude Desktop and Claude on your phone.** Open **Settings → Connectors**, add a custom connector, and paste the address. Claude opens the Lernzeit sign-in page; type your Lernzeit email and password and choose **Allow**. Claude then works as you, with your role: a Normal user's Claude reads the Library and their own Progress and adds tasks and study time, and only an Admin's Claude changes the Library ([docs/mcp.md](docs/mcp.md#admins-and-normal-users)). A connector added on claude.ai also shows up in the phone app.
 
 **Claude Code.**
 
@@ -249,9 +249,9 @@ sequenceDiagram
   B->>W: GET /authorize
   W->>D1: per-address limit and daily budget
   W->>KV: store the request under a one-time handle
-  W-->>B: password page (names the app and the host it returns to)
-  B->>W: POST /authorize (handle, password, Allow)
-  W->>D1: check the owner password (shared sign-in limit)
+  W-->>B: sign-in page (names the app and the host it returns to)
+  B->>W: POST /authorize (handle, email, password, Allow)
+  W->>D1: check the User's email and password (shared sign-in limit)
   W->>KV: store the grant
   W-->>B: 302 to the redirect URI with ?code=…
   B->>C: code
@@ -270,14 +270,14 @@ sequenceDiagram
 | `GET /.well-known/oauth-authorization-server` | The OAuth library | Discovery: where to register, authorize and get tokens |
 | `GET /.well-known/oauth-protected-resource/mcp` | The OAuth library | Says that `/mcp` is protected and which server issues its tokens |
 | `POST /register` | The OAuth library, after Lernzeit's limits | Dynamic client registration |
-| `GET /authorize`, `POST /authorize` | Lernzeit (`worker/src/oauth.ts`) | The owner password page |
+| `GET /authorize`, `POST /authorize` | Lernzeit (`worker/src/oauth.ts`) | The sign-in page, for any User |
 | `POST /token` | The OAuth library | Swaps a code for an access and refresh token, and refreshes them |
 | `/mcp` | Lernzeit (`worker/src/mcp/handler.ts`), behind the library's token check | The MCP server |
 | `GET /api/mcp/grants`, `DELETE /api/mcp/grants/:id` | Lernzeit (`worker/src/grants.ts`), app sign-in required | The connected apps in Settings, and Disconnect |
 
-### The password page
+### The sign-in page
 
-`/authorize` asks only for the owner password. It shows the name of the app that asks and the host it will send access back to. The page has no script: its Content Security Policy is `default-src 'none'`, it cannot be framed, and its form may post only to the Worker and to the client's origin. The parsed request stays on the server in KV under a one-time handle bound to the browser by a SameSite cookie, so the form cannot be forged from another site or replayed. A handle works once, whether the password was right or not; a wrong password gets a fresh page with a new handle.
+`/authorize` asks for the email and password of any User, Admin or Normal user, and the grant it makes is theirs: its OAuth user id and its props carry their id, so **Settings → Claude** lists and disconnects each User's own apps only. Each `/mcp` call reads the User's role, and the tools refuse a Normal user's Library writes ([docs/mcp.md](docs/mcp.md#admins-and-normal-users)). It shows the name of the app that asks and the host it will send access back to. The page has no script: its Content Security Policy is `default-src 'none'`, it cannot be framed, and its form may post only to the Worker and to the client's origin. The parsed request stays on the server in KV under a one-time handle bound to the browser by a SameSite cookie, so the form cannot be forged from another site or replayed. A handle works once, whether the password was right or not; a wrong password gets a fresh page with a new handle.
 
 The password is checked by the same code and under the same limit as the app's sign-in (`checkPassword` in `worker/src/auth.ts`). Passwords are hashed with PBKDF2-SHA256 at 100,000 iterations (`worker/src/password.ts`), and an unknown email costs the same hashing time as a wrong password.
 
@@ -301,7 +301,7 @@ claude.ai and claude.com cover Claude on the web, desktop and phone. A listed ho
 | `clientRegistrationTTL` | 30 days | A registration nobody uses for 30 days expires; token requests renew one in use |
 | Access token lifetime | The library's default | Not set in Lernzeit's code |
 
-Every grant carries the time the owner account was written (`ownerCreatedAt`). Running `npm run cloud:owner` writes the owner again, so on the next `/mcp` call each older grant fails the check, is revoked together with its refresh token, and gets a 401 that says *"The Lernzeit password changed. Connect again."* (`mcpApi` in `worker/src/oauth.ts`). Disconnecting one app in Settings revokes its grant; KV can take up to a minute to reach every location.
+Every grant carries the time its User's password was set (`ownerCreatedAt`, from `users.password_set_at`). A new password for that User (changed in Settings, reset by an Admin, or `npm run cloud:owner` for the first Admin) changes it, so on the next `/mcp` call each older grant of that User fails the check, is revoked together with its refresh token, and gets a 401 that says *"The Lernzeit password changed. Connect again."* (`mcpApi` in `worker/src/oauth.ts`). Disconnecting one app in Settings revokes its grant; KV can take up to a minute to reach every location.
 
 ### Rate limits
 

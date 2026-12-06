@@ -1,7 +1,8 @@
 /**
- * The page where the owner lets an app such as Claude use their Lernzeit: server-rendered HTML in
- * the app's style (SPEC §11), with no script at all. Every string from the client (its name, its
- * redirect host) is chosen by whoever registered it, so all of it goes through `escape`.
+ * The page where a User, Admin or Normal user, signs in to let an app such as Claude use their
+ * Lernzeit: server-rendered HTML in the app's style (SPEC §11), with no script at all. Every string
+ * from the client (its name, its redirect host) is chosen by whoever registered it, so all of it
+ * goes through `escape`.
  */
 
 export interface AuthorizePageProps {
@@ -13,14 +14,18 @@ export interface AuthorizePageProps {
   redirectIsLoopback: boolean
   /** The one-time form handle from `beginConsent`. */
   handle: string
-  /** A message from the last try, such as "Wrong password". */
+  /** A message from the last try, such as "Wrong email or password". */
   error?: string
 }
 
-/** What the tools can do, in the words of the page. */
+/**
+ * What the tools can do, in the words of the page. The page does not know yet who signs in, so it
+ * says what depends on the role.
+ */
 const CAN = [
-  'Read and add cards, decks, stories, grammar, questions, docs, tasks and study time',
-  'Delete cards or decks when you ask it to',
+  'Read the cards, decks, stories, grammar, questions and docs, with your own answers, tasks and study time',
+  'Add tasks and study time for you',
+  'If you are an Admin: add to the shared material, and delete cards or decks when you ask it to',
 ]
 
 /** HTML-escapes text for an element or a double- or single-quoted attribute. */
@@ -45,10 +50,11 @@ ul { margin: 0 0 20px; padding: 14px 16px 14px 32px; background: #FAFAF8; border
 li { margin: 4px 0; }
 .warn { padding: 10px 12px; border-radius: 10px; background: #FAF5DC; color: #1C211E; }
 .error { padding: 10px 12px; border-radius: 10px; background: #F7E5E0; color: #9A3A2A; font-weight: 500; }
+input + label { margin-top: 14px; }
 label { display: block; margin: 0 0 6px; font-size: 13px; font-weight: 500; color: #3A3F3B; }
-input[type=password] { width: 100%; padding: 10px 12px; font: inherit; color: inherit; background: #FFFFFF;
+input[type=email], input[type=password] { width: 100%; padding: 10px 12px; font: inherit; color: inherit; background: #FFFFFF;
   border: 1px solid #DCDCD5; border-radius: 10px; }
-input[type=password]:focus { outline: 2px solid #CFDDC2; border-color: #8FB27C; }
+input[type=email]:focus, input[type=password]:focus { outline: 2px solid #CFDDC2; border-color: #8FB27C; }
 /* Allow comes first in the form, so Enter in the password field allows; it shows on the right. */
 .actions { display: flex; flex-direction: row-reverse; gap: 8px; margin-top: 20px; }
 button { flex: 1; padding: 10px 16px; font: inherit; font-weight: 500; border-radius: 999px; cursor: pointer; }
@@ -92,8 +98,10 @@ ${loopback}<p>It will be able to:</p>
 <ul>${items}</ul>
 ${error}<form method="post" action="/authorize">
 <input type="hidden" name="handle" value="${escape(props.handle)}">
+<label for="email">Your Lernzeit email</label>
+<input id="email" type="email" name="email" autocomplete="username" required autofocus>
 <label for="password">Your Lernzeit password</label>
-<input id="password" type="password" name="password" autocomplete="current-password" required autofocus>
+<input id="password" type="password" name="password" autocomplete="current-password" required>
 <div class="actions">
 <button class="allow" type="submit" name="decision" value="allow">Allow</button>
 <button class="cancel" type="submit" name="decision" value="cancel" formnovalidate>Cancel</button>
