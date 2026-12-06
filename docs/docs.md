@@ -42,13 +42,15 @@ The Markdown code is a lazy route, so it loads only when Docs opens.
 
 ## Data
 
-Two Dexie tables from schema version 8, both in backups. Backups made before docs still restore.
+Two Dexie tables from schema version 8, both in backups, and the reading state from version 11. Backups made before docs still restore.
 
 | Table | Fields | Indexes |
 |---|---|---|
 | `docFolders` | `id`, `name`, `parentId`, `createdAt`, `updatedAt` | `id, parentId` |
-| `docs` | `id`, `folderId`, `title`, `body`, `tags`, `status`, `pinned`, `position`, `openedAt`, `createdAt`, `updatedAt` | `id, folderId, openedAt, updatedAt, *tags` |
+| `docs` | `id`, `folderId`, `title`, `body`, `tags`, `createdAt`, `updatedAt` | `id, folderId, openedAt, updatedAt, *tags` |
+| `docReading` | `id` (the doc's id), `status`, `pinned`, `position`, `openedAt`, `updatedAt` | `id` |
 
+- Folders and docs are in the shared Library: every User reads them, and only Admins add, edit, move and delete them. Read status, pin, reading position and last opened time are each User's own Progress, in `docReading`; before Users they sat on the doc itself, and the app and the cloud move them over.
 - The top level is the id `root`, because IndexedDB cannot index `null`.
 - `position` is how far down you read, from 0 to 1, so it still fits after the window changes size. Opening, pinning and marking as read do not change `updatedAt`.
 

@@ -4,7 +4,7 @@
 
 # Lernzeit
 
-A personal German-learning app for the web and Android. Your library lives in your own Cloudflare account, and Claude can read it and add to it.
+A German-learning app for the web and Android, for you or a small group. The Library lives in your own Cloudflare account, and Claude can read it and add to it.
 
 ![React](https://img.shields.io/badge/React-19-22302A?style=flat-square&logo=react&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-6-22302A?style=flat-square&logo=typescript&logoColor=white)
@@ -17,7 +17,15 @@ A personal German-learning app for the web and Android. Your library lives in yo
 
 </div>
 
-Lernzeit is a study app for one person learning German. It has flashcards with spaced repetition, a focus timer with daily goals, short stories to read with your own words, a grammar course, speaking questions, a Markdown docs reader, a task board and a study history. It runs as a web app you can install as a PWA and as an Android app. Both keep an offline copy and sync through a Cloudflare Worker that you deploy to your own account. The same Worker runs a remote MCP server, so Claude on the web, on your phone or in Claude Code can make cards, stories and grammar lessons straight into your library.
+Lernzeit is a study app for learning German, alone or in a small group (up to about 50 people). It has flashcards with spaced repetition, a focus timer with daily goals, short stories to read with your own words, a grammar course, speaking questions, a Markdown docs reader, a task board and a study history. It runs as a web app you can install as a PWA and as an Android app. Both keep an offline copy and sync through a Cloudflare Worker that you deploy to your own account. The same Worker runs a remote MCP server, so Claude on the web, on your phone or in Claude Code can make cards, stories and grammar lessons straight into the Library.
+
+Everyone with an account is a **User**, and every User is an **Admin** or a **Normal user** ([GLOSSARY.md](GLOSSARY.md)):
+
+- The **Library** (Topics, decks, cards, stories, questions, grammar topics and docs) is one copy that every User studies from. Only Admins change it, and Admins add the other Users.
+- **Progress** (card ratings, answers, exercise scores, Study sessions, Goals, Tasks, reading state, settings and Private topics) belongs to one User. Only they see and change it, and Admins cannot see it either.
+- A **Normal user** reads the Library and practises it. The only thing they make is a Private topic of their own.
+
+Used without signing in, Lernzeit is one person's app with full control of their own library. [docs/adr/0001-shared-library-per-user-progress.md](docs/adr/0001-shared-library-per-user-progress.md) explains the split.
 
 ## What's inside
 
@@ -65,7 +73,7 @@ Why it works:
 
 ## Learning with Claude
 
-Claude connects to your Lernzeit cloud through the MCP server on your Worker. It reads your decks and saves what it makes into your library, and your devices pick it up on their next sync.
+Claude connects to your Lernzeit cloud through the MCP server on your Worker. It reads the decks and saves what it makes into the Library, and every User's devices pick it up on their next sync. Saving to the Library needs an Admin: a Normal user's Claude reads the Library and their own Progress, and writes new material in the chat instead.
 
 ```mermaid
 flowchart LR
@@ -105,6 +113,8 @@ Everything also works without AI. You can type your own cards, stories, question
 | "Save this explanation as a doc" | A page on Docs to read later |
 | "I studied 40 minutes with my teacher today" | Logs the time toward today's goal |
 
+The rows that add to, move or delete Library material need an Admin. A Normal user's Claude does the reading rows, adds tasks and logs study time.
+
 ## The three parts
 
 ```mermaid
@@ -115,7 +125,7 @@ flowchart LR
   end
   subgraph Cloud["Your Cloudflare account"]
     W["Worker (Hono)<br/>/api/auth · /api/sync · /api/images<br/>/mcp + OAuth"]
-    D1[("D1<br/>records, images,<br/>owner, tokens")]
+    D1[("D1<br/>records, images,<br/>users, tokens")]
     KV[("KV<br/>OAuth clients,<br/>grants, tokens")]
   end
   CLAUDE["Claude<br/>claude.ai · mobile · Code"]
@@ -130,7 +140,7 @@ flowchart LR
 |---|---|---|---|
 | Web app | Vite, React 19, Tailwind CSS 4, vite-plugin-pwa | Dexie over IndexedDB | An HttpOnly session cookie |
 | Android app | Expo SDK 58, React Native 0.88, Expo Router | expo-sqlite | A device token kept in the Android Keystore (expo-secure-store), sent as `Authorization: Bearer` |
-| Cloud | One Cloudflare Worker (Hono), D1, KV | D1 holds the library | It is the cloud |
+| Cloud | One Cloudflare Worker (Hono), D1, KV | D1 holds the Library and each User's Progress | It is the cloud |
 
 The Worker also serves the built web app from `dist/`, so one deploy updates the site, the API and the MCP server. Images are stored in D1, so there is no R2 bucket to set up. `packages/core` holds the code that has to behave the same everywhere: the record types, FSRS scheduling, practice queues, answer checking, German helpers, story word matching, the sync rules, the first-sign-in merge and the actions the MCP tools run.
 
@@ -148,8 +158,10 @@ The Android app uses the Lime design: a light grey canvas, a lime accent (`#D4F2
 | Grammar: course, exercises, review | Yes | Yes |
 | Questions: speaking practice | Yes | Yes |
 | Docs: Markdown in folders | Yes | Yes |
-| CSV import, backup and restore | Yes | Yes |
-| Settings: goals, decks, features, theme, reminders | Yes | Yes |
+| CSV import, backup and restore (import and restore for Admins) | Yes | Yes |
+| Reset my Progress | Yes | Yes |
+| Settings: goals, Private topics, decks, features, theme, reminders | Yes | Yes |
+| Settings → Users: add Users, change roles, reset passwords (Admins) | Yes | No |
 | History: week calendar, heatmap, streaks, stats | Yes | No |
 | Board: Backlog, To do, Doing, Done | Yes | No |
 | Settings → Claude: connector address, connected apps | Yes | No |
@@ -159,42 +171,43 @@ On the phone, the bottom bar holds Today, Cards, Stories and Timer. Grammar, Que
 
 ## How sync works
 
-Every device reads and writes its own copy of the library, so the app works the same with or without a connection. Each change is also written to an outbox, and sync sends the outbox up and pulls what other devices changed.
+Every device reads and writes its own copy of the Library and of its User's Progress, so the app works the same with or without a connection. Each change is also written to an outbox, and sync sends the outbox up and pulls what other devices changed.
 
 - **Offline first.** With no connection you can review, add cards, write and run the timer. The changes wait in the outbox and go up once the device is online again.
 - **The newest change wins, per record.** Two devices that edit the same card keep the later edit. A card edited on the laptop and a task added on the phone both survive, because they are different records. If the same card is reviewed on two offline devices, the later review's schedule wins and both review logs are kept.
 - **Deletes are kept as tombstones.** A deleted record stays in D1 marked as deleted, so devices that were offline still learn about the delete. A `records` row is never removed (`worker/src/sync.ts`).
-- **One account.** There is no sign-up. You create the single owner account with `npm run cloud:owner`, and every device signs in as that owner.
-- **Per-device settings stay local.** The voice, speaking speed, theme and reminders belong to each device. Everything else (features, timer lengths, goals) syncs.
+- **Users, no sign-up.** You create the first Admin with `npm run cloud:owner`, and Admins add the other Users on the web. Each device signs in as one User.
+- **One Library, Progress per User.** A device pulls the shared Library and its own User's Progress, never another User's. The cloud takes Library changes only from Admins: a Normal user's Library change (say one made offline before their role changed) stays on the device as **can't be uploaded** (`worker/src/sync.ts`).
+- **Per-device settings stay local.** The voice, speaking speed, theme and reminders belong to each device. The User's other settings (features, timer lengths, goals) sync to their own devices.
 - **When it runs.** On start, when the app or tab comes back to the foreground, when the network comes back, 2 seconds after a local change, and every 60 seconds while the app is open (`mobile/src/sync/triggers.ts`, `src/sync/engine.ts`).
 
-The first sign-in on a device that already has data merges it into the cloud and never deletes anything on that device. Duplicates (the same deck or card added on two devices) are folded into one, and practice progress keeps the more-practised side. [docs/cloud.md](docs/cloud.md#the-first-sign-in) has the rules.
+The first sign-in on a device that already has data merges it into the cloud. For an Admin it never deletes anything on that device; a Normal user's device sends up only its Progress and ends up with the cloud's Library. Duplicates (the same deck or card added on two devices) are folded into one, and practice progress keeps the more-practised side. [docs/cloud.md](docs/cloud.md#the-first-sign-in) has the rules.
 
-**Signing out** syncs first and then clears that device's copy of the library. If some changes could not be uploaded, the app asks **Sign out anyway?**, because they would be lost. On the phone, a sign-out that comes from the cloud (the device was removed in Settings, or the password changed) keeps the local data and outbox until you sign in again or remove them.
+**Signing out** syncs first and then clears that device's copy of the Library and Progress. If some changes could not be uploaded, the app asks **Sign out anyway?**, because they would be lost. On the phone, a sign-out that comes from the cloud (the device was removed in Settings, or the password changed) keeps the local data and outbox until you sign in again or remove them.
 
-**Restore backup** and **Delete all data** apply to every device. D1 Time Travel can put the cloud back to an earlier minute; [docs/cloud.md](docs/cloud.md#undo-a-bad-restore-or-reset-with-time-travel) shows the commands.
+**Restore backup** and **Delete all data** replace or empty the Library for every User, so only Admins have them. Every User has **Reset my Progress**, which deletes only their own Progress ([docs/cloud.md](docs/cloud.md#restore-and-reset)). D1 Time Travel can put the cloud back to an earlier minute; [docs/cloud.md](docs/cloud.md#undo-a-bad-restore-or-reset-with-time-travel) shows the commands.
 
 ## Claude and MCP
 
-The Worker serves a remote [MCP](https://modelcontextprotocol.io) server at `/mcp`, over streamable HTTP. Claude talks to it directly, so nothing runs on your computer and no app has to stay open. What Claude saves goes into D1 and reaches your devices on their next sync; **Settings → Account → Sync now** brings it in at once.
+The Worker serves a remote [MCP](https://modelcontextprotocol.io) server at `/mcp`, over streamable HTTP. Claude talks to it directly, so nothing runs on your computer and no app has to stay open. What Claude saves goes into D1 and reaches the devices on their next sync; **Settings → Account → Sync now** brings it in at once.
 
 ### Tools
 
-From `worker/src/mcp/tools.ts`:
+From `worker/src/mcp/tools.ts`. The Admin column is what only an Admin's Claude can do; a Normal user's call answers `[admin_only]` and changes nothing.
 
-| Group | Tools | What they do |
-|---|---|---|
-| Decks and cards | `list_decks`, `create_deck`, `list_cards`, `create_cards`, `move_cards`, `delete_cards`, `delete_deck` | Read decks and cards, add cards (tagged `ai`, a German word already in the deck is skipped), move cards with their progress, delete the cards or the deck you name |
-| Stories | `create_story` | Add a German story with its translation and notes on the words that need one |
-| Docs | `list_docs`, `read_doc`, `create_doc` | Read and save Markdown on the Docs page |
-| Grammar | `list_grammar_topics`, `add_grammar` | Look at the grammar topics, add a topic or more exercises |
-| Questions | `create_questions` | Add speaking questions with a suggested answer, in a set |
-| Study time | `list_topics`, `log_study_time` | Get the topic names, log study done away from the timer |
-| Tasks | `create_task` | Add a task to the Board |
+| Group | Tools | What they do | Admin only |
+|---|---|---|---|
+| Decks and cards | `list_decks`, `list_cards`, `create_deck`, `create_cards`, `move_cards`, `delete_cards`, `delete_deck` | Read decks and cards, add cards (tagged `ai`, a German word already in the deck is skipped), move cards with everyone's Progress on them, delete the cards or the deck you name | The writes |
+| Stories | `list_stories`, `read_story`, `create_story` | Read stories, add a German story with its translation and notes on the words that need one | `create_story` |
+| Docs | `list_docs`, `read_doc`, `create_doc` | Read and save Markdown on the Docs page | `create_doc` |
+| Grammar | `list_grammar_topics`, `read_grammar_topic`, `add_grammar` | Read the grammar topics with the User's own scores, add a topic or more exercises | `add_grammar` |
+| Questions | `list_questions`, `create_questions` | Read the questions with the User's own answers, add speaking questions with a suggested answer | `create_questions` |
+| Study time | `list_topics`, `get_study_time`, `log_study_time` | The Library's Topics and the User's Private topics, study time against their Goals, log study done away from the timer | No |
+| Tasks | `list_tasks`, `create_task` | Read the Board, add a task to it | No |
 
 The server also offers a `lernzeit://guide` resource that teaches Claude how to write good German cards and stories, and six prompts: `make_cards`, `write_story`, `make_questions`, `make_grammar`, `plan_tasks` and `help`.
 
-What Claude cannot do: it cannot see your review history, your answers or your notes, and it cannot edit existing cards, stories, questions or docs. It does not know which words you know until you paste the **Write with AI** prompt, so you see what it gets. `delete_cards` and `delete_deck` cannot be undone, and the server instructions tell Claude to name the cards or deck and its card count back to you first.
+What Claude cannot do: it reads only the Library and the connected User's own Progress, never another User's. It cannot see review history, and it cannot edit existing cards, stories, questions or docs. It does not know which words you know until you paste the **Write with AI** prompt, so you see what it gets. `delete_cards` and `delete_deck` cannot be undone, and the server instructions tell Claude to name the cards or deck and its card count back to you first.
 
 ### Connect Claude
 
@@ -218,7 +231,7 @@ Then run `/mcp` inside Claude Code and choose **Authenticate**. Your browser ope
 
 Earlier versions ran a local MCP server (`npm run mcp:setup` or `lz mcp`). It is gone; [docs/mcp.md](docs/mcp.md#moving-from-the-local-connection) shows how to remove its old entry.
 
-**Disconnecting.** **Settings → Claude → Connected apps → Disconnect** revokes one app. Running `npm run cloud:owner` with a new password disconnects all of them.
+**Disconnecting.** **Settings → Claude → Connected apps → Disconnect** revokes one of your apps. A new password for a User (changed in Settings, reset by an Admin, or set with `npm run cloud:owner`) disconnects all of that User's apps, and removing a User disconnects theirs.
 
 ## MCP authentication
 
@@ -230,7 +243,7 @@ Earlier versions ran a local MCP server (`npm run mcp:setup` or `lz mcp`). It is
 sequenceDiagram
   autonumber
   participant C as Claude (MCP client)
-  participant B as Owner's browser
+  participant B as User's browser
   participant W as Lernzeit Worker
   participant KV as KV (OAUTH_KV)
   participant D1 as D1
@@ -258,7 +271,7 @@ sequenceDiagram
   C->>W: POST /token (code, code_verifier)
   W-->>C: access token + refresh token
   C->>W: POST /mcp with Authorization: Bearer (access token)
-  W->>D1: owner still the one the grant was made for?
+  W->>D1: User's password unchanged since the grant? Their role?
   W-->>C: tool results
   C->>W: POST /token (refresh_token) when the access token expires
 ```
@@ -316,11 +329,11 @@ The limits are counted in D1, in the same transaction as the request is recorded
 
 ### Concurrent writes
 
-Each tool call opens its own store, which reads the owner's change counter first. When the call commits, its writes are stored only if the counter has not moved, meaning nothing else (another tool call or a device's push) wrote in the meantime. Otherwise nothing is stored and the call runs again from the start after a short random wait, up to 4 runs in all (`MAX_TOOL_ATTEMPTS` in `worker/src/mcp/tools.ts`, the guard in `worker/src/store.ts`). After that, Claude gets *"Lernzeit was busy; try again."* Tool writes go through the same path as a device's push, so the newest-change-wins rule applies to them too.
+Each tool call opens its own store, which reads the database's one change counter first. When the call commits, its writes are stored only if the counter has not moved, meaning nothing else (another tool call or a device's push) wrote in the meantime. Otherwise nothing is stored and the call runs again from the start after a short random wait, up to 4 runs in all (`MAX_TOOL_ATTEMPTS` in `worker/src/mcp/tools.ts`, the guard in `worker/src/store.ts`). After that, Claude gets *"Lernzeit was busy; try again."* Tool writes go through the same path as a device's push, so the newest-change-wins rule applies to them too.
 
 ### How the app's own sign-in differs
 
-The web and phone apps do not use OAuth. They post the owner's email and password to `POST /api/auth/login`:
+The web and phone apps do not use OAuth. They post the User's email and password to `POST /api/auth/login`, which answers with the User's role too:
 
 | | Web app | Android app |
 |---|---|---|
@@ -328,7 +341,7 @@ The web and phone apps do not use OAuth. They post the owner's email and passwor
 | Gets | An HttpOnly, Secure, SameSite=Lax cookie (`lz_session`, 400 days) | A token in the response body, kept in the Android Keystore |
 | Sends it back as | The cookie | `Authorization: Bearer <token>` to `/api/sync/*` and `/api/images/*` |
 
-A token is 32 random bytes and D1 stores only its SHA-256 hash, so a leaked database signs nobody in (`worker/src/auth.ts`). The token works until you sign out, remove the device under **Settings → Account**, or change the owner password, which signs every device out. Sign-in and the authorize page share the 10-failures-per-15-minutes limit.
+A token is 32 random bytes and D1 stores only its SHA-256 hash, so a leaked database signs nobody in (`worker/src/auth.ts`). The token works until you sign out, remove the device under **Settings → Account**, or get a new password: changing your own signs your other devices out, and an Admin's reset or `npm run cloud:owner` signs out all of them. Removing a User signs out all of theirs. The role is read on every request, so a role an Admin changed counts from that User's next sync. Sign-in and the authorize page share the 10-failures-per-15-minutes limit.
 
 ## Getting started for development
 
@@ -351,7 +364,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173 and sign in with the owner account. Vite sends `/api` to the Worker named by `LERNZEIT_CLOUD_URL` in [.env](.env), which points at the deployed Worker. So by default local development uses your real cloud data.
+Open http://localhost:5173 and sign in as a User, or use it without signing in. Vite sends `/api` to the Worker named by `LERNZEIT_CLOUD_URL` in [.env](.env), which points at the deployed Worker. So by default local development uses your real cloud data.
 
 ### Run the Worker locally
 
@@ -360,7 +373,7 @@ npm run worker:dev
 npm run cloud:owner -- --local
 ```
 
-`worker:dev` applies the migrations to a local D1 in `.wrangler/` and serves the Worker on http://127.0.0.1:8787. The second command creates a local owner. To point the web app at it, create `.env.local` (not committed) with `LERNZEIT_CLOUD_URL=http://127.0.0.1:8787` and restart `npm run dev`. Delete `.wrangler/` to start the local data empty. [docs/cloud.md](docs/cloud.md#local-development) has the details.
+`worker:dev` applies the migrations to a local D1 in `.wrangler/` and serves the Worker on http://127.0.0.1:8787. The second command creates a local Admin, and on the empty local database it puts the German starter in the Library. To point the web app at it, create `.env.local` (not committed) with `LERNZEIT_CLOUD_URL=http://127.0.0.1:8787` and restart `npm run dev`. Delete `.wrangler/` to start the local data empty. [docs/cloud.md](docs/cloud.md#local-development) has the details.
 
 ### Run the phone app with Expo Go
 
@@ -383,7 +396,7 @@ npx expo start
 |---|---|---|---|
 | `LERNZEIT_CLOUD_URL` | Vite (`.env`, overridden by `.env.local` or the shell) | `http://127.0.0.1:8787` when unset | Where the web dev server and `lz` send `/api` |
 | `LERNZEIT_API_URL` | `mobile/app.config.ts`, at `expo start` or build time | `https://lernzeit.selhamr9.workers.dev` | Which cloud the phone app signs in to |
-| `LERNZEIT_OWNER_EMAIL`, `LERNZEIT_OWNER_PASSWORD` | `npm run cloud:owner -- --local` | Unset (it asks) | A test owner for the local Worker only |
+| `LERNZEIT_OWNER_EMAIL`, `LERNZEIT_OWNER_PASSWORD` | `npm run cloud:owner -- --local` | Unset (it asks) | A test Admin for the local Worker only |
 
 ### The full check
 
@@ -402,7 +415,7 @@ Windows PowerShell 5.1 has no `&&`: run the four commands one after another, or 
 | `npm run preview` | Serves the production build on http://localhost:4173 |
 | `npm start` | Builds if the code changed, then serves and opens the production build (the same as `lz`) |
 | `npm run worker:dev` | Runs the Worker locally on http://127.0.0.1:8787 with a local database |
-| `npm run cloud:owner` | Sets the email and password of the cloud account (`-- --local` for the local database) |
+| `npm run cloud:owner` | Makes an email an Admin with a new password (`-- --local` for the local database) |
 | `npm test` | Runs every workspace's tests |
 | `npm run lint` | Runs ESLint |
 | `npm run typecheck` | Runs the TypeScript compiler on every workspace |
@@ -422,6 +435,8 @@ When `worker/migrations/` has a new file, apply it before the code that needs it
 npx wrangler d1 migrations apply lernzeit --remote
 ```
 
+Upgrading a deployment from before Users (one owner account): apply migrations 0004 to 0006 and deploy the new Worker straight after, because the old Worker can no longer sign anyone in once 0004 has dropped the `owner` table. Then install the new Android build. The owner becomes the first Admin, with the same email and password, and keeps their library as the shared Library and their reviews and history as their Progress. [docs/cloud.md](docs/cloud.md#upgrading-an-existing-deployment) has the details.
+
 ### First-time setup
 
 ```bash
@@ -430,7 +445,7 @@ npx wrangler d1 create lernzeit
 npx wrangler kv namespace create OAUTH_KV
 ```
 
-Put the printed `database_id` under `d1_databases` and the KV `id` under `kv_namespaces` in [wrangler.jsonc](wrangler.jsonc). Then apply the migrations, deploy, and create the owner:
+Put the printed `database_id` under `d1_databases` and the KV `id` under `kv_namespaces` in [wrangler.jsonc](wrangler.jsonc). Then apply the migrations, deploy, and create the first Admin:
 
 ```bash
 npx wrangler d1 migrations apply lernzeit --remote
@@ -438,7 +453,7 @@ npm run build && npx wrangler deploy
 npm run cloud:owner
 ```
 
-`npm run cloud:owner` asks for the owner's email and a password of at least 10 characters, typed twice and hidden. It hashes the password on your computer and writes only the hash to D1 through wrangler (`scripts/cloud-owner.ts`). Run it again to change the password; that keeps all data, signs every device out and disconnects every MCP client. Put the address `wrangler deploy` prints in `.env` as `LERNZEIT_CLOUD_URL`. `/api/health` answers `{"ok":true}` when the Worker is up.
+`npm run cloud:owner` asks for an email and a password of at least 10 characters, typed twice and hidden, and makes that email an Admin. It hashes the password on your computer and writes only the hash to D1 through wrangler (`scripts/cloud-owner.ts`). On a fresh database it also puts the German starter into the empty Library. Run it again with the same email to change that Admin's password; that keeps all data, signs that User's devices out and disconnects their MCP clients. Other Users are added on the web, in **Settings → Users**. Put the address `wrangler deploy` prints in `.env` as `LERNZEIT_CLOUD_URL`. `/api/health` answers `{"ok":true}` when the Worker is up.
 
 A static-only host (Netlify, Vercel, GitHub Pages) is not enough, because the app needs the Worker's `/api`. To install the web app on a phone, open the address and choose **Add to Home screen**.
 
@@ -517,8 +532,10 @@ Tests sit next to the code they test, as `*.test.ts`.
 
 ## Privacy and security
 
-- Lernzeit has one user, the owner. There is no sign-up page, and the library lives in the D1 database of the owner's own Cloudflare account.
-- Nothing is sent to an AI unless you paste it or ask Claude to read it. Claude reaches the library only through `/mcp`, and only after the owner types the password on the authorize page.
+- There is no sign-up page. `npm run cloud:owner` makes the first Admin and Admins add every other User, and the Library and everyone's Progress live in the D1 database of your own Cloudflare account.
+- Each User sees only the Library and their own Progress. Admins cannot see other Users' Progress, and removing a User deletes theirs.
+- The cloud, not the app, decides who may write what: it refuses a Normal user's Library change from sync, from Claude and from image uploads, and refuses user management, Restore backup and Delete all data to anyone but an Admin.
+- Nothing is sent to an AI unless you paste it or ask Claude to read it. Claude reaches Lernzeit only through `/mcp`, and only after a User types their password on the authorize page; it then works as that User, with their role.
 - D1 stores hashes, never plain passwords or tokens: PBKDF2 for the password, SHA-256 for device tokens. The OAuth library keeps only token hashes in KV.
 - No secrets are in the repo. `mobile/credentials.json`, keystores (`*.jks`, `*.keystore`, `*.p12`) and `.env.local` are gitignored, and the signing key lives outside the repo. The Worker address in `.env` is public and not a secret.
 - The phone keeps its device token in the Android Keystore, never in the SQLite file or in logs.
@@ -536,7 +553,7 @@ Tests sit next to the code they test, as `*.test.ts`.
 | Docs | Markdown in nested folders, read like a README. Pinned and recent docs, tags, read status, search |
 | History | Week calendar, 16-week heatmap, streaks, hours per topic and flashcard stats |
 | Board | Backlog, To do, Doing and Done, with drag and drop on desktop and touch |
-| Settings | Goals per weekday, decks, starter content, voice, the Claude connection, features, themes, reminders, the tour, backup and restore, account and sign out |
+| Settings | Goals per weekday, Private topics, decks, starter content, voice, the Claude connection, features, themes, reminders, the tour, backup and restore, Reset my Progress, account, password and sign out, and for Admins the Users |
 
 Press <kbd>/</kbd> anywhere to search cards, tasks and docs.
 
@@ -631,9 +648,9 @@ Reminders and end-of-timer notifications in the web app use the browser's Notifi
 
 You can start with ready-made German, start empty and let Claude build your decks, or both. Nothing is added until you ask for it.
 
-The first time you open Lernzeit with no data, a short welcome asks what you want to learn (German, AI or your own topic) and how much time a day. Picking German adds 898 words and phrases in 52 decks, 107 short stories, 44 speaking questions and 27 grammar topics, all as new cards with no history. It is downloaded only then, from [public/starter/german.json](public/starter/german.json). **Settings → Starter content** adds the A1, A2 or B1 level of the pack in `src/languages/de/`; [docs/languages.md](docs/languages.md) lists what each level holds.
+In the cloud, the starter is in the Library from the start: `npm run cloud:owner` puts it there when it sets up the first Admin of a fresh database, so every User finds it after signing in, and the welcome never offers it to a signed-in app. Used without signing in, the first time you open Lernzeit with no data, a short welcome asks what you want to learn (German, AI or your own topic) and how much time a day. Picking German adds 898 words and phrases in 52 decks, 107 short stories, 44 speaking questions and 27 grammar topics, all as new cards with no history. It is downloaded only then, from [public/starter/german.json](public/starter/german.json). **Settings → Starter content** (for Admins, when signed in) adds the A1, A2 or B1 level of the pack in `src/languages/de/`; [docs/languages.md](docs/languages.md) lists what each level holds.
 
-To bring your own cards, ask Claude, import a CSV (`english, german, gender, plural, example_de, example_en, tags, deck`, plus optional `emoji`, `verb_forms`, `present`, `past` and `perfect`), import a card pack (JSON with `"format": "lernzeit-cards"`), or type them in the editor. Both file kinds import in **Settings → Decks → Import**.
+To bring your own cards (an Admin, or anyone not signed in), ask Claude, import a CSV (`english, german, gender, plural, example_de, example_en, tags, deck`, plus optional `emoji`, `verb_forms`, `present`, `past` and `perfect`), import a card pack (JSON with `"format": "lernzeit-cards"`), or type them in the editor. Both file kinds import in **Settings → Decks → Import**.
 
 To refresh the starter from a newer backup, run the command below, then update `GERMAN_SUMMARY` in [src/data/starter.ts](src/data/starter.ts) if the counts changed (a test checks they match):
 

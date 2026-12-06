@@ -8,11 +8,22 @@ Claude talks to your own Lernzeit Worker. The Worker serves an [MCP](https://mod
 
 Claude works as the User who connected it, with that User's role (see [GLOSSARY.md](../GLOSSARY.md) and [the ADR](adr/0001-shared-library-per-user-progress.md)):
 
-- It reads the Library, which everyone shares, and that User's own Progress: their answers in `list_questions`, their grammar scores, Tasks, study time and Goals. Never another User's.
-- **Admin:** every tool works, as before. What it adds to or deletes from the Library changes it for everyone, and deleting a card deletes every User's progress on it.
+- **Both roles:** every tool that reads works. It reads the Library, which everyone shares, and that User's own Progress: their answers in `list_questions`, their grammar scores, Tasks, study time, Goals and Private topics. Never another User's.
+- **Admin:** every tool works. What it adds to or deletes from the Library changes it for everyone, and deleting a card deletes every User's Progress on it.
 - **Normal user:** the tools that change the Library (`create_deck`, `create_cards`, `move_cards`, `delete_cards`, `delete_deck`, `create_story`, `create_questions`, `add_grammar`, `create_doc`) answer with an error ending in `[admin_only]` and change nothing. `create_task` and `log_study_time` work, since they write the User's own Progress. Claude is told this when it connects, so it offers the material in the chat instead.
 
 The Worker refuses a Normal user's Library write where the write is stored, the same way it refuses one in a device's sync, so it does not depend on Claude obeying. The role is read on every call: a role change counts from Claude's next call, with no need to connect again.
+
+Each User connects their own Claude, signing in with their own Lernzeit email and password (see [The sign-in page](#the-sign-in-page)). A connection only ever sees the Progress of the User who allowed it.
+
+### Private topics
+
+A User's Private topics ([cloud.md](cloud.md#private-topics)) are part of their Progress, so their Claude sees them and nobody else's does:
+
+- `list_topics` lists the Library's Topics first, then the User's own Private topics.
+- `log_study_time`, `get_study_time`, `create_task` and `list_tasks` take a Private topic like any other, by name or id. A Library Topic wins when a Private topic has the same name.
+- `create_deck` and `create_story` take only a Library Topic, since a Private topic holds no decks or stories.
+- Claude cannot make, rename or delete a Topic. A User makes Private topics in **Settings → Topics and daily goals**.
 
 ## Connect Claude
 
@@ -53,9 +64,9 @@ Examples are in the [README](../README.md#what-you-can-ask-claude). Behind them 
 
 | Tool | Does |
 |---|---|
-| `list_topics`, `list_decks`, `list_grammar_topics` | Look before adding |
+| `list_topics`, `list_decks`, `list_grammar_topics` | Look before adding. `list_topics` includes the User's Private topics |
 | `create_deck`, `create_cards` | Add decks and cards, tagged `ai`; a German word already in the deck is skipped. Up to 100 cards per call. Admins only, like every tool that adds to, moves or deletes Library material |
-| `list_cards`, `move_cards` | Read cards (never their review progress) and move them to another deck with their progress |
+| `list_cards`, `move_cards` | Read cards (never their review progress) and move them to another deck, with every User's Progress on them |
 | `delete_cards`, `delete_deck` | Delete the cards or the deck you name. They cannot be undone, so Claude names them back to you first |
 | `list_stories`, `read_story` | List stories and read one with its translation and, if asked, its word notes |
 | `list_questions` | Read practice questions with your own answer, the suggested one and the answer you typed last in practice |
@@ -63,7 +74,7 @@ Examples are in the [README](../README.md#what-you-can-ask-claude). Behind them 
 | `create_story`, `create_questions`, `add_grammar` | Add stories with word notes, speaking questions, and grammar topics or exercises |
 | `list_docs`, `read_doc`, `create_doc` | Read and save Markdown on the Docs page |
 | `list_tasks`, `create_task` | Read the Board and add a task to it |
-| `get_study_time`, `log_study_time` | Read your study minutes per day and topic against your goals (up to a year at once), and log time done away from the timer |
+| `get_study_time`, `log_study_time` | Read your study minutes per day and topic against your Goals (up to a year at once), and log time done away from the timer, toward a Library Topic or one of your Private topics |
 
 Details worth knowing:
 
@@ -78,12 +89,12 @@ Details worth knowing:
 
 Claude writes to the cloud database. The app syncs on a timer (about once a minute while it is visible) and when you open it, so what Claude saved appears on its own. **Settings → Account → Sync now** brings it in at once. If a device is offline, it catches up later.
 
-Dates and times Claude saves (study sessions, due dates) use the time zone of the signed-in device that started most recently (it syncs as its own record, `kv/timeZone`), since the Worker has no time zone of its own. With none synced yet, they are in UTC.
+Dates and times Claude saves (study sessions, due dates) use the time zone of the User's signed-in device that started most recently (it syncs as its own record in their Progress, `kv/timeZone`), since the Worker has no time zone of its own. With none synced yet, they are in UTC.
 
 ## Disconnecting
 
 - **One app:** **Settings → Claude → Connected apps → Disconnect**. Each User sees and disconnects only the apps they connected themselves. Its tokens stop working within about a minute (the grants live in Cloudflare KV, which takes up to a minute to reach every location), and it asks for your email and password again if you connect it again. What it saved stays.
-- **Every app of one User:** a new password for that User: changed in Settings, reset by an Admin, or for the first Admin also `npm run cloud:owner` ([cloud.md](cloud.md)). Every app that User connected before the change is refused on its next call and disconnected; other Users' apps keep working. Removing a User disconnects all of theirs.
+- **Every app of one User:** a new password for that User: changed in Settings, reset by an Admin, or set with `npm run cloud:owner`, which also makes them an Admin ([cloud.md](cloud.md#change-an-admins-password-from-the-command-line)). Every app that User connected before the change is refused on its next call and disconnected; other Users' apps keep working. Removing a User disconnects all of theirs.
 
 The list comes from `GET /api/mcp/grants` (name and date, never a token), and **Disconnect** is `DELETE /api/mcp/grants/:id`. Both need you to be signed in to the app, and both act on your own apps only.
 
