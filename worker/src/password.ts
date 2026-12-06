@@ -19,6 +19,14 @@ export function newPasswordProblem(password: unknown): string | null {
   if (password.length > MAX_PASSWORD_LENGTH) return `The password can have at most ${MAX_PASSWORD_LENGTH} characters.`
   return null
 }
+
+/** The new password a request sent, or what is wrong with it in words. */
+export function readNewPassword(value: unknown): { ok: true; password: string } | { ok: false; problem: string } {
+  const problem = newPasswordProblem(value)
+  if (problem !== null || typeof value !== 'string') return { ok: false, problem: problem ?? 'Send a password.' }
+  return { ok: true, password: value }
+}
+
 const HASH_BITS = 256
 
 export interface StoredPassword {

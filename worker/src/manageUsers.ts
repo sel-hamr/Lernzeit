@@ -9,8 +9,8 @@ import type { Role } from '@lernzeit/core/roles'
 import { requireUser } from './auth.ts'
 import { normalEmail } from './email.ts'
 import type { AppEnv } from './env.ts'
-import { requireJson } from './http.ts'
-import { newPasswordProblem } from './password.ts'
+import { jsonFields, requireJson } from './http.ts'
+import { readNewPassword } from './password.ts'
 import { changeRole, createUser, removeUser, setPassword } from './users.ts'
 
 export const manageUsers = new Hono<AppEnv>()
@@ -35,24 +35,24 @@ manageUsers.get('/', async (c) => {
 
 /** Adds a User with an email, a role and a first password, which they can change later. */
 manageUsers.post('/', requireJson, async (c) => {
-  const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null
-  const email = typeof body?.email === 'string' ? normalEmail(body.email) : null
+  const { email: givenEmail, role, password } = await jsonFields(c)
+  const email = typeof givenEmail === 'string' ? normalEmail(givenEmail) : null
   if (!email) return c.json({ error: 'Send an email address.' }, 400)
-  if (!isRole(body?.role)) return c.json({ error: 'Send a role: admin or normal.' }, 400)
-  const problem = newPasswordProblem(body?.password)
-  if (problem) return c.json({ error: problem }, 400)
+  if (!isRole(role)) return c.json({ error: 'Send a role: admin or normal.' }, 400)
+  const first = readNewPassword(password)
+  if (!first.ok) return c.json({ error: first.problem }, 400)
 
-  const created = await createUser(c.env.DB, email, body.role, body.password as string)
+  const created = await createUser(c.env.DB, email, role, first.password)
   if (!created) return c.json({ error: `${email} already has an account.` }, 409)
-  return c.json({ id: created.id, email, role: body.role, current: false }, 201)
+  return c.json({ id: created.id, email, role, current: false }, 201)
 })
 
 /** Gives a User another role. It counts from their next request; the last Admin keeps theirs. */
 manageUsers.patch('/:id', requireJson, async (c) => {
-  const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null
-  if (!isRole(body?.role)) return c.json({ error: 'Send a role: admin or normal.' }, 400)
+  const { role } = await jsonFields(c)
+  if (!isRole(role)) return c.json({ error: 'Send a role: admin or normal.' }, 400)
   const id = c.req.param('id')
-  const result = await changeRole(c.env.DB, id, body.role)
+  const result = await changeRole(c.env.DB, id, role)
   if (result === 'last_admin') return c.json(LAST_ADMIN, 409)
   if (result === 'no_such_user') return c.json(NO_SUCH_USER, 404)
   const user = await c.env.DB.prepare('SELECT id, email, role FROM users WHERE id = ?').bind(id).first<{ id: string; email: string; role: Role }>()
@@ -62,10 +62,9 @@ manageUsers.patch('/:id', requireJson, async (c) => {
 
 /** Gives a User a new password, for one who forgot theirs, and signs them out everywhere. */
 manageUsers.post('/:id/password', requireJson, async (c) => {
-  const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null
-  const problem = newPasswordProblem(body?.password)
-  if (problem) return c.json({ error: problem }, 400)
-  if (!(await setPassword(c.env.DB, c.req.param('id'), body?.password as string))) return c.json(NO_SUCH_USER, 404)
+  const next = readNewPassword((await jsonFields(c)).password)
+  if (!next.ok) return c.json({ error: next.problem }, 400)
+  if (!(await setPassword(c.env.DB, c.req.param('id'), next.password))) return c.json(NO_SUCH_USER, 404)
   return c.body(null, 204)
 })
 

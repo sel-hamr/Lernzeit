@@ -11,8 +11,8 @@ import { createMiddleware } from 'hono/factory'
 import type { Role } from '@lernzeit/core/roles'
 import { normalEmail } from './email.ts'
 import type { AppEnv } from './env.ts'
-import { requireJson } from './http.ts'
-import { MAX_PASSWORD_LENGTH, PBKDF2_ITERATIONS, newPasswordProblem, verifyPassword, type StoredPassword } from './password.ts'
+import { jsonFields, requireJson } from './http.ts'
+import { MAX_PASSWORD_LENGTH, PBKDF2_ITERATIONS, readNewPassword, verifyPassword, type StoredPassword } from './password.ts'
 import { setPassword } from './users.ts'
 
 export const SESSION_COOKIE = 'lz_session'
@@ -256,17 +256,17 @@ auth.delete('/devices/:id', requireUser, async (c) => {
  * would read as signed out.
  */
 auth.post('/password', requireUser, requireJson, async (c) => {
-  const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null
-  const problem = newPasswordProblem(body?.newPassword)
-  if (problem) return c.json({ error: problem }, 400)
-  const current = typeof body?.currentPassword === 'string' ? body.currentPassword : ''
+  const { newPassword, currentPassword } = await jsonFields(c)
+  const next = readNewPassword(newPassword)
+  if (!next.ok) return c.json({ error: next.problem }, 400)
+  const current = typeof currentPassword === 'string' ? currentPassword : ''
 
   const db = c.env.DB
   const check = await checkPassword(db, clientIp(c.req.raw), { id: c.get('userId') }, current)
   if (!check.ok) return check.reason === 'too_many' ? c.json(TOO_MANY, 429) : c.json({ error: 'The current password is wrong.' }, 403)
   await check.forgetAttempt.run()
   // requireUser found a session, so the request carries a token.
-  await setPassword(db, check.user.id, body?.newPassword as string, await sha256Hex(presentedToken(c)!))
+  await setPassword(db, check.user.id, next.password, await sha256Hex(presentedToken(c)!))
   return c.body(null, 204)
 })
 
