@@ -8,6 +8,7 @@
 import { Hono, type Context } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { createMiddleware } from 'hono/factory'
+import { normalEmail } from './email.ts'
 import type { AppEnv } from './env.ts'
 import { requireJson } from './http.ts'
 import { MAX_PASSWORD_LENGTH, PBKDF2_ITERATIONS, newPasswordProblem, verifyPassword, type StoredPassword } from './password.ts'
@@ -72,7 +73,9 @@ export type PasswordCheck =
 /**
  * Checks a password against a User (found by email, or by id when the page asks only for the
  * password), under the rate limit of 10 failed tries per address in 15 minutes. The web sign-in,
- * the device sign-in and the OAuth authorize page all count against the same limit.
+ * the device sign-in and the OAuth authorize page all count against the same limit. The email is
+ * taken as typed and read as it is stored (normalEmail); one that is not an address matches no
+ * User, so it is a wrong try like any other.
  */
 export async function checkPassword(db: D1Database, ip: string, who: { email: string } | { id: string }, password: string): Promise<PasswordCheck> {
   const now = Date.now()
@@ -91,13 +94,18 @@ export async function checkPassword(db: D1Database, ip: string, who: { email: st
     return { ok: false, reason: 'too_many' }
   }
 
-  const select = 'SELECT id, email, role, password_set_at AS passwordSetAt, pass_hash AS hash, pass_salt AS salt, iterations FROM users'
-  const user = await ('email' in who ? db.prepare(`${select} WHERE email = ?`).bind(who.email) : db.prepare(`${select} WHERE id = ?`).bind(who.id)).first<
-    User & StoredPassword
-  >()
+  const user = await storedUser(db, who)
   const matches = password.length <= MAX_PASSWORD_LENGTH && (await verifyPassword(password, user ?? NO_USER))
   if (!user || !matches) return { ok: false, reason: 'wrong' }
   return { ok: true, user: { id: user.id, email: user.email, role: user.role, passwordSetAt: user.passwordSetAt }, forgetAttempt }
+}
+
+/** The User with their stored password, by id or by email as typed (none when it is not an address). */
+async function storedUser(db: D1Database, who: { email: string } | { id: string }): Promise<(User & StoredPassword) | null> {
+  const select = 'SELECT id, email, role, password_set_at AS passwordSetAt, pass_hash AS hash, pass_salt AS salt, iterations FROM users'
+  if ('id' in who) return db.prepare(`${select} WHERE id = ?`).bind(who.id).first<User & StoredPassword>()
+  const email = normalEmail(who.email)
+  return email === null ? null : db.prepare(`${select} WHERE email = ?`).bind(email).first<User & StoredPassword>()
 }
 
 interface Session {
@@ -176,7 +184,7 @@ auth.post('/login', requireJson, async (c) => {
   if (!login) return c.json({ error: 'Send an email and a password.' }, 400)
 
   const db = c.env.DB
-  const check = await checkPassword(db, clientIp(c.req.raw), { email: login.email.trim().toLowerCase() }, login.password)
+  const check = await checkPassword(db, clientIp(c.req.raw), { email: login.email }, login.password)
   if (!check.ok) return check.reason === 'too_many' ? c.json(TOO_MANY, 429) : c.json(WRONG, 401)
   const { user } = check
 

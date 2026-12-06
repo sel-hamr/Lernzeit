@@ -73,6 +73,16 @@ describe('sign-in', () => {
     expect(response.status).toBe(200)
   })
 
+  it('an email that is not an address is a wrong sign-in, and counts against the limit like one', async () => {
+    const ip = freshIp()
+    for (let n = 0; n < 10; n++) {
+      const response = await login({ email: 'not an address', password: PASSWORD }, ip)
+      expect(response.status).toBe(401)
+      expect(await response.json()).toEqual({ error: 'Wrong email or password' })
+    }
+    expect((await login({ email: EMAIL, password: PASSWORD }, ip)).status).toBe(429)
+  })
+
   it('login with device returns a token and no cookie; the Bearer token passes requireUser', async () => {
     const response = await login({ email: EMAIL, password: PASSWORD, device: { name: 'Pixel 8' } })
     expect(response.status).toBe(200)

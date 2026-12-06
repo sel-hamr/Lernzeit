@@ -175,7 +175,7 @@ authorize.post('/authorize', async (c) => {
     const check = await checkPassword(
       c.env.DB,
       clientIp(c.req.raw),
-      { email: typeof email === 'string' ? email.trim().toLowerCase() : '' },
+      { email: typeof email === 'string' ? email : '' },
       typeof password === 'string' ? password : '',
     )
     if (!check.ok && check.reason === 'too_many') {

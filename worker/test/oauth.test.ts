@@ -367,6 +367,10 @@ describe('connecting Claude as any User', () => {
     const wrong = await browser.allow(PASSWORD, undefined, 'nobody@example.com')
     expect(wrong.status).toBe(401)
     expect(browser.html).toContain('Wrong email or password')
+    // Nor is one that is not an address any different.
+    const notAnAddress = await browser.allow(PASSWORD, undefined, 'not an address')
+    expect(notAnAddress.status).toBe(401)
+    expect(browser.html).toContain('Wrong email or password')
     const allowed = await browser.allow(PASSWORD, undefined, '  Sam@Example.com ')
     expect(allowed.status).toBe(302)
   })
