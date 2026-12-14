@@ -11,6 +11,7 @@ import { createDeck, deleteDeck, listDecks } from './decks'
 import { createDoc, listDocs, readDoc } from './docs'
 import { createQuestions, listQuestions } from './questions'
 import { createStory, listStories, readStory } from './stories'
+import { createSentences, listSentences, readSentence } from './sentences'
 import { invalid, type Handler } from './shared'
 import { createTask, listTasks } from './tasks'
 import { getStudyTime, logStudyTime } from './time'
@@ -42,6 +43,9 @@ const handlers: { [A in ActionName]: Handler<A> } = {
   create_task: createTask,
   get_study_time: getStudyTime,
   log_study_time: logStudyTime,
+  list_sentences: listSentences,
+  read_sentence: readSentence,
+  create_sentences: createSentences,
 }
 
 /**

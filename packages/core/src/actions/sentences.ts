@@ -1,0 +1,214 @@
+/*
+ * The Sentence tools: Claude writes each Sentence in full into the User's own Progress
+ * (docs/sentences.md, docs/adr/0002). How often the User saw one is in `sentenceStudy`, which the
+ * apps write and these tools only read.
+ */
+import {
+  BridgeError,
+  MAX_SENTENCE_CHARS,
+  MAX_SENTENCE_GRAMMAR,
+  MAX_SENTENCE_NOTE_TEXT,
+  MAX_SENTENCE_SOURCE,
+  MAX_SENTENCE_WORDS,
+  MAX_SENTENCES_PER_CALL,
+  MAX_SENTENCES_PER_LIST,
+  type CreateSentencesParams,
+  type CreateSentencesResult,
+  type ListSentencesParams,
+  type ListSentencesResult,
+  type NewSentence,
+  type NewSentenceWord,
+  type ReadSentenceParams,
+  type SentenceDetails,
+  type SentenceListItem,
+} from '../protocol'
+import { sentenceKey, sentenceWords, wordNotesProblem } from '../sentences'
+import { foldText } from '../text'
+import type { Gender, GrammarTopic, Sentence, SentenceStudy, SentenceWord } from '../types'
+import { byId, invalid, key, localDateTime, page, type ActionContext } from './shared'
+
+const GENDERS: readonly Gender[] = ['der', 'die', 'das']
+
+/**
+ * Sentence `n` (from 1) of the call, trimmed and with only the fields a Sentence has, or an
+ * `invalid_input` that names it. An AI app could send anything; the type only covers well-formed calls.
+ */
+function cleanSentence(input: NewSentence, n: number): NewSentence {
+  const refuse = (problem: string): never => {
+    const german = typeof input?.german === 'string' ? ` ("${input.german.trim()}")` : ''
+    throw invalid(`Sentence ${n}${german}: ${problem}`)
+  }
+  const text = (value: unknown, name: string, max = MAX_SENTENCE_NOTE_TEXT): string => {
+    if (typeof value !== 'string' || !value.trim()) return refuse(`${name} is missing.`)
+    if (value.trim().length > max) return refuse(`keep ${name} under ${max} characters.`)
+    return value.trim()
+  }
+  const optional = (value: unknown, name: string, max = MAX_SENTENCE_NOTE_TEXT): string | undefined =>
+    value === undefined || value === null || (typeof value === 'string' && !value.trim()) ? undefined : text(value, name, max)
+  const list = <T>(value: T[] | undefined, name: string): T[] => (Array.isArray(value) ? value : refuse(`${name} must be a list.`))
+
+  if (typeof input !== 'object' || input === null) return refuse('send it as an object.')
+  const german = text(input.german, 'german', MAX_SENTENCE_CHARS)
+  if (sentenceWords(german).length > MAX_SENTENCE_WORDS) refuse(`keep it to ${MAX_SENTENCE_WORDS} words.`)
+  const grammar = list(input.grammar, 'grammar')
+  if (grammar.length < 1 || grammar.length > MAX_SENTENCE_GRAMMAR) refuse(`write 1 to ${MAX_SENTENCE_GRAMMAR} grammar points.`)
+
+  const clean: NewSentence = {
+    german,
+    translation: text(input.translation, 'translation', MAX_SENTENCE_CHARS),
+    source: optional(input.source, 'source', MAX_SENTENCE_SOURCE),
+    grammar: grammar.map((point, i) => ({
+      rule: text(point?.rule, `grammar ${i + 1}'s rule`),
+      why: text(point?.why, `grammar ${i + 1}'s why`),
+      grammarTopic: optional(point?.grammarTopic, `grammar ${i + 1}'s grammarTopic`),
+    })),
+    words: list(input.words, 'words').map((note, i): NewSentenceWord => {
+      const name = (field: string) => `note ${i + 1}'s ${field}`
+      if (typeof note !== 'object' || note === null) return refuse(`note ${i + 1} must be an object.`)
+      if (note.gender !== undefined && !GENDERS.includes(note.gender)) refuse(`${name('gender')} must be der, die or das.`)
+      const alsoTap = note.alsoTap === undefined ? [] : list(note.alsoTap, name('alsoTap'))
+      const why = note.whyHere
+      if (typeof why !== 'object' || why === null) return refuse(`${name('whyHere')} is missing.`)
+      return {
+        word: text(note.word, name('word')),
+        alsoTap: alsoTap.length ? alsoTap.map((word) => text(word, name('alsoTap'))) : undefined,
+        baseForm: text(note.baseForm, name('baseForm')),
+        partOfSpeech: text(note.partOfSpeech, name('partOfSpeech')),
+        gender: note.gender,
+        translation: text(note.translation, name('translation')),
+        meaning: text(note.meaning, name('meaning')),
+        whyHere: {
+          form: text(why.form, name('whyHere.form')),
+          position: text(why.position, name('whyHere.position')),
+          grammarTopic: optional(why.grammarTopic, name('whyHere.grammarTopic')),
+        },
+        forms: optional(note.forms, name('forms')),
+        tip: optional(note.tip, name('tip')),
+      }
+    }),
+  }
+  const problem = wordNotesProblem(clean.german, clean.words)
+  if (problem) refuse(problem)
+  return clean
+}
+
+/** Finds grammar topics by id or title, as list_grammar_topics names them. */
+async function grammarTopicFinder(ctx: ActionContext): Promise<(ref: string) => string> {
+  const topics = (await ctx.store.list<GrammarTopic>('grammarTopics')).sort(byId)
+  return (ref) => {
+    const topic = topics.find((t) => t.id === ref) ?? topics.find((t) => key(t.title) === key(ref))
+    if (!topic) throw new BridgeError('grammar_topic_not_found', `There is no grammar topic "${ref}". Topics: ${topics.map((t) => t.title).join(', ') || 'none'}.`)
+    return topic.id
+  }
+}
+
+const oldestFirst = (a: Sentence, b: Sentence) => a.createdAt - b.createdAt || byId(a, b)
+const newestFirst = (a: Sentence, b: Sentence) => oldestFirst(b, a)
+
+/** Leaves out the fields that are undefined, so a stored record has only the ones it uses. */
+function defined<T extends object>(value: T): T {
+  return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined)) as T
+}
+
+/** A clean Sentence as it is stored, its grammar topics linked by id. */
+function toSentence(input: NewSentence, topicId: (ref: string) => string, base: Pick<Sentence, 'id' | 'createdAt' | 'updatedAt'>): Sentence {
+  const link = (ref: string | undefined) => (ref ? topicId(ref) : undefined)
+  return defined<Sentence>({
+    id: base.id,
+    german: input.german,
+    translation: input.translation,
+    source: input.source,
+    grammar: input.grammar.map(({ rule, why, grammarTopic }) => defined({ rule, why, grammarTopicId: link(grammarTopic) })),
+    words: input.words.map(({ whyHere: { grammarTopic, ...why }, ...word }) =>
+      defined<SentenceWord>({ ...word, whyHere: defined({ ...why, grammarTopicId: link(grammarTopic) }) }),
+    ),
+    createdAt: base.createdAt,
+    updatedAt: base.updatedAt,
+  })
+}
+
+function listItem(ctx: ActionContext, sentence: Sentence, study: SentenceStudy | undefined): SentenceListItem {
+  return defined({
+    id: sentence.id,
+    german: sentence.german,
+    translation: sentence.translation,
+    source: sentence.source,
+    createdAt: localDateTime(ctx, sentence.createdAt),
+    updatedAt: localDateTime(ctx, sentence.updatedAt),
+    seenCount: study?.seenCount ?? 0,
+    lastSeen: study ? localDateTime(ctx, study.seenAt) : undefined,
+  })
+}
+
+/**
+ * The User's Sentences with how often they saw each. A study record whose Sentence is gone (seen on
+ * one device while another deleted it) belongs to none of them, so it is left out.
+ */
+async function sentencesWithStudy(ctx: ActionContext): Promise<{ sentences: Sentence[]; studyOf: (id: string) => SentenceStudy | undefined }> {
+  const [sentences, study] = await Promise.all([ctx.store.list<Sentence>('sentences'), ctx.store.list<SentenceStudy>('sentenceStudy')])
+  const byId = new Map(study.map((s) => [s.id, s]))
+  return { sentences, studyOf: (id) => byId.get(id) }
+}
+
+/** What list_sentences searches: wider than the app's search, since Claude has no screen to scroll through. */
+const searchText = (s: Sentence) => foldText([s.german, s.translation, s.source ?? '', ...s.words.map((w) => w.baseForm)].join('\n'))
+
+export async function listSentences({ search, limit, offset }: ListSentencesParams, ctx: ActionContext): Promise<ListSentencesResult> {
+  const range = page(limit, offset, MAX_SENTENCES_PER_LIST)
+  const { sentences, studyOf } = await sentencesWithStudy(ctx)
+  const query = foldText(search?.trim() ?? '')
+  const matches = sentences.filter((s) => !query || searchText(s).includes(query)).sort(newestFirst)
+  return {
+    total: matches.length,
+    offset: range.offset,
+    sentences: matches.slice(range.offset, range.offset + range.limit).map((s) => listItem(ctx, s, studyOf(s.id))),
+  }
+}
+
+/** A Sentence by its id or its German (as sentenceKey compares it), or sentence_not_found. */
+function findSentence(sentences: Sentence[], ref: string): Sentence {
+  const wanted = ref.trim()
+  const found = sentences.find((s) => s.id === wanted) ?? [...sentences].sort(oldestFirst).find((s) => sentenceKey(s.german) === sentenceKey(wanted))
+  if (!found) throw new BridgeError('sentence_not_found', `There is no sentence "${wanted}". Call list_sentences to find it.`)
+  return found
+}
+
+export async function readSentence({ sentence: ref }: ReadSentenceParams, ctx: ActionContext): Promise<SentenceDetails> {
+  if (typeof ref !== 'string' || !ref.trim()) throw invalid('Name the sentence: its id from list_sentences or its German.')
+  const [{ sentences, studyOf }, topics] = await Promise.all([sentencesWithStudy(ctx), ctx.store.list<GrammarTopic>('grammarTopics')])
+  const sentence = findSentence(sentences, ref)
+  // A link to a topic that was deleted is left out, as the apps do not show it.
+  const titles = new Map(topics.map((t) => [t.id, t.title]))
+  const link = (id: string | undefined) => (id && titles.has(id) ? { id, title: titles.get(id)! } : undefined)
+  return {
+    ...listItem(ctx, sentence, studyOf(sentence.id)),
+    grammar: sentence.grammar.map(({ grammarTopicId, ...point }) => defined({ ...point, grammarTopic: link(grammarTopicId) })),
+    words: sentence.words.map(({ whyHere: { grammarTopicId, ...why }, ...word }) => ({ ...word, whyHere: defined({ ...why, grammarTopic: link(grammarTopicId) }) })),
+  }
+}
+
+export async function createSentences({ sentences }: CreateSentencesParams, ctx: ActionContext): Promise<CreateSentencesResult> {
+  if (!Array.isArray(sentences) || sentences.length < 1 || sentences.length > MAX_SENTENCES_PER_CALL) {
+    throw invalid(`Send 1 to ${MAX_SENTENCES_PER_CALL} sentences per call.`)
+  }
+  const clean = sentences.map((input, i) => cleanSentence(input, i + 1))
+  const topicId = await grammarTopicFinder(ctx)
+  const had = new Map<string, string>()
+  // Oldest first: should two Sentences share their German, the first one is reported.
+  for (const s of (await ctx.store.list<Sentence>('sentences')).sort(oldestFirst)) {
+    if (!had.has(sentenceKey(s.german))) had.set(sentenceKey(s.german), s.id)
+  }
+  const result: CreateSentencesResult = { saved: [], skipped: [] }
+  for (const input of clean) {
+    const existingId = had.get(sentenceKey(input.german))
+    if (existingId) {
+      result.skipped.push({ german: input.german, existingId })
+      continue
+    }
+    const sentence = toSentence(input, topicId, { id: ctx.newId(), createdAt: ctx.now, updatedAt: ctx.now })
+    ctx.store.put('sentences', sentence)
+    had.set(sentenceKey(sentence.german), sentence.id)
+    result.saved.push({ id: sentence.id, german: sentence.german })
+  }
+  return result
+}

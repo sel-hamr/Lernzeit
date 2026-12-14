@@ -423,6 +423,24 @@ describe('the schema', () => {
     expect(library.listIds('decks').sort()).toEqual(['d1', 'd2'])
   })
 
+  it('forgets only the pull cursor of a version 3 database, so Sentences an older build dropped are pulled again', () => {
+    const adapter = nodeSqliteAdapter()
+    createLocalLibrary(adapter)
+    adapter.exec(`
+      INSERT INTO records VALUES ('tasks', 't1', '{"id":"t1","title":"Lernen"}', 7);
+      INSERT INTO outbox VALUES ('tasks', 't1', 7, NULL);
+      INSERT INTO meta VALUES ('cursor', '"1700000000000:42"');
+      INSERT INTO meta VALUES ('merged', 'true');
+      PRAGMA user_version = 3;
+    `)
+    const library = createLocalLibrary(adapter)
+    expect(adapter.get<{ user_version: number }>('PRAGMA user_version')).toEqual({ user_version: 4 })
+    expect(library.getMeta('cursor')).toBeUndefined()
+    expect(library.getMeta('merged')).toBe(true)
+    expect(library.get('tasks', 't1')).toEqual({ id: 't1', title: 'Lernen' })
+    expect(library.outbox()).toEqual([{ tbl: 'tasks', id: 't1', at: 7 }])
+  })
+
   it('keeps records in a rowid table, as rows of large JSON should be', () => {
     const { adapter } = open()
     const records = adapter.get<{ sql: string }>("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'records'")

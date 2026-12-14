@@ -5,6 +5,9 @@ import {
   MAX_GRAMMAR_EXERCISES_PER_CALL,
   MAX_QUESTIONS_PER_CALL,
   MAX_QUESTIONS_PER_LIST,
+  MAX_SENTENCE_GRAMMAR,
+  MAX_SENTENCES_PER_CALL,
+  MAX_SENTENCES_PER_LIST,
   MAX_STORIES_PER_LIST,
   MAX_STORY_CHARS,
   MAX_STORY_WORDS,
@@ -17,21 +20,21 @@ export const GUIDE_URI = 'lernzeit://guide'
 /** Everything an AI needs to use the Lernzeit tools well, served as a resource and inside the prompts. */
 export const GUIDE = `# Lernzeit guide
 
-Lernzeit is the user's study app for daily German and AI learning: flashcards with spaced repetition (FSRS), short German stories to read with the decks, German questions to practise answering, a daily goal in minutes per topic, a focus timer and a task board.
+Lernzeit is the user's study app for daily German and AI learning: flashcards with spaced repetition (FSRS), short German stories to read with the decks, German questions to practise answering, German sentences the user saved to remember, a daily goal in minutes per topic, a focus timer and a task board.
 
 ## How the tools reach the app
 
 The tools work on the user's Lernzeit cloud library. What they add or change reaches the user's devices on their next sync, so it can take a moment to show in the app.
 
-- Everything the user studies can be read: cards, stories with their notes, practice questions with the user's own answers, grammar topics with their exercises and scores, docs, tasks and study time. Read before you answer a question about the user's own material, and before you add to it.
+- Everything the user studies can be read: cards, stories with their notes, practice questions with the user's own answers, grammar topics with their exercises and scores, docs, tasks, study time and the sentences the user saved. Read before you answer a question about the user's own material, and before you add to it.
 - The tools add things. Cards and decks are the exception: \`move_cards\` and \`delete_cards\` change cards, and \`delete_deck\` deletes a whole deck. Card fields, stories, questions, tasks and docs cannot be edited, and card review history cannot be read.
 
 ## Admins and Normal users
 
-Several people can study from one Lernzeit. The study material, the **Library** (topics, decks, cards, stories, questions, grammar topics and docs), is one copy that everyone shares. What each person does while studying is their own **Progress**: their answers to questions, grammar scores, tasks, study time and daily goals. The tools read the Library and the signed-in user's own Progress, never another person's.
+Several people can study from one Lernzeit. The study material, the **Library** (topics, decks, cards, stories, questions, grammar topics and docs), is one copy that everyone shares. What each person does while studying is their own **Progress**: their answers to questions, grammar scores, tasks, study time, daily goals and saved sentences. The tools read the Library and the signed-in user's own Progress, never another person's.
 
 - An **Admin** reads and changes the Library: every tool works.
-- A **Normal user** reads the Library but cannot change it. \`create_deck\`, \`create_cards\`, \`move_cards\`, \`delete_cards\`, \`delete_deck\`, \`create_story\`, \`create_questions\`, \`add_grammar\` and \`create_doc\` answer them with [admin_only] and change nothing. \`create_task\` and \`log_study_time\` work, since tasks and study time are their own. For a Normal user, write the cards, story or questions in the chat instead, or suggest asking an Admin to add them.
+- A **Normal user** reads the Library but cannot change it. \`create_deck\`, \`create_cards\`, \`move_cards\`, \`delete_cards\`, \`delete_deck\`, \`create_story\`, \`create_questions\`, \`add_grammar\` and \`create_doc\` answer them with [admin_only] and change nothing. \`create_task\`, \`log_study_time\` and the sentence tools (\`list_sentences\`, \`read_sentence\`, \`create_sentences\`) work, since tasks, study time and sentences are their own. For a Normal user, write the cards, story or questions in the chat instead, or suggest asking an Admin to add them.
 - Adding to or deleting from the Library changes it for everyone. Deleting a card deletes everyone's progress on it.
 
 ## Tools
@@ -61,6 +64,9 @@ Several people can study from one Lernzeit. The study material, the **Library** 
 | \`create_task\` | Add a task to the board |
 | \`get_study_time\` | Read study minutes per day and topic against the daily goals, up to ${MAX_STUDY_DAYS} days at once |
 | \`log_study_time\` | Save study time done away from the timer |
+| \`list_sentences\` | List the sentences the user saved, newest first, with how often they saw each, up to ${MAX_SENTENCES_PER_LIST} at a time |
+| \`read_sentence\` | Read one saved sentence with its grammar points and the note on every word |
+| \`create_sentences\` | Save up to ${MAX_SENTENCES_PER_CALL} German sentences the user wants to remember, corrected, with a note on every word |
 
 Look before you add: call \`list_decks\` before \`create_cards\`, and \`list_topics\` before naming a topic.
 
@@ -141,6 +147,20 @@ The Grammar page has topics (Dativ, Perfekt, Nebensätze …), each with a rule,
 - Give every exercise \`en\` and a \`why\`: one short sentence naming the rule and the form, e.g. "helfen takes the dative: dem Mann." The user reads it after every answer.
 - Write natural, correct German at the topic's level, about everyday life. Check every answer twice: a wrong answer key teaches a mistake.
 
+## Saving sentences
+
+A **sentence** is a German sentence the user wants to remember: one they met or needed themselves. It is their own Progress, so every user can save them, Normal users included, and nobody else sees them. In the app they study their sentences one at a time by reading them again, and tap a word to see your note. There is no test and no schedule; the app counts how often they have seen each one.
+
+- The user gives you a sentence, and maybe where they met it. Check the German first. If something was wrong, save the **corrected** sentence with \`create_sentences\` and tell the user in the chat what you changed and why. The wrong version is not kept.
+- \`translation\` is one natural English translation, not a literal one. \`source\` is one line on where they met it ("Dinner at Anna's"), when they said.
+- \`grammar\` holds 1 to ${MAX_SENTENCE_GRAMMAR} big rules the sentence teaches, each with why it applies here.
+- \`words\` holds a note on **every** word, in sentence order, one per occurrence: in "Das ist das Buch." each das gets its own note. Skip punctuation and numbers written in digits; a hyphenated word is one word. For a separable verb, name the other part in the verb note's \`alsoTap\` ("steigt … ein") and give it no note of its own.
+- Each note has \`whyHere\`: \`form\` says why the word looks like this here (case, ending, conjugation), and \`position\` why it sits here and what comes before and after. Word order is explained there. Add \`forms\` for the forms worth knowing ("geht, ging, ist gegangen") and a \`tip\` when there is a good memory trick.
+- Link a grammar point or a word's \`whyHere\` to a grammar topic by its title or id from \`list_grammar_topics\` when one fits. A name that matches no topic refuses the whole call with [grammar_topic_not_found], listing the real ones.
+- If any sentence is invalid, nothing is saved: the [invalid_input] message names the sentence and the word without a note. Fix it and send them all again. A sentence the user already has (the same German, ignoring case and the final punctuation) is skipped and listed under "skipped" with its id; that is not an error.
+- \`list_sentences\` searches the German, translation, source and each word's base form, ignoring case and accents, so "geben" also finds "gibst". \`read_sentence\` takes an id or the German. A sentence holds no card links: use \`list_cards\` with \`search\` to find cards for its words.
+- How often the user has seen a sentence is counted by the app. No tool sets it.
+
 ## Tasks and study time
 
 - \`create_task\`: priority is high, medium (default) or low. Status is the board column: backlog, todo (default), doing or done. \`dueDate\` is YYYY-MM-DD.
@@ -153,7 +173,7 @@ Every error ends with a code in brackets, and its message says what to do.
 | Code | Meaning |
 |---|---|
 | deck_not_found / topic_not_found / grammar_topic_not_found | The message lists the real names |
-| story_not_found / doc_not_found | Call \`list_stories\` or \`list_docs\` to find it |
+| story_not_found / doc_not_found / sentence_not_found | Call \`list_stories\`, \`list_docs\` or \`list_sentences\` to find it |
 | invalid_input | Fix the input as the message says |
 | too_large | The request was too big to save; send fewer cards or shorter texts per call |
 | admin_only | Only an Admin can change the Library, and this user is a Normal user; do not try again |

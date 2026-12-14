@@ -1,6 +1,6 @@
 # Claude and MCP
 
-Lets Claude (on your phone, claude.ai, Claude Desktop or Claude Code) read Lernzeit (the shared Library of cards, stories, questions, grammar and docs, with your own answers, grammar scores, tasks and study time) and add your tasks and study time. For an Admin it also adds cards, decks, stories, practice questions, grammar and docs to the Library, moves cards, and deletes the cards or decks you name.
+Lets Claude (on your phone, claude.ai, Claude Desktop or Claude Code) read Lernzeit (the shared Library of cards, stories, questions, grammar and docs, with your own answers, grammar scores, tasks and study time) and add your tasks, study time and [Sentences](sentences.md). For an Admin it also adds cards, decks, stories, practice questions, grammar and docs to the Library, moves cards, and deletes the cards or decks you name.
 
 Claude talks to your own Lernzeit Worker. The Worker serves an [MCP](https://modelcontextprotocol.io) endpoint at `/mcp`, behind a sign-in with your Lernzeit email and password, and saves into the same cloud database the app syncs with ([cloud.md](cloud.md)). Nothing runs on your computer and no browser tab has to stay open.
 
@@ -10,7 +10,7 @@ Claude works as the User who connected it, with that User's role (see [GLOSSARY.
 
 - **Both roles:** every tool that reads works. It reads the Library, which everyone shares, and that User's own Progress: their answers in `list_questions`, their grammar scores, Tasks, study time, Goals and Private topics. Never another User's.
 - **Admin:** every tool works. What it adds to or deletes from the Library changes it for everyone, and deleting a card deletes every User's Progress on it.
-- **Normal user:** the tools that change the Library (`create_deck`, `create_cards`, `move_cards`, `delete_cards`, `delete_deck`, `create_story`, `create_questions`, `add_grammar`, `create_doc`) answer with an error ending in `[admin_only]` and change nothing. `create_task` and `log_study_time` work, since they write the User's own Progress. Claude is told this when it connects, so it offers the material in the chat instead.
+- **Normal user:** the tools that change the Library (`create_deck`, `create_cards`, `move_cards`, `delete_cards`, `delete_deck`, `create_story`, `create_questions`, `add_grammar`, `create_doc`) answer with an error ending in `[admin_only]` and change nothing. `create_task`, `log_study_time` and the Sentence tools work, since they write the User's own Progress. Claude is told this when it connects, so it offers the material in the chat instead.
 
 The Worker refuses a Normal user's Library write where the write is stored, the same way it refuses one in a device's sync, so it does not depend on Claude obeying. The role is read on every call: a role change counts from Claude's next call, with no need to connect again.
 
@@ -24,6 +24,15 @@ A User's Private topics ([cloud.md](cloud.md#private-topics)) are part of their 
 - `log_study_time`, `get_study_time`, `create_task` and `list_tasks` take a Private topic like any other, by name or id. A Library Topic wins when a Private topic has the same name.
 - `create_deck` and `create_story` take only a Library Topic, since a Private topic holds no decks or stories.
 - Claude cannot make, rename or delete a Topic. A User makes Private topics in **Settings → Topics and daily goals**.
+
+### Sentences
+
+A User's [Sentences](sentences.md) are part of their Progress too ([ADR 0002](adr/0002-sentences-are-progress.md)), so the Sentence tools work for every role and only ever see that User's own:
+
+- `create_sentences` saves up to 10 at once. Claude checks the German first, saves the corrected sentence and says what it changed. Validation is all-or-nothing: a Sentence without 1 to 3 grammar points or without a note on every word (in order, one per occurrence) refuses the whole call with `[invalid_input]`, naming the Sentence and the word. German the User already has is skipped and listed under `skipped` with its id.
+- A grammar topic link takes a title or id from `list_grammar_topics`; one that matches no topic refuses the call with `[grammar_topic_not_found]`.
+- `list_sentences` searches wider than the app (the German, translation, source and each word's base form, ignoring case and accents), up to 100 at a time. `read_sentence` takes an id or the German, and answers `[sentence_not_found]` for one the User does not have.
+- How often a Sentence was seen is written by the apps. Claude reads it and cannot change it.
 
 ## Connect Claude
 
@@ -74,6 +83,7 @@ Examples are in the [README](../README.md#what-you-can-ask-claude). Behind them 
 | `create_story`, `create_questions`, `add_grammar` | Add stories with word notes, speaking questions, and grammar topics or exercises |
 | `list_docs`, `read_doc`, `create_doc` | Read and save Markdown on the Docs page |
 | `list_tasks`, `create_task` | Read the Board and add a task to it |
+| `list_sentences`, `read_sentence`, `create_sentences` | Read and save your own [Sentences](sentences.md), each with a note on every word. Every role |
 | `get_study_time`, `log_study_time` | Read your study minutes per day and topic against your Goals (up to a year at once), and log time done away from the timer, toward a Library Topic or one of your Private topics |
 
 Details worth knowing:
@@ -82,7 +92,7 @@ Details worth knowing:
 - `create_cards` has no image upload. `emoji` and `imageQuery` work.
 - Calls Claude sends at the same time do not lose each other's work. A call saves only if nothing else (another call, a device's sync) wrote since it started reading; otherwise it runs again from the start, up to 4 times, and then answers "Lernzeit was busy; try again."
 - Grammar exercises the app cannot use are refused with their number and the reason before anything is saved ([grammar.md](grammar.md#writing-a-topic)). Existing cards, stories, questions and exercises are never edited, only added to.
-- The connector also offers the `lernzeit://guide` resource, which teaches Claude how to write good German cards, and the prompts `make_cards`, `write_story`, `make_questions`, `make_grammar`, `plan_tasks` and `help`. Pick them from the **+** menu in Claude.
+- The connector also offers the `lernzeit://guide` resource, which teaches Claude how to write good German cards, and the prompts `make_cards`, `write_story`, `make_questions`, `make_grammar`, `plan_tasks`, `save_sentence` and `help`. Pick them from the **+** menu in Claude.
 - The tools have their own usage notes in the guide ([worker/src/mcp/guide.ts](../worker/src/mcp/guide.ts)); a test checks it mentions every tool.
 
 ## When changes reach your devices

@@ -15,6 +15,13 @@ import {
   MAX_QUESTIONS_PER_CALL,
   MAX_QUESTIONS_PER_LIST,
   MAX_RULE_CHARS,
+  MAX_SENTENCE_CHARS,
+  MAX_SENTENCE_GRAMMAR,
+  MAX_SENTENCE_NOTE_TEXT,
+  MAX_SENTENCE_SOURCE,
+  MAX_SENTENCE_WORDS,
+  MAX_SENTENCES_PER_CALL,
+  MAX_SENTENCES_PER_LIST,
   MAX_SET_NAME,
   MAX_STORIES_PER_LIST,
   MAX_STORY_CHARS,
@@ -32,6 +39,9 @@ import {
   type NewCard,
   type NewGrammarExercise,
   type NewQuestion,
+  type NewSentence,
+  type NewSentenceGrammar,
+  type NewSentenceWord,
 } from '@lernzeit/core/protocol'
 import type { StoryLevel, StoryWord } from '@lernzeit/core/types'
 import { runAction } from '@lernzeit/core/actions'
@@ -187,6 +197,65 @@ const grammarExercise = z.object({
   why: z.string().max(MAX_GRAMMAR_TEXT).optional().describe('One short sentence: why the answer is right, e.g. "helfen takes the dative: dem Mann."'),
 }) satisfies z.ZodType<NewGrammarExercise>
 
+const sentenceText = z.string().min(1).max(MAX_SENTENCE_NOTE_TEXT)
+const grammarTopicRef = z
+  .string()
+  .min(1)
+  .describe('The grammar topic this belongs to: its title or id from list_grammar_topics, e.g. "Der Dativ". Leave it out when no topic fits.')
+
+const sentenceGrammar = z.object({
+  rule: sentenceText.describe('One big rule the sentence teaches, in one short sentence.'),
+  why: sentenceText.describe('Why it applies in this sentence.'),
+  grammarTopic: grammarTopicRef.optional(),
+}) satisfies z.ZodType<NewSentenceGrammar>
+
+const sentenceWord = z.object({
+  word: sentenceText.describe('The word as written in the sentence.'),
+  alsoTap: z.array(sentenceText).optional().describe('Only for a separable verb: its other part later in the sentence, e.g. ["ein"] on the note for steigt in "Er steigt in den Bus ein." That word then needs no note of its own.'),
+  baseForm: sentenceText.describe('The dictionary form. For a noun, leave out the article and set gender.'),
+  partOfSpeech: sentenceText.describe('noun, verb, pronoun, article, preposition, adverb…'),
+  gender: z.enum(['der', 'die', 'das']).optional().describe('Article of a noun.'),
+  translation: sentenceText.describe('The short English meaning.'),
+  meaning: sentenceText.describe('One simple line that explains the word. Do not just repeat the translation.'),
+  whyHere: z
+    .object({
+      form: sentenceText.describe('Why the word looks like this here: case, ending, conjugation. e.g. "Dativ of ich: the person who receives".'),
+      position: sentenceText.describe('Why it sits here, and what comes before and after. e.g. "before das Salz: a pronoun comes before a noun".'),
+      grammarTopic: grammarTopicRef.optional(),
+    })
+    .describe('Why this word has this form and this place in this sentence. Word order is explained here.'),
+  forms: sentenceText.optional().describe('The forms worth knowing, e.g. "geht, ging, ist gegangen" or "groß, größer, am größten".'),
+  tip: sentenceText.optional().describe('A memory trick, when there is a good one.'),
+}) satisfies z.ZodType<NewSentenceWord>
+
+const newSentence = z.object({
+  german: z.string().min(1).max(MAX_SENTENCE_CHARS).describe(`The German sentence, corrected, up to ${MAX_SENTENCE_WORDS} words.`),
+  translation: z.string().min(1).max(MAX_SENTENCE_CHARS).describe('One natural English translation, not a literal one.'),
+  source: z.string().max(MAX_SENTENCE_SOURCE).optional().describe("One line on where the user met it, e.g. \"Dinner at Anna's\"."),
+  grammar: z.array(sentenceGrammar).min(1).max(MAX_SENTENCE_GRAMMAR).describe(`1 to ${MAX_SENTENCE_GRAMMAR} big rules the sentence teaches.`),
+  words: z
+    .array(sentenceWord)
+    .min(1)
+    .max(MAX_SENTENCE_WORDS)
+    .describe('A note on every word, in sentence order, one per occurrence. Punctuation and numbers in digits need none; a hyphenated word is one word.'),
+}) satisfies z.ZodType<NewSentence>
+
+const CREATE_SENTENCES_DESCRIPTION = `Saves up to ${MAX_SENTENCES_PER_CALL} German sentences the user wants to remember, each with a note on every word. They are the user's own: only they see them, and every user can save them, Normal users included. The user studies them in Lernzeit one at a time by reading them again, and taps a word to see your note. The app has no AI of its own, so your notes are all the help they get.
+
+BEFORE YOU SAVE
+- Check the German. If something was wrong, save the corrected sentence and tell the user in the chat what you changed and why. The wrong version is not kept.
+
+HOW TO WRITE IT
+- translation: one natural English translation, not a literal one.
+- grammar: 1 to ${MAX_SENTENCE_GRAMMAR} big rules the sentence teaches, each with why it applies here.
+- words: a note on every word, in sentence order, one per occurrence: in "Das ist das Buch." each das gets its own note. Skip punctuation; a hyphenated word is one word. For a separable verb, put the other part in alsoTap of the verb's note ("steigt … ein"), and give it no note of its own.
+- whyHere.form says why the word looks like this here (case, ending, conjugation); whyHere.position says why it sits here and what comes before and after. Word order is explained there.
+- Use simple words and short sentences, explain every grammar word you use, and talk about this sentence, not grammar in general.
+- Link a grammar point or a word to a grammar topic with its title or id from list_grammar_topics, when one fits.
+
+AFTER YOU SEND
+A sentence the user already has (same German, ignoring case and the final punctuation) is skipped and listed under "skipped" with its id. If any sentence is invalid, nothing is saved: the error names the sentence and the word without a note. Fix it and send them all again.`
+
 const look: ToolAnnotations ={ readOnlyHint: true, openWorldHint: false }
 const add: ToolAnnotations = { readOnlyHint: false, destructiveHint: false, openWorldHint: false }
 
@@ -212,7 +281,7 @@ const ADMIN_ONLY = {
   code: 'admin_only',
   message:
     'Only an Admin can change the Library (decks, cards, stories, questions, grammar and docs). This user is a Normal user: they can read it, ' +
-    'and add their own tasks (create_task) and study time (log_study_time). Offer the material in the chat instead, or suggest asking an Admin to add it.',
+    'and add their own tasks (create_task), study time (log_study_time) and Sentences (create_sentences). Offer the material in the chat instead, or suggest asking an Admin to add it.',
 }
 
 /** A message for a failed call, in words the AI can act on. Returns undefined for a cause it cannot explain. */
@@ -631,5 +700,49 @@ export function registerTools(server: McpServer, env: Env, user: SignedInUser) {
       annotations: add,
     },
     (params) => run('log_study_time', params),
+  )
+
+  // Sentences are the User's own Progress (docs/adr/0002), so every role runs these.
+  server.registerTool(
+    'list_sentences',
+    {
+      title: 'List saved sentences',
+      description: `Lists the German sentences the user saved to remember, newest first, up to ${MAX_SENTENCES_PER_LIST} at a time, without their notes: the German, translation, source, dates and how often the user has seen each. "total" says how many match; pass offset for the next page. Call read_sentence for the notes.`,
+      inputSchema: z.object({
+        search: z.string().min(1).optional().describe('Text in the German, translation, source or a word\'s base form, ignoring case and accents, so "geben" also finds "gibst".'),
+        limit: z.number().int().min(1).max(MAX_SENTENCES_PER_LIST).optional().describe(`Defaults to ${MAX_SENTENCES_PER_LIST}.`),
+        offset: z.number().int().min(0).optional().describe('Sentences to skip, for the next page. Defaults to 0.'),
+      }),
+      annotations: look,
+    },
+    (params) => run('list_sentences', params),
+  )
+
+  server.registerTool(
+    'read_sentence',
+    {
+      title: 'Read a saved sentence',
+      description:
+        'Returns one saved sentence with every field: its grammar points and the note on each word. Grammar topic links come back as id and title. ' +
+        'It has no flashcard links: use list_cards with search to find the cards for its words.',
+      inputSchema: z.object({
+        sentence: z.string().min(1).describe('The sentence id from list_sentences, or its German.'),
+      }),
+      annotations: look,
+    },
+    (params) => run('read_sentence', params),
+  )
+
+  server.registerTool(
+    'create_sentences',
+    {
+      title: 'Save sentences',
+      description: CREATE_SENTENCES_DESCRIPTION,
+      inputSchema: z.object({
+        sentences: z.array(newSentence).min(1).max(MAX_SENTENCES_PER_CALL),
+      }),
+      annotations: { ...add, idempotentHint: true },
+    },
+    (params) => run('create_sentences', params),
   )
 }

@@ -139,6 +139,38 @@ describe('Private topics', () => {
   })
 })
 
+describe('Sentences', () => {
+  const sentence = (id: string, german: string): SyncChange => ({
+    tbl: 'sentences',
+    id,
+    data: { id, german, translation: 'x', grammar: [], words: [], createdAt: 1, updatedAt: 1 },
+    updatedAt: 1,
+    deleted: false,
+  })
+  const study = (id: string): SyncChange => ({ tbl: 'sentenceStudy', id, data: { id, seenCount: 1, seenAt: 1, updatedAt: 1 }, updatedAt: 1, deleted: false })
+  function resetProgress(as: string): Promise<Response> {
+    return SELF.fetch('https://x/api/sync/reset-progress', { method: 'POST', headers: { Authorization: `Bearer ${as}`, 'Content-Type': 'application/json' }, body: '{}' })
+  }
+
+  it("a Normal user's Sentence, with how often they saw it, is their Progress: the push is taken and reaches their own devices", async () => {
+    expect((await push([sentence('s1', 'Wo ist der Bahnhof?'), study('s1')], sam)).status).toBe(200)
+    expect(await pulled(await tokenFor('sam@example.com'))).toEqual(['sentenceStudy/s1', 'sentences/s1'])
+  })
+
+  it('other Users never pull them, Admins included', async () => {
+    await push([sentence('s1', 'Wo ist der Bahnhof?'), study('s1')], sam)
+    await push([sentence('s2', 'Ich habe Hunger.')], admin)
+    expect(await pulled(admin)).toEqual(['sentences/s2'])
+    expect(await pulled(lea)).toEqual([])
+  })
+
+  it('Reset my Progress clears them', async () => {
+    await push([sentence('s1', 'Wo ist der Bahnhof?'), study('s1')], sam)
+    expect((await resetProgress(sam)).status).toBe(200)
+    expect(await live(sam)).toEqual([])
+  })
+})
+
 describe('Library images', () => {
   const put = (id: string, as: string) =>
     SELF.fetch(`https://x/api/images/${id}`, { method: 'PUT', headers: { Authorization: `Bearer ${as}`, 'Content-Type': 'image/png' }, body: new Uint8Array([1, 2, 3]) })

@@ -23,8 +23,14 @@ import type { SqlAdapter } from './adapter'
  *  3. A User's own state on Library records (a Question's answer, doc and story reading state, a
  *     Topic's Goal) is a record of its own (core's personal.ts). The table is the same; a phone
  *     never merged into the cloud has its own values moved out of its records (`movePersonalFields`).
+ *  4. Sentences (docs/sentences.md). The table is the same, but a build from before them dropped the
+ *     Sentences it pulled yet moved its cursor past them, so the pull cursor is forgotten: the next
+ *     sync downloads everything once. The merged flag and the outbox stay.
  */
-export const SCHEMA_VERSION = 3
+export const SCHEMA_VERSION = 4
+
+/** `meta` key of the position in the cloud's changes this phone has pulled up to. */
+export const CURSOR_KEY = 'cursor'
 /** The current schema, for a new database. */
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS records (
@@ -105,6 +111,7 @@ export function migrate(sql: SqlAdapter): void {
     if (version === 0) sql.exec(SCHEMA)
     if (version === 1) sql.exec(RECORDS_AS_ROWID_TABLE)
     if (version >= 1 && version < 3) movePersonalValues(sql)
+    if (version >= 1 && version < 4) sql.run('DELETE FROM meta WHERE key = ?', [CURSOR_KEY])
     sql.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`)
   })
 }

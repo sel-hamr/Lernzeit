@@ -16,6 +16,8 @@ import type {
   QuestionAnswer,
   QuestionResponse,
   ReviewLog,
+  Sentence,
+  SentenceStudy,
   Session,
   Settings,
   SpeechClip,
@@ -44,6 +46,9 @@ export interface OutboxEntry {
    */
   stuck?: string
 }
+
+/** `meta` key of the position in the server's changes this device has pulled up to. */
+export const CURSOR_KEY = 'cursor'
 
 /** Bookkeeping for this device: its id, sync cursors. */
 export interface MetaRow {
@@ -75,6 +80,8 @@ export class LernzeitDB extends Dexie {
   storyReading!: EntityTable<StoryReading, 'id'>
   goals!: EntityTable<TopicGoal, 'id'>
   privateTopics!: EntityTable<Topic, 'id'>
+  sentences!: EntityTable<Sentence, 'id'>
+  sentenceStudy!: EntityTable<SentenceStudy, 'id'>
   kv!: EntityTable<KV, 'key'>
   outbox!: Table<OutboxEntry, [string, string]>
   meta!: EntityTable<MetaRow, 'key'>
@@ -133,6 +140,12 @@ export class LernzeitDB extends Dexie {
       .upgrade(moveOwnFields)
     // Private topics: the User's own Topics, kept in their Progress (@lernzeit/core/privateTopics).
     this.version(12).stores({ privateTopics: 'id, order' })
+    // Sentences: the User's own, with how often they saw each (docs/sentences.md). A build from before
+    // them dropped the Sentences it pulled yet moved its cursor past them, so the cursor is forgotten
+    // and the next sync downloads everything once. The merged flag and the outbox stay.
+    this.version(13)
+      .stores({ sentences: 'id, createdAt', sentenceStudy: 'id' })
+      .upgrade((tx) => tx.table('meta').delete(CURSOR_KEY))
     // Records every local write to a synced table in `outbox` (src/sync/outbox.ts).
     this.use(syncMiddleware)
   }

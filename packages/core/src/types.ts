@@ -284,6 +284,80 @@ export interface StoryReading {
 /** A story with the signed-in User's reading of it, as the screens show it. */
 export type StoryWithReading = Story & Pick<StoryReading, 'readCount' | 'openedAt'>
 
+/** A big rule a Sentence teaches. */
+export interface SentenceGrammar {
+  rule: string
+  /** Why it applies in this Sentence. */
+  why: string
+  /** The Library grammar topic it belongs to. A link to a deleted topic is simply not shown. */
+  grammarTopicId?: string
+}
+
+/** Why a word of a Sentence looks like this and sits where it does. Word order lives here. */
+export interface SentenceWordWhy {
+  /** Why the word has this form here: case, ending, conjugation. */
+  form: string
+  /** Why it sits here, and what comes before and after. */
+  position: string
+  grammarTopicId?: string
+}
+
+/**
+ * The note on one word of a Sentence, in sentence order, one per occurrence. Not a story note: it
+ * belongs to its place in its one Sentence, so it has no `sentence` field.
+ */
+export interface SentenceWord {
+  /** As written in the Sentence. */
+  word: string
+  /** Only for separable verbs: the "ein" of "steigt … ein". Those words need no note of their own. */
+  alsoTap?: string[]
+  /** Dictionary form. Nouns leave the article to `gender`. */
+  baseForm: string
+  partOfSpeech: string
+  gender?: Gender
+  /** Short English meaning. */
+  translation: string
+  /** One simple line explaining the word. */
+  meaning: string
+  whyHere: SentenceWordWhy
+  /** The forms worth knowing: "geht, ging, ist gegangen". */
+  forms?: string
+  /** A memory trick. */
+  tip?: string
+}
+
+/**
+ * A German sentence a User saved to remember: their own Progress, which Claude writes in full
+ * (GLOSSARY.md, docs/adr/0002). How often it was seen is kept apart, in `SentenceStudy`.
+ */
+export interface Sentence {
+  id: string
+  /** The sentence, corrected. */
+  german: string
+  /** One natural English translation. */
+  translation: string
+  /** Where the User met it, in one line. */
+  source?: string
+  /** 1 to 3. */
+  grammar: SentenceGrammar[]
+  words: SentenceWord[]
+  createdAt: number
+  updatedAt: number
+}
+
+/**
+ * How often a User has seen a Sentence, under the Sentence's id. A record of its own, so a device
+ * marking an old copy as seen never writes the old text back over Claude's update.
+ */
+export interface SentenceStudy {
+  /** The Sentence's id. */
+  id: string
+  seenCount: number
+  /** When it was last seen. */
+  seenAt: number
+  updatedAt: number
+}
+
 export interface Question {
   id: string
   /** Group name, e.g. "Sich vorstellen". Practice takes one set or all of them. */

@@ -2,7 +2,7 @@
  * What the AI's tools take and return, and the errors written for it to read. The Worker's MCP
  * server and the actions in `./actions` both use this file.
  */
-import type { CardType, Conjugation, DocStatus, DrillKind, Gender, Priority, StoryLevel, StoryWord, TaskStatus, Tense } from './types.ts'
+import type { CardType, Conjugation, DocStatus, DrillKind, Gender, Priority, SentenceWord, StoryLevel, StoryWord, TaskStatus, Tense } from './types.ts'
 
 export const MAX_CARDS_PER_CALL = 100
 /** Most cards delete_deck deletes with the deck. A bigger deck is emptied with delete_cards first. */
@@ -42,6 +42,17 @@ export const MAX_QUESTIONS_PER_LIST = 200
 export const MAX_TASKS_PER_LIST = 200
 /** Longest stretch get_study_time reads, in days. */
 export const MAX_STUDY_DAYS = 366
+export const MAX_SENTENCES_PER_CALL = 10
+/** Most Sentences list_sentences returns at once, and how many delete_sentences takes. */
+export const MAX_SENTENCES_PER_LIST = 100
+/** For a Sentence's German and for its translation, each. */
+export const MAX_SENTENCE_CHARS = 300
+export const MAX_SENTENCE_WORDS = 40
+export const MAX_SENTENCE_SOURCE = 200
+/** Grammar points on one Sentence. */
+export const MAX_SENTENCE_GRAMMAR = 3
+/** For each text of a word note or grammar point: the same as story notes. */
+export const MAX_SENTENCE_NOTE_TEXT = MAX_STORY_WORD_TEXT
 
 /** Page origins the server always accepts: the Vite dev server and `vite preview`. */
 export const LOCAL_ORIGINS: readonly string[] = ['http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:4173', 'http://127.0.0.1:4173']
@@ -552,6 +563,88 @@ export interface SessionSummary {
   end: string
 }
 
+/** A grammar point of a Sentence, as Claude sends it. */
+export interface NewSentenceGrammar {
+  rule: string
+  why: string
+  /** A grammar topic's id or title, from list_grammar_topics. */
+  grammarTopic?: string
+}
+
+/** A word note of a Sentence, as Claude sends it: the grammar topic by id or title. */
+export interface NewSentenceWord extends Omit<SentenceWord, 'whyHere'> {
+  whyHere: { form: string; position: string; grammarTopic?: string }
+}
+
+/** A whole Sentence, as Claude writes it. */
+export interface NewSentence {
+  /** Corrected German. */
+  german: string
+  translation: string
+  source?: string
+  grammar: NewSentenceGrammar[]
+  /** One note per word, in sentence order, one per occurrence. */
+  words: NewSentenceWord[]
+}
+
+export interface CreateSentencesParams {
+  sentences: NewSentence[]
+}
+
+export interface CreateSentencesResult {
+  saved: { id: string; german: string }[]
+  /** German the User already had, or sent twice in the call, with the id of the Sentence that has it. */
+  skipped: { german: string; existingId: string }[]
+}
+
+export interface ListSentencesParams {
+  /** Text in the German, translation, source or a word's base form, ignoring case and accents. */
+  search?: string
+  /** Defaults to MAX_SENTENCES_PER_LIST. */
+  limit?: number
+  offset?: number
+}
+
+/** A Sentence in a list: without its notes. */
+export interface SentenceListItem {
+  id: string
+  german: string
+  translation: string
+  source?: string
+  /** Local date and time. */
+  createdAt: string
+  /** Local date and time. */
+  updatedAt: string
+  /** How many days the User has seen it on. */
+  seenCount: number
+  /** Local date and time it was last seen. */
+  lastSeen?: string
+}
+
+export interface ListSentencesResult {
+  /** Sentences that match, before limit and offset. */
+  total: number
+  offset: number
+  /** Newest first. */
+  sentences: SentenceListItem[]
+}
+
+export interface ReadSentenceParams {
+  /** A Sentence's id, or its German. */
+  sentence: string
+}
+
+/** A grammar topic a Sentence links to, while it exists. */
+export interface GrammarTopicLink {
+  id: string
+  title: string
+}
+
+export interface SentenceDetails extends SentenceListItem {
+  grammar: { rule: string; why: string; grammarTopic?: GrammarTopicLink }[]
+  words: (Omit<SentenceWord, 'whyHere'> & { whyHere: { form: string; position: string; grammarTopic?: GrammarTopicLink } })[]
+}
+
 type NoParams = Record<string, never>
 
 /** What each action takes and returns. */
@@ -579,6 +672,9 @@ export interface ActionMap {
   create_task: { params: CreateTaskParams; result: TaskSummary }
   get_study_time: { params: GetStudyTimeParams; result: StudyTimeResult }
   log_study_time: { params: LogStudyTimeParams; result: SessionSummary }
+  list_sentences: { params: ListSentencesParams; result: ListSentencesResult }
+  read_sentence: { params: ReadSentenceParams; result: SentenceDetails }
+  create_sentences: { params: CreateSentencesParams; result: CreateSentencesResult }
 }
 
 export type ActionName = keyof ActionMap
@@ -594,6 +690,7 @@ export type BridgeErrorCode =
   | 'story_not_found'
   | 'grammar_topic_not_found'
   | 'folder_not_found'
+  | 'sentence_not_found'
   | 'invalid_input'
   | 'internal'
 

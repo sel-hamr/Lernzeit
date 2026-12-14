@@ -8,8 +8,7 @@ import { ApiError, SignedOutError, type Api } from '../api'
 import { ACCOUNT_KEY, type ImageFile, type LocalLibrary } from '../store/library'
 import type { ImageFiles } from './imageFiles'
 
-/** `meta` key of the position in the cloud's changes this phone has pulled up to. */
-export const CURSOR_KEY = 'cursor'
+export { CURSOR_KEY } from '../store/db'
 /** `meta` key set once this phone's library is in the cloud (merged, or pulled into an empty phone). */
 export const MERGED_KEY = 'merged'
 /** `meta` key of the pulled image records whose bytes the cloud no longer had, to apply once they are back. */

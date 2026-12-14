@@ -1,12 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { DEVICE_SETTING_KEYS, SYNC_TABLES, SYNCED_KV_KEYS, imageMeta, isSynced, recordId, splitSettings, wins } from './sync'
+import { DEVICE_SETTING_KEYS, SYNC_TABLES, SYNCED_KV_KEYS, imageMeta, isLibraryTable, isSynced, recordId, splitSettings, wins } from './sync'
 
 describe('what syncs', () => {
   it('lists the synced tables with kv last', () => {
-    expect(SYNC_TABLES).toHaveLength(23)
+    expect(SYNC_TABLES).toHaveLength(25)
     expect(SYNC_TABLES[SYNC_TABLES.length - 1]).toBe('kv')
     expect(SYNCED_KV_KEYS).toHaveLength(7)
     expect(DEVICE_SETTING_KEYS).toHaveLength(6)
+  })
+
+  it("keeps Sentences and how often they were seen in the User's own Progress", () => {
+    expect(SYNC_TABLES).toEqual(expect.arrayContaining(['sentences', 'sentenceStudy']))
+    expect(SYNC_TABLES.indexOf('sentenceStudy')).toBeLessThan(SYNC_TABLES.indexOf('kv'))
+    expect(isLibraryTable('sentences')).toBe(false)
+    expect(isLibraryTable('sentenceStudy')).toBe(false)
   })
 
   it('syncs whole tables, and kv only for its synced keys', () => {

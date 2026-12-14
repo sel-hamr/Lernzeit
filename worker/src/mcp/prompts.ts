@@ -136,6 +136,30 @@ export function registerGuide(server: McpServer) {
   )
 
   server.registerPrompt(
+    'save_sentence',
+    {
+      title: 'Save a German sentence',
+      description: 'Corrects a German sentence, explains every word, and saves it to Lernzeit to study.',
+      argsSchema: z.object({
+        sentence: z.string().describe('The German sentence to remember'),
+        source: z.string().optional().describe("Where you met it, e.g. \"Dinner at Anna's\""),
+      }),
+    },
+    ({ sentence, source }) =>
+      withGuide(
+        [
+          `Save this German sentence to Lernzeit: "${sentence}"`,
+          source ? `I met it here: ${source}. Save that as its source.` : '',
+          'Check the German first. If something is wrong, save the corrected sentence and tell me what you changed and why.',
+          'Write it the way the guide says: a natural English translation, 1 to 3 grammar points, and a note on every word, in sentence order, one per occurrence. Save it with create_sentences.',
+          'Afterwards, tell me it was saved, or that I already had it.',
+        ]
+          .filter(Boolean)
+          .join('\n'),
+      ),
+  )
+
+  server.registerPrompt(
     'help',
     {
       title: 'What can Lernzeit do?',

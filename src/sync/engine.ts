@@ -7,7 +7,7 @@
  *
  * One sync runs at a time per browser: in this tab by a queue, across tabs by the Web Locks API.
  */
-import { db, type LernzeitDB, type OutboxEntry } from '@/db/db'
+import { CURSOR_KEY, db, type LernzeitDB, type OutboxEntry } from '@/db/db'
 import { reviewsToWrite } from '@lernzeit/core/cardProgress'
 import { MAX_PUSH_BYTES, MAX_PUSH_CHANGES, SYNC_TABLES, imageMeta, type ImageMeta, type PullResponse, type SyncChange, type SyncTable } from '@lernzeit/core/sync'
 import { acceptablePulled, batchChanges, changeBytes, pendingNewer, refusal, splitOnRefusal } from '@lernzeit/core/syncRules'
@@ -25,8 +25,7 @@ export interface SyncResult {
 }
 
 const LOCK = 'lernzeit-sync'
-/** `meta` key of the position in the server's changes this device has pulled up to. */
-export const CURSOR_KEY = 'cursor'
+export { CURSOR_KEY }
 /**
  * Pulled image records whose bytes the server no longer had, so they could not be shown here: each
  * as its record (`ImageMeta`), so it can be applied once the bytes are back. Older versions kept only

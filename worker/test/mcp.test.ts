@@ -54,7 +54,7 @@ describe('the MCP endpoint', () => {
     expect(result.instructions).not.toMatch(/browser|AI connection/i)
   })
 
-  it('offers the twenty-three tools, none with a browser field', async () => {
+  it('offers the twenty-six tools, none with a browser field', async () => {
     const { tools } = await rpc('tools/list')
     expect(tools.map((t: { name: string }) => t.name)).toEqual([
       'list_topics',
@@ -80,6 +80,9 @@ describe('the MCP endpoint', () => {
       'create_task',
       'get_study_time',
       'log_study_time',
+      'list_sentences',
+      'read_sentence',
+      'create_sentences',
     ])
     expect(JSON.stringify(tools)).not.toMatch(/browser/i)
     const destructive = tools.filter((t: { annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean } }) => !t.annotations?.readOnlyHint && t.annotations?.destructiveHint !== false)
@@ -96,12 +99,15 @@ describe('the MCP endpoint', () => {
     expect(guide).not.toMatch(/browser|AI connection|list_browsers/i)
   })
 
-  it('offers the six prompts, which carry the guide and the request', async () => {
+  it('offers the seven prompts, which carry the guide and the request', async () => {
     const { prompts } = await rpc('prompts/list')
-    expect(prompts.map((p: { name: string }) => p.name)).toEqual(['make_cards', 'write_story', 'make_questions', 'make_grammar', 'plan_tasks', 'help'])
+    expect(prompts.map((p: { name: string }) => p.name)).toEqual(['make_cards', 'write_story', 'make_questions', 'make_grammar', 'plan_tasks', 'save_sentence', 'help'])
     const { messages } = await rpc('prompts/get', { name: 'make_cards', arguments: { theme: 'kitchen', count: '5' } })
     expect(messages[0].content.resource.uri).toBe('lernzeit://guide')
     expect(messages[1].content.text).toMatch(/Make 5 German flashcards about "kitchen" at level A2/)
+    const save = await rpc('prompts/get', { name: 'save_sentence', arguments: { sentence: 'Kannst du mir das Salz geben?', source: "Dinner at Anna's" } })
+    expect(save.messages[0].content.resource.uri).toBe('lernzeit://guide')
+    expect(save.messages[1].content.text).toMatch(/Kannst du mir das Salz geben\?[\s\S]*Dinner at Anna's[\s\S]*create_sentences/)
     const help = await rpc('prompts/get', { name: 'help' })
     expect(JSON.stringify(help)).not.toMatch(/list_browsers/)
   })
@@ -176,7 +182,7 @@ describe("Claude follows the User's role", () => {
     const before = await libraryRows()
     const refused = await callAs(SAM, tool, args)
     expect(refused.isError).toBe(true)
-    expect(textOf(refused)).toMatch(/Only an Admin can change the Library.*\[admin_only\]/s)
+    expect(textOf(refused)).toMatch(/Only an Admin can change the Library.*create_sentences.*\[admin_only\]/s)
     expect(await libraryRows()).toEqual(before)
   })
 
@@ -248,6 +254,44 @@ describe("Claude follows the User's role", () => {
     })
   })
 
+  describe('Sentences', () => {
+    const note = (word: string) => ({
+      word,
+      baseForm: word.toLowerCase(),
+      partOfSpeech: 'word',
+      translation: word,
+      meaning: `What ${word} means.`,
+      whyHere: { form: 'Its form.', position: 'Its place.' },
+    })
+    const sentence = {
+      german: 'Wo ist der Bahnhof?',
+      translation: 'Where is the station?',
+      grammar: [{ rule: 'A W-question starts with the question word.', why: 'Wo asks for a place.' }],
+      words: ['Wo', 'ist', 'der', 'Bahnhof'].map(note),
+    }
+
+    it("a Normal user's Claude saves a Sentence to their own Progress and reads it back, and no other User sees it", async () => {
+      const created = await callAs(SAM, 'create_sentences', { sentences: [sentence] })
+      expect(created.isError).toBeUndefined()
+      const { saved } = JSON.parse(textOf(created))
+      expect(saved).toEqual([{ id: expect.any(String), german: 'Wo ist der Bahnhof?' }])
+      const row = await env.DB.prepare("SELECT owner FROM records WHERE tbl = 'sentences'").first<{ owner: string }>()
+      expect(row?.owner).toBe('sam')
+
+      expect(JSON.parse(textOf(await callAs(SAM, 'list_sentences', {}))).sentences).toMatchObject([{ id: saved[0].id, german: 'Wo ist der Bahnhof?', seenCount: 0 }])
+      expect(JSON.parse(textOf(await callAs(SAM, 'read_sentence', { sentence: 'wo ist der bahnhof' }))).words).toHaveLength(4)
+      expect(JSON.parse(textOf(await call('list_sentences', {})))).toMatchObject({ total: 0, sentences: [] })
+      const missing = await call('read_sentence', { sentence: saved[0].id })
+      expect(textOf(missing)).toMatch(/list_sentences.*\[sentence_not_found\]/s)
+    })
+
+    it('answers a Sentence without a note on every word as a tool error that names the word', async () => {
+      const refused = await callAs(SAM, 'create_sentences', { sentences: [{ ...sentence, words: sentence.words.slice(0, 3) }] })
+      expect(refused.isError).toBe(true)
+      expect(textOf(refused)).toMatch(/Sentence 1.*"Bahnhof".*\[invalid_input\]/s)
+    })
+  })
+
   it('serves a guide that says what each role can do', async () => {
     const { contents } = await rpcAs(SAM)('resources/read', { uri: 'lernzeit://guide' })
     const guide: string = contents[0].text
@@ -259,7 +303,8 @@ describe("Claude follows the User's role", () => {
     const hello = { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } }
     const normal = await rpcAs(SAM)('initialize', hello)
     expect(normal.instructions).toMatch(/Normal user/)
-    expect(normal.instructions).toMatch(/create_task and log_study_time/)
+    expect(normal.instructions).toMatch(/create_task, log_study_time and the Sentence tools/)
+    expect(normal.instructions).toMatch(/create_sentences/)
     expect((await rpc('initialize', hello)).instructions).not.toMatch(/Normal user/)
   })
 })
