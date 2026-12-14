@@ -15,6 +15,8 @@ import { opensApp, startAccountSync, stopAccountSync, useAccount, useMergeProgre
 import { useFeatures } from './plugins'
 
 const SettingsPage = lazy(() => import('@/features/settings/SettingsPage'))
+// PROTOTYPE: throwaway route for "How a Sentence is practised and counted". Dev only.
+const SentencePracticePrototype = lazy(() => import('@/features/sentences/prototype/SentencePracticePrototype'))
 
 function PageFallback() {
   return <div className="h-40" aria-busy="true" />
@@ -30,6 +32,7 @@ function Pages() {
         <Routes>
           {features.flatMap((feature) => feature.routes.map(({ path, page: Page }) => <Route key={path} path={path} element={<Page />} />))}
           <Route path="/settings" element={<SettingsPage />} />
+          {import.meta.env.DEV && <Route path="/prototype/sentence-practice" element={<SentencePracticePrototype />} />}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
