@@ -102,7 +102,7 @@ function Reader({ story }: { story: StoryWithReading }) {
       sentence={sentenceAt(paragraph.text, piece.start)}
       cardIds={piece.cardIds}
       vocabulary={vocabulary}
-      match={match}
+      note={match?.here ? match.note : undefined}
     />
   )
 

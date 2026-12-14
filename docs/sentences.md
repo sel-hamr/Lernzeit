@@ -1,6 +1,6 @@
 # Sentences
 
-> Status: planned. This page describes the feature before it is built.
+> Status: in progress. Claude's tools and the web page are built; the Android page is planned.
 
 Save the German sentences you want to remember, and study them until you do. You give Claude a sentence. Claude corrects it if needed, translates it, and writes a note on every word: what it means, why it has this form, and why it sits where it does. Lernzeit shows your Sentences one at a time and counts how often you have seen each one.
 

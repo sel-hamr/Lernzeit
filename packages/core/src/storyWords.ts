@@ -67,7 +67,7 @@ export function indexStoryWords(paragraphs: string[], notes: StoryWord[] = []): 
 }
 
 /** A note's dictionary form, with the article for a noun: what to show and what to save as a card. */
-export function baseFormText({ baseForm, gender }: StoryWord): string {
+export function baseFormText({ baseForm, gender }: Pick<StoryWord, 'baseForm' | 'gender'>): string {
   return gender ? `${gender} ${baseForm}` : baseForm
 }
 

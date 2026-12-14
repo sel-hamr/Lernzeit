@@ -7,6 +7,7 @@ import { timerPlugin } from '@/features/timer/plugin'
 import { flashcardsPlugin } from '@/features/flashcards/plugin'
 import { grammarPlugin } from '@/features/grammar/plugin'
 import { storiesPlugin } from '@/features/stories/plugin'
+import { sentencesPlugin } from '@/features/sentences/plugin'
 import { questionsPlugin } from '@/features/questions/plugin'
 import { docsPlugin } from '@/features/docs/plugin'
 import { historyPlugin } from '@/features/history/plugin'
@@ -16,7 +17,7 @@ import { boardPlugin } from '@/features/board/plugin'
  * Every feature, in menu order. To add one, make a folder in src/features with a
  * plugin.ts that calls definePlugin(), and add it here.
  */
-export const PLUGINS: FeaturePlugin[] = [todayPlugin, timerPlugin, flashcardsPlugin, grammarPlugin, storiesPlugin, questionsPlugin, docsPlugin, historyPlugin, boardPlugin]
+export const PLUGINS: FeaturePlugin[] = [todayPlugin, timerPlugin, flashcardsPlugin, grammarPlugin, storiesPlugin, sentencesPlugin, questionsPlugin, docsPlugin, historyPlugin, boardPlugin]
 
 /** The features that are on, in menu order. A feature is on until you turn it off. */
 export function useFeatures(): FeaturePlugin[] {

@@ -282,6 +282,12 @@ export default function SettingsPage() {
               checked={settings.countGrammarTime}
               onChange={(v) => void updateSettings({ countGrammarTime: v })}
             />
+            <Switch
+              label="Count sentence study as study time"
+              description={`Active time on Sentences goes to the first deck's topic, for example ${language.name}, unless a timer is already running for it.`}
+              checked={settings.countSentenceTime}
+              onChange={(v) => void updateSettings({ countSentenceTime: v })}
+            />
           </Group>
 
           <ClaudeGroup />

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import clsx from 'clsx'
 import { Check, ChevronDown, ChevronRight, Copy, ExternalLink, Shuffle, Sparkles } from 'lucide-react'
@@ -15,7 +15,7 @@ import { DeckPicker } from '@/features/flashcards/DeckPicker'
 import { storage } from '@/lib/browser'
 import { parseDeckIds } from '@lernzeit/core/deckPick'
 import { buildStoryPrompt, chooseDeckWords, chooseStoryWords, isPromptWord, pickPromptWords, practiceCount, storyChoices, storyWordCount, type StoryLength } from '@lernzeit/core/storyPrompt'
-import { listConnectedApps } from '@/sync/api'
+import { claudeUrl, useClaudeConnection } from '@/features/settings/claudeConnection'
 import { FEATURED_THEMES, pickTheme, STORY_THEMES, themeOf } from '@lernzeit/core/storyThemes'
 import { ThemeIdeasDialog } from './ThemeIdeasDialog'
 import { useVocabulary } from './vocabulary'
@@ -31,9 +31,6 @@ const DECKS_KEY = 'lernzeit-ai-story-deck'
 const CHOICES_KEY = 'lernzeit-ai-story-choices'
 
 const newSeed = () => Math.floor(Math.random() * 2 ** 32)
-
-/** A new chat on claude.ai with the prompt already typed in, ready to send. */
-const claudeUrl = (prompt: string) => `https://claude.ai/new?q=${encodeURIComponent(prompt)}`
 
 function savedChoices(): unknown {
   try {
@@ -106,29 +103,19 @@ function ThemeIdeas({ theme, onChange }: { theme: string; onChange: (theme: stri
  * connection the story never arrives, so that comes first, before you fill in anything.
  */
 function ConnectionNote() {
-  const [apps, setApps] = useState<number | 'unknown'>()
-  useEffect(() => {
-    let current = true
-    listConnectedApps().then(
-      (list) => current && setApps(list.length),
-      () => current && setApps('unknown'),
-    )
-    return () => {
-      current = false
-    }
-  }, [])
+  const connection = useClaudeConnection()
   const link = (text: string) => (
     <Link to={`/settings#${CLAUDE_ID}`} className="font-medium text-sage-ink underline-offset-2 hover:underline">
       {text}
     </Link>
   )
-  if (apps === 0)
+  if (connection === 'none')
     return (
       <p className="rounded-row border border-line bg-soft px-3 py-2 text-small text-ink-2">
         Claude is not connected to your library yet, so it cannot save the story here. {link('Connect Claude')} first; it takes a minute.
       </p>
     )
-  if (typeof apps === 'number')
+  if (connection === 'connected')
     return (
       <p className="flex items-center gap-1.5 text-small text-muted">
         <Check size={14} strokeWidth={2.2} className="text-sage-ink" aria-hidden />

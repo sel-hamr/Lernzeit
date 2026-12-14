@@ -39,7 +39,7 @@ export interface TopicGoal {
  */
 export type TopicWithGoal = Topic & Pick<TopicGoal, 'goalMinutes' | 'goalHistory'> & { private?: true }
 
-export type SessionSource = 'timer' | 'flashcards' | 'reading' | 'questions' | 'grammar'
+export type SessionSource = 'timer' | 'flashcards' | 'reading' | 'questions' | 'grammar' | 'sentences'
 
 export interface Session {
   id: string
@@ -540,6 +540,7 @@ export interface Settings {
   countReadingTime: boolean
   countQuestionTime: boolean
   countGrammarTime: boolean
+  countSentenceTime: boolean
   typingMode: boolean
   listeningMode: boolean
   theme: ThemePref

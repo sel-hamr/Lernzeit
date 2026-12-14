@@ -16,7 +16,7 @@ describe('phoneTabs', () => {
 
 describe('menuItems', () => {
   it('lists every other enabled page', () => {
-    expect(ids(menuItems(PLUGINS))).toEqual(['grammar', 'questions', 'docs', 'history', 'board'])
+    expect(ids(menuItems(PLUGINS))).toEqual(['grammar', 'sentences', 'questions', 'docs', 'history', 'board'])
   })
   it('does not list a turned-off tab or page', () => {
     const list = ids(menuItems(without('stories', 'grammar')))
@@ -34,5 +34,6 @@ describe('hidesBottomBar', () => {
     expect(hidesBottomBar('/flashcards')).toBe(false)
     expect(hidesBottomBar('/')).toBe(false)
     expect(hidesBottomBar('/questions/practice')).toBe(false)
+    expect(hidesBottomBar('/sentences')).toBe(false)
   })
 })

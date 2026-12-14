@@ -260,6 +260,10 @@ export async function recordGrammarTime(run: MeasuredRun & { title: string }, da
   await saveMeasuredRun({ ...rest, source: 'grammar', note: `Grammar: ${title}` }, database)
 }
 
+export async function recordSentenceTime(run: MeasuredRun, database: LernzeitDB = db) {
+  await saveMeasuredRun({ ...run, source: 'sentences', note: 'Sentences' }, database)
+}
+
 export async function deleteSession(id: string, database: LernzeitDB = db) {
   await database.sessions.delete(id)
 }

@@ -17,7 +17,7 @@ import { LAST_DECK_KEY } from '@/features/flashcards/QuickAdd'
 import { storage } from '@/lib/browser'
 import { GENDER_LABEL, germanText, wordKind } from '@lernzeit/core/german'
 import { lookupKey, type Knowledge } from '@lernzeit/core/reader'
-import { baseFormText, type StoryWordMatch } from '@lernzeit/core/storyWords'
+import { baseFormText } from '@lernzeit/core/storyWords'
 import { speak, voiceOptions } from '@/data/voice'
 import type { Vocabulary } from './vocabulary'
 
@@ -28,37 +28,49 @@ const KNOWLEDGE_CHIP: Record<Knowledge, { label: string; color?: TopicColor }> =
   known: { label: 'Known' },
 }
 
-/** What a tapped word is in your decks: its card (or cards), or a form to add it. The AI's note on the word, if any, fills that form in. */
+/** The AI's note on a word where it stands: in its story sentence, or in the User's Sentence. */
+export type PanelNote = Pick<StoryWord, 'alsoTap' | 'baseForm' | 'gender' | 'partOfSpeech' | 'translation'>
+
+/** Where the tapped word is read, for the panel's wording. */
+export type WordSource = 'story' | 'sentence'
+
+/**
+ * What a tapped word is in your decks: its card (or cards), or a form to add it. The AI's note on
+ * the word where it stands, if any, fills that form in.
+ */
 export function WordPanel({
   word,
   sentence,
   cardIds,
   vocabulary,
-  match,
+  note,
+  from = 'story',
 }: {
   word: string
   sentence: string
   cardIds: string[]
   vocabulary: Vocabulary
-  match?: StoryWordMatch
+  /** Only a note about this very sentence: one from elsewhere may mean something else here. */
+  note?: PanelNote
+  from?: WordSource
 }) {
   const settings = useSettings()
   // A word added here has no form that matches the text when it was saved in its base form.
   const [addedId, setAddedId] = useState<string>()
   const say = (text: string) => speak(text, voiceOptions(settings))
   // The "ein" of "steigt ... ein" is part of the verb, whatever cards share its spelling.
-  const partOfVerb = match?.here && match.note.alsoTap?.some((part) => lookupKey(part) === lookupKey(word))
+  const partOfVerb = note?.alsoTap?.some((part) => lookupKey(part) === lookupKey(word))
   const matched = partOfVerb ? [] : cardIds
   const ids = matched.length ? matched : addedId ? [addedId] : []
   const cards = ids.map((id) => vocabulary.cards.get(id)).filter((c): c is Card => !!c)
 
-  if (cards.length) return <WordCards word={word} cards={cards} vocabulary={vocabulary} onSpeak={say} />
+  if (cards.length) return <WordCards word={word} cards={cards} vocabulary={vocabulary} from={from} onSpeak={say} />
   // The card was just added and the live query has not caught up yet.
   if (addedId) return null
-  return <UnknownWord word={partOfVerb && match ? match.note.baseForm : word} sentence={sentence} match={match} onSpeak={say} onAdded={setAddedId} />
+  return <UnknownWord word={partOfVerb && note ? note.baseForm : word} sentence={sentence} note={note} from={from} onSpeak={say} onAdded={setAddedId} />
 }
 
-function WordCards({ word, cards, vocabulary, onSpeak }: { word: string; cards: Card[]; vocabulary: Vocabulary; onSpeak: (text: string) => void }) {
+function WordCards({ word, cards, vocabulary, from, onSpeak }: { word: string; cards: Card[]; vocabulary: Vocabulary; from: WordSource; onSpeak: (text: string) => void }) {
   const learning = useLearningText()
   const isForm = cards.every((c) => ![c.german, germanText(c)].some((text) => lookupKey(text) === lookupKey(word)))
   return (
@@ -68,7 +80,7 @@ function WordCards({ word, cards, vocabulary, onSpeak }: { word: string; cards: 
           <span {...learning} className="font-medium text-ink">
             {word}
           </span>{' '}
-          in the story is a form of:
+          in the {from} is a form of:
         </p>
       )}
       {cards.map((card) => (
@@ -137,13 +149,15 @@ function CardBlock({ card, knowledge, compact, onSpeak }: { card: Card; knowledg
 function UnknownWord({
   word,
   sentence,
-  match,
+  note,
+  from,
   onSpeak,
   onAdded,
 }: {
   word: string
   sentence: string
-  match?: StoryWordMatch
+  note?: PanelNote
+  from: WordSource
   onSpeak: (text: string) => void
   onAdded: (cardId: string) => void
 }) {
@@ -165,7 +179,7 @@ function UnknownWord({
         </Button>
       </div>
       {/* A note from another sentence may mean something else here, so the dictionary stays one tap away. */}
-      {!match?.here && (
+      {!note && (
         <a
           href={`https://dict.leo.org/englisch-deutsch/${encodeURIComponent(word)}`}
           target="_blank"
@@ -175,13 +189,13 @@ function UnknownWord({
           Look it up on LEO <ExternalLink size={13} strokeWidth={1.8} />
         </a>
       )}
-      {canEdit && <AddWordForm word={word} sentence={sentence} note={match?.here ? match.note : undefined} onAdded={onAdded} />}
+      {canEdit && <AddWordForm word={word} sentence={sentence} note={note} from={from} onAdded={onAdded} />}
     </div>
   )
 }
 
-/** Adds the word as a card, with the story's sentence as its example. A note about this sentence fills the form in. */
-function AddWordForm({ word, sentence, note, onAdded }: { word: string; sentence: string; note?: StoryWord; onAdded: (cardId: string) => void }) {
+/** Adds the word as a card, with its sentence as the example. A note about this sentence fills the form in. */
+function AddWordForm({ word, sentence, note, from, onAdded }: { word: string; sentence: string; note?: PanelNote; from: WordSource; onAdded: (cardId: string) => void }) {
   const learning = useLearningText()
   const language = useLanguage()
   const decks = useDecks()
@@ -203,7 +217,7 @@ function AddWordForm({ word, sentence, note, onAdded }: { word: string; sentence
     try {
       const target = effectiveDeck || (await createDeck({ name: `${language.name} words`, topicId: topics[0]?.id })).id
       const card = await saveCard(
-        { deckId: target, type: 'word', english, german, partOfSpeech: note?.partOfSpeech, exampleDe: sentence, tags: [INCOMPLETE_TAG, STORY_TAG] },
+        { deckId: target, type: 'word', english, german, partOfSpeech: note?.partOfSpeech, exampleDe: sentence, tags: from === 'story' ? [INCOMPLETE_TAG, STORY_TAG] : [INCOMPLETE_TAG] },
         { kind: 'keep' },
       )
       storage.set(LAST_DECK_KEY, target)
@@ -237,7 +251,7 @@ function AddWordForm({ word, sentence, note, onAdded }: { word: string; sentence
         </Field>
       )}
       <p className="text-chip text-muted">
-        Example from the story:{' '}
+        Example from the {from}:{' '}
         <span {...learning} className="text-ink-2">
           {sentence}
         </span>

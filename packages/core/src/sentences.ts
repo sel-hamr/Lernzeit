@@ -3,7 +3,9 @@
  * them (docs/sentences.md): which words a Sentence has, and how its word notes cover them.
  */
 import { lookupKey } from './reader'
-import type { SentenceWord } from './types'
+import { foldText } from './text'
+import { dateKey, daysBetween } from './time'
+import type { Sentence, SentenceStudy, SentenceWord } from './types'
 
 /**
  * Letters with their marks, joined by a hyphen or an apostrophe: "E-Mail" and "geht's" are one
@@ -19,6 +21,45 @@ export function sentenceKey(german: string): string {
   return lookupKey(german.trim().replace(/\s+/g, ' ')).replace(/[\s.!?…]+$/u, '')
 }
 
+/**
+ * The order the apps show Sentences in: never-seen ones first, newest of those first, then the ones
+ * seen longest ago, so every Sentence comes back in turn. A study record without its Sentence is
+ * ignored.
+ */
+export function sentenceOrder<S extends Pick<Sentence, 'id' | 'createdAt'>>(sentences: S[], studies: Pick<SentenceStudy, 'id' | 'seenAt'>[]): S[] {
+  const seenAt = new Map(studies.map((s) => [s.id, s.seenAt]))
+  const unseen = sentences.filter((s) => !seenAt.has(s.id)).sort((a, b) => b.createdAt - a.createdAt)
+  const seen = sentences.filter((s) => seenAt.has(s.id)).sort((a, b) => seenAt.get(a.id)! - seenAt.get(b.id)!)
+  return [...unseen, ...seen]
+}
+
+/**
+ * Whether a Sentence matches the search box of the apps: its German or its translation, ignoring
+ * case and accents. Claude's `list_sentences` searches more fields, because it has no screen.
+ */
+export function matchesSentenceSearch(sentence: Pick<Sentence, 'german' | 'translation'>, search: string): boolean {
+  const query = foldText(search.trim())
+  return !query || foldText(sentence.german).includes(query) || foldText(sentence.translation).includes(query)
+}
+
+/**
+ * The study record to write now that the Sentence is on screen, or null when this showing does not
+ * count: a Sentence counts as seen at most once per local day, when `seenAt` is on an earlier day.
+ */
+export function sentenceSeen(id: string, study: SentenceStudy | undefined, now: number): SentenceStudy | null {
+  if (study && dateKey(study.seenAt) >= dateKey(now)) return null
+  return { id, seenCount: (study?.seenCount ?? 0) + 1, seenAt: now, updatedAt: now }
+}
+
+/** "Seen 4 times · last 3 days ago", or "New" for a Sentence never seen. */
+export function seenLabel(study: Pick<SentenceStudy, 'seenCount' | 'seenAt'> | undefined, now: number): string {
+  if (!study) return 'New'
+  const times = study.seenCount === 1 ? 'once' : `${study.seenCount} times`
+  const days = daysBetween(dateKey(study.seenAt), dateKey(now))
+  const last = days <= 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`
+  return `Seen ${times} · last ${last}`
+}
+
 /** A word of a Sentence: as written, and the key it is compared by. */
 export interface SentenceToken {
   text: string
@@ -31,25 +72,51 @@ export function sentenceWords(german: string): SentenceToken[] {
 }
 
 /**
- * Lays the notes over the words in order. Each note takes the next word no earlier note covered,
- * when its `word` is that word (ignoring case), and then the first later free word for each of its
- * `alsoTap`. Stops at the first note that does not fit.
+ * Lays the notes over the words in order: `covered` holds each word's note, by its index in `words`.
+ * Each note takes the next word no earlier note covered, when its `word` is that word (ignoring
+ * case), and then the first later free word for each of its `alsoTap`. Stops at the first note
+ * that does not fit.
  */
-function placeNotes<W extends Pick<SentenceWord, 'word' | 'alsoTap'>>(german: string, words: W[]) {
+function placeNotes(german: string, words: Pick<SentenceWord, 'word' | 'alsoTap'>[]) {
   const tokens = sentenceWords(german)
-  const covered: (W | undefined)[] = tokens.map(() => undefined)
+  const covered: (number | undefined)[] = tokens.map(() => undefined)
+  const free = (i: number) => covered[i] === undefined
   let next = 0
   for (const [n, note] of words.entries()) {
-    while (next < tokens.length && covered[next]) next++
+    while (next < tokens.length && !free(next)) next++
     if (next >= tokens.length || tokens[next].key !== lookupKey(note.word.trim())) return { tokens, covered, stuck: { note: n, word: next } }
-    covered[next] = note
+    covered[next] = n
     for (const extra of note.alsoTap ?? []) {
-      const at = tokens.findIndex((token, i) => i > next && !covered[i] && token.key === lookupKey(extra.trim()))
+      const at = tokens.findIndex((token, i) => i > next && free(i) && token.key === lookupKey(extra.trim()))
       if (at === -1) return { tokens, covered, stuck: { note: n, word: next, alsoTap: extra } }
-      covered[at] = note
+      covered[at] = n
     }
   }
   return { tokens, covered, stuck: undefined }
+}
+
+/** A run of a Sentence's German: a word with the index of its note, or the text between words. */
+export interface SentencePiece {
+  text: string
+  /** Offset in the German. */
+  start: number
+  /** The word's note, by its index in the Sentence's `words`. Missing between words, and on a word no note fits. */
+  note?: number
+}
+
+/** The German as the apps show it: every word with its note, and the spaces and punctuation between. */
+export function sentencePieces(german: string, words: Pick<SentenceWord, 'word' | 'alsoTap'>[]): SentencePiece[] {
+  const { covered } = placeNotes(german, words)
+  const pieces: SentencePiece[] = []
+  let last = 0
+  for (const [i, match] of [...german.matchAll(WORD_RE)].entries()) {
+    if (match.index > last) pieces.push({ text: german.slice(last, match.index), start: last })
+    const note = covered[i]
+    pieces.push(note === undefined ? { text: match[0], start: match.index } : { text: match[0], start: match.index, note })
+    last = match.index + match[0].length
+  }
+  if (last < german.length) pieces.push({ text: german.slice(last), start: last })
+  return pieces
 }
 
 /**
@@ -67,7 +134,7 @@ export function wordNotesProblem(german: string, words: Pick<SentenceWord, 'word
     if (!word) return `the note on "${note.word}" (note ${stuck.note + 1}) has no word of the sentence left to go to. ${order}`
     return `the word "${word.text}" (word ${stuck.word + 1}) has no note: note ${stuck.note + 1} is on "${note.word}". ${order}`
   }
-  const missing = covered.findIndex((note) => !note)
+  const missing = covered.findIndex((note) => note === undefined)
   if (missing !== -1) return `the word "${tokens[missing].text}" (word ${missing + 1}) has no note. ${order}`
   return undefined
 }

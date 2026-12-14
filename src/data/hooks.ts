@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, KV_KEYS, mergeSettings } from '@/db/db'
-import type { ActiveTimer, Card, CardReview, Deck, DocFolder, DocWithReading, DrillStat, ExerciseStat, GrammarTopic, ImageFit, PracticeRun, QuestionResponse, QuestionWithAnswer, ReviewLog, Session, Settings, StoryWithReading, Task, TopicWithGoal } from '@lernzeit/core/types'
+import type { ActiveTimer, Card, CardReview, Deck, DocFolder, DocWithReading, DrillStat, ExerciseStat, GrammarTopic, ImageFit, PracticeRun, QuestionResponse, QuestionWithAnswer, ReviewLog, Sentence, SentenceStudy, Session, Settings, StoryWithReading, Task, TopicWithGoal } from '@lernzeit/core/types'
 import { buildQueue, usageToday } from '@lernzeit/core/queue'
 import { practiceDays, type PracticeDay } from '@lernzeit/core/practiceDays'
 import { onVoicesChanged, voicesFor } from '@/lib/speech'
@@ -148,6 +148,16 @@ export function useQuestions(): QuestionWithAnswer[] | undefined {
 /** Every answer typed in practice, oldest first. */
 export function useResponses(): QuestionResponse[] | undefined {
   return useLiveQuery(() => db.responses.orderBy('at').toArray(), [])
+}
+
+/** The User's Sentences, in no order: the page orders them (@lernzeit/core/sentences). */
+export function useSentences(): Sentence[] | undefined {
+  return useLiveQuery(() => db.sentences.toArray(), [])
+}
+
+/** How often the User has seen each Sentence. A record may outlive its Sentence, and is then ignored. */
+export function useSentenceStudies(): SentenceStudy[] | undefined {
+  return useLiveQuery(() => db.sentenceStudy.toArray(), [])
 }
 
 /** Grammar topics, oldest first. */

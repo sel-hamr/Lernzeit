@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { menuIds, phoneTabIds, PHONE_TAB_IDS } from './nav'
 
-const ALL = ['today', 'timer', 'flashcards', 'grammar', 'stories', 'questions', 'docs', 'history', 'board']
+const ALL = ['today', 'timer', 'flashcards', 'grammar', 'stories', 'sentences', 'questions', 'docs', 'history', 'board']
 const without = (...ids: string[]) => ALL.filter((id) => !ids.includes(id))
 
 describe('phoneTabIds', () => {
@@ -16,7 +16,7 @@ describe('phoneTabIds', () => {
 
 describe('menuIds', () => {
   it('lists every other enabled page, in order', () => {
-    expect(menuIds(ALL)).toEqual(['grammar', 'questions', 'docs', 'history', 'board'])
+    expect(menuIds(ALL)).toEqual(['grammar', 'sentences', 'questions', 'docs', 'history', 'board'])
   })
   it('leaves out a turned-off page and never lists a tab', () => {
     const list = menuIds(without('stories', 'grammar'))

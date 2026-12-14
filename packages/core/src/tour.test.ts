@@ -17,7 +17,7 @@ function sources(dir: string): string[] {
 }
 
 const code = sources(SRC).map((file) => readFileSync(file, 'utf8')).join('\n')
-const ALL_FEATURES = ['today', 'timer', 'flashcards', 'grammar', 'stories', 'questions', 'docs', 'history', 'board']
+const ALL_FEATURES = ['today', 'timer', 'flashcards', 'grammar', 'stories', 'sentences', 'questions', 'docs', 'history', 'board']
 const EVERYTHING: TourFacts = { cards: true, story: 'story-1', recall: true, wide: true }
 const NOTHING: TourFacts = { cards: false, recall: true, wide: true }
 const ids = (stops: TourStop[]) => stops.map((s) => s.id)

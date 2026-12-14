@@ -13,6 +13,7 @@ export const DEFAULT_SETTINGS: Settings = {
   countReadingTime: true,
   countQuestionTime: true,
   countGrammarTime: true,
+  countSentenceTime: true,
   typingMode: false,
   listeningMode: false,
   theme: 'light',
