@@ -10,11 +10,11 @@ import { db } from '@/db/db'
 import { setFetch } from '@/sync/api'
 import { renderPage, type Screen } from '@/test/screen'
 import type { GrammarTopic, Sentence, SentenceWord } from '@lernzeit/core/types'
+import { DAY } from '@lernzeit/core/time'
 import SentencesPage from './SentencesPage'
 
 let screen: Screen | undefined
 
-const DAY = 24 * 60 * 60 * 1000
 const NOW = new Date(2026, 9, 14, 12).getTime()
 
 const note = (word: string, extra: Partial<SentenceWord> = {}): SentenceWord => ({
@@ -173,5 +173,22 @@ describe('studying', () => {
     expect(await db.sentences.get('train')).toBeUndefined()
     expect(await db.sentenceStudy.get('train')).toBeUndefined()
     expect(text()).toContain('1 of 1')
+  })
+
+  it('shows the first Sentence after deleting the last, as Next would', async () => {
+    const bread: Sentence = { ...train, id: 'bread', german: 'Das Brot ist frisch.', translation: 'The bread is fresh.', words: [], createdAt: NOW - 5 * DAY }
+    await db.sentences.put(bread)
+    const page = await show()
+    await page.findText('Are you getting on here?')
+    await page.click('Next')
+    await page.findText('The bread is fresh.')
+    await page.click('Next')
+    await page.findText('Pass me the salt.')
+    await page.click('More')
+    await page.click('Delete')
+    await page.findText('Delete this sentence?')
+    await page.click('Delete')
+    await page.findText('Are you getting on here?')
+    expect(await db.sentences.get('salt')).toBeUndefined()
   })
 })

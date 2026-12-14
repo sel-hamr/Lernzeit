@@ -52,7 +52,7 @@ export function ClaudeCheck() {
   )
   return (
     <div className="flex flex-col items-center gap-3 text-small text-ink-2">
-      {connection === 'none' && <p>Claude is not connected to your library yet, so it cannot save sentences here. {connect} first; it takes a minute.</p>}
+      {connection === 'none' && <p>Claude is not connected yet, so it cannot save your sentences here. {connect} first; it takes a minute.</p>}
       {connection === 'connected' && (
         <>
           {open}

@@ -17,7 +17,7 @@ import { useVocabulary, type Vocabulary } from '@/features/stories/vocabulary'
 import { isTypingTarget, useMediaQuery } from '@/lib/browser'
 import type { Sentence, SentenceStudy } from '@lernzeit/core/types'
 import { annotate } from '@lernzeit/core/reader'
-import { matchesSentenceSearch, seenLabel, sentenceOrder, sentencePieces } from '@lernzeit/core/sentences'
+import { matchesSentenceSearch, seenLabel, sentenceOrder, sentencePieces, withArrivals } from '@lernzeit/core/sentences'
 import { count } from '@lernzeit/core/text'
 import { AddWithClaudeButton, ClaudeCheck } from './ClaudeCheck'
 import { SentenceNote, TopicLink, type TopicTitles } from './SentenceNote'
@@ -52,18 +52,6 @@ export default function SentencesPage() {
   )
 }
 
-/** Sentence ids in `order`, with those not in it yet (just saved by Claude) put right after `current`, newest first. */
-function withArrivals(order: string[], sentences: Sentence[], current: string | undefined): string[] {
-  const known = new Set(order)
-  const arrived = sentences
-    .filter((s) => !known.has(s.id))
-    .sort((a, b) => b.createdAt - a.createdAt)
-    .map((s) => s.id)
-  if (!arrived.length) return order
-  const at = current ? order.indexOf(current) + 1 : 0
-  return [...order.slice(0, at), ...arrived, ...order.slice(at)]
-}
-
 /** One Sentence at a time, in study order, with a search that narrows which ones Previous and Next go through. */
 function Study({ sentences, studies }: { sentences: Sentence[]; studies: SentenceStudy[] }) {
   const settings = useSettings()
@@ -86,9 +74,9 @@ function Study({ sentences, studies }: { sentences: Sentence[]; studies: Sentenc
   const position = found === -1 ? 0 : found
   const sentence = list[position] as Sentence | undefined
 
-  // How often it was seen before this showing, so a Sentence seen for the first time says "New".
-  const [shown, setShown] = useState<{ id: string; study?: SentenceStudy }>()
-  if (sentence && shown?.id !== sentence.id) setShown({ id: sentence.id, study: studyById.get(sentence.id) })
+  // The study record as it was before this showing, so a Sentence seen for the first time says "New".
+  const [studyBefore, setStudyBefore] = useState<{ id: string; study?: SentenceStudy }>()
+  if (sentence && studyBefore?.id !== sentence.id) setStudyBefore({ id: sentence.id, study: studyById.get(sentence.id) })
   const shownId = sentence?.id
   useEffect(() => {
     if (shownId) void markSentenceSeen(shownId)
@@ -109,12 +97,14 @@ function Study({ sentences, studies }: { sentences: Sentence[]; studies: Sentenc
   const remove = async (target: Sentence) => {
     const ok = await confirm({ title: 'Delete this sentence?', body: 'How often you saw it is deleted too. Claude can save it again.', confirmLabel: 'Delete', danger: true })
     if (!ok) return
+    // The next one, as Next would show it: after the last comes the first.
     const at = list.findIndex((s) => s.id === target.id)
-    setCurrentId((list[at + 1] ?? list[at - 1])?.id)
+    const next = list[(at + 1) % list.length]
+    setCurrentId(next.id === target.id ? undefined : next.id)
     await deleteSentence(target.id)
   }
 
-  const matching = search.trim() ? `${position + 1} of ${list.length} matching` : `${position + 1} of ${list.length}`
+  const positionLabel = search.trim() ? `${position + 1} of ${list.length} matching` : `${position + 1} of ${list.length}`
 
   return (
     <div className="flex flex-col gap-4">
@@ -132,7 +122,7 @@ function Study({ sentences, studies }: { sentences: Sentence[]; studies: Sentenc
         </label>
         {list.length > 0 && (
           <span className="text-small text-muted tabular-nums" aria-live="polite">
-            {matching}
+            {positionLabel}
           </span>
         )}
       </div>
@@ -141,7 +131,7 @@ function Study({ sentences, studies }: { sentences: Sentence[]; studies: Sentenc
         <SentenceCard
           key={sentence.id}
           sentence={sentence}
-          seen={seenLabel(shown?.id === sentence.id ? shown.study : studyById.get(sentence.id), now)}
+          seen={seenLabel(studyBefore?.id === sentence.id ? studyBefore.study : studyById.get(sentence.id), now)}
           canStep={list.length > 1}
           onPrevious={() => step(-1)}
           onNext={() => step(1)}
@@ -158,8 +148,6 @@ function Study({ sentences, studies }: { sentences: Sentence[]; studies: Sentenc
   )
 }
 
-const LETTER_RE = /[\p{L}\p{M}]/u
-
 /** A word of the Sentence as shown: its piece of the German, its note and the cards it is a form of. */
 interface ShownWord {
   text: string
@@ -172,8 +160,7 @@ interface ShownWord {
 function shownWords(sentence: Sentence, vocabulary: Vocabulary): (ShownWord | string)[] {
   const reader = annotate(sentence.german, vocabulary.lexicon).filter((p) => p.words)
   return sentencePieces(sentence.german, sentence.words).map((piece) => {
-    // Spaces, punctuation and numbers have no letters: they are the text between words.
-    if (!LETTER_RE.test(piece.text)) return piece.text
+    if (!piece.word) return piece.text
     // "zu Hause" is one piece for the reader: both its words take its cards.
     const cards = reader.find((p) => p.start <= piece.start && piece.start < p.start + p.text.length)
     return { ...piece, cardIds: cards?.cardIds ?? [] }

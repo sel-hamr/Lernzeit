@@ -1,12 +1,10 @@
 import { useEffect, useState } from 'react'
 import { listConnectedApps } from '@/sync/api'
 
-/**
- * Whether Claude can save to this library: `connected` when an app is connected to the cloud,
- * `none` when none is, `unknown` when the cloud could not say, and undefined while it is asked.
- */
+/** Whether an app such as Claude is connected to the User's cloud: `unknown` when the cloud could not say. */
 export type ClaudeConnection = 'connected' | 'none' | 'unknown'
 
+/** Whether Claude can save to the cloud, and so reach this app. Undefined while the cloud is asked. */
 export function useClaudeConnection(): ClaudeConnection | undefined {
   const [state, setState] = useState<ClaudeConnection>()
   useEffect(() => {

@@ -34,6 +34,22 @@ export function sentenceOrder<S extends Pick<Sentence, 'id' | 'createdAt'>>(sent
 }
 
 /**
+ * The order a page keeps while it is open, by id, with the Sentences saved since it opened put right
+ * after `current`, newest first, so Next shows them. Seeing a Sentence does not move it until the
+ * page opens again. The same array when nothing arrived.
+ */
+export function withArrivals(order: string[], sentences: Pick<Sentence, 'id' | 'createdAt'>[], current: string | undefined): string[] {
+  const known = new Set(order)
+  const arrived = sentences
+    .filter((s) => !known.has(s.id))
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .map((s) => s.id)
+  if (!arrived.length) return order
+  const at = current ? order.indexOf(current) + 1 : 0
+  return [...order.slice(0, at), ...arrived, ...order.slice(at)]
+}
+
+/**
  * Whether a Sentence matches the search box of the apps: its German or its translation, ignoring
  * case and accents. Claude's `list_sentences` searches more fields, because it has no screen.
  */
@@ -100,6 +116,8 @@ export interface SentencePiece {
   text: string
   /** Offset in the German. */
   start: number
+  /** A word, rather than the spaces, punctuation or numbers between words. */
+  word: boolean
   /** The word's note, by its index in the Sentence's `words`. Missing between words, and on a word no note fits. */
   note?: number
 }
@@ -110,12 +128,13 @@ export function sentencePieces(german: string, words: Pick<SentenceWord, 'word' 
   const pieces: SentencePiece[] = []
   let last = 0
   for (const [i, match] of [...german.matchAll(WORD_RE)].entries()) {
-    if (match.index > last) pieces.push({ text: german.slice(last, match.index), start: last })
+    if (match.index > last) pieces.push({ text: german.slice(last, match.index), start: last, word: false })
     const note = covered[i]
-    pieces.push(note === undefined ? { text: match[0], start: match.index } : { text: match[0], start: match.index, note })
+    const piece: SentencePiece = { text: match[0], start: match.index, word: true }
+    pieces.push(note === undefined ? piece : { ...piece, note })
     last = match.index + match[0].length
   }
-  if (last < german.length) pieces.push({ text: german.slice(last), start: last })
+  if (last < german.length) pieces.push({ text: german.slice(last), start: last, word: false })
   return pieces
 }
 

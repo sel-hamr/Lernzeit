@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { matchesSentenceSearch, seenLabel, sentenceOrder, sentencePieces, sentenceSeen } from './sentences'
+import { matchesSentenceSearch, seenLabel, sentenceOrder, sentencePieces, sentenceSeen, withArrivals } from './sentences'
 import type { Sentence, SentenceStudy } from './types'
-
-const DAY = 24 * 60 * 60 * 1000
+import { DAY } from './time'
 const at = (y: number, m: number, d: number, h = 12) => new Date(y, m - 1, d, h).getTime()
 
 const sentence = (id: string, createdAt: number, extra: Partial<Sentence> = {}): Sentence => ({
@@ -36,12 +35,12 @@ describe('sentencePieces', () => {
   it('splits the German into words and the text between them, each word with its note', () => {
     const pieces = sentencePieces("Geht's dir gut?", [{ word: "Geht's" }, { word: 'dir' }, { word: 'gut' }])
     expect(pieces).toEqual([
-      { text: "Geht's", start: 0, note: 0 },
-      { text: ' ', start: 6 },
-      { text: 'dir', start: 7, note: 1 },
-      { text: ' ', start: 10 },
-      { text: 'gut', start: 11, note: 2 },
-      { text: '?', start: 14 },
+      { text: "Geht's", start: 0, word: true, note: 0 },
+      { text: ' ', start: 6, word: false },
+      { text: 'dir', start: 7, word: true, note: 1 },
+      { text: ' ', start: 10, word: false },
+      { text: 'gut', start: 11, word: true, note: 2 },
+      { text: '?', start: 14, word: false },
     ])
   })
 
@@ -57,11 +56,23 @@ describe('sentencePieces', () => {
 
   it('leaves a word without a note when the notes stop fitting', () => {
     const pieces = sentencePieces('Das ist gut.', [{ word: 'Das' }, { word: 'war' }])
-    expect(pieces.filter((p) => p.text.trim() && p.text !== '.').map((p) => [p.text, p.note])).toEqual([
+    expect(pieces.filter((p) => p.word).map((p) => [p.text, p.note])).toEqual([
       ['Das', 0],
       ['ist', undefined],
       ['gut', undefined],
     ])
+  })
+})
+
+describe('withArrivals', () => {
+  it('puts Sentences saved while the page is open right after the current one, newest first', () => {
+    const sentences = [sentence('a', 1), sentence('b', 2), sentence('c', 3), sentence('new-1', 10), sentence('new-2', 20)]
+    expect(withArrivals(['a', 'b', 'c'], sentences, 'b')).toEqual(['a', 'b', 'new-2', 'new-1', 'c'])
+  })
+
+  it('keeps the same order when nothing arrived', () => {
+    const order = ['a', 'b']
+    expect(withArrivals(order, [sentence('a', 1), sentence('b', 2)], 'a')).toBe(order)
   })
 })
 
