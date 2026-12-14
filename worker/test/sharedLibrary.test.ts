@@ -170,6 +170,18 @@ describe('Sentences', () => {
     expect(await live(sam)).toEqual([])
   })
 
+  it('removing a User removes theirs and keeps everyone else’s', async () => {
+    await push([sentence('s1', 'Wo ist der Bahnhof?'), study('s1')], sam)
+    await push([sentence('s2', 'Ich habe Hunger.'), study('s2')], lea)
+    const response = await SELF.fetch('https://x/api/users/sam', { method: 'DELETE', headers: { Authorization: `Bearer ${admin}` } })
+    expect(response.status).toBe(204)
+    const left = await env.DB.prepare("SELECT owner, tbl, id FROM records WHERE tbl IN ('sentences', 'sentenceStudy') ORDER BY owner, tbl, id").all()
+    expect(left.results).toEqual([
+      { owner: 'lea', tbl: 'sentenceStudy', id: 's2' },
+      { owner: 'lea', tbl: 'sentences', id: 's2' },
+    ])
+  })
+
   it("Delete all data clears the Admin's own, and keeps a Normal user's", async () => {
     await push([sentence('s1', 'Wo ist der Bahnhof?'), study('s1')], sam)
     await push([sentence('s2', 'Ich habe Hunger.'), study('s2')], admin)
