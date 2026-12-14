@@ -35,14 +35,23 @@ export async function listGrammarTopics(_params: unknown, ctx: ActionContext): P
   return (await ctx.store.list<GrammarTopic>('grammarTopics')).sort((a, b) => a.createdAt - b.createdAt || byId(a, b)).map(describeTopic)
 }
 
+/**
+ * Finds grammar topics by id, title or English name, as list_grammar_topics shows them: a function
+ * that answers grammar_topic_not_found, listing the real titles, for a name that matches none.
+ */
+export async function grammarTopicFinder(ctx: ActionContext): Promise<(ref: string) => GrammarTopic> {
+  const topics = (await ctx.store.list<GrammarTopic>('grammarTopics')).sort(byId)
+  return (ref) => {
+    const topic =
+      topics.find((t) => t.id === ref.trim()) ?? topics.find((t) => key(t.title) === key(ref)) ?? topics.find((t) => !!t.english && key(t.english) === key(ref))
+    if (!topic) throw new BridgeError('grammar_topic_not_found', `There is no grammar topic "${ref}". Topics: ${topics.map((t) => t.title).join(', ') || 'none'}.`)
+    return topic
+  }
+}
+
 export async function readGrammarTopic({ topic: ref }: ReadGrammarTopicParams, ctx: ActionContext): Promise<GrammarTopicDetails> {
   if (!ref?.trim()) throw invalid('Name the topic: its id or title from list_grammar_topics.')
-  const topics = (await ctx.store.list<GrammarTopic>('grammarTopics')).sort(byId)
-  const topic =
-    topics.find((t) => t.id === ref.trim()) ?? topics.find((t) => key(t.title) === key(ref)) ?? topics.find((t) => !!t.english && key(t.english) === key(ref))
-  if (!topic) {
-    throw new BridgeError('grammar_topic_not_found', `There is no grammar topic "${ref}". Topics: ${topics.map((t) => t.title).join(', ') || 'none'}.`)
-  }
+  const topic = (await grammarTopicFinder(ctx))(ref)
   const stats = new Map((await ctx.store.list<ExerciseStat>('exerciseStats', { topicId: topic.id })).map((s) => [s.id, s]))
   return {
     ...describeTopic(topic),

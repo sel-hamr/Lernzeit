@@ -19,16 +19,15 @@ export function sentenceKey(german: string): string {
   return lookupKey(german.trim().replace(/\s+/g, ' ')).replace(/[\s.!?…]+$/u, '')
 }
 
-/** A word of a Sentence: as written, where it starts, and the key it is compared by. */
+/** A word of a Sentence: as written, and the key it is compared by. */
 export interface SentenceToken {
   text: string
-  start: number
   key: string
 }
 
 /** The words of a Sentence, in order, one per occurrence. */
 export function sentenceWords(german: string): SentenceToken[] {
-  return [...german.matchAll(WORD_RE)].map((match) => ({ text: match[0], start: match.index, key: lookupKey(match[0]) }))
+  return [...german.matchAll(WORD_RE)].map((match) => ({ text: match[0], key: lookupKey(match[0]) }))
 }
 
 /**

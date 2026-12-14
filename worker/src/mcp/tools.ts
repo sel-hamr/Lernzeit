@@ -709,7 +709,7 @@ export function registerTools(server: McpServer, env: Env, user: SignedInUser) {
       title: 'List saved sentences',
       description: `Lists the German sentences the user saved to remember, newest first, up to ${MAX_SENTENCES_PER_LIST} at a time, without their notes: the German, translation, source, dates and how often the user has seen each. "total" says how many match; pass offset for the next page. Call read_sentence for the notes.`,
       inputSchema: z.object({
-        search: z.string().min(1).optional().describe('Text in the German, translation, source or a word\'s base form, ignoring case and accents, so "geben" also finds "gibst".'),
+        search: z.string().min(1).optional().describe('Text in the German, translation, source or base form of a word, ignoring case and accents, so "geben" also finds "gibst".'),
         limit: z.number().int().min(1).max(MAX_SENTENCES_PER_LIST).optional().describe(`Defaults to ${MAX_SENTENCES_PER_LIST}.`),
         offset: z.number().int().min(0).optional().describe('Sentences to skip, for the next page. Defaults to 0.'),
       }),

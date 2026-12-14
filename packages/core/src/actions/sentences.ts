@@ -25,7 +25,8 @@ import {
 import { sentenceKey, sentenceWords, wordNotesProblem } from '../sentences'
 import { foldText } from '../text'
 import type { Gender, GrammarTopic, Sentence, SentenceStudy, SentenceWord } from '../types'
-import { byId, invalid, key, localDateTime, page, type ActionContext } from './shared'
+import { grammarTopicFinder } from './grammar'
+import { byId, invalid, localDateTime, page, type ActionContext } from './shared'
 
 const GENDERS: readonly Gender[] = ['der', 'die', 'das']
 
@@ -92,16 +93,6 @@ function cleanSentence(input: NewSentence, n: number): NewSentence {
   return clean
 }
 
-/** Finds grammar topics by id or title, as list_grammar_topics names them. */
-async function grammarTopicFinder(ctx: ActionContext): Promise<(ref: string) => string> {
-  const topics = (await ctx.store.list<GrammarTopic>('grammarTopics')).sort(byId)
-  return (ref) => {
-    const topic = topics.find((t) => t.id === ref) ?? topics.find((t) => key(t.title) === key(ref))
-    if (!topic) throw new BridgeError('grammar_topic_not_found', `There is no grammar topic "${ref}". Topics: ${topics.map((t) => t.title).join(', ') || 'none'}.`)
-    return topic.id
-  }
-}
-
 const oldestFirst = (a: Sentence, b: Sentence) => a.createdAt - b.createdAt || byId(a, b)
 const newestFirst = (a: Sentence, b: Sentence) => oldestFirst(b, a)
 
@@ -111,8 +102,8 @@ function defined<T extends object>(value: T): T {
 }
 
 /** A clean Sentence as it is stored, its grammar topics linked by id. */
-function toSentence(input: NewSentence, topicId: (ref: string) => string, base: Pick<Sentence, 'id' | 'createdAt' | 'updatedAt'>): Sentence {
-  const link = (ref: string | undefined) => (ref ? topicId(ref) : undefined)
+function toSentence(input: NewSentence, findTopic: (ref: string) => GrammarTopic, base: Pick<Sentence, 'id' | 'createdAt' | 'updatedAt'>): Sentence {
+  const link = (ref: string | undefined) => (ref ? findTopic(ref).id : undefined)
   return defined<Sentence>({
     id: base.id,
     german: input.german,
@@ -146,8 +137,8 @@ function listItem(ctx: ActionContext, sentence: Sentence, study: SentenceStudy |
  */
 async function sentencesWithStudy(ctx: ActionContext): Promise<{ sentences: Sentence[]; studyOf: (id: string) => SentenceStudy | undefined }> {
   const [sentences, study] = await Promise.all([ctx.store.list<Sentence>('sentences'), ctx.store.list<SentenceStudy>('sentenceStudy')])
-  const byId = new Map(study.map((s) => [s.id, s]))
-  return { sentences, studyOf: (id) => byId.get(id) }
+  const studyById = new Map(study.map((s) => [s.id, s]))
+  return { sentences, studyOf: (id) => studyById.get(id) }
 }
 
 /** What list_sentences searches: wider than the app's search, since Claude has no screen to scroll through. */
@@ -192,22 +183,23 @@ export async function createSentences({ sentences }: CreateSentencesParams, ctx:
     throw invalid(`Send 1 to ${MAX_SENTENCES_PER_CALL} sentences per call.`)
   }
   const clean = sentences.map((input, i) => cleanSentence(input, i + 1))
-  const topicId = await grammarTopicFinder(ctx)
-  const had = new Map<string, string>()
+  const findTopic = await grammarTopicFinder(ctx)
+  /** The id of the Sentence that has each German, by sentenceKey. */
+  const idOfGerman = new Map<string, string>()
   // Oldest first: should two Sentences share their German, the first one is reported.
   for (const s of (await ctx.store.list<Sentence>('sentences')).sort(oldestFirst)) {
-    if (!had.has(sentenceKey(s.german))) had.set(sentenceKey(s.german), s.id)
+    if (!idOfGerman.has(sentenceKey(s.german))) idOfGerman.set(sentenceKey(s.german), s.id)
   }
   const result: CreateSentencesResult = { saved: [], skipped: [] }
   for (const input of clean) {
-    const existingId = had.get(sentenceKey(input.german))
+    const existingId = idOfGerman.get(sentenceKey(input.german))
     if (existingId) {
       result.skipped.push({ german: input.german, existingId })
       continue
     }
-    const sentence = toSentence(input, topicId, { id: ctx.newId(), createdAt: ctx.now, updatedAt: ctx.now })
+    const sentence = toSentence(input, findTopic, { id: ctx.newId(), createdAt: ctx.now, updatedAt: ctx.now })
     ctx.store.put('sentences', sentence)
-    had.set(sentenceKey(sentence.german), sentence.id)
+    idOfGerman.set(sentenceKey(sentence.german), sentence.id)
     result.saved.push({ id: sentence.id, german: sentence.german })
   }
   return result

@@ -169,6 +169,15 @@ describe('Sentences', () => {
     expect((await resetProgress(sam)).status).toBe(200)
     expect(await live(sam)).toEqual([])
   })
+
+  it("Delete all data clears the Admin's own, and keeps a Normal user's", async () => {
+    await push([sentence('s1', 'Wo ist der Bahnhof?'), study('s1')], sam)
+    await push([sentence('s2', 'Ich habe Hunger.'), study('s2')], admin)
+    const response = await SELF.fetch('https://x/api/sync/reset', { method: 'POST', headers: { Authorization: `Bearer ${admin}`, 'Content-Type': 'application/json' }, body: '{}' })
+    expect(response.status).toBe(200)
+    expect(await live(admin)).toEqual([])
+    expect(await live(sam)).toEqual(['sentenceStudy/s1', 'sentences/s1'])
+  })
 })
 
 describe('Library images', () => {
