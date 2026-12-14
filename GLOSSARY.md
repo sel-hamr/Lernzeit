@@ -57,7 +57,11 @@ A subject that **Study sessions**, **Goals** and **Tasks** count toward, such as
 _Avoid_: Subject, category
 
 **Private topic**:
-A **Topic** that one **User** made for themselves. It is part of their **Progress**, only they see it, and it holds no **Decks**. It is the only thing a **Normal user** can create.
+A **Topic** that one **User** made for themselves. It is part of their **Progress**, only they see it, and it holds no **Decks**. Besides **Sentences**, it is the only thing a **Normal user** can create.
 
 **Task**:
 An item on a **User's** own task board. Every **User** has their own board.
+
+**Sentence**:
+A German sentence a **User** saved for themselves, with its meaning and notes on its words and grammar, to study until they remember it. Claude writes it in full from the sentence the **User** gives, including a note on every word; in the app the **User** studies and deletes it. Studying is reading, not a test: there is no rating, and only how often the **User** has seen it is kept. It is part of their **Progress**, only they see it, and it is not a card.
+_Avoid_: Phrase, example, sentence card

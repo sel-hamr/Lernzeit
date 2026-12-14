@@ -681,6 +681,6 @@ node scripts/make-starter.ts path/to/lernzeit-backup.json
 - [docs/mcp.md](docs/mcp.md): connecting Claude, the tools, disconnecting, the redirect allowlist
 - [docs/android.md](docs/android.md): building, signing and installing the Android app
 - [docs/grammar.md](docs/grammar.md), [docs/stories.md](docs/stories.md), [docs/questions.md](docs/questions.md), [docs/docs.md](docs/docs.md), [docs/languages.md](docs/languages.md), [docs/voice.md](docs/voice.md): how each part of the app works
-- [docs/journal.md](docs/journal.md) and [docs/speaking.md](docs/speaking.md): two planned features
+- [docs/journal.md](docs/journal.md), [docs/speaking.md](docs/speaking.md) and [docs/sentences.md](docs/sentences.md): three planned features
 - [docs/superpowers/specs/2026-11-21-mobile-app-and-cloud-design.md](docs/superpowers/specs/2026-11-21-mobile-app-and-cloud-design.md): the design of the phone app and the cloud
 - [design/](design/): the original design mockups
