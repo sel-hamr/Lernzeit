@@ -1,9 +1,9 @@
 // PROTOTYPE: throwaway. Answers "How a Sentence is practised and counted" (issue #54).
-// Round 3: no test, no rating, no records. You just see a Sentence and study it. Tapping a word works
-// like the story reader: the note floats in a box at the word, and the card sits apart, in the panel
-// beside the Sentences on wide screens or behind "Show card" on narrow ones.
+// Round 4: no test, no rating, no records. You just see a Sentence and study it. Tapping a word opens
+// its note inline, inside the Sentence's box (no popup). The card sits apart, like the story reader:
+// in the panel beside the Sentences on wide screens, or behind "Show card" on narrow ones.
 // Two layouts on /prototype/sentence-practice, switchable via ?variant=A|B. Sentences are in memory.
-import { useCallback, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { ArrowLeft, ArrowRight, Lightbulb, Volume2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
@@ -14,7 +14,6 @@ import { speak, voiceOptions } from '@/data/voice'
 import { useMediaQuery } from '@/lib/browser'
 import { annotate } from '@lernzeit/core/reader'
 import { WordPanel } from '@/features/stories/WordPanel'
-import { WordNoteBox } from '@/features/stories/WordNoteBox'
 import { useVocabulary, type Vocabulary } from '@/features/stories/vocabulary'
 import { SENTENCES, tokens, type ProtoSentence, type Token } from './data'
 
@@ -32,8 +31,9 @@ interface Picked {
 interface Pick {
   picked: Picked | null
   onPick: (sentenceId: string, index: number) => void
-  wordRef: RefObject<HTMLButtonElement | null>
   vocabulary: Vocabulary
+  /** Narrow screens have no card panel: the note links to the card instead. */
+  onShowCard?: () => void
 }
 
 /** The card ids each word of a Sentence matches, found the way the story reader finds them. Never stored. */
@@ -45,18 +45,12 @@ export default function SentencePracticePrototype() {
   const variant = usePrototypeVariant(VARIANTS.map((v) => v.key))
   const vocabulary = useVocabulary()
   const wide = useMediaQuery('(min-width: 1100px)')
-  const say = useSay()
-  const wordRef = useRef<HTMLButtonElement>(null)
   const [picked, setPicked] = useState<Picked | null>(null)
-  // As in the reader: the note can close while the word stays picked, with its card beside.
-  const [noteClosed, setNoteClosed] = useState(false)
   // On narrow screens the card opens from the note, because there is no room for both.
   const [cardOpen, setCardOpen] = useState(false)
-  const closeNote = useCallback(() => setNoteClosed(true), [])
 
   const onPick = (sentenceId: string, index: number) => {
     setPicked(picked?.sentenceId === sentenceId && picked.index === index ? null : { sentenceId, index })
-    setNoteClosed(false)
     setCardOpen(false)
   }
   const clear = () => setPicked(null)
@@ -68,7 +62,7 @@ export default function SentencePracticePrototype() {
   const panel = sentence && token && picked && (
     <WordPanel key={`${sentence.id}:${picked.index}`} word={token.bare} sentence={sentence.german} cardIds={cardIds} vocabulary={vocabulary} />
   )
-  const pick: Pick = { picked, onPick, wordRef, vocabulary }
+  const pick: Pick = { picked, onPick, vocabulary, onShowCard: wide ? undefined : () => setCardOpen(true) }
 
   return (
     <div className="mx-auto flex w-full max-w-300 flex-col gap-4 pb-40">
@@ -91,17 +85,6 @@ export default function SentencePracticePrototype() {
         )}
       </div>
 
-      {token?.note && !noteClosed && !cardOpen && (
-        <WordNoteBox key={`${picked!.sentenceId}:${picked!.index}`} anchor={wordRef} label={`Note on ${token.bare}`} wide={false} onClose={closeNote}>
-          <NotePanel token={token} onSay={say}>
-            {!wide && (
-              <button type="button" onClick={() => setCardOpen(true)} className="self-start text-small font-medium text-sage-ink hover:text-ink">
-                {cardIds.length ? 'Show card' : 'Add to a deck'}
-              </button>
-            )}
-          </NotePanel>
-        </WordNoteBox>
-      )}
 
       {!wide && (
         <Dialog
@@ -201,6 +184,8 @@ function useSay() {
 function Study({ sentence, pick, big, inList }: { sentence: ProtoSentence; pick: Pick; big?: boolean; inList?: boolean }) {
   const say = useSay()
   const cardIds = useMemo(() => cardIdsOf(sentence, pick.vocabulary), [sentence, pick.vocabulary])
+  const index = pick.picked?.sentenceId === sentence.id ? pick.picked.index : undefined
+  const token = index === undefined ? undefined : tokens(sentence)[index]
   const words = (
     <div className={clsx('flex items-start gap-2', !inList && 'justify-center')}>
       <Words sentence={sentence} cardIds={cardIds} pick={pick} className={big ? 'text-[28px] sm:text-[32px]' : 'text-[22px]'} />
@@ -220,6 +205,19 @@ function Study({ sentence, pick, big, inList }: { sentence: ProtoSentence; pick:
           {words}
           <p className="text-body text-muted">{sentence.translation}</p>
         </div>
+      )}
+      {token?.note ? (
+        <div key={index} className="animate-fade-in overflow-hidden rounded-row border border-line">
+          <NotePanel token={token} onSay={say}>
+            {pick.onShowCard && (
+              <button type="button" onClick={pick.onShowCard} className="self-start text-small font-medium text-sage-ink hover:text-ink">
+                {cardIds[index!].length ? 'Show card' : 'Add to a deck'}
+              </button>
+            )}
+          </NotePanel>
+        </div>
+      ) : (
+        <p className="text-center text-chip text-muted">Tap a word to see its note. Its card shows apart.</p>
       )}
       <ul className="flex flex-col gap-2">
         {sentence.grammar.map((g) => (
@@ -245,8 +243,6 @@ function Words({ sentence, cardIds, pick, className }: { sentence: ProtoSentence
             {i > 0 && ' '}
             <button
               type="button"
-              data-word
-              ref={isPicked ? pick.wordRef : undefined}
               onClick={() => pick.onPick(sentence.id, i)}
               className={clsx(
                 'rounded-md px-0.5 underline-offset-6 hover:bg-field',
