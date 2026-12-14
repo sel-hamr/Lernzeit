@@ -281,7 +281,7 @@ const ADMIN_ONLY = {
   code: 'admin_only',
   message:
     'Only an Admin can change the Library (decks, cards, stories, questions, grammar and docs). This user is a Normal user: they can read it, ' +
-    'and add their own tasks (create_task), study time (log_study_time) and Sentences (create_sentences). Offer the material in the chat instead, or suggest asking an Admin to add it.',
+    'and add their own tasks (create_task), study time (log_study_time) and Sentences (create_sentences, update_sentence, delete_sentences). Offer the material in the chat instead, or suggest asking an Admin to add it.',
 }
 
 /** A message for a failed call, in words the AI can act on. Returns undefined for a cause it cannot explain. */
@@ -744,5 +744,36 @@ export function registerTools(server: McpServer, env: Env, user: SignedInUser) {
       annotations: { ...add, idempotentHint: true },
     },
     (params) => run('create_sentences', params),
+  )
+
+  server.registerTool(
+    'update_sentence',
+    {
+      title: 'Change a saved sentence',
+      description:
+        'Rewrites one saved sentence when the user asks to change it. Send the whole sentence, written as for create_sentences: every field is replaced, so read_sentence first and keep what should stay. ' +
+        'There are no partial edits. How often the user has seen it is kept. If the new German is another saved sentence, nothing changes and the error names that one. Returns the sentence as read_sentence does.',
+      inputSchema: z.object({
+        sentence: z.string().min(1).describe('The sentence to change: its id from list_sentences, or its German as it is now.'),
+        ...newSentence.shape,
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+    },
+    (params) => run('update_sentence', params),
+  )
+
+  server.registerTool(
+    'delete_sentences',
+    {
+      title: 'Delete saved sentences',
+      description:
+        `Deletes up to ${MAX_SENTENCES_PER_LIST} of the user's saved sentences, with how often they saw each. This cannot be undone, so name the sentences back to the user and ask first. ` +
+        'Sentences that match nothing are listed under "notFound".',
+      inputSchema: z.object({
+        sentences: z.array(z.string().min(1)).min(1).max(MAX_SENTENCES_PER_LIST).describe('Each a sentence id from list_sentences, or its German.'),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+    },
+    (params) => run('delete_sentences', params),
   )
 }

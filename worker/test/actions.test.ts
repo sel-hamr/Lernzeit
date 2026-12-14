@@ -214,6 +214,17 @@ describe('D1 queries per tool call', () => {
     expect(count).toBeLessThanOrEqual(MAX_QUERIES)
   })
 
+  it('deletes 100 Sentences with their study records', async () => {
+    const sentences = Array.from({ length: 100 }, (_, i) => ({
+      id: `sen-${i}`, german: `Satz ${i}.`, translation: `Sentence ${i}.`, grammar: [{ rule: 'A rule.', why: 'Why.' }], words: [], createdAt: 1, updatedAt: 1,
+    }))
+    await seedLibrary(OWNER, { sentences, sentenceStudy: sentences.map((s) => ({ id: s.id, seenCount: 1, seenAt: 1, updatedAt: 1 })) })
+    const count = await queries('delete_sentences', { sentences: sentences.map((s) => s.id) })
+    const left = await pullAll()
+    expect(left.filter((c) => (c.tbl === 'sentences' || c.tbl === 'sentenceStudy') && !c.deleted)).toHaveLength(0)
+    expect(count).toBeLessThanOrEqual(MAX_QUERIES)
+  })
+
   it('stays at a few for the other tools', async () => {
     const counts = {
       list_decks: await queries('list_decks', {}),

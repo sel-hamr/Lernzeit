@@ -1,6 +1,6 @@
 # Claude and MCP
 
-Lets Claude (on your phone, claude.ai, Claude Desktop or Claude Code) read Lernzeit (the shared Library of cards, stories, questions, grammar and docs, with your own answers, grammar scores, tasks and study time) and add your tasks, study time and [Sentences](sentences.md). For an Admin it also adds cards, decks, stories, practice questions, grammar and docs to the Library, moves cards, and deletes the cards or decks you name.
+Lets Claude (on your phone, claude.ai, Claude Desktop or Claude Code) read Lernzeit (the shared Library of cards, stories, questions, grammar and docs, with your own answers, grammar scores, tasks and study time) and add your tasks and study time, and save, change and delete your [Sentences](sentences.md). For an Admin it also adds cards, decks, stories, practice questions, grammar and docs to the Library, moves cards, and deletes the cards or decks you name.
 
 Claude talks to your own Lernzeit Worker. The Worker serves an [MCP](https://modelcontextprotocol.io) endpoint at `/mcp`, behind a sign-in with your Lernzeit email and password, and saves into the same cloud database the app syncs with ([cloud.md](cloud.md)). Nothing runs on your computer and no browser tab has to stay open.
 
@@ -30,6 +30,8 @@ A User's Private topics ([cloud.md](cloud.md#private-topics)) are part of their 
 A User's [Sentences](sentences.md) are part of their Progress too ([ADR 0002](adr/0002-sentences-are-progress.md)), so the Sentence tools work for every role and only ever see that User's own:
 
 - `create_sentences` saves up to 10 at once. Claude checks the German first, saves the corrected sentence and says what it changed. Validation is all-or-nothing: a Sentence without 1 to 3 grammar points or without a note on every word (in order, one per occurrence) refuses the whole call with `[invalid_input]`, naming the Sentence and the word. German the User already has is skipped and listed under `skipped` with its id.
+- `update_sentence` takes a Sentence (its id or German) and its **full** new content, checked as on create: there are no partial edits. It keeps the id, `createdAt` and how often the User saw it, and returns the Sentence as `read_sentence` does. If the new German is a different Sentence's, nothing changes and the error `[duplicate_sentence]` names that one's id.
+- `delete_sentences` deletes up to 100, each by id or German, with how often the User saw each, and lists the ones it cannot find under `notFound`. There is no count guard, since only the User's own Progress is touched; its description tells Claude to name the Sentences back and ask first.
 - A grammar topic link takes a title or id from `list_grammar_topics`; one that matches no topic refuses the call with `[grammar_topic_not_found]`.
 - `list_sentences` searches wider than the app (the German, translation, source and each word's base form, ignoring case and accents), up to 100 at a time. `read_sentence` takes an id or the German, and answers `[sentence_not_found]` for one the User does not have.
 - How often a Sentence was seen is written by the apps. Claude reads it and cannot change it.
@@ -83,7 +85,7 @@ Examples are in the [README](../README.md#what-you-can-ask-claude). Behind them 
 | `create_story`, `create_questions`, `add_grammar` | Add stories with word notes, speaking questions, and grammar topics or exercises |
 | `list_docs`, `read_doc`, `create_doc` | Read and save Markdown on the Docs page |
 | `list_tasks`, `create_task` | Read the Board and add a task to it |
-| `list_sentences`, `read_sentence`, `create_sentences` | Read and save your own [Sentences](sentences.md), each with a note on every word. Every role |
+| `list_sentences`, `read_sentence`, `create_sentences`, `update_sentence`, `delete_sentences` | Read, save, change and delete your own [Sentences](sentences.md), each with a note on every word. Every role |
 | `get_study_time`, `log_study_time` | Read your study minutes per day and topic against your Goals (up to a year at once), and log time done away from the timer, toward a Library Topic or one of your Private topics |
 
 Details worth knowing:

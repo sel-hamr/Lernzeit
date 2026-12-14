@@ -14,6 +14,8 @@ import {
   MAX_SENTENCES_PER_LIST,
   type CreateSentencesParams,
   type CreateSentencesResult,
+  type DeleteSentencesParams,
+  type DeleteSentencesResult,
   type ListSentencesParams,
   type ListSentencesResult,
   type NewSentence,
@@ -21,6 +23,7 @@ import {
   type ReadSentenceParams,
   type SentenceDetails,
   type SentenceListItem,
+  type UpdateSentenceParams,
 } from '../protocol'
 import { sentenceKey, sentenceWords, wordNotesProblem } from '../sentences'
 import { foldText } from '../text'
@@ -156,26 +159,68 @@ export async function listSentences({ search, limit, offset }: ListSentencesPara
   }
 }
 
-/** A Sentence by its id or its German (as sentenceKey compares it), or sentence_not_found. */
+/** A Sentence by its id or its German (as sentenceKey compares it), the oldest should two share it. */
+function matchSentence(sentences: Sentence[], ref: string): Sentence | undefined {
+  const wanted = ref.trim()
+  return sentences.find((s) => s.id === wanted) ?? [...sentences].sort(oldestFirst).find((s) => sentenceKey(s.german) === sentenceKey(wanted))
+}
+
+/** A Sentence by its id or its German, or sentence_not_found. */
 function findSentence(sentences: Sentence[], ref: string): Sentence {
   const wanted = ref.trim()
-  const found = sentences.find((s) => s.id === wanted) ?? [...sentences].sort(oldestFirst).find((s) => sentenceKey(s.german) === sentenceKey(wanted))
+  const found = matchSentence(sentences, wanted)
   if (!found) throw new BridgeError('sentence_not_found', `There is no sentence "${wanted}". Call list_sentences to find it.`)
   return found
 }
 
-export async function readSentence({ sentence: ref }: ReadSentenceParams, ctx: ActionContext): Promise<SentenceDetails> {
+const checkRef = (ref: unknown) => {
   if (typeof ref !== 'string' || !ref.trim()) throw invalid('Name the sentence: its id from list_sentences or its German.')
-  const [{ sentences, studyOf }, topics] = await Promise.all([sentencesWithStudy(ctx), ctx.store.list<GrammarTopic>('grammarTopics')])
-  const sentence = findSentence(sentences, ref)
-  // A link to a topic that was deleted is left out, as the apps do not show it.
-  const titles = new Map(topics.map((t) => [t.id, t.title]))
-  const link = (id: string | undefined) => (id && titles.has(id) ? { id, title: titles.get(id)! } : undefined)
+}
+
+/**
+ * Every field of a Sentence, as read_sentence returns it. `titleOf` gives a grammar topic's title,
+ * or undefined for one that was deleted: that link is left out, as the apps do not show it.
+ */
+function details(ctx: ActionContext, sentence: Sentence, study: SentenceStudy | undefined, titleOf: (id: string) => string | undefined): SentenceDetails {
+  const link = (id: string | undefined) => {
+    const title = id && titleOf(id)
+    return id && title ? { id, title } : undefined
+  }
   return {
-    ...listItem(ctx, sentence, studyOf(sentence.id)),
+    ...listItem(ctx, sentence, study),
     grammar: sentence.grammar.map(({ grammarTopicId, ...point }) => defined({ ...point, grammarTopic: link(grammarTopicId) })),
     words: sentence.words.map(({ whyHere: { grammarTopicId, ...why }, ...word }) => ({ ...word, whyHere: defined({ ...why, grammarTopic: link(grammarTopicId) }) })),
   }
+}
+
+export async function readSentence({ sentence: ref }: ReadSentenceParams, ctx: ActionContext): Promise<SentenceDetails> {
+  checkRef(ref)
+  const [{ sentences, studyOf }, topics] = await Promise.all([sentencesWithStudy(ctx), ctx.store.list<GrammarTopic>('grammarTopics')])
+  const sentence = findSentence(sentences, ref)
+  const titles = new Map(topics.map((t) => [t.id, t.title]))
+  return details(ctx, sentence, studyOf(sentence.id), (id) => titles.get(id))
+}
+
+/**
+ * Rewrites a Sentence with its full new content, validated as on create. It keeps its id and
+ * createdAt, and its seen count, which lives apart in `sentenceStudy`.
+ */
+export async function updateSentence({ sentence: ref, ...content }: UpdateSentenceParams, ctx: ActionContext): Promise<SentenceDetails> {
+  checkRef(ref)
+  const clean = cleanSentence(content, 1)
+  const [{ sentences, studyOf }, findTopic] = await Promise.all([sentencesWithStudy(ctx), grammarTopicFinder(ctx)])
+  const old = findSentence(sentences, ref)
+  const other = sentences.sort(oldestFirst).find((s) => s.id !== old.id && sentenceKey(s.german) === sentenceKey(clean.german))
+  if (other) {
+    throw new BridgeError(
+      'duplicate_sentence',
+      `The user already has "${other.german}" as another sentence (id ${other.id}). Change that one instead, or delete one of the two.`,
+    )
+  }
+  const sentence = toSentence(clean, findTopic, { id: old.id, createdAt: old.createdAt, updatedAt: ctx.now })
+  ctx.store.put('sentences', sentence)
+  // Every link was just found by findTopic, so it has a title.
+  return details(ctx, sentence, studyOf(sentence.id), (id) => findTopic(id).title)
 }
 
 export async function createSentences({ sentences }: CreateSentencesParams, ctx: ActionContext): Promise<CreateSentencesResult> {
@@ -201,6 +246,31 @@ export async function createSentences({ sentences }: CreateSentencesParams, ctx:
     ctx.store.put('sentences', sentence)
     idOfGerman.set(sentenceKey(sentence.german), sentence.id)
     result.saved.push({ id: sentence.id, german: sentence.german })
+  }
+  return result
+}
+
+/**
+ * Deletes the Sentences named, each with its study record in the same write, as the app does. There
+ * is no count guard: only the User's own Progress is touched, and the tool tells Claude to ask first.
+ */
+export async function deleteSentences({ sentences: refs }: DeleteSentencesParams, ctx: ActionContext): Promise<DeleteSentencesResult> {
+  if (!Array.isArray(refs) || refs.length < 1 || refs.length > MAX_SENTENCES_PER_LIST) {
+    throw invalid(`Name 1 to ${MAX_SENTENCES_PER_LIST} sentences per call.`)
+  }
+  refs.forEach(checkRef)
+  const { sentences, studyOf } = await sentencesWithStudy(ctx)
+  const result: DeleteSentencesResult = { deleted: [], notFound: [] }
+  const deleted = new Set<string>()
+  for (const ref of refs) {
+    const sentence = matchSentence(sentences, ref)
+    if (!sentence) result.notFound.push(ref.trim())
+    else if (!deleted.has(sentence.id)) {
+      deleted.add(sentence.id)
+      ctx.store.remove('sentences', sentence.id)
+      if (studyOf(sentence.id)) ctx.store.remove('sentenceStudy', sentence.id)
+      result.deleted.push({ id: sentence.id, german: sentence.german })
+    }
   }
   return result
 }

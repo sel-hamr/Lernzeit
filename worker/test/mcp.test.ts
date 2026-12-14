@@ -54,7 +54,7 @@ describe('the MCP endpoint', () => {
     expect(result.instructions).not.toMatch(/browser|AI connection/i)
   })
 
-  it('offers the twenty-six tools, none with a browser field', async () => {
+  it('offers the twenty-eight tools, none with a browser field', async () => {
     const { tools } = await rpc('tools/list')
     expect(tools.map((t: { name: string }) => t.name)).toEqual([
       'list_topics',
@@ -83,12 +83,16 @@ describe('the MCP endpoint', () => {
       'list_sentences',
       'read_sentence',
       'create_sentences',
+      'update_sentence',
+      'delete_sentences',
     ])
     expect(JSON.stringify(tools)).not.toMatch(/browser/i)
     const destructive = tools.filter((t: { annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean } }) => !t.annotations?.readOnlyHint && t.annotations?.destructiveHint !== false)
-    expect(destructive.map((t: { name: string }) => t.name)).toEqual(['delete_cards', 'delete_deck'])
+    expect(destructive.map((t: { name: string }) => t.name)).toEqual(['delete_cards', 'delete_deck', 'update_sentence', 'delete_sentences'])
     const deleteDeck = tools.find((t: { name: string }) => t.name === 'delete_deck')
     expect(deleteDeck.description).toMatch(/more than 500 cards.*delete_cards first/)
+    const deleteSentences = tools.find((t: { name: string }) => t.name === 'delete_sentences')
+    expect(deleteSentences.description).toMatch(/name the sentences back to the user and ask first/i)
   })
 
   it('serves a guide that mentions every tool and no browser', async () => {
@@ -290,6 +294,32 @@ describe("Claude follows the User's role", () => {
       expect(refused.isError).toBe(true)
       expect(textOf(refused)).toMatch(/Sentence 1.*"Bahnhof".*\[invalid_input\]/s)
     })
+
+    it("a Normal user's Claude changes and deletes their own Sentences, the seen count kept and the study record deleted with it", async () => {
+      const { saved } = JSON.parse(textOf(await callAs(SAM, 'create_sentences', { sentences: [sentence] })))
+      const id = saved[0].id
+      await seedLibrary('sam', { sentenceStudy: [{ id, seenCount: 2, seenAt: 1, updatedAt: 1 }] })
+
+      const updated = await callAs(SAM, 'update_sentence', { sentence: id, ...sentence, translation: 'Where is the train station?' })
+      expect(updated.isError).toBeUndefined()
+      expect(JSON.parse(textOf(updated))).toMatchObject({ id, translation: 'Where is the train station?', seenCount: 2 })
+      const other = await call('update_sentence', { sentence: id, ...sentence })
+      expect(textOf(other)).toMatch(/\[sentence_not_found\]/)
+
+      const deleted = await callAs(SAM, 'delete_sentences', { sentences: ['wo ist der bahnhof', 'Gibt es nicht.'] })
+      expect(JSON.parse(textOf(deleted))).toEqual({ deleted: [{ id, german: 'Wo ist der Bahnhof?' }], notFound: ['Gibt es nicht.'] })
+      const live = await env.DB.prepare("SELECT tbl FROM records WHERE tbl IN ('sentences', 'sentenceStudy') AND deleted = 0").all()
+      expect(live.results).toEqual([])
+    })
+
+    it('refuses to change a Sentence into German another one has, naming it', async () => {
+      const ich = { ...sentence, german: 'Wo bist du?', words: ['Wo', 'bist', 'du'].map(note) }
+      const { saved } = JSON.parse(textOf(await callAs(SAM, 'create_sentences', { sentences: [sentence, ich] })))
+      const refused = await callAs(SAM, 'update_sentence', { sentence: saved[1].id, ...sentence })
+      expect(refused.isError).toBe(true)
+      expect(textOf(refused)).toContain(saved[0].id)
+      expect(textOf(refused)).toMatch(/\[duplicate_sentence\]/)
+    })
   })
 
   it('serves a guide that says what each role can do', async () => {
@@ -304,7 +334,7 @@ describe("Claude follows the User's role", () => {
     const normal = await rpcAs(SAM)('initialize', hello)
     expect(normal.instructions).toMatch(/Normal user/)
     expect(normal.instructions).toMatch(/create_task, log_study_time and the Sentence tools/)
-    expect(normal.instructions).toMatch(/create_sentences/)
+    expect(normal.instructions).toMatch(/create_sentences, update_sentence, delete_sentences/)
     expect((await rpc('initialize', hello)).instructions).not.toMatch(/Normal user/)
   })
 })

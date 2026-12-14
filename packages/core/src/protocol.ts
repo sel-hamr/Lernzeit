@@ -645,6 +645,23 @@ export interface SentenceDetails extends SentenceListItem {
   words: (Omit<SentenceWord, 'whyHere'> & { whyHere: { form: string; position: string; grammarTopic?: GrammarTopicLink } })[]
 }
 
+/** The Sentence to change and its full new content: there are no partial edits. */
+export interface UpdateSentenceParams extends NewSentence {
+  /** The Sentence's id, or its German as it is now. */
+  sentence: string
+}
+
+export interface DeleteSentencesParams {
+  /** Each a Sentence's id or its German. */
+  sentences: string[]
+}
+
+export interface DeleteSentencesResult {
+  deleted: { id: string; german: string }[]
+  /** The entries that matched no Sentence of the User's. */
+  notFound: string[]
+}
+
 type NoParams = Record<string, never>
 
 /** What each action takes and returns. */
@@ -675,6 +692,8 @@ export interface ActionMap {
   list_sentences: { params: ListSentencesParams; result: ListSentencesResult }
   read_sentence: { params: ReadSentenceParams; result: SentenceDetails }
   create_sentences: { params: CreateSentencesParams; result: CreateSentencesResult }
+  update_sentence: { params: UpdateSentenceParams; result: SentenceDetails }
+  delete_sentences: { params: DeleteSentencesParams; result: DeleteSentencesResult }
 }
 
 export type ActionName = keyof ActionMap
@@ -691,6 +710,7 @@ export type BridgeErrorCode =
   | 'grammar_topic_not_found'
   | 'folder_not_found'
   | 'sentence_not_found'
+  | 'duplicate_sentence'
   | 'invalid_input'
   | 'internal'
 

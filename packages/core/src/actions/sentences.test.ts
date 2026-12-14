@@ -293,3 +293,75 @@ describe('read_sentence', () => {
     await expectCode(runAction(store, 'read_sentence', { sentence: ' ' }), 'invalid_input')
   })
 })
+
+describe('update_sentence', () => {
+  beforeEach(() => {
+    store.put('sentences', stored('s-salt', 'Kannst du mir bitte das Salz geben?', 2, { source: "Dinner at Anna's" }))
+    store.put('sentenceStudy', { id: 's-salt', seenCount: 3, seenAt: NOW, updatedAt: NOW } satisfies SentenceStudy)
+  })
+
+  it('rewrites the whole Sentence, keeping its id, createdAt and seen count, and returns it as read_sentence does', async () => {
+    const updated = await runAction(store, 'update_sentence', {
+      sentence: ' kannst du mir bitte das salz geben ',
+      ...salt({ german: 'Kannst du mir das Salz geben?', source: undefined, words: salt().words.filter((w) => w.word !== 'bitte') }),
+    })
+    const [sentence] = await saved()
+    expect(sentence).toMatchObject({ id: 's-salt', german: 'Kannst du mir das Salz geben?', createdAt: NOW - 2 * 86_400_000, updatedAt: NOW })
+    expect(sentence).not.toHaveProperty('source')
+    expect(sentence.words.map((w) => w.word)).toEqual(['Kannst', 'du', 'mir', 'das', 'Salz', 'geben'])
+    expect(sentence.grammar[0].grammarTopicId).toBe('g-fragen')
+    expect(updated).toEqual(await runAction(store, 'read_sentence', { sentence: 's-salt' }))
+    expect(updated).toMatchObject({ id: 's-salt', seenCount: 3, createdAt: '2026-10-13T10:00', updatedAt: '2026-10-15T10:00' })
+    expect(updated.grammar[0].grammarTopic).toEqual({ id: 'g-fragen', title: 'Ja/Nein-Fragen' })
+  })
+
+  it("refuses German that a different Sentence has with duplicate_sentence, naming it, but takes the Sentence's own German", async () => {
+    store.put('sentences', stored('s-ich', 'Ich bin da.', 1))
+    const error = await expectCode(runAction(store, 'update_sentence', { sentence: 's-salt', ...salt({ german: 'ich bin da!', words: [note('ich'), note('bin'), note('da')] }) }), 'duplicate_sentence')
+    expect(error.message).toMatch(/s-ich/)
+    expect((await store.get<Sentence>('sentences', 's-salt'))?.german).toBe('Kannst du mir bitte das Salz geben?')
+
+    await runAction(store, 'update_sentence', { sentence: 's-salt', ...salt({ german: 'kannst du mir bitte das Salz geben', words: salt().words.map((w) => (w.word === 'Kannst' ? { ...w, word: 'kannst' } : w)) }) })
+    expect((await store.get<Sentence>('sentences', 's-salt'))?.german).toBe('kannst du mir bitte das Salz geben')
+  })
+
+  it('validates the new content as on create, and answers sentence_not_found for one the User does not have, changing nothing', async () => {
+    const before = await saved()
+    const error = await expectCode(runAction(store, 'update_sentence', { sentence: 's-salt', ...salt({ words: salt().words.slice(1) }) }), 'invalid_input')
+    expect(error.message).toMatch(/"Kannst"/)
+    await expectCode(runAction(store, 'update_sentence', { sentence: 's-salt', ...salt({ grammar: [] }) }), 'invalid_input')
+    await expectCode(runAction(store, 'update_sentence', { sentence: 's-salt', ...salt({ words: [{ ...salt().words[0], whyHere: { form: 'x', position: 'y', grammarTopic: 'Konjunktiv' } }, ...salt().words.slice(1)] }) }), 'grammar_topic_not_found')
+    await expectCode(runAction(store, 'update_sentence', { sentence: 'Wo ist der Bahnhof?', ...salt() }), 'sentence_not_found')
+    await expectCode(runAction(store, 'update_sentence', { sentence: ' ', ...salt() }), 'invalid_input')
+    expect(await saved()).toEqual(before)
+  })
+})
+
+describe('delete_sentences', () => {
+  beforeEach(() => {
+    store.put('sentences', stored('s-salt', 'Kannst du mir bitte das Salz geben?', 2))
+    store.put('sentences', stored('s-ich', 'Ich bin da.', 1))
+    store.put('sentences', stored('s-buch', 'Das ist das Buch.', 1))
+    store.put('sentenceStudy', { id: 's-salt', seenCount: 3, seenAt: NOW, updatedAt: NOW } satisfies SentenceStudy)
+    store.put('sentenceStudy', { id: 's-buch', seenCount: 1, seenAt: NOW, updatedAt: NOW } satisfies SentenceStudy)
+  })
+
+  it('deletes each Sentence by id or German with its study record, and lists the ones it cannot find', async () => {
+    const result = await runAction(store, 'delete_sentences', { sentences: ['s-salt', ' ich bin da ', 's-salt', 'Wo ist der Bahnhof?'] })
+    expect(result).toEqual({
+      deleted: [
+        { id: 's-salt', german: 'Kannst du mir bitte das Salz geben?' },
+        { id: 's-ich', german: 'Ich bin da.' },
+      ],
+      notFound: ['Wo ist der Bahnhof?'],
+    })
+    expect((await saved()).map((s) => s.id)).toEqual(['s-buch'])
+    expect((await store.list<SentenceStudy>('sentenceStudy')).map((s) => s.id)).toEqual(['s-buch'])
+  })
+
+  it('takes 1 to 100 Sentences a call', async () => {
+    await expectCode(runAction(store, 'delete_sentences', { sentences: [] }), 'invalid_input')
+    await expectCode(runAction(store, 'delete_sentences', { sentences: Array.from({ length: 101 }, (_, i) => `s-${i}`) }), 'invalid_input')
+    expect(await saved()).toHaveLength(3)
+  })
+})
