@@ -31,10 +31,10 @@ A User's [Sentences](sentences.md) are part of their Progress too ([ADR 0002](ad
 
 - `create_sentences` saves up to 10 at once. Claude checks the German first, saves the corrected sentence and says what it changed. Validation is all-or-nothing: a Sentence without 1 to 3 grammar points or without a note on every word (in order, one per occurrence) refuses the whole call with `[invalid_input]`, naming the Sentence and the word. German the User already has is skipped and listed under `skipped` with its id.
 - `update_sentence` takes a Sentence (its id or German) and its **full** new content, checked as on create: there are no partial edits. It keeps the id, `createdAt` and how often the User saw it, and returns the Sentence as `read_sentence` does. If the new German is a different Sentence's, nothing changes and the error `[duplicate_sentence]` names that one's id.
-- `delete_sentences` deletes up to 100, each by id or German, with how often the User saw each, and lists the ones it cannot find under `notFound`. There is no count guard, since only the User's own Progress is touched; its description tells Claude to name the Sentences back and ask first.
+- `delete_sentences` deletes up to 100, each by id or German, and their seen counts with them, and lists the ones it cannot find under `notFound`. There is no count guard, since only the User's own Progress is touched; its description tells Claude to name the Sentences back and ask first.
 - A grammar topic link takes a title or id from `list_grammar_topics`; one that matches no topic refuses the call with `[grammar_topic_not_found]`.
 - `list_sentences` searches wider than the app (the German, translation, source and each word's base form, ignoring case and accents), up to 100 at a time. `read_sentence` takes an id or the German, and answers `[sentence_not_found]` for one the User does not have.
-- How often a Sentence was seen is written by the apps. Claude reads it and cannot change it.
+- How often a Sentence was seen is written by the apps. Claude reads it and cannot change it; it is only deleted with its Sentence.
 
 ## Connect Claude
 

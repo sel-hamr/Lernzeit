@@ -313,8 +313,8 @@ describe("Claude follows the User's role", () => {
     })
 
     it('refuses to change a Sentence into German another one has, naming it', async () => {
-      const ich = { ...sentence, german: 'Wo bist du?', words: ['Wo', 'bist', 'du'].map(note) }
-      const { saved } = JSON.parse(textOf(await callAs(SAM, 'create_sentences', { sentences: [sentence, ich] })))
+      const whereAreYou = { ...sentence, german: 'Wo bist du?', words: ['Wo', 'bist', 'du'].map(note) }
+      const { saved } = JSON.parse(textOf(await callAs(SAM, 'create_sentences', { sentences: [sentence, whereAreYou] })))
       const refused = await callAs(SAM, 'update_sentence', { sentence: saved[1].id, ...sentence })
       expect(refused.isError).toBe(true)
       expect(textOf(refused)).toContain(saved[0].id)

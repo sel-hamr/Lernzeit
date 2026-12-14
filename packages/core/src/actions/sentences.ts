@@ -1,7 +1,7 @@
 /*
  * The Sentence tools: Claude writes each Sentence in full into the User's own Progress
  * (docs/sentences.md, docs/adr/0002). How often the User saw one is in `sentenceStudy`, which the
- * apps write and these tools only read.
+ * apps write. These tools read it, and delete it only with its Sentence.
  */
 import {
   BridgeError,
@@ -159,10 +159,15 @@ export async function listSentences({ search, limit, offset }: ListSentencesPara
   }
 }
 
-/** A Sentence by its id or its German (as sentenceKey compares it), the oldest should two share it. */
+/** The oldest Sentence other than `exceptId` with the same German, as sentenceKey compares it. */
+function withGerman(sentences: Sentence[], german: string, exceptId?: string): Sentence | undefined {
+  return [...sentences].sort(oldestFirst).find((s) => s.id !== exceptId && sentenceKey(s.german) === sentenceKey(german))
+}
+
+/** A Sentence by its id or its German. */
 function matchSentence(sentences: Sentence[], ref: string): Sentence | undefined {
   const wanted = ref.trim()
-  return sentences.find((s) => s.id === wanted) ?? [...sentences].sort(oldestFirst).find((s) => sentenceKey(s.german) === sentenceKey(wanted))
+  return sentences.find((s) => s.id === wanted) ?? withGerman(sentences, wanted)
 }
 
 /** A Sentence by its id or its German, or sentence_not_found. */
@@ -173,7 +178,7 @@ function findSentence(sentences: Sentence[], ref: string): Sentence {
   return found
 }
 
-const checkRef = (ref: unknown) => {
+function checkSentenceRef(ref: unknown) {
   if (typeof ref !== 'string' || !ref.trim()) throw invalid('Name the sentence: its id from list_sentences or its German.')
 }
 
@@ -194,7 +199,7 @@ function details(ctx: ActionContext, sentence: Sentence, study: SentenceStudy | 
 }
 
 export async function readSentence({ sentence: ref }: ReadSentenceParams, ctx: ActionContext): Promise<SentenceDetails> {
-  checkRef(ref)
+  checkSentenceRef(ref)
   const [{ sentences, studyOf }, topics] = await Promise.all([sentencesWithStudy(ctx), ctx.store.list<GrammarTopic>('grammarTopics')])
   const sentence = findSentence(sentences, ref)
   const titles = new Map(topics.map((t) => [t.id, t.title]))
@@ -206,11 +211,11 @@ export async function readSentence({ sentence: ref }: ReadSentenceParams, ctx: A
  * createdAt, and its seen count, which lives apart in `sentenceStudy`.
  */
 export async function updateSentence({ sentence: ref, ...content }: UpdateSentenceParams, ctx: ActionContext): Promise<SentenceDetails> {
-  checkRef(ref)
+  checkSentenceRef(ref)
   const clean = cleanSentence(content, 1)
   const [{ sentences, studyOf }, findTopic] = await Promise.all([sentencesWithStudy(ctx), grammarTopicFinder(ctx)])
   const old = findSentence(sentences, ref)
-  const other = sentences.sort(oldestFirst).find((s) => s.id !== old.id && sentenceKey(s.german) === sentenceKey(clean.german))
+  const other = withGerman(sentences, clean.german, old.id)
   if (other) {
     throw new BridgeError(
       'duplicate_sentence',
@@ -258,7 +263,7 @@ export async function deleteSentences({ sentences: refs }: DeleteSentencesParams
   if (!Array.isArray(refs) || refs.length < 1 || refs.length > MAX_SENTENCES_PER_LIST) {
     throw invalid(`Name 1 to ${MAX_SENTENCES_PER_LIST} sentences per call.`)
   }
-  refs.forEach(checkRef)
+  refs.forEach(checkSentenceRef)
   const { sentences, studyOf } = await sentencesWithStudy(ctx)
   const result: DeleteSentencesResult = { deleted: [], notFound: [] }
   const deleted = new Set<string>()

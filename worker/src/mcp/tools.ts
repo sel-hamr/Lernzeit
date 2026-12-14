@@ -258,6 +258,8 @@ A sentence the user already has (same German, ignoring case and the final punctu
 
 const look: ToolAnnotations ={ readOnlyHint: true, openWorldHint: false }
 const add: ToolAnnotations = { readOnlyHint: false, destructiveHint: false, openWorldHint: false }
+/** For a tool that deletes or overwrites what is there. */
+const destroy: ToolAnnotations = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false }
 
 function reply(value: unknown): CallToolResult {
   return { content: [{ type: 'text', text: JSON.stringify(value, null, 2) }] }
@@ -428,7 +430,7 @@ export function registerTools(server: McpServer, env: Env, user: SignedInUser) {
         deck: z.string().min(1).describe('Deck name or id, from list_decks.'),
         cards: cardRefs,
       }),
-      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+      annotations: destroy,
     },
     (params) => change('delete_cards', params),
   )
@@ -444,7 +446,7 @@ export function registerTools(server: McpServer, env: Env, user: SignedInUser) {
         deck: z.string().min(1).describe('Deck name or id, from list_decks.'),
         cardCount: z.number().int().min(0).describe('The number of cards in the deck, from list_decks, as you told the user.'),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+      annotations: destroy,
     },
     (params) => change('delete_deck', params),
   )
@@ -757,7 +759,7 @@ export function registerTools(server: McpServer, env: Env, user: SignedInUser) {
         sentence: z.string().min(1).describe('The sentence to change: its id from list_sentences, or its German as it is now.'),
         ...newSentence.shape,
       }),
-      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+      annotations: destroy,
     },
     (params) => run('update_sentence', params),
   )
@@ -767,12 +769,12 @@ export function registerTools(server: McpServer, env: Env, user: SignedInUser) {
     {
       title: 'Delete saved sentences',
       description:
-        `Deletes up to ${MAX_SENTENCES_PER_LIST} of the user's saved sentences, with how often they saw each. This cannot be undone, so name the sentences back to the user and ask first. ` +
+        `Deletes up to ${MAX_SENTENCES_PER_LIST} of the user's saved sentences, and their seen counts with them. This cannot be undone, so name the sentences back to the user and ask first. ` +
         'Sentences that match nothing are listed under "notFound".',
       inputSchema: z.object({
         sentences: z.array(z.string().min(1)).min(1).max(MAX_SENTENCES_PER_LIST).describe('Each a sentence id from list_sentences, or its German.'),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+      annotations: destroy,
     },
     (params) => run('delete_sentences', params),
   )
