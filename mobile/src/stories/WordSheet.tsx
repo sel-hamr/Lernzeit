@@ -20,7 +20,7 @@ import { notice } from '../notice'
 import { useLocalLibrary } from '../store/live'
 import { useTheme } from '../theme'
 import { Badge, Button, Chip, Field, IconButton, Sheet } from '../ui'
-import { addStoryWord } from './data'
+import { addStoryWord, type WordSource } from './data'
 import type { Vocabulary } from './model'
 
 const KNOWLEDGE: Record<Knowledge, { label: string; tone: 'accent' | 'lime' | 'neutral' }> = {
@@ -32,9 +32,6 @@ const KNOWLEDGE: Record<Knowledge, { label: string; tone: 'accent' | 'lime' | 'n
 /** The AI's note on a word where it stands: in its story sentence, or in the User's Sentence. */
 export type PanelNote = Pick<StoryWord, 'alsoTap' | 'baseForm' | 'gender' | 'partOfSpeech' | 'translation'>
 
-/** Where the tapped word is read, for the sheet's wording and the tags of a card added from it. */
-export type WordSource = 'story' | 'sentence'
-
 export interface TappedWord {
   word: string
   sentence: string
@@ -43,6 +40,7 @@ export interface TappedWord {
   match?: StoryWordMatch
   /** The note on the word where it stands, when it is not a story's `match`: it fills the add form in. */
   note?: PanelNote
+  /** Where the word is read, for the sheet's wording and the tags of a card added from it. */
   from?: WordSource
 }
 

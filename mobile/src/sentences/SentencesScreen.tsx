@@ -33,7 +33,7 @@ import { deleteSentence, markSentenceSeen, useSentences, useSentenceStudies } fr
 import { SentenceNote, TopicLink, type TopicTitles } from './SentenceNote'
 
 /** What Claude opens with. The User finishes it with their sentence, and where they met it if they like. */
-export const SAVE_SENTENCE_PROMPT = 'Save this German sentence to Lernzeit: '
+const SAVE_SENTENCE_PROMPT = 'Save this German sentence to Lernzeit: '
 
 const openClaude = () => void Linking.openURL(claudeUrl(SAVE_SENTENCE_PROMPT)).catch(() => {})
 
@@ -89,7 +89,7 @@ export function SentencesScreen() {
 
 /** Whether Claude can save a Sentence here, with the way to it: Connect Claude, or Open Claude. The same check as Stories' Write with AI. */
 function ClaudeCheck({ connection, onConnect }: { connection: ClaudeConnection; onConnect: () => void }) {
-  const { colors, type, spacing, radius } = useTheme()
+  const { colors, type, spacing, fonts } = useTheme()
   const line = (text: string) => <Text style={[type.small, { color: colors.muted, textAlign: 'center' }]}>{text}</Text>
   const open = <Button label="Open Claude" icon={<ExternalLink size={15} strokeWidth={1.8} color={colors.onPrimary} />} onPress={openClaude} haptic="tap" />
   const connect = (variant: 'primary' | 'ghost') => <Button label="Connect Claude" variant={variant} size={variant === 'ghost' ? 'sm' : 'md'} onPress={onConnect} />
@@ -116,7 +116,7 @@ function ClaudeCheck({ connection, onConnect }: { connection: ClaudeConnection; 
       ) : null}
       <Text style={[type.small, { color: colors.muted, textAlign: 'center' }]}>
         {'In Claude you can also pick the '}
-        <Text style={{ color: colors.ink, backgroundColor: colors.raised, borderRadius: radius.row }}>save_sentence</Text>
+        <Text style={{ color: colors.ink, fontFamily: fonts.semibold }}>save_sentence</Text>
         {' prompt from the connector’s menu.'}
       </Text>
     </View>

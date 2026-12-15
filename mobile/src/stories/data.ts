@@ -16,6 +16,9 @@ import { buildVocabulary, sortStories, type Vocabulary } from './model'
 
 export const STORY_TAG = 'story'
 
+/** Where a word was read when it is added as a card: in a story, or in one of the User's Sentences. */
+export type WordSource = 'story' | 'sentence'
+
 /** Every story with the signed-in User's reading state, newest first. */
 export const readStories = (library: LocalLibrary): StoryWithReading[] => sortStories(withStoryReadings(library.list<Story>('stories'), library.list<StoryReading>('storyReading')))
 
@@ -74,7 +77,7 @@ export const markStoryRead = (library: LocalLibrary, id: string) => patchReading
  * Adds a word from a story (or a Sentence) as a card, with its sentence as the example. With no deck
  * yet, one is made. Only a story's words are tagged story.
  */
-export function addStoryWord(library: LocalLibrary, input: { german: string; english: string; deckId?: string; sentence: string; partOfSpeech?: string; from?: 'story' | 'sentence' }): Card {
+export function addStoryWord(library: LocalLibrary, input: { german: string; english: string; deckId?: string; sentence: string; partOfSpeech?: string; from?: WordSource }): Card {
   return library.write(() => {
     const decks = library.list<Deck>('decks').sort((a, b) => a.order - b.order)
     const deckId = decks.find((d) => d.id === input.deckId)?.id ?? decks[0]?.id ?? createDeck(library, { name: 'German words', topicId: library.list<Topic>('topics')[0]?.id }).id
