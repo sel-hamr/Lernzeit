@@ -84,6 +84,8 @@ export async function exportBackup(library: LocalLibrary, files: ImageFiles): Pr
       { topics: all('topics'), privateTopics: all('privateTopics'), stories: all('stories'), questions: all('questions'), docs: all('docs') },
       { goals: all('goals'), storyReading: all('storyReading'), answers: all('answers'), docReading: all('docReading') },
     ),
+    sentences: all('sentences'),
+    sentenceStudy: all('sentenceStudy'),
     images,
     settings: readSettings(library),
   }
@@ -186,6 +188,8 @@ export async function restoreBackup(library: LocalLibrary, api: Api, files: Imag
     put('practiceRuns', backup.practiceRuns)
     put('docFolders', backup.docFolders)
     put('docs', own.docs)
+    put('sentences', backup.sentences)
+    put('sentenceStudy', backup.sentenceStudy)
     for (const { tbl, row } of own.progress) library.put(tbl, row)
     for (const { img, type } of pictures) {
       library.putImageFile({ id: img.id, path: files.pathFor(img.id), type, width: img.width, height: img.height, fit: img.fit })

@@ -288,6 +288,9 @@ export function foldLibraries(local: Library, cloud: Library): FoldResult {
     goals: kept('goals').map((r) => repoint(r, 'id', topicMap)),
     // A User's Private topics are their own: nothing in the cloud's Library to fold them onto.
     privateTopics: kept('privateTopics'),
+    // Sentences are a User's own too. Their study records are kept as they are: their ids are the Sentences' own.
+    sentences: kept('sentences').map((r) => sentenceTopics(r, grammarMap)),
+    sentenceStudy: kept('sentenceStudy'),
     kv: kv.map((r) => (r.key === 'activeTimer' && isRow(r.value) ? { ...r, value: byTopic(r.value) } : r)),
   }
 
@@ -305,6 +308,17 @@ export function foldLibraries(local: Library, cloud: Library): FoldResult {
 }
 
 const isRow = (v: unknown): v is Row => typeof v === 'object' && v !== null && !Array.isArray(v)
+
+/** A Sentence with each grammar topic link (in its grammar points and each word's `whyHere`) pointed through `map`. */
+function sentenceTopics(sentence: Row, map: IdMap): Row {
+  const link = (r: unknown) => (isRow(r) ? repoint(r, 'grammarTopicId', map) : r)
+  const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : [])
+  return {
+    ...sentence,
+    grammar: list(sentence.grammar).map(link),
+    words: list(sentence.words).map((w) => (isRow(w) && isRow(w.whyHere) ? { ...w, whyHere: link(w.whyHere) } : w)),
+  }
+}
 
 /** A practice run's per-deck times keyed by the folded decks, adding up decks that became one. */
 function runDecks(run: Row, deckMap: IdMap): Row {

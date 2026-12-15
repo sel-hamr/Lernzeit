@@ -9,6 +9,8 @@ const backup = {
   reviews: [{ id: 'r1', cardId: 'c1', fsrs: { reps: 9 } }],
   reviewLogs: [{ id: 'l1' }],
   settings: { voiceURI: 'Google Deutsch' },
+  sentences: [{ id: 'sn1', german: 'Mein eigener Satz.', translation: 'My own sentence.', grammar: [], words: [], createdAt: 1, updatedAt: 1 }],
+  sentenceStudy: [{ id: 'sn1', seenCount: 4, seenAt: 1, updatedAt: 1 }],
   decks: [
     { id: 'd2', name: 'Second', topicId: 't1', order: 5, directions: { enToDe: true }, newPerDay: 10, reviewsPerDay: 100, createdAt: 2 },
     { id: 'd1', name: 'First', topicId: 't1', order: 1, createdAt: 1 },
@@ -48,6 +50,11 @@ describe('makeStarter', () => {
       { id: 'st2', title: 'New', text: 'b', level: 'A2', topic: 'German' },
       { id: 'st1', title: 'Old', text: 'a', level: 'A1', topic: 'German' },
     ])
+  })
+
+  it('drops your Sentences and how often you saw them', () => {
+    expect(starter).not.toHaveProperty('sentences')
+    expect(JSON.stringify(starter)).not.toContain('Mein eigener Satz')
   })
 
   it('drops your answers, history, tasks and settings', () => {

@@ -12,7 +12,8 @@ import { completePhase, pauseTimer, resumeTimer, startTimer, stopTimer, getPendi
 import { createDeck, deleteCard, deleteDeck, gradeReview, moveCard, quickAddCard, saveCard, undoGrade } from './cards'
 import { saveDrillAnswer } from './drills'
 import { savePracticeRun } from './practice'
-import type { PracticeRun } from '@lernzeit/core/types'
+import type { PracticeRun, Sentence } from '@lernzeit/core/types'
+import { markSentenceSeen } from './sentences'
 import { DEFAULT_GROUP, deleteTopic, saveExerciseAnswer, saveTopic, STARTER_GRAMMAR_VERSION } from './grammar'
 import { createTask, setColumnOrder, toggleTaskDone } from './tasks'
 import { recordTimeZone } from './timeZone'
@@ -997,6 +998,35 @@ describe('backups of the User’s own state', () => {
       expect((await other.sessions.toArray()).filter((s) => s.topicId === gym.id)).toHaveLength(1)
       // A Private topic is the User's own Progress, not a Library Topic.
       expect(await other.topics.get(gym.id)).toBeUndefined()
+    } finally {
+      await other.delete()
+    }
+  })
+
+  it('keeps the User’s Sentences and how often they saw each, and restores backups made before Sentences', async () => {
+    await database.images.clear()
+    const salt: Sentence = {
+      id: 's1',
+      german: 'Kannst du mir bitte das Salz geben?',
+      translation: 'Can you pass me the salt, please?',
+      grammar: [{ rule: 'The verb comes first in a yes/no question.', why: 'You ask whether someone can.' }],
+      words: [],
+      createdAt: 1,
+      updatedAt: 1,
+    }
+    await database.sentences.put(salt)
+    await markSentenceSeen('s1', database)
+
+    const backup = await exportBackup(database)
+    const other = await signedInDb()
+    try {
+      await restoreBackup(JSON.parse(JSON.stringify(backup)), other)
+      expect(await other.sentences.toArray()).toEqual([salt])
+      expect(await other.sentenceStudy.get('s1')).toMatchObject({ seenCount: 1 })
+      // JSON drops undefined fields, like a backup file from before Sentences.
+      await restoreBackup(JSON.parse(JSON.stringify({ ...backup, sentences: undefined, sentenceStudy: undefined })), other)
+      expect(await other.sentences.count()).toBe(0)
+      expect(await other.cards.count()).toBe(backup.cards.length)
     } finally {
       await other.delete()
     }
