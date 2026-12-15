@@ -1,6 +1,6 @@
 # Sentences
 
-> Status: in progress. Claude's tools and the web page are built; the Android page is planned.
+> Status: built. Claude's tools, the web page and the Android page.
 
 Save the German sentences you want to remember, and study them until you do. You give Claude a sentence. Claude corrects it if needed, translates it, and writes a note on every word: what it means, why it has this form, and why it sits where it does. Lernzeit shows your Sentences one at a time and counts how often you have seen each one.
 
@@ -112,6 +112,11 @@ Sentences are studied, not tested. There is no typing, rating, word ordering or 
 ### Android
 
 The same page in the phone's menu, with the same study view, search, order, seen count, delete, study time, empty state and **Add with Claude**. The matched card opens in a sheet instead of a panel.
+
+- **Add with Claude** is the wand button in the page's header. The phone has no Settings → Claude, so when Claude is not connected, **Connect Claude** (and the wand) open a sheet with the steps and the connector's address, the same steps as Stories' **Write with AI**.
+- The note on a tapped word has **Show card** (or **Add to a deck**), which opens the story reader's word sheet. A word without a note opens it straight away.
+- Delete is in the card's ⋯ sheet, then Android's own confirmation.
+- `countSentenceTime` is read from the synced settings. Like the switches for reading, questions and grammar time, it is changed on the web.
 
 ## AI
 

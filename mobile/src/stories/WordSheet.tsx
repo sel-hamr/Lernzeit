@@ -1,11 +1,12 @@
 /*
- * What a tapped word is, in a sheet (the web's word panel and note): the AI's note on it (its
- * meaning, and why it has this form in this sentence), then its card, or a form to add it.
+ * What a tapped word is, in a sheet (the web's word panel and note): in a story, the AI's note on it
+ * (its meaning, and why it has this form in this sentence); then its card, or a form to add it. The
+ * Sentences screen opens it for the card alone, since the word's note is in the Sentence's card.
  */
 import { GENDER_LABEL, germanText, wordKind } from '@lernzeit/core/german'
 import { lookupKey, type Knowledge } from '@lernzeit/core/reader'
 import { baseFormText, type StoryWordMatch } from '@lernzeit/core/storyWords'
-import type { Card } from '@lernzeit/core/types'
+import type { Card, StoryWord } from '@lernzeit/core/types'
 import { useRouter } from 'expo-router'
 import { ExternalLink, Lightbulb, Plus, Volume2 } from 'lucide-react-native'
 import { useState } from 'react'
@@ -28,11 +29,21 @@ const KNOWLEDGE: Record<Knowledge, { label: string; tone: 'accent' | 'lime' | 'n
   known: { label: 'Known', tone: 'lime' },
 }
 
+/** The AI's note on a word where it stands: in its story sentence, or in the User's Sentence. */
+export type PanelNote = Pick<StoryWord, 'alsoTap' | 'baseForm' | 'gender' | 'partOfSpeech' | 'translation'>
+
+/** Where the tapped word is read, for the sheet's wording and the tags of a card added from it. */
+export type WordSource = 'story' | 'sentence'
+
 export interface TappedWord {
   word: string
   sentence: string
   cardIds: string[]
+  /** A story's note on the word, shown at the top of the sheet. */
   match?: StoryWordMatch
+  /** The note on the word where it stands, when it is not a story's `match`: it fills the add form in. */
+  note?: PanelNote
+  from?: WordSource
 }
 
 export function WordSheet({ tapped, vocabulary, onClose, onSay }: { tapped: TappedWord | null; vocabulary: Vocabulary; onClose: () => void; onSay: (text: string) => void }) {
@@ -45,10 +56,12 @@ export function WordSheet({ tapped, vocabulary, onClose, onSay }: { tapped: Tapp
 
 function WordPanel({ tapped, vocabulary, onSay, onClose }: { tapped: TappedWord; vocabulary: Vocabulary; onSay: (text: string) => void; onClose: () => void }) {
   const { spacing } = useTheme()
-  const { word, sentence, cardIds, match } = tapped
+  const { word, sentence, cardIds, match, from = 'story' } = tapped
+  // Only a note about this very sentence: one from elsewhere may mean something else here.
+  const note = tapped.note ?? (match?.here ? match.note : undefined)
   const [addedId, setAddedId] = useState<string>()
   // The "ein" of "steigt ... ein" is part of the verb, whatever cards share its spelling.
-  const partOfVerb = match?.here && match.note.alsoTap?.some((part) => lookupKey(part) === lookupKey(word))
+  const partOfVerb = note?.alsoTap?.some((part) => lookupKey(part) === lookupKey(word))
   const matched = partOfVerb ? [] : cardIds
   const ids = matched.length ? matched : addedId ? [addedId] : []
   const cards = ids.map((id) => vocabulary.cards.get(id)).filter((c): c is Card => !!c)
@@ -62,12 +75,12 @@ function WordPanel({ tapped, vocabulary, onSay, onClose }: { tapped: TappedWord;
       {cards.length ? (
         cards.map((card, i) => (
           <FadeInUp key={card.id} index={i + 1}>
-            <CardBlock card={card} knowledge={vocabulary.knowledge.get(card.id) ?? 'new'} isForm={cards.every((c) => ![c.german, germanText(c)].some((t) => lookupKey(t) === lookupKey(word)))} word={word} onSay={onSay} onClose={onClose} />
+            <CardBlock card={card} knowledge={vocabulary.knowledge.get(card.id) ?? 'new'} isForm={cards.every((c) => ![c.german, germanText(c)].some((t) => lookupKey(t) === lookupKey(word)))} word={word} from={from} onSay={onSay} onClose={onClose} />
           </FadeInUp>
         ))
       ) : addedId ? null : (
         <FadeInUp index={1}>
-          <UnknownWord word={partOfVerb && match ? match.note.baseForm : word} sentence={sentence} match={match} showHeader={!match} onSay={onSay} onAdded={setAddedId} />
+          <UnknownWord word={partOfVerb && note ? note.baseForm : word} sentence={sentence} note={note} from={from} showHeader={!match} onSay={onSay} onAdded={setAddedId} />
         </FadeInUp>
       )}
     </View>
@@ -118,7 +131,7 @@ function WordNote({ word, match, onSay }: { word: string; match: StoryWordMatch;
   )
 }
 
-function CardBlock({ card, knowledge, isForm, word, onSay, onClose }: { card: Card; knowledge: Knowledge; isForm: boolean; word: string; onSay: (text: string) => void; onClose: () => void }) {
+function CardBlock({ card, knowledge, isForm, word, from, onSay, onClose }: { card: Card; knowledge: Knowledge; isForm: boolean; word: string; from: WordSource; onSay: (text: string) => void; onClose: () => void }) {
   const { colors, type, spacing, radius } = useTheme()
   const router = useRouter()
   const kind = [wordKind(card), card.gender && GENDER_LABEL[card.gender]].filter(Boolean).join(', ')
@@ -129,7 +142,7 @@ function CardBlock({ card, knowledge, isForm, word, onSay, onClose }: { card: Ca
   const chip = KNOWLEDGE[knowledge]
   return (
     <View style={{ gap: spacing.md }}>
-      {isForm ? <Text style={[type.small, { color: colors.muted }]}>{`${word} in the story is a form of:`}</Text> : null}
+      {isForm ? <Text style={[type.small, { color: colors.muted }]}>{`${word} in the ${from} is a form of:`}</Text> : null}
       <CardPicture card={card} height={140} emojiSize={56} style={{ borderRadius: radius.block }} />
       <View style={[styles.row, { gap: spacing.md }]}>
         <View style={[styles.grow, { gap: 2 }]}>
@@ -164,19 +177,18 @@ function CardBlock({ card, knowledge, isForm, word, onSay, onClose }: { card: Ca
   )
 }
 
-function UnknownWord({ word, sentence, match, showHeader, onSay, onAdded }: { word: string; sentence: string; match?: StoryWordMatch; showHeader: boolean; onSay: (text: string) => void; onAdded: (id: string) => void }) {
+function UnknownWord({ word, sentence, note, from, showHeader, onSay, onAdded }: { word: string; sentence: string; note?: PanelNote; from: WordSource; showHeader: boolean; onSay: (text: string) => void; onAdded: (id: string) => void }) {
   const { colors, type, spacing, radius } = useTheme()
   const library = useLocalLibrary()
   const decks = useDecks()
   const canEdit = useCanEditLibrary()
-  const note = match?.here ? match.note : undefined
   const [german, setGerman] = useState(note ? baseFormText(note) : word)
   const [english, setEnglish] = useState(note?.translation ?? '')
   const [deckId, setDeckId] = useState(decks[0]?.id)
   const ready = !!german.trim() && !!english.trim()
   const add = () => {
     if (!ready) return
-    const card = addStoryWord(library, { german, english, deckId, sentence, partOfSpeech: note?.partOfSpeech })
+    const card = addStoryWord(library, { german, english, deckId, sentence, partOfSpeech: note?.partOfSpeech, from })
     haptics.success()
     notice(`Added “${germanText(card)}”`)
     onAdded(card.id)
@@ -193,7 +205,7 @@ function UnknownWord({ word, sentence, match, showHeader, onSay, onAdded }: { wo
         </View>
       ) : null}
       {/* A note from another sentence may mean something else here, so the dictionary stays one tap away. */}
-      {!match?.here ? (
+      {!note ? (
         <Button label="Look it up on LEO" variant="ghost" size="sm" icon={<ExternalLink size={14} strokeWidth={1.8} color={colors.ink} />} onPress={() => void Linking.openURL(`https://dict.leo.org/englisch-deutsch/${encodeURIComponent(word)}`)} style={{ alignSelf: 'flex-start' }} />
       ) : null}
       {/* Adding a card changes the Library, so a Normal user only looks the word up. */}
@@ -210,7 +222,7 @@ function UnknownWord({ word, sentence, match, showHeader, onSay, onAdded }: { wo
             </View>
           ) : null}
           <Text style={[type.chip, { color: colors.muted }]}>
-            {'Example from the story: '}
+            {`Example from the ${from}: `}
             <Text style={{ color: colors.ink2 }}>{sentence}</Text>
           </Text>
           <Button label="Add card" icon={<Plus size={16} strokeWidth={2} color={colors.onPrimary} />} disabled={!ready} onPress={add} haptic="tap" />

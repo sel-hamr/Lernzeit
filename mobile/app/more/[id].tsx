@@ -6,11 +6,13 @@ import { Screen } from '../../src/components/Screen'
 import { DocsScreen } from '../../src/docs/DocsScreen'
 import { GrammarScreen } from '../../src/grammar/GrammarScreen'
 import { QuestionsScreen } from '../../src/questions/QuestionsScreen'
+import { SentencesScreen } from '../../src/sentences/SentencesScreen'
 import { EmptyState } from '../../src/ui'
 
-/** The menu's pages: Grammar, Questions and Docs. */
+/** The menu's pages: Grammar, Sentences, Questions and Docs. */
 const PAGES: Record<string, () => JSX.Element> = {
   grammar: GrammarScreen,
+  sentences: SentencesScreen,
   questions: QuestionsScreen,
   docs: () => <DocsScreen />,
 }

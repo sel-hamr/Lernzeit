@@ -156,6 +156,7 @@ The Android app uses the Lime design: a light grey canvas, a lime accent (`#D4F2
 | Practice sessions and practice history | Yes | Yes |
 | Stories: reader, word notes, Write with AI prompt | Yes | Yes |
 | Grammar: course, exercises, review | Yes | Yes |
+| Sentences: your own, saved by Claude, with a note on every word | Yes | Yes |
 | Questions: speaking practice | Yes | Yes |
 | Docs: Markdown in folders | Yes | Yes |
 | CSV import, backup and restore (import and restore for Admins) | Yes | Yes |
@@ -167,7 +168,7 @@ The Android app uses the Lime design: a light grey canvas, a lime accent (`#D4F2
 | Settings → Claude: connector address, connected apps | Yes | No |
 | German voice | The offline Thorsten voice or a browser voice | Android's German voices |
 
-On the phone, the bottom bar holds Today, Cards, Stories and Timer. Grammar, Questions and Docs open from the menu, and Practice and Settings open as their own screens. Anything you turn off in **Settings → Features** leaves the bars on both platforms, and nothing saved in it is deleted.
+On the phone, the bottom bar holds Today, Cards, Stories and Timer. Grammar, Sentences, Questions and Docs open from the menu, and Practice and Settings open as their own screens. Anything you turn off in **Settings → Features** leaves the bars on both platforms, and nothing saved in it is deleted.
 
 ## How sync works
 

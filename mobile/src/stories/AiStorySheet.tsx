@@ -26,11 +26,10 @@ import { FEATURED_THEMES, pickTheme, STORY_THEMES, THEME_GROUPS, type ThemeGroup
 import { Check, ExternalLink, Share2, Shuffle, Sparkles } from 'lucide-react-native'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Linking, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native'
-import type { Api } from '../api'
 import { useCards, useDecks } from '../cards/data'
+import { claudeUrl, ConnectClaude, useClaudeConnection, type ClaudeConnection, type Connector } from '../claude/connection'
 import { useSettings } from '../data/settings'
 import { haptics } from '../motion'
-import { createServices } from '../services'
 import { useLocalLibrary } from '../store/live'
 import { useSyncEngine } from '../sync/engineContext'
 import { useTheme } from '../theme'
@@ -61,23 +60,6 @@ type ThemeTab = typeof POPULAR | ThemeGroup
 const THEME_TABS: readonly ThemeTab[] = [POPULAR, ...THEME_GROUPS]
 
 const newSeed = () => Math.floor(Math.random() * 2 ** 32)
-
-/** A new chat on claude.ai with the prompt already typed in. */
-export const claudeUrl = (prompt: string) => `https://claude.ai/new?q=${encodeURIComponent(prompt)}`
-
-/** The calls the sheet makes to the cloud: whether Claude is connected, and the address to connect it. */
-export type Connector = Pick<Api, 'mcpInfo' | 'connectedApps'>
-
-/** Whether Claude can save a story to this library. */
-type Connection = { state: 'checking' } | { state: 'connected'; apps: string[] } | { state: 'missing'; url?: string } | { state: 'unknown' }
-
-function appConnector(): Connector | undefined {
-  try {
-    return createServices().api
-  } catch {
-    return undefined
-  }
-}
 
 export function AiStorySheet({ open, onClose, onRead, connector }: { open: boolean; onClose: () => void; onRead: (storyId: string) => void; connector?: Connector }) {
   // Every opening starts afresh: a new session remounts the form, so the last story's state is gone.
@@ -110,7 +92,8 @@ function AiStorySession({ open, onClose, onRead, connector }: { open: boolean; o
   const [seed, setSeed] = useState(newSeed)
   const [sharedAt, setSharedAt] = useState<number>()
   const [showPrompt, setShowPrompt] = useState(false)
-  const connection = useConnection(open, connector)
+  // Each opening is a new session (see AiStorySheet), so the client is looked up once per opening.
+  const connection = useClaudeConnection(open, connector)
 
   // Decks deleted since they were chosen drop out; none left means all decks.
   const chosen = useMemo(() => deckIds.filter((id) => decks.some((d) => d.id === id)), [deckIds, decks])
@@ -310,44 +293,12 @@ function savedDecks(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : []
 }
 
-/** Asks the cloud whether Claude is connected, once per opening, and again on demand. */
-function useConnection(open: boolean, connector: Connector | undefined): Connection & { recheck: () => void } {
-  // Each opening is a new session (see AiStorySheet), so the client is looked up once per opening.
-  const [api] = useState(() => connector ?? appConnector())
-  const [connection, setConnection] = useState<Connection>(() => (api ? { state: 'checking' } : { state: 'unknown' }))
-  const [version, setVersion] = useState(0)
-  useEffect(() => {
-    if (!open || !api) return
-    let current = true
-    api.connectedApps().then(
-      (apps) => {
-        if (!current) return
-        if (apps.length) return setConnection({ state: 'connected', apps: apps.map((a) => a.clientName) })
-        setConnection({ state: 'missing' })
-        api.mcpInfo().then(
-          ({ url }) => current && setConnection({ state: 'missing', url }),
-          () => {},
-        )
-      },
-      () => current && setConnection({ state: 'unknown' }),
-    )
-    return () => {
-      current = false
-    }
-  }, [open, api, version])
-  const recheck = () => {
-    setConnection({ state: 'checking' })
-    setVersion((v) => v + 1)
-  }
-  return { ...connection, recheck }
-}
-
 /**
  * Whether Claude is connected. Connected or unknown (offline): one quiet line. Not connected: how
  * to connect it, with the address to paste, since without it the story never arrives.
  */
-function ConnectionNote({ connection }: { connection: Connection & { recheck: () => void } }) {
-  const { colors, type, spacing, radius } = useTheme()
+function ConnectionNote({ connection }: { connection: ClaudeConnection & { recheck: () => void } }) {
+  const { colors, type } = useTheme()
   if (connection.state === 'checking') return null
   if (connection.state === 'connected')
     return (
@@ -358,25 +309,7 @@ function ConnectionNote({ connection }: { connection: Connection & { recheck: ()
     )
   if (connection.state === 'unknown')
     return <Text style={[type.small, { color: colors.muted, paddingHorizontal: 4 }]}>Claude saves the story through the Lernzeit connector. If you have not added it in Claude yet, do that first (Settings → Connectors).</Text>
-  const { url } = connection
-  return (
-    <View style={{ gap: spacing.md, borderWidth: 1, borderColor: colors.line, borderRadius: radius.block, padding: spacing.lg }} testID="ai-story-connect">
-      <Text style={[type.section, { color: colors.ink }]}>Connect Claude first</Text>
-      <Text style={[type.body, { color: colors.muted }]}>Claude saves the story straight into your library, so it needs the Lernzeit connector. It takes a minute, once:</Text>
-      <Text style={[type.body, { color: colors.ink }]}>1. In the Claude app, open Settings → Connectors → Add custom connector.</Text>
-      <Text style={[type.body, { color: colors.ink }]}>2. Paste this address:</Text>
-      {url ? (
-        <Text selectable style={[type.small, styles.box, { color: colors.ink, backgroundColor: colors.raised, borderRadius: radius.block, padding: spacing.md }]} testID="ai-story-connector-url">
-          {url}
-        </Text>
-      ) : null}
-      <Text style={[type.body, { color: colors.ink }]}>3. Sign in with your Lernzeit email and password.</Text>
-      <View style={[styles.row, { gap: spacing.sm }]}>
-        {url ? <Button label="Share address" variant="soft" size="sm" onPress={() => void Share.share({ message: url }).catch(() => {})} /> : null}
-        <Button label="Check again" variant="outline" size="sm" onPress={connection.recheck} testID="ai-story-recheck" />
-      </View>
-    </View>
-  )
+  return <ConnectClaude url={connection.url} why="Claude saves the story straight into your library" onRecheck={connection.recheck} testID="ai-story-connect" />
 }
 
 function Step({ n, text, done, busy }: { n: number; text: string; done?: boolean; busy?: boolean }) {
