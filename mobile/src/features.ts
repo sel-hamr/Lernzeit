@@ -4,7 +4,7 @@
  * which in the menu is core's rule (@lernzeit/core/nav), the same as the web's phone layout.
  */
 import { menuIds, phoneTabIds } from '@lernzeit/core/nav'
-import { BookA, BookOpen, Copy, FileText, House, MessageCircleQuestionMark, Timer, type LucideIcon } from 'lucide-react-native'
+import { BookA, BookOpen, Copy, FileText, House, MessageCircleQuestionMark, TextQuote, Timer, type LucideIcon } from 'lucide-react-native'
 import { useMemo } from 'react'
 import { useLiveQuery } from './store/live'
 
@@ -14,18 +14,21 @@ export interface Feature {
   /** The bottom bar's word. */
   short: string
   icon: LucideIcon
+  /** What it is, under its switch in Settings → Features; the web's words. */
+  description?: string
   /** Today is always on. */
   required?: boolean
 }
 
 export const FEATURES: readonly Feature[] = [
   { id: 'today', label: 'Today', short: 'Today', icon: House, required: true },
-  { id: 'timer', label: 'Focus timer', short: 'Timer', icon: Timer },
-  { id: 'flashcards', label: 'Flashcards', short: 'Cards', icon: Copy },
-  { id: 'grammar', label: 'Grammar', short: 'Grammar', icon: BookA },
-  { id: 'stories', label: 'Stories', short: 'Stories', icon: BookOpen },
-  { id: 'questions', label: 'Questions', short: 'Q&A', icon: MessageCircleQuestionMark },
-  { id: 'docs', label: 'Docs', short: 'Docs', icon: FileText },
+  { id: 'timer', label: 'Focus timer', short: 'Timer', icon: Timer, description: 'Countdown, stopwatch and pomodoro for a topic.' },
+  { id: 'flashcards', label: 'Flashcards', short: 'Cards', icon: Copy, description: 'Decks of words, reviewed with spaced repetition.' },
+  { id: 'grammar', label: 'Grammar', short: 'Grammar', icon: BookA, description: 'Grammar topics with rules and exercises.' },
+  { id: 'stories', label: 'Stories', short: 'Stories', icon: BookOpen, description: 'Short texts to read, with notes on the words.' },
+  { id: 'sentences', label: 'Sentences', short: 'Sentences', icon: TextQuote, description: 'Your own sentences, with a note on every word.' },
+  { id: 'questions', label: 'Questions', short: 'Q&A', icon: MessageCircleQuestionMark, description: 'Questions to answer in German.' },
+  { id: 'docs', label: 'Docs', short: 'Docs', icon: FileText, description: 'Markdown you saved to read.' },
 ]
 
 const byId = new Map(FEATURES.map((feature) => [feature.id, feature]))

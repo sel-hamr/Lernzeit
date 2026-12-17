@@ -416,4 +416,10 @@ describe('mergeSummaryText', () => {
     expect(mergeSummaryText({ added: { drillStats: 1, kv: 1 }, folded: {} })).toBe('Added this browser’s practice progress and settings.')
     expect(mergeSummaryText({ added: {}, folded: {} })).toBe('Your cloud had everything this browser has.')
   })
+
+  it('counts Sentences, and their seen counts as practice progress', () => {
+    expect(mergeSummaryText({ added: { stories: 2, sentences: 3, sentenceStudy: 3, questions: 1 }, folded: {} })).toBe('Added 2 stories, 3 sentences and 1 question.')
+    expect(mergeSummaryText({ added: { sentences: 1 }, folded: {} })).toBe('Added 1 sentence.')
+    expect(mergeSummaryText({ added: { sentenceStudy: 2 }, folded: {} })).toBe('Added this browser’s practice progress.')
+  })
 })

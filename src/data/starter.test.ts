@@ -44,6 +44,12 @@ describe('welcome offer, used without signing in', () => {
     expect(await shouldOfferStarter(local)).toBe(false)
   })
 
+  it('is still offered when only Sentences are here: they are not library data', async () => {
+    await local.sentences.put({ id: 's1', german: 'Ich bin hier.', translation: 'I am here.', grammar: [], words: [], createdAt: 1, updatedAt: 1 })
+    await local.sentenceStudy.put({ id: 's1', seenCount: 1, seenAt: 1, updatedAt: 1 })
+    expect(await shouldOfferStarter(local)).toBe(true)
+  })
+
   it('is not offered again after starting empty', async () => {
     await startEmpty(local)
     expect(await shouldOfferStarter(local)).toBe(false)

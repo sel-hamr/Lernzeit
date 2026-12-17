@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { Linking, Share } from 'react-native'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
-import { AiStorySheet, claudeUrl, WAIT_SYNC_EVERY, type Connector } from '../src/stories/AiStorySheet'
+import { claudeUrl, type Connector } from '../src/claude/connection'
+import { AiStorySheet, WAIT_SYNC_EVERY } from '../src/stories/AiStorySheet'
 import { createLocalLibrary, type LocalLibrary } from '../src/store/library'
 import { LocalLibraryProvider } from '../src/store/live'
 import { SyncEngineProvider } from '../src/sync/engineContext'
@@ -69,7 +70,7 @@ describe('Write a story with AI', () => {
   it('shows how to connect Claude, with the address, when it is not connected', async () => {
     await open(setup(), [])
     expect(screen.getByText('Connect Claude first')).toBeTruthy()
-    expect(screen.getByTestId('ai-story-connector-url').props.children).toBe('https://cloud.test/mcp')
+    expect(screen.getByTestId('ai-story-connect-url').props.children).toBe('https://cloud.test/mcp')
   })
 
   it('remembers the level and length for next time', async () => {

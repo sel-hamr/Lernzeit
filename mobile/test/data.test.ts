@@ -1,4 +1,4 @@
-import type { Card, Topic } from '@lernzeit/core/types'
+import type { Card, Sentence, SentenceStudy, Topic } from '@lernzeit/core/types'
 import { uniformGoals } from '@lernzeit/core/goals'
 import { createPrivateTopic, createTopic, readTopics } from '../src/data/topics'
 import { startTimer, stopTimer } from '../src/timer/timerStore'
@@ -107,6 +107,33 @@ describe('backup, restore and reset', () => {
     expect(other.get('topics', gym.id)).toBeUndefined()
   })
 
+  it('keeps the User’s Sentences and how often they saw each, and restores backups made before Sentences', async () => {
+    const files = createMemoryFiles()
+    const library = signedIn()
+    const salt: Sentence = {
+      id: 's1',
+      german: 'Kannst du mir bitte das Salz geben?',
+      translation: 'Can you pass me the salt, please?',
+      grammar: [{ rule: 'The verb comes first in a yes/no question.', why: 'You ask whether someone can.' }],
+      words: [],
+      createdAt: 1,
+      updatedAt: 1,
+    }
+    const seen: SentenceStudy = { id: 's1', seenCount: 3, seenAt: 9, updatedAt: 9 }
+    library.put('sentences', salt)
+    library.put('sentenceStudy', seen)
+
+    const backup = await exportBackup(library, files)
+    const other = signedIn()
+    await restoreBackup(other, api(), files, JSON.parse(JSON.stringify(backup)))
+    expect(other.list('sentences')).toEqual([salt])
+    expect(other.get('sentenceStudy', 's1')).toEqual(seen)
+    // JSON drops undefined fields, like a backup file from before Sentences.
+    await restoreBackup(other, api(), files, JSON.parse(JSON.stringify({ ...backup, sentences: undefined, sentenceStudy: undefined })))
+    expect(other.count('sentences')).toBe(0)
+    expect(other.count('sentenceStudy')).toBe(0)
+  })
+
   it('leaves the library alone when the cloud cannot be reset, and says why', async () => {
     const library = signedIn()
     library.put('topics', { id: 't', name: 'Mine' })
@@ -182,6 +209,10 @@ describe('the welcome', () => {
   it('starting empty only records the choice', () => {
     const library = signedIn()
     startEmpty(library)
+    expect(libraryIsEmpty(library)).toBe(true)
+    // Sentences are the User's own, not library data.
+    library.put('sentences', { id: 's1', german: 'Ich bin hier.', translation: 'I am here.', grammar: [], words: [], createdAt: 1, updatedAt: 1 })
+    library.put('sentenceStudy', { id: 's1', seenCount: 1, seenAt: 1, updatedAt: 1 })
     expect(libraryIsEmpty(library)).toBe(true)
     expect(library.get<{ value: string }>('kv', 'starterOffer')?.value).toBe('done')
   })

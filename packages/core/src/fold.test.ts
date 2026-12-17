@@ -16,6 +16,8 @@ import type {
   QuestionAnswer,
   QuestionResponse,
   ReviewLog,
+  Sentence,
+  SentenceStudy,
   Session,
   Story,
   Topic,
@@ -58,6 +60,19 @@ const doc = (id: string, folderId: string, title: string, body: string): Row =>
   ({ id, folderId, title, body, tags: [], createdAt: 1, updatedAt: 1 }) satisfies Doc
 const run = (id: string, decks: PracticeRun['decks']): Row =>
   ({ id, kind: 'due', start: 1, end: 9, activeMs: 5, reviewed: 2, correct: 1, directions: [], decks, day: '2026-11-21' }) satisfies PracticeRun
+
+/** A Sentence whose grammar point and one word's note link to grammar topic `topicId`; the other word links nowhere. */
+const sentence = (id: string, topicId: string): Row =>
+  ({
+    id, german: 'Ich gebe dem Mann das Buch.', translation: 'I give the man the book.',
+    grammar: [{ rule: 'Dative for the receiver.', why: 'The man receives it.', grammarTopicId: topicId }],
+    words: [
+      { word: 'dem', baseForm: 'der', partOfSpeech: 'article', translation: 'the', meaning: 'Dative of der.', whyHere: { form: 'Dative.', position: 'Before its noun.', grammarTopicId: topicId } },
+      { word: 'Buch', baseForm: 'Buch', partOfSpeech: 'noun', gender: 'das', translation: 'book', meaning: 'A book.', whyHere: { form: 'Accusative.', position: 'Last.' } },
+    ],
+    createdAt: 1, updatedAt: 1,
+  }) satisfies Sentence
+const seen = (id: string): Row => ({ id, seenCount: 2, seenAt: 5, updatedAt: 5 }) satisfies SentenceStudy
 
 const ids = (rows: Row[] | undefined) => (rows ?? []).map((r) => r.id ?? r.key)
 
@@ -322,6 +337,21 @@ describe('foldLibraries', () => {
     expect(upload.exerciseStats).toEqual([{ ...exStat('e1', 'gL'), topicId: 'gC' }, exStat('x9', 'gOther')])
     expect(dropLocal).toEqual(expect.arrayContaining([{ tbl: 'grammarTopics', id: 'gL' }, { tbl: 'exerciseStats', id: 'e2' }]))
     expect(summary.folded).toEqual({ grammarTopics: 1, exerciseStats: 1 })
+  })
+
+  it('keeps every Sentence and how often it was seen, its grammar topic links following a folded topic', () => {
+    const local: Library = {
+      grammarTopics: [grammar('gL', [])],
+      sentences: [sentence('s1', 'gL'), sentence('s2', 'gOwn')],
+      sentenceStudy: [seen('s1'), seen('gone')],
+    }
+    const cloud: Library = { grammarTopics: [grammar('gC', [])] }
+    const { upload, dropLocal, summary } = foldLibraries(local, cloud)
+    expect(upload.sentences).toEqual([sentence('s1', 'gC'), sentence('s2', 'gOwn')])
+    // Study records are kept as they are: their ids are the Sentences' own.
+    expect(upload.sentenceStudy).toEqual([seen('s1'), seen('gone')])
+    expect(dropLocal).toEqual([{ tbl: 'grammarTopics', id: 'gL' }])
+    expect(summary.added).toEqual({ sentences: 2, sentenceStudy: 2 })
   })
 
   it('folds nested doc folders through their parents', () => {

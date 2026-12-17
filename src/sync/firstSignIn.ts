@@ -136,6 +136,7 @@ const SUMMARY_NOUNS: [SyncTable, string, string?][] = [
   ['decks', 'deck'],
   ['topics', 'topic'],
   ['stories', 'story', 'stories'],
+  ['sentences', 'sentence'],
   ['questions', 'question'],
   ['grammarTopics', 'grammar topic'],
   ['docs', 'doc'],
@@ -145,8 +146,8 @@ const SUMMARY_NOUNS: [SyncTable, string, string?][] = [
   ['sessions', 'study session'],
 ]
 
-/** Practice progress: reviews and their logs, answers, scores and practice runs. */
-const PROGRESS_TABLES = new Set<SyncTable>(['reviews', 'reviewLogs', 'responses', 'drillStats', 'exerciseStats', 'practiceRuns'])
+/** Practice progress: reviews and their logs, answers, scores, practice runs and how often each Sentence was seen. */
+const PROGRESS_TABLES = new Set<SyncTable>(['reviews', 'reviewLogs', 'responses', 'drillStats', 'exerciseStats', 'practiceRuns', 'sentenceStudy'])
 
 const listed = (parts: string[]) => (parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0])
 

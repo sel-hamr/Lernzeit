@@ -381,7 +381,7 @@ export function FeaturesGroup() {
         <ToggleRow
           key={f.id}
           label={f.label}
-          hint={f.required ? 'Always on.' : undefined}
+          hint={f.required ? 'Always on.' : f.description}
           value={on.includes(f.id)}
           onChange={(v) => {
             if (f.required) return

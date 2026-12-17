@@ -1,4 +1,4 @@
-import type { Card, CardReview, Deck, Doc, DocFolder, DrillStat, ExerciseStat, GrammarTopic, PracticeRun, Question, QuestionResponse, ReviewLog, Session, Settings, StoredImage, Story, Task, Topic } from './types'
+import type { Card, CardReview, Deck, Doc, DocFolder, DrillStat, ExerciseStat, GrammarTopic, PracticeRun, Question, QuestionResponse, ReviewLog, Sentence, SentenceStudy, Session, Settings, StoredImage, Story, Task, Topic } from './types'
 
 /** The backup file: every table as JSON, images as data URLs. The web and the phone write and read the same one. */
 export interface BackupImage {
@@ -40,6 +40,9 @@ export interface Backup {
   /** Missing in backups made before docs were added. */
   docFolders?: DocFolder[]
   docs?: Doc[]
+  /** The User's Sentences and how often they saw each. Missing in backups made before Sentences. */
+  sentences?: Sentence[]
+  sentenceStudy?: SentenceStudy[]
   images: BackupImage[]
   settings: Settings
 }
@@ -50,7 +53,7 @@ export function assertBackup(value: unknown): asserts value is Backup {
   if (!b || b.app !== 'lernzeit' || typeof b.version !== 'number') throw new Error('This is not a Lernzeit backup file')
   if (b.version > 1) throw new Error('This backup comes from a newer version of Lernzeit')
   for (const key of arrays) if (!Array.isArray(b[key])) throw new Error(`The backup is missing "${key}"`)
-  for (const key of ['privateTopics', 'stories', 'questions', 'responses', 'drillStats', 'grammarTopics', 'exerciseStats', 'practiceRuns', 'docFolders', 'docs'] as const) {
+  for (const key of ['privateTopics', 'stories', 'questions', 'responses', 'drillStats', 'grammarTopics', 'exerciseStats', 'practiceRuns', 'docFolders', 'docs', 'sentences', 'sentenceStudy'] as const) {
     if (b[key] !== undefined && !Array.isArray(b[key])) throw new Error(`The backup has broken "${key}"`)
   }
 }
@@ -61,7 +64,7 @@ export function assertUniqueIds(backup: Backup): void {
     topics: backup.topics, privateTopics: backup.privateTopics, sessions: backup.sessions, decks: backup.decks, cards: backup.cards, reviews: backup.reviews,
     reviewLogs: backup.reviewLogs, tasks: backup.tasks, stories: backup.stories, questions: backup.questions, responses: backup.responses,
     drillStats: backup.drillStats, grammarTopics: backup.grammarTopics, exerciseStats: backup.exerciseStats, practiceRuns: backup.practiceRuns,
-    docFolders: backup.docFolders, docs: backup.docs, images: backup.images,
+    docFolders: backup.docFolders, docs: backup.docs, sentences: backup.sentences, sentenceStudy: backup.sentenceStudy, images: backup.images,
   }
   for (const [name, rows] of Object.entries(tables)) {
     const seen = new Set<unknown>()

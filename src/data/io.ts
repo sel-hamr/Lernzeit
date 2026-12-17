@@ -212,6 +212,7 @@ export async function exportBackup(database: LernzeitDB = db): Promise<Backup> {
     getSettings(database),
   ])
   const [privateTopics, goals, storyReading, answers, docReading] = await Promise.all([database.privateTopics.toArray(), database.goals.toArray(), database.storyReading.toArray(), database.answers.toArray(), database.docReading.toArray()])
+  const [sentences, sentenceStudy] = await Promise.all([database.sentences.toArray(), database.sentenceStudy.toArray()])
   return {
     app: 'lernzeit',
     version: 1,
@@ -230,6 +231,8 @@ export async function exportBackup(database: LernzeitDB = db): Promise<Backup> {
     docFolders,
     // The User's own answers, reading state and Goals, on the records as backups keep them, and their Private topics.
     ...withPersonalState({ topics, privateTopics, stories, questions, docs }, { goals, storyReading, answers, docReading }),
+    sentences,
+    sentenceStudy,
     images: await Promise.all(
       images.map(async (img) => ({ id: img.id, width: img.width, height: img.height, fit: img.fit, dataUrl: await blobToDataUrl(img.blob) })),
     ),
@@ -358,6 +361,8 @@ export async function restoreBackup(raw: unknown, database: LernzeitDB = db): Pr
     await database.practiceRuns.bulkAdd(backup.practiceRuns ?? [])
     await database.docFolders.bulkAdd(backup.docFolders ?? [])
     await database.docs.bulkAdd(own.docs)
+    await database.sentences.bulkAdd(backup.sentences ?? [])
+    await database.sentenceStudy.bulkAdd(backup.sentenceStudy ?? [])
     for (const { tbl, row } of own.progress) await database.table(tbl).put(row)
     await database.images.bulkAdd(images)
     const kv: KV[] = [{ key: KV_KEYS.seeded, value: Date.now() }]
