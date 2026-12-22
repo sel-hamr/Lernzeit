@@ -8,7 +8,7 @@
  */
 import { readBackup, restoreWarning, type Backup } from '@lernzeit/core/backup'
 import { splitPersonalState, withPersonalState } from '@lernzeit/core/personal'
-import { isLibraryTable, isSynced, LEARNING_LANGUAGE_KEY, SYNC_TABLES, splitSettings } from '@lernzeit/core/sync'
+import { isLibraryTable, isSynced, keptByReset, LEARNING_LANGUAGE_KEY, SYNC_TABLES, splitSettings } from '@lernzeit/core/sync'
 import type { StoredImage } from '@lernzeit/core/types'
 import { OfflineError, SignedOutError, type Api } from '../api'
 import { ACCOUNT_KEY, type LocalLibrary, type OutboxEntry } from '../store/library'
@@ -109,8 +109,6 @@ function queueAll(library: LocalLibrary, at: number) {
   library.putOutboxEntries(entries)
 }
 
-const isLearningLanguage = (tbl: string, id: string) => tbl === 'kv' && id === LEARNING_LANGUAGE_KEY
-
 /**
  * After a reset, which kept the current Learning language: a User who never picked one has been in
  * German, and that is saved, so the app does not ask them what they want to learn once their
@@ -145,11 +143,11 @@ async function replaceLibrary(library: LocalLibrary, api: Api, task: string, fai
         library.applyRemote((remote) => {
           for (const tbl of SYNC_TABLES) {
             for (const id of library.listIds(tbl)) {
-              if ((tbl === 'kv' && !isSynced(tbl, id)) || (!write && isLearningLanguage(tbl, id))) continue
+              if ((tbl === 'kv' && !isSynced(tbl, id)) || (!write && keptByReset(tbl, id))) continue
               remote.apply({ tbl, id, data: null, updatedAt: resetAt, deleted: true })
             }
           }
-          for (const entry of library.outbox()) if (write || !isLearningLanguage(entry.tbl, entry.id)) library.removeOutboxEntry(entry.tbl, entry.id)
+          for (const entry of library.outbox()) if (write || !keptByReset(entry.tbl, entry.id)) library.removeOutboxEntry(entry.tbl, entry.id)
           library.removeMeta(MISSING_IMAGES_KEY)
           if (!write) return saveLearningLanguage(library)
           write()
@@ -273,10 +271,10 @@ export async function resetMyProgress(library: LocalLibrary, api: Api): Promise<
       library.applyRemote((remote) => {
         for (const tbl of progress) {
           for (const id of library.listIds(tbl)) {
-            if (isSynced(tbl, id) && !isLearningLanguage(tbl, id)) remote.apply({ tbl, id, data: null, updatedAt: resetAt, deleted: true })
+            if (isSynced(tbl, id) && !keptByReset(tbl, id)) remote.apply({ tbl, id, data: null, updatedAt: resetAt, deleted: true })
           }
         }
-        for (const entry of library.outbox()) if (!isLibraryTable(entry.tbl) && !isLearningLanguage(entry.tbl, entry.id)) library.removeOutboxEntry(entry.tbl, entry.id)
+        for (const entry of library.outbox()) if (!isLibraryTable(entry.tbl) && !keptByReset(entry.tbl, entry.id)) library.removeOutboxEntry(entry.tbl, entry.id)
         library.removeMeta(REVIEWS_CURSOR_KEY)
         saveLearningLanguage(library)
       })

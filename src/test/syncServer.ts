@@ -11,7 +11,6 @@
  * keeps on a Library record is left out of it (worker/src/changes.ts).
  */
 import {
-  LEARNING_LANGUAGE_KEY,
   MAX_IMAGE_BYTES,
   MAX_PULL_CHANGES,
   MAX_PUSH_BYTES,
@@ -23,6 +22,7 @@ import {
   UPDATE_NEEDED,
   isLibraryTable,
   isSynced,
+  keptByReset,
   maySync,
   recordId,
   type PullResponse,
@@ -151,7 +151,7 @@ function byPosition(a: ServerRecord, b: ServerRecord): number {
 export function createTestServer(): TestServer {
   let seq = 0
   let signedIn = true
-  const isOwnReset = (record: ServerRecord) => record.owner === server.user && !(record.tbl === 'kv' && record.id === LEARNING_LANGUAGE_KEY)
+  const isOwnReset = (record: ServerRecord) => record.owner === server.user && !keptByReset(record.tbl, record.id)
 
   const server: TestServer = {
     records: new Map(),

@@ -1,4 +1,4 @@
-import { isLibraryTable, isSynced, LEARNING_LANGUAGE_KEY, SYNCED_KV_KEYS, SYNC_TABLES, splitSettings } from '@lernzeit/core/sync'
+import { isLibraryTable, isSynced, keptByReset, LEARNING_LANGUAGE_KEY, SYNCED_KV_KEYS, SYNC_TABLES, splitSettings } from '@lernzeit/core/sync'
 import { OfflineError, SignedOutError, resetCloud, resetProgressCloud } from '@/sync/api'
 import { readAccount } from '@/sync/account'
 import { MERGED_KEY } from '@/sync/firstSignIn'
@@ -283,13 +283,11 @@ async function queueAll(database: LernzeitDB, at: number): Promise<void> {
  * is gone. It is stamped 0, so a choice made on another device wins over it.
  */
 async function resetSyncedKeys(database: LernzeitDB): Promise<void> {
-  await database.kv.bulkDelete(SYNCED_KV_KEYS.filter((key) => key !== LEARNING_LANGUAGE_KEY))
+  await database.kv.bulkDelete(SYNCED_KV_KEYS.filter((key) => !keptByReset('kv', key)))
   if (await database.kv.get(LEARNING_LANGUAGE_KEY)) return
   await database.kv.put({ key: LEARNING_LANGUAGE_KEY, value: await getLearningLanguage(database) })
   await database.outbox.put({ tbl: 'kv', id: LEARNING_LANGUAGE_KEY, at: 0 })
 }
-
-const isLearningLanguage = (entry: OutboxEntry) => entry.tbl === 'kv' && entry.id === LEARNING_LANGUAGE_KEY
 
 /**
  * Empties the cloud, then this device, as one change that is not recorded in the outbox (the other
@@ -326,7 +324,7 @@ async function replaceLibrary(database: LernzeitDB, task: string, failed: string
         await applyRemote(database, async () => {
           await Promise.all([
             ...SYNC_TABLES.filter((tbl) => tbl !== 'kv').map((tbl) => database.table(tbl).clear()),
-            database.outbox.filter((entry) => !!write || !isLearningLanguage(entry)).delete(),
+            database.outbox.filter((entry) => !!write || !keptByReset(entry.tbl, entry.id)).delete(),
             database.meta.delete(MISSING_IMAGES_KEY),
           ])
           if (!write) return resetSyncedKeys(database)
@@ -444,8 +442,9 @@ export async function resetAllData(database: LernzeitDB = db) {
  * Resets the signed-in User's Progress on every device and leaves the Library alone: the cloud
  * empties their Progress first, then this browser deletes its copy, as one change that is not
  * recorded in the outbox (their other devices pull the deletes). Library edits still waiting in the
- * outbox stay, and so does the current Learning language. The next sync makes fresh review records for the Library's cards. Needs a sign-in
- * and the cloud; if the cloud cannot be reset nothing changes here.
+ * outbox stay, and so does the current Learning language. The next sync makes fresh review records
+ * for the Library's cards. Needs a sign-in and the cloud; if the cloud cannot be reset nothing
+ * changes here.
  */
 export async function resetMyProgress(database: LernzeitDB = db): Promise<void> {
   const task = 'reset your Progress'
@@ -463,7 +462,7 @@ export async function resetMyProgress(database: LernzeitDB = db): Promise<void> 
       await applyRemote(database, async () => {
         await Promise.all([
           ...[...progress].filter((tbl) => tbl !== 'kv').map((tbl) => database.table(tbl).clear()),
-          database.outbox.filter((entry) => progress.has(entry.tbl) && !isLearningLanguage(entry)).delete(),
+          database.outbox.filter((entry) => progress.has(entry.tbl) && !keptByReset(entry.tbl, entry.id)).delete(),
           database.meta.delete(REVIEWS_CURSOR_KEY),
         ])
         await resetSyncedKeys(database)

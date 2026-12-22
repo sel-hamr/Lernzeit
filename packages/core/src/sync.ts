@@ -59,8 +59,13 @@ export function isLibraryTable(tbl: SyncTable): boolean {
  */
 export const SYNCED_KV_KEYS = ['settings', 'activeTimer', 'seeded', 'starterConjugations', 'starterGrammar', 'starterOffer', 'timeZone', 'learningLanguage'] as const
 
-/** The kv key of the User's current Learning language. Reset my Progress and Delete all data keep it; every other synced key goes. */
+/** The kv key of the User's current Learning language. */
 export const LEARNING_LANGUAGE_KEY = 'learningLanguage' satisfies (typeof SYNCED_KV_KEYS)[number]
+
+/** Whether both resets leave a record of the User's own Progress alone: only their current Learning language. */
+export function keptByReset(tbl: string, id: string): boolean {
+  return tbl === 'kv' && id === LEARNING_LANGUAGE_KEY
+}
 
 /** Settings that belong to one device: its voices, its look and its reminders. */
 export const DEVICE_SETTING_KEYS = [

@@ -18,7 +18,7 @@ import { LIBRARY } from './partition.ts'
 
 const encoder = new TextEncoder()
 
-/** Tombstones every live record of the partition ?1 at ?2, but the User's current Learning language. */
+/** Tombstones every live record of the partition ?1 at ?2, but the User's current Learning language (`keptByReset`). */
 const TOMBSTONE_ALL = `UPDATE records SET data = NULL, deleted = 1, updated_at = ?2, seq = ${CURRENT_SEQ}
 WHERE owner = ?1 AND deleted = 0 AND NOT (tbl = 'kv' AND id = '${LEARNING_LANGUAGE_KEY}')`
 
