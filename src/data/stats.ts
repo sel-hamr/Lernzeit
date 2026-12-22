@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import type { Card } from '@lernzeit/core/types'
 import { indexMinutes, topicStreak, type Streak } from '@lernzeit/core/goals'
 import { pickWordOfTheDay } from '@lernzeit/core/today'
-import { useAllReviews, useAllSessions, useCards, useToday, useTopics } from './hooks'
+import { useReviews, useAllSessions, useCards, useToday, useTopics } from './hooks'
 
 /** Current and longest goal streak per topic id. */
 export function useStreaks(): Map<string, Streak> | undefined {
@@ -20,7 +20,7 @@ export { pickWordOfTheDay }
 
 export function useWordOfTheDay(): { card?: Card; loaded: boolean } {
   const cards = useCards()
-  const reviews = useAllReviews()
+  const reviews = useReviews()
   const today = useToday()
   return useMemo(() => {
     if (!cards || !reviews) return { loaded: false }

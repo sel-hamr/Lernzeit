@@ -3,7 +3,7 @@ import clsx from 'clsx'
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Flame } from 'lucide-react'
 import { Chip, Dot, EmptyState, PageHeader, Section, SectionHeader, StatStrip } from '@/components/ui/primitives'
 import { TextSelect } from '@/components/ui/form'
-import { useAllReviews, useAllSessions, useCards, useLogsSince, usePracticeRuns, useToday, useTopics } from '@/data/hooks'
+import { useReviews, useAllSessions, useCards, useLogsSince, usePracticeRuns, useToday, useTopics } from '@/data/hooks'
 import { useStreaks } from '@/data/stats'
 import { describeGoals, earliestDay, indexMinutes } from '@lernzeit/core/goals'
 import { allGoalsStreak, topicWeek, weekSummary } from '@lernzeit/core/history'
@@ -58,7 +58,7 @@ function WeekPicker({ monday, thisMonday, onChange }: { monday: string; thisMond
 
 function FlashcardStats({ today }: { today: string }) {
   const cards = useCards()
-  const reviews = useAllReviews()
+  const reviews = useReviews()
   const logs = useLogsSince(addDays(today, -29))
   const runs = usePracticeRuns()
   const monthStart = addDays(today, -29)

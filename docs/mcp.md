@@ -77,7 +77,7 @@ Examples are in the [README](../README.md#what-you-can-ask-claude). Behind them 
 |---|---|
 | `list_topics`, `list_decks`, `list_grammar_topics` | Look before adding. `list_topics` includes the User's Private topics |
 | `create_deck`, `create_cards` | Add decks and cards, tagged `ai`; a German word already in the deck is skipped. Up to 100 cards per call. Admins only, like every tool that adds to, moves or deletes Library material |
-| `list_cards`, `move_cards` | Read cards (never their review progress) and move them to another deck, with every User's Progress on them |
+| `list_cards`, `move_cards` | Read cards (never their review progress) and move them to another deck of the same Learning language, with every User's Progress on them |
 | `delete_cards`, `delete_deck` | Delete the cards or the deck you name. They cannot be undone, so Claude names them back to you first |
 | `list_stories`, `read_story` | List stories and read one with its translation and, if asked, its word notes |
 | `list_questions` | Read practice questions with your own answer, the suggested one and the answer you typed last in practice |

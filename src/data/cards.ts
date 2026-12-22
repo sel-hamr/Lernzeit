@@ -2,6 +2,7 @@ import { db, newId, type LernzeitDB } from '@/db/db'
 import type { Card, CardReview, Deck, DeckDirections, Grade, ReviewLog } from '@lernzeit/core/types'
 import { cleanConjugation } from '@lernzeit/core/conjugation'
 import { splitArticle } from '@lernzeit/core/german'
+import { crossLanguageMove, type LanguageCode } from '@lernzeit/core/languages'
 import { prepareImage } from '@/lib/image'
 import { applyGrade } from '@lernzeit/core/srs'
 import { CARD_PROGRESS_TABLES, reviewChanges } from '@lernzeit/core/cardPack'
@@ -14,6 +15,12 @@ export type CardInput = Omit<Card, 'id' | 'createdAt' | 'updatedAt' | 'imageId'>
 
 /** Image change requested by the editor. */
 export type ImageChange = { kind: 'keep' } | { kind: 'remove' } | { kind: 'set'; file: Blob }
+
+/** A card stays in its Learning language, so that its Progress does too. */
+async function checkMove(database: LernzeitDB, card: Card, to: Deck) {
+  const problem = crossLanguageMove(await database.decks.get(card.deckId), to)
+  if (problem) throw new Error(problem)
+}
 
 /** Creates review rows for every enabled direction that does not have one yet. */
 async function syncReviews(database: LernzeitDB, card: Card, deck: Deck) {
@@ -71,6 +78,7 @@ export async function saveCard(
     const deck = await database.decks.get(input.deckId)
     if (!deck) throw new Error('Deck not found')
     const previous = existingId ? await database.cards.get(existingId) : undefined
+    if (previous) await checkMove(database, previous, deck)
     let imageId = previous?.imageId
 
     if (prepared) {
@@ -128,17 +136,20 @@ export async function moveCard(id: string, deckId: string, database: LernzeitDB 
   await database.transaction('rw', [database.cards, database.reviews, database.decks], async () => {
     const [card, deck] = await Promise.all([database.cards.get(id), database.decks.get(deckId)])
     if (!card || !deck || card.deckId === deckId) return
+    await checkMove(database, card, deck)
     const moved: Card = { ...card, deckId, updatedAt: Date.now() }
     await database.cards.put(moved)
     await syncReviews(database, moved, deck)
   })
 }
 
-export async function createDeck(input: { name: string; topicId?: string }, database: LernzeitDB = db): Promise<Deck> {
+/** Makes a Deck of a Learning language, which it keeps: no edit changes it. */
+export async function createDeck(input: { name: string; language: LanguageCode; topicId?: string }, database: LernzeitDB = db): Promise<Deck> {
   const order = ((await database.decks.orderBy('order').last())?.order ?? -1) + 1
   const deck: Deck = {
     id: newId(),
     name: input.name.trim() || 'New deck',
+    language: input.language,
     topicId: input.topicId,
     newPerDay: 15,
     reviewsPerDay: 150,

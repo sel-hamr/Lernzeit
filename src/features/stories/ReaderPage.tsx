@@ -219,8 +219,8 @@ function Reader({ story }: { story: StoryWithReading }) {
                   <h2 className="text-section font-semibold">Tap a word</h2>
                   <p className="text-small text-muted">
                     {story.words?.length
-                      ? `See what it means and why it has this form, with its card and the ${language.native.name}.`
-                      : `See its card with the picture and the ${language.native.name}, or add it to a deck.`}
+                      ? `See what it means and why it has this form, with its card and the ${language.meaning.name}.`
+                      : `See its card with the picture and the ${language.meaning.name}, or add it to a deck.`}
                   </p>
                 </div>
                 <HighlightKey />

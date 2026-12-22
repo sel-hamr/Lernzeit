@@ -115,6 +115,19 @@ describe('the shared Library', () => {
   })
 })
 
+describe('the current Learning language', () => {
+  const learns = (language: string): SyncChange => ({ tbl: 'kv', id: 'learningLanguage', data: { key: 'learningLanguage', value: language }, updatedAt: 1, deleted: false })
+
+  it('is saved per User, whatever their role', async () => {
+    expect((await push([learns('fr')], sam)).status).toBe(200)
+    expect((await push([learns('en')], admin)).status).toBe(200)
+    const language = async (as: string) => (await changesAfter('', as)).changes.filter((c) => c.id === 'learningLanguage').map((c) => c.data)
+    expect(await language(sam)).toEqual([{ key: 'learningLanguage', value: 'fr' }])
+    expect(await language(admin)).toEqual([{ key: 'learningLanguage', value: 'en' }])
+    expect(await language(lea)).toEqual([])
+  })
+})
+
 describe('Private topics', () => {
   const privateTopic = (id: string, name: string): SyncChange => ({
     tbl: 'privateTopics',

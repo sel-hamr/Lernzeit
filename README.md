@@ -573,9 +573,10 @@ Press <kbd>/</kbd> anywhere to search cards, tasks and docs.
 <summary><b>Flashcards</b></summary>
 <br />
 
+- Tabs under the title switch between German, French and English (web only so far). Each deck belongs to one of them, and everything on the page follows the switch. [docs/languages.md](docs/languages.md) has the plan for the rest of the app.
 - Word, sentence and cloze cards (`Der Hund {{spielt}} im Garten.`), coloured by gender: <b>der</b> blue, <b>die</b> red, <b>das</b> green.
 - Deck tabs fit on one line; the rest sit behind a **more** button that opens a deck search (case, accents and ß don't matter). There are no due counts.
-- **Practise deck** asks which directions to take: Image → German, English → German, German → English or Cloze. The session asks every card in those directions, and your rating says when it comes back: **Again** 3 cards later, **Hard** 8, **Good** 15, and **Easy** not again. The session ends once every card is rated **Easy**. Ratings are still kept with FSRS ([ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs)).
+- **Practise deck** asks which directions to take: Image → German, English → German, German → English or Cloze (the labels name the two languages of the card, such as Arabic → English). The session asks every card in those directions, and your rating says when it comes back: **Again** 3 cards later, **Hard** 8, **Good** 15, and **Easy** not again. The session ends once every card is rated **Easy**. Ratings are still kept with FSRS ([ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs)).
 - **Practice history** saves every session after each rating, so one you leave half-way counts too: start and end, time on the cards (at most two minutes a card), reviews and how many were right, and the time per deck.
 - **Select** lets you tick cards across decks and practise only those.
 - After a card, the next one is always a different word. A word repeats only when it is the last one left.

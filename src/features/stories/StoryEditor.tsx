@@ -116,7 +116,7 @@ function StoryForm({ story, onClose, onSaved, onDeleted }: { story?: Story; onCl
         <Textarea id="story-text" rows={10} value={text} onChange={(e) => setText(e.target.value)} {...learning} placeholder="Anna wohnt in Berlin. Sie hat einen Hund." />
       </Field>
       <Field
-        label={`${language.native.name} translation (optional)`}
+        label={`${language.meaning.name} translation (optional)`}
         htmlFor="story-translation"
         hint={
           translation.trim() && translated !== paragraphs

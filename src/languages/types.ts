@@ -4,8 +4,6 @@ import type { CardType, Conjugation, DeckDirections, Gender, StoryLevel, TopicDr
 export interface PackInfo {
   /** Shown in the app: "German". */
   name: string
-  /** BCP 47 tag the browser voice speaks: "de-DE". */
-  speech: string
   /** A short sentence to test the voice with. */
   sample: string
   /** Letters a keyboard may lack, offered as buttons when you type an answer: ä, ö, ü, ß. */

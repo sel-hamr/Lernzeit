@@ -9,7 +9,7 @@ import { loadPack, packLevels } from '@/languages'
 import { addStarterConjugations, syncStarterTopics } from './languages'
 import { MINUTE } from '@lernzeit/core/time'
 import { completePhase, pauseTimer, resumeTimer, startTimer, stopTimer, getPendingNote, resolvePendingNote, recordReviewTime } from './timer'
-import { createDeck, deleteCard, deleteDeck, gradeReview, moveCard, quickAddCard, saveCard, undoGrade } from './cards'
+import { createDeck, deleteCard, deleteDeck, gradeReview, moveCard, quickAddCard, saveCard, undoGrade, updateDeck } from './cards'
 import { saveDrillAnswer } from './drills'
 import { savePracticeRun } from './practice'
 import type { PracticeRun, Sentence } from '@lernzeit/core/types'
@@ -305,7 +305,7 @@ describe('flashcards', () => {
   })
 
   it('keeps an image a doc still shows when the card that had it is deleted, alone or with its deck', async () => {
-    const deck = await createDeck({ name: 'Bilder' }, database)
+    const deck = await createDeck({ name: 'Bilder', language: 'de' }, database)
     const image = (id: string) => ({ id, blob: new Blob(['x'], { type: 'image/png' }), width: 1, height: 1, fit: 'cover' as const })
     await database.images.bulkAdd([image('shared'), image('alone'), image('deck-shared')])
     const card = await quickAddCard({ english: 'dog', german: 'Hund', deckId: deck.id }, database)
@@ -344,9 +344,9 @@ describe('flashcards', () => {
   })
 
   it('moves a card with its progress and adds the directions the new deck practises', async () => {
-    const from = await createDeck({ name: 'Words only' }, database)
+    const from = await createDeck({ name: 'Words only', language: 'de' }, database)
     await database.decks.update(from.id, { directions: { imageToDe: false, enToDe: true, deToEn: false } })
-    const to = await createDeck({ name: 'Pictures' }, database)
+    const to = await createDeck({ name: 'Pictures', language: 'de' }, database)
     const card = await saveCard(
       { deckId: from.id, type: 'word', english: 'dog', german: 'Hund', gender: 'der', partOfSpeech: 'noun', emoji: '🐕', tags: [] },
       { kind: 'keep' },
@@ -379,9 +379,57 @@ describe('flashcards', () => {
     expect(preview.skipped).toHaveLength(1)
     expect(preview.rows[1]).toMatchObject({ german: 'Katze', gender: 'die', tags: ['Animals'] })
     const deck = (await database.decks.orderBy('order').first())!
-    const result = await importCsvRows(preview.rows, deck.id, database)
+    const result = await importCsvRows(preview.rows, deck.id, 'de', database)
     expect(result).toEqual({ cards: 2, newDecks: 2 })
     expect(await database.decks.filter((d) => d.name === 'Tiere').count()).toBe(1)
+  })
+})
+
+describe('the Learning language of a Deck', () => {
+  const word = (deckId: string) => ({ deckId, type: 'word' as const, english: 'dog', german: 'chien', tags: [] })
+
+  it('is stored when the Deck is made and stays when the Deck is edited', async () => {
+    const deck = await createDeck({ name: 'Animaux', language: 'fr' }, database)
+    expect(deck.language).toBe('fr')
+    await updateDeck(deck.id, { name: 'Les animaux', directions: { imageToDe: true, enToDe: true, deToEn: true } }, database)
+    expect(await database.decks.get(deck.id)).toMatchObject({ name: 'Les animaux', language: 'fr' })
+  })
+
+  it('keeps cards among Decks of the same one', async () => {
+    const french = await createDeck({ name: 'Animaux', language: 'fr' }, database)
+    const more = await createDeck({ name: 'Mots', language: 'fr' }, database)
+    const german = await createDeck({ name: 'Tiere', language: 'de' }, database)
+    // Decks from before there were several languages store none, and are German.
+    await database.decks.add({ ...german, id: 'old', name: 'Alt', language: undefined })
+    const card = await saveCard(word(french.id), { kind: 'keep' }, undefined, database)
+
+    const refusal = 'Cards move only between decks of the same language: "Alt" is German, and the card is French.'
+    await expect(moveCard(card.id, 'old', database)).rejects.toThrow(refusal)
+    await expect(saveCard(word('old'), { kind: 'keep' }, card.id, database)).rejects.toThrow(refusal)
+    expect((await database.cards.get(card.id))?.deckId).toBe(french.id)
+
+    await moveCard(card.id, more.id, database)
+    expect((await database.cards.get(card.id))?.deckId).toBe(more.id)
+    const hund = await saveCard({ ...word(german.id), german: 'Hund' }, { kind: 'keep' }, undefined, database)
+    await saveCard({ ...word('old'), german: 'Hund' }, { kind: 'keep' }, hund.id, database)
+    expect((await database.cards.get(hund.id))?.deckId).toBe('old')
+  })
+
+  it('decides which Decks a CSV import goes to: a name counts only inside one language', async () => {
+    const german = await createDeck({ name: 'Food', language: 'de' }, database)
+    const { rows } = parseCardsCsv('english,german,deck\nbread,le pain,Food\ncheese,le fromage,food\n')
+    expect(await importCsvRows(rows, '', 'fr', database)).toEqual({ cards: 2, newDecks: 1 })
+    const french = (await database.decks.toArray()).find((d) => d.name === 'Food' && d.language === 'fr')!
+    expect(await database.cards.where('deckId').equals(french.id).count()).toBe(2)
+    expect(await database.cards.where('deckId').equals(german.id).count()).toBe(0)
+  })
+
+  it('is German for a card pack, whose Decks name none', async () => {
+    const french = await createDeck({ name: 'Animals', language: 'fr' }, database)
+    const pack = parseCardPack({ format: 'lernzeit-cards', version: 1, decks: [{ id: 'animals', name: 'Animals' }], cards: [{ id: 'a-1', deckId: 'animals', english: 'fox', german: 'Fuchs' }] })
+    expect(await writeCardPack(await prepareCardPack(pack), {}, database)).toMatchObject({ cards: 1, newDecks: 1 })
+    expect(await database.decks.get('animals')).toMatchObject({ language: 'de' })
+    expect(await database.cards.where('deckId').equals(french.id).count()).toBe(0)
   })
 })
 

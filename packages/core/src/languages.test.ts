@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest'
+import { crossLanguageMove, inDecksOf, inLanguage, languageOf, LEARNING_LANGUAGES, learningLanguage, readLanguageCode } from './languages'
+import { directionLabel } from './srs'
+import type { Deck } from './types'
+
+describe('the Learning languages', () => {
+  it('are German and French, explained in English, and English, explained in Arabic', () => {
+    expect(LEARNING_LANGUAGES).toEqual([
+      { code: 'de', name: 'German', speech: 'de-DE', meaning: { code: 'en', name: 'English' } },
+      { code: 'fr', name: 'French', speech: 'fr-FR', meaning: { code: 'en', name: 'English' } },
+      { code: 'en', name: 'English', speech: 'en-US', meaning: { code: 'ar', name: 'Arabic' } },
+    ])
+  })
+
+  it('name the two languages of a card in its practice directions', () => {
+    const labels = (code: 'de' | 'fr' | 'en') => (['imageToDe', 'enToDe', 'deToEn', 'cloze'] as const).map((d) => directionLabel(d, learningLanguage(code)))
+    expect(labels('de')).toEqual(['Image → German', 'English → German', 'German → English', 'Cloze'])
+    expect(labels('fr')).toEqual(['Image → French', 'English → French', 'French → English', 'Cloze'])
+    expect(labels('en')).toEqual(['Image → English', 'Arabic → English', 'English → Arabic', 'Cloze'])
+  })
+})
+
+describe('the language of a record', () => {
+  it('is German when it stores none, or when there is no record', () => {
+    expect(languageOf({ language: 'fr' })).toBe('fr')
+    expect(languageOf({})).toBe('de')
+    expect(languageOf(undefined)).toBe('de')
+  })
+
+  it('picks the records of one language', () => {
+    const decks = [{ id: 'old' }, { id: 'neu', language: 'de' as const }, { id: 'mots', language: 'fr' as const }]
+    expect(inLanguage(decks, 'de').map((d) => d.id)).toEqual(['old', 'neu'])
+    expect(inLanguage(decks, 'fr').map((d) => d.id)).toEqual(['mots'])
+    expect(inLanguage(decks, 'en')).toEqual([])
+  })
+
+  it("of a card is its Deck's, and German once the Deck is gone", () => {
+    const decks = [{ id: 'old' }, { id: 'mots', language: 'fr' as const }]
+    const cards = [
+      { id: 'Hund', deckId: 'old' },
+      { id: 'chien', deckId: 'mots' },
+      { id: 'Katze', deckId: 'deleted' },
+    ]
+    expect(inDecksOf(cards, decks, 'de').map((c) => c.id)).toEqual(['Hund', 'Katze'])
+    expect(inDecksOf(cards, decks, 'fr').map((c) => c.id)).toEqual(['chien'])
+  })
+})
+
+describe('moving a card', () => {
+  it('stays inside one language', () => {
+    const old: Pick<Deck, 'name' | 'language'> = { name: 'Tiere' }
+    const german = { name: 'Food', language: 'de' as const }
+    const french = { name: 'Food', language: 'fr' as const }
+    expect(crossLanguageMove(old, german)).toBeUndefined()
+    expect(crossLanguageMove(undefined, german)).toBeUndefined()
+    expect(crossLanguageMove(old, french)).toBe('Cards move only between decks of the same language: "Food" is French, and the card is German.')
+    expect(crossLanguageMove(french, german)).toBe('Cards move only between decks of the same language: "Food" is German, and the card is French.')
+  })
+})
+
+describe('the current Learning language', () => {
+  it('is the saved one, and German when there is none or this version does not know it', () => {
+    expect(readLanguageCode('fr')).toBe('fr')
+    expect(readLanguageCode(undefined)).toBe('de')
+    expect(readLanguageCode('es')).toBe('de')
+    expect(readLanguageCode({ code: 'fr' })).toBe('de')
+  })
+})

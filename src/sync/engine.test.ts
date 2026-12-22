@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getSettings, LernzeitDB } from '@/db/db'
 import { resetAllData, restoreBackup, type Backup } from '@/data/io'
 import { signedIn } from '@/test/cloud'
+import { getLearningLanguage, setLearningLanguage } from '@/data/learningLanguage'
 import { getDeviceId } from './device'
 import type { Card, Deck, Doc } from '@lernzeit/core/types'
 import { createTestServer, SYNC_HEADERS, type TestServer } from '@/test/syncServer'
@@ -47,6 +48,20 @@ describe('syncNow', () => {
     // What was pulled is not pushed back.
     expect(await b.outbox.count()).toBe(0)
     expect(getSyncStatus()).toMatchObject({ state: 'idle', lastSyncedAt: 1_000 })
+  })
+
+  it('the current Learning language is German until one is picked, and the pick reaches the other database', async () => {
+    expect(await getLearningLanguage(a)).toBe('de')
+    await setLearningLanguage('fr', a)
+    expect(await getLearningLanguage(a)).toBe('fr')
+    await syncNow(a)
+    expect(server.record('kv', 'learningLanguage')).toMatchObject({ data: { key: 'learningLanguage', value: 'fr' }, deleted: false })
+    await syncNow(b)
+    expect(await getLearningLanguage(b)).toBe('fr')
+    // Picking the language you are in changes nothing.
+    vi.setSystemTime(2_000)
+    await setLearningLanguage('fr', b)
+    expect(await b.outbox.count()).toBe(0)
   })
 
   it('a delete reaches the other database', async () => {

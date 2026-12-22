@@ -5,9 +5,11 @@ import { Button } from '@/components/ui/Button'
 import { Field, Select } from '@/components/ui/form'
 import { useFeedback } from '@/components/ui/feedback'
 import { CardGerman } from '@/components/GermanWord'
-import { useDecks, useLanguage } from '@/data/hooks'
+import { useAllDecks, useDecks, useLanguage } from '@/data/hooks'
+import { KeepLanguage } from '@/app/learningLanguage'
 import {
   CSV_TEMPLATE,
+  deckOfPack,
   downloadFile,
   importCsvRows,
   parseCardPack,
@@ -17,6 +19,7 @@ import {
   type CardPack,
   type CsvPreview,
 } from '@/data/io'
+import { learningLanguage } from '@lernzeit/core/languages'
 import { count } from '@lernzeit/core/text'
 import type { CardType, Gender } from '@lernzeit/core/types'
 
@@ -33,17 +36,22 @@ interface PreviewRow {
   deck: string
 }
 
-/** Import a CSV file or a Lernzeit card pack (.json). */
+/** Import a CSV file into the current Learning language, or a Lernzeit card pack (.json), which is German. */
 export function ImportCsvDialog({ open, onClose, defaultDeckId }: { open: boolean; onClose: () => void; defaultDeckId?: string }) {
   return (
     <Dialog open={open} onClose={onClose} title="Import cards" description="A CSV file (english, german, gender, plural, example_de, example_en, tags, deck, emoji) or a Lernzeit card pack (.json)." size="lg">
-      {open && <ImportForm onDone={onClose} defaultDeckId={defaultDeckId} />}
+      {open && (
+        <KeepLanguage>
+          <ImportForm onDone={onClose} defaultDeckId={defaultDeckId} />
+        </KeepLanguage>
+      )}
     </Dialog>
   )
 }
 
 function ImportForm({ onDone, defaultDeckId }: { onDone: () => void; defaultDeckId?: string }) {
-  const language = useLanguage()
+  const current = useLanguage()
+  const allDecks = useAllDecks() ?? []
   const decks = useDecks()
   const { toast } = useFeedback()
   const [loaded, setLoaded] = useState<Loaded | null>(null)
@@ -51,6 +59,7 @@ function ImportForm({ onDone, defaultDeckId }: { onDone: () => void; defaultDeck
   const [fileName, setFileName] = useState('')
   const [deckId, setDeckId] = useState(defaultDeckId ?? '')
   const [busy, setBusy] = useState(false)
+  const language = loaded?.kind === 'pack' ? learningLanguage('de') : current
   const fallback = decks.some((d) => d.id === deckId) ? deckId : (decks[0]?.id ?? '')
 
   const load = async (file: File) => {
@@ -74,7 +83,7 @@ function ImportForm({ onDone, defaultDeckId }: { onDone: () => void; defaultDeck
     setBusy(true)
     try {
       if (loaded.kind === 'csv') {
-        const result = await importCsvRows(loaded.preview.rows, fallback)
+        const result = await importCsvRows(loaded.preview.rows, fallback, language.code)
         toast(`Imported ${count(result.cards, 'card')}${result.newDecks ? ` and created ${count(result.newDecks, 'deck')}` : ''}`)
       } else {
         const result = await writeCardPack(await prepareCardPack(loaded.pack))
@@ -110,7 +119,7 @@ function ImportForm({ onDone, defaultDeckId }: { onDone: () => void; defaultDeck
     loaded?.kind === 'csv'
       ? loaded.preview.deckNames.filter((n) => !decks.some((d) => d.name.toLowerCase() === n.toLowerCase()))
       : loaded?.kind === 'pack'
-        ? loaded.pack.decks.filter((pd) => !decks.some((d) => d.id === pd.id || d.name.toLowerCase() === pd.name.toLowerCase())).map((d) => d.name)
+        ? loaded.pack.decks.filter((pd) => !deckOfPack(allDecks, pd)).map((d) => d.name)
         : []
 
   return (
@@ -171,7 +180,7 @@ function ImportForm({ onDone, defaultDeckId }: { onDone: () => void; defaultDeck
                   <tr>
                     <th className="w-10 px-3 py-2 font-medium" aria-label="Picture" />
                     <th className="px-3 py-2 font-medium">{language.name}</th>
-                    <th className="px-3 py-2 font-medium">{language.native.name}</th>
+                    <th className="px-3 py-2 font-medium">{language.meaning.name}</th>
                     <th className="hidden px-3 py-2 font-medium sm:table-cell">Deck</th>
                   </tr>
                 </thead>

@@ -67,25 +67,29 @@ export function CardEditor() {
     if (!form.english.trim() || !form.german.trim()) return setError('English and German are both needed.')
     if (form.type === 'cloze' && !/\{\{.+?\}\}/.test(form.german)) return setError('Mark the gap with {{ }}, like: Der Hund {{spielt}} im Garten.')
     const conjugation: Conjugation = { present: form.present, past: form.past, perfect: form.perfect }
-    saveCard(
-      library,
-      {
-        deckId: form.deckId,
-        type: form.type,
-        english: form.english,
-        german: form.german,
-        gender: form.type === 'word' && form.gender ? form.gender : undefined,
-        plural: form.plural,
-        verbForms: form.verbForms,
-        conjugation,
-        exampleDe: form.exampleDe,
-        exampleEn: form.exampleEn,
-        emoji: form.emoji,
-        tags: form.tags.split(',').map((t) => t.trim()),
-      },
-      image,
-      existing?.id,
-    )
+    try {
+      saveCard(
+        library,
+        {
+          deckId: form.deckId,
+          type: form.type,
+          english: form.english,
+          german: form.german,
+          gender: form.type === 'word' && form.gender ? form.gender : undefined,
+          plural: form.plural,
+          verbForms: form.verbForms,
+          conjugation,
+          exampleDe: form.exampleDe,
+          exampleEn: form.exampleEn,
+          emoji: form.emoji,
+          tags: form.tags.split(',').map((t) => t.trim()),
+        },
+        image,
+        existing?.id,
+      )
+    } catch (e) {
+      return setError(e instanceof Error ? e.message : 'Could not save the card.')
+    }
     leave(() => router.back())
   }
 

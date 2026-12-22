@@ -5,16 +5,22 @@ import { Button } from '@/components/ui/Button'
 import { Field, Input, Select, Switch } from '@/components/ui/form'
 import { useFeedback } from '@/components/ui/feedback'
 import { createDeck, deleteDeck, updateDeck } from '@/data/cards'
-import { useCards, useDecks, useLanguage, useLibraryTopics } from '@/data/hooks'
+import { useAllDecks, useCards, useLanguage, useLibraryTopics } from '@/data/hooks'
+import { KeepLanguage } from '@/app/learningLanguage'
+import { languageOf } from '@lernzeit/core/languages'
 import type { Deck, DeckDirections } from '@lernzeit/core/types'
 
-/** Create a deck (deckId = null) or edit one: name, topic and practice directions. */
+/** Create a deck (deckId = null) in the current Learning language, or edit one: name, topic and practice directions. */
 export function DeckDialog({ deckId, open, onClose, onCreated }: { deckId: string | null; open: boolean; onClose: () => void; onCreated?: (deck: Deck) => void }) {
-  const decks = useDecks()
-  const deck = deckId ? decks.find((d) => d.id === deckId) : undefined
+  const decks = useAllDecks()
+  const deck = deckId ? decks?.find((d) => d.id === deckId) : undefined
   return (
     <Dialog open={open} onClose={onClose} title={deck ? 'Deck settings' : 'New deck'} size="md">
-      {open && (!deckId || deck) && <DeckForm key={deckId ?? 'new'} deck={deck} onDone={onClose} onCreated={onCreated} />}
+      {open && (!deckId || deck) && (
+        <KeepLanguage key={deckId ?? 'new'} language={deck && languageOf(deck)}>
+          <DeckForm deck={deck} onDone={onClose} onCreated={onCreated} />
+        </KeepLanguage>
+      )}
     </Dialog>
   )
 }
@@ -40,7 +46,7 @@ function DeckForm({ deck, onDone, onCreated }: { deck?: Deck; onDone: () => void
       await updateDeck(deck.id, patch)
       toast('Deck saved')
     } else {
-      const created = await createDeck({ name: patch.name, topicId: patch.topicId })
+      const created = await createDeck({ name: patch.name, language: language.code, topicId: patch.topicId })
       await updateDeck(created.id, patch)
       onCreated?.(created)
       toast('Deck created')
@@ -84,8 +90,8 @@ function DeckForm({ deck, onDone, onCreated }: { deck?: Deck; onDone: () => void
       <div className="flex flex-col gap-1 rounded-row bg-field px-4 py-3">
         <div className="pb-1 text-small font-medium text-ink-2">Practice directions</div>
         <Switch label={`Image → ${language.name}`} description={`Only the image is shown; answer in ${language.name}. Needs an image.`} checked={directions.imageToDe} onChange={toggle('imageToDe')} />
-        <Switch label={`${language.native.name} → ${language.name}`} description="Sentence cards always use this direction." checked={directions.enToDe} onChange={toggle('enToDe')} />
-        <Switch label={`${language.name} → ${language.native.name}`} checked={directions.deToEn} onChange={toggle('deToEn')} />
+        <Switch label={`${language.meaning.name} → ${language.name}`} description="Sentence cards always use this direction." checked={directions.enToDe} onChange={toggle('enToDe')} />
+        <Switch label={`${language.name} → ${language.meaning.name}`} checked={directions.deToEn} onChange={toggle('deToEn')} />
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {deck && (

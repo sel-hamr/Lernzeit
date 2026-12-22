@@ -6,7 +6,7 @@ import { Dialog } from '@/components/ui/Dialog'
 import { EmptyState, PageHeader, Section } from '@/components/ui/primitives'
 import { useFeedback } from '@/components/ui/feedback'
 import { useFeatures } from '@/app/plugins'
-import { useDecks, useGrammarTopics, useLanguage, useLearningText, useNativeText, useNow, useSentences, useSentenceStudies, useSettings, useTopics } from '@/data/hooks'
+import { useDecks, useGrammarTopics, useLanguage, useLearningText, useMeaningText, useNow, useSentences, useSentenceStudies, useSettings, useTopics } from '@/data/hooks'
 import { deleteSentence, markSentenceSeen } from '@/data/sentences'
 import { pickStoryTopic } from '@/data/stories'
 import { useActiveStudyTime } from '@/data/studyTime'
@@ -183,7 +183,7 @@ function SentenceCard({
   onDelete: () => void
 }) {
   const learning = useLearningText()
-  const nativeText = useNativeText()
+  const meaningText = useMeaningText()
   const language = useLanguage()
   const settings = useSettings()
   const vocabulary = useVocabulary()
@@ -233,7 +233,7 @@ function SentenceCard({
     <div className="flex flex-wrap items-start gap-6">
       <Section className="flex min-w-0 flex-[999_1_520px] flex-col gap-5 px-5 py-5 sm:px-7 sm:py-6">
         <div className="flex items-start justify-between gap-3">
-          <p {...nativeText} className="min-h-6 text-small text-muted">
+          <p {...meaningText} className="min-h-6 text-small text-muted">
             {sentence.source}
           </p>
           <CardMenu onDelete={onDelete} />
@@ -267,7 +267,7 @@ function SentenceCard({
               <Volume2 size={18} strokeWidth={1.8} />
             </Button>
           </div>
-          <p {...nativeText} className="text-body text-pretty text-ink-2">
+          <p {...meaningText} className="text-body text-pretty text-ink-2">
             {sentence.translation}
           </p>
         </div>
@@ -277,7 +277,7 @@ function SentenceCard({
             {sentence.grammar.map((point, i) => (
               <li key={i} className="flex gap-2.5">
                 <span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-sage-dot" />
-                <div {...nativeText} className="flex min-w-0 flex-col gap-0.5">
+                <div {...meaningText} className="flex min-w-0 flex-col gap-0.5">
                   <p className="text-body font-medium text-pretty">{point.rule}</p>
                   <p className="text-small text-pretty text-ink-2">{point.why}</p>
                   <TopicLink id={point.grammarTopicId} topics={topics} />
@@ -320,7 +320,7 @@ function SentenceCard({
           {panel || (
             <div className="flex flex-col gap-1 p-3.5">
               <h2 className="text-section font-semibold">Tap a word</h2>
-              <p className="text-small text-muted">See why it has this form and sits where it does, with its card and the {language.native.name}.</p>
+              <p className="text-small text-muted">See why it has this form and sits where it does, with its card and the {language.meaning.name}.</p>
             </div>
           )}
         </aside>

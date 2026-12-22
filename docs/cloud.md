@@ -121,7 +121,7 @@ When both browsers were used before signing in, the merge decides record by reco
 | Stories, questions and grammar topics | Story reading, answers and grammar exercise scores | Voice engine and voice choice, speaking speed |
 | Doc folders, docs and their images | Doc reading state (read, pinned, position) | Theme |
 | | Goals, Private topics, Tasks and Study sessions | Reminders and their times |
-| | The other settings (features on and off, timer lengths) | The tour state |
+| | The current Learning language, and the other settings (features on and off, timer lengths) | The tour state |
 
 Only the device that started a timer rings when it ends, so two open browsers do not both play the bell.
 

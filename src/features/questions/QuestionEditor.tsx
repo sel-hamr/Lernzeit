@@ -164,7 +164,7 @@ function QuestionEditor({ open, question, set: startSet, onClose, onDeleted }: E
         <Field label="Question" htmlFor="question-text">
           <Input id="question-text" value={text} onChange={(e) => setText(e.target.value)} placeholder="Was ist dein Beruf?" autoComplete="off" {...learning} autoFocus={!question} />
         </Field>
-        <Field label={`${language.native.name} (optional)`} htmlFor="question-english">
+        <Field label={`${language.meaning.name} (optional)`} htmlFor="question-english">
           <Input
             id="question-english"
             value={english}

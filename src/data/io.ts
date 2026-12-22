@@ -9,20 +9,25 @@ import { db, getSettings, KV_KEYS, newId, type LernzeitDB, type OutboxEntry } fr
 import type { Card, Deck, KV, StoredImage, CardReview } from '@lernzeit/core/types'
 import { blobToDataUrl, dataUrlToBlob } from '@/lib/image'
 import { directionsFor, newReview } from '@lernzeit/core/srs'
-import { packCardRows, type CardPack } from '@lernzeit/core/cardPack'
+import { packCardRows, type CardPack, type CardPackDeck } from '@lernzeit/core/cardPack'
+import { inLanguage, type LanguageCode } from '@lernzeit/core/languages'
 
 /* ---------------------------------------------------------------- CSV ---- */
 
 export { parseCardsCsv, type CsvPreview, type CsvRow } from '@lernzeit/core/csv'
 import type { CsvRow } from '@lernzeit/core/csv'
 
-/** Imports parsed rows. Rows without a deck go to `fallbackDeckId`; unknown deck names are created. */
-export async function importCsvRows(rows: CsvRow[], fallbackDeckId: string, database: LernzeitDB = db): Promise<{ cards: number; newDecks: number }> {
+/**
+ * Imports parsed rows as cards of one Learning language, into its decks only. Rows without a deck go
+ * to `fallbackDeckId`; unknown deck names are created.
+ */
+export async function importCsvRows(rows: CsvRow[], fallbackDeckId: string, language: LanguageCode, database: LernzeitDB = db): Promise<{ cards: number; newDecks: number }> {
   return database.transaction('rw', [database.decks, database.cards, database.reviews], async () => {
-    const decks = await database.decks.toArray()
+    const all = await database.decks.toArray()
+    const decks = inLanguage(all, language)
     const byName = new Map(decks.map((d) => [d.name.toLowerCase(), d]))
     const fallback = decks.find((d) => d.id === fallbackDeckId) ?? decks[0]
-    let order = decks.reduce((max, d) => Math.max(max, d.order), -1) + 1
+    let order = all.reduce((max, d) => Math.max(max, d.order), -1) + 1
     let newDecks = 0
     const now = Date.now()
     const cards: Card[] = []
@@ -34,6 +39,7 @@ export async function importCsvRows(rows: CsvRow[], fallbackDeckId: string, data
         deck = {
           id: newId(),
           name: row.deck,
+          language,
           topicId: fallback?.topicId,
           newPerDay: 15,
           reviewsPerDay: 150,
@@ -127,7 +133,12 @@ export interface PackResult {
   newDecks: number
 }
 
-/** Writes a prepared pack. Existing cards (same id) are left alone; decks are matched by id, then by name. */
+/** The deck a pack's deck stands for here: by id, then by name among the German ones. A pack names no language, so it is German. */
+export function deckOfPack(decks: Deck[], { id, name }: Pick<CardPackDeck, 'id' | 'name'>): Deck | undefined {
+  return decks.find((d) => d.id === id) ?? inLanguage(decks, 'de').find((d) => d.name.toLowerCase() === name.trim().toLowerCase())
+}
+
+/** Writes a prepared pack. Existing cards (same id) are left alone; decks are matched with `deckOfPack`. */
 export async function writeCardPack(
   { pack, images }: PreparedPack,
   opts: { imageForCard?: (cardId: string) => string | undefined } = {},
@@ -142,11 +153,12 @@ export async function writeCardPack(
     let newDecks = 0
 
     for (const pd of pack.decks) {
-      let deck = decks.find((d) => d.id === pd.id) ?? decks.find((d) => d.name.toLowerCase() === pd.name.trim().toLowerCase())
+      let deck = deckOfPack(decks, pd)
       if (!deck) {
         deck = {
           id: pd.id,
           name: pd.name.trim(),
+          language: 'de',
           topicId: pd.topic ? topicByName.get(pd.topic.toLowerCase())?.id : undefined,
           newPerDay: pd.newPerDay ?? 15,
           reviewsPerDay: pd.reviewsPerDay ?? 150,

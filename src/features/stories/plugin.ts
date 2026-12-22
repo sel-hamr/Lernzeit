@@ -9,6 +9,7 @@ export const storiesPlugin = definePlugin({
   icon: BookOpen,
   path: '/stories',
   description: 'Short texts to read, with notes on the words.',
+  germanOnly: true,
   routes: [
     { path: '/stories', page: lazy(() => import('./StoriesPage')) },
     { path: '/stories/:storyId', page: lazy(() => import('./ReaderPage')) },

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ArrowRight, Lightbulb, Volume2, X } from 'lucide-react'
-import { useLanguage, useLearningText, useNativeText } from '@/data/hooks'
+import { useLanguage, useLearningText, useMeaningText } from '@/data/hooks'
 import { Inline } from '@/features/grammar/RuleText'
 import type { SentenceWord } from '@lernzeit/core/types'
 import { GENDER_LABEL } from '@lernzeit/core/german'
@@ -40,7 +40,7 @@ export function SentenceNote({
   children?: ReactNode
 }) {
   const learning = useLearningText()
-  const nativeText = useNativeText()
+  const meaningText = useMeaningText()
   const language = useLanguage()
   // A split verb reads and sounds as one: "steigt … ein".
   const parts = note.alsoTap?.length ? [note.word, ...note.alsoTap] : [word]
@@ -70,7 +70,7 @@ export function SentenceNote({
               <Volume2 size={14} strokeWidth={1.8} />
             </button>
           </div>
-          <p {...nativeText} className="text-body leading-snug font-medium text-sage-ink">
+          <p {...meaningText} className="text-body leading-snug font-medium text-sage-ink">
             {note.translation}
           </p>
           <p className="text-chip text-muted">
@@ -93,7 +93,7 @@ export function SentenceNote({
         </button>
       </div>
 
-      <p {...nativeText} className="text-body text-pretty text-ink-2">
+      <p {...meaningText} className="text-body text-pretty text-ink-2">
         <Inline text={note.meaning} />
       </p>
 
@@ -101,7 +101,7 @@ export function SentenceNote({
         {rows.map(([label, value]) => (
           <div key={label} className="contents">
             <dt className="text-muted">{label}</dt>
-            <dd {...(label === 'Forms' ? learning : nativeText)} className="text-pretty text-ink-2">
+            <dd {...(label === 'Forms' ? learning : meaningText)} className="text-pretty text-ink-2">
               <Inline text={value} />
             </dd>
           </div>
@@ -111,7 +111,7 @@ export function SentenceNote({
       {note.tip && (
         <p className="flex items-start gap-1.5 text-chip text-pretty text-muted">
           <Lightbulb size={13} strokeWidth={1.8} aria-hidden className="mt-px shrink-0" />
-          <span {...nativeText}>
+          <span {...meaningText}>
             <Inline text={note.tip} />
           </span>
         </p>

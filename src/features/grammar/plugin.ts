@@ -9,6 +9,7 @@ export const grammarPlugin = definePlugin({
   icon: BookA,
   path: '/grammar',
   description: 'Grammar topics with rules and exercises.',
+  germanOnly: true,
   routes: [
     { path: '/grammar', page: lazy(() => import('./GrammarPage')) },
     { path: '/grammar/review', page: lazy(() => import('./ReviewPage')) },

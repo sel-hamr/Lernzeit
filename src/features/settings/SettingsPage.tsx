@@ -86,10 +86,11 @@ function TopicsGroup() {
   )
 }
 
-/** The decks. Only those who change the Library open a deck's settings, add one or import cards; others see the list. */
+/** The decks of the current Learning language. Only those who change the Library open a deck's settings, add one or import cards; others see the list. */
 function DecksGroup() {
   const decks = useDecks()
   const cards = useCards()
+  const language = useLanguage()
   const topics = useTopics(true)
   const canEdit = useCanEditLibrary()
   const [dialog, setDialog] = useState<{ id: string | null } | null>(null)
@@ -98,7 +99,7 @@ function DecksGroup() {
   return (
     <Group
       title="Decks"
-      description="Daily limits and practice directions are set per deck."
+      description={`Your ${language.name} decks. Switch the language in Flashcards. Daily limits and practice directions are set per deck.`}
       action={
         canEdit && (
           <div className="flex flex-wrap justify-end gap-2">
@@ -137,7 +138,7 @@ function DecksGroup() {
             </div>
           )
         })}
-        {decks.length === 0 && <p className="text-small text-muted">No decks yet.</p>}
+        {decks.length === 0 && <p className="text-small text-muted">No {language.name} decks yet.</p>}
       </div>
       {canEdit && (
         <>

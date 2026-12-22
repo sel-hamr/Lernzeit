@@ -8,6 +8,7 @@ import { TextSelect } from '@/components/ui/form'
 import { Dialog } from '@/components/ui/Dialog'
 import { CardImage } from '@/components/CardImage'
 import { CardGerman } from '@/components/GermanWord'
+import { LanguageTabs } from '@/components/LanguageTabs'
 import { useUI } from '@/app/ui'
 import { useCanEditLibrary } from '@/app/libraryAccess'
 import { INCOMPLETE_TAG } from '@/data/cards'
@@ -96,13 +97,13 @@ function CardDetail({ card, deck }: { card: Card; deck?: Deck }) {
 
   const rows: [string, React.ReactNode][] = []
   if (card.type === 'word') {
-    rows.push([language.native.name, card.english])
+    rows.push([language.meaning.name, card.english])
     if (card.plural) rows.push(['Plural', card.plural])
     if (card.verbForms) rows.push(['Verb forms', card.verbForms])
     if (card.exampleDe) rows.push(['Example', card.exampleDe])
     if (card.exampleEn) rows.push(['Translation', card.exampleEn])
   } else {
-    rows.push([language.native.name, card.english])
+    rows.push([language.meaning.name, card.english])
   }
   if (card.tags.length) rows.push(['Tags', card.tags.join(', ')])
   rows.push(['Reviews', reviewScore(logs)])
@@ -140,7 +141,7 @@ function CardDetail({ card, deck }: { card: Card; deck?: Deck }) {
             const on = directions.includes(d)
             return (
               <Chip key={d} tone={on ? 'sage' : 'soft'} className={clsx('py-1', !on && 'font-normal')}>
-                {directionLabel(d, { learning: language.name, native: language.native.name })}
+                {directionLabel(d, language)}
               </Chip>
             )
           })}
@@ -160,8 +161,9 @@ function CardDetail({ card, deck }: { card: Card; deck?: Deck }) {
   )
 }
 
-/** Flashcards: the deck tabs, the open deck's cards, and Practise for that deck or every deck. */
+/** Flashcards: the Learning language's deck tabs, the open deck's cards, and Practise for that deck or every deck. */
 export function LibraryPage() {
+  const language = useLanguage()
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const { openCardEditor } = useUI()
@@ -197,13 +199,13 @@ export function LibraryPage() {
     )
     switch (sort) {
       case 'az':
-        return list.sort((a, b) => stripCloze(a.german).localeCompare(stripCloze(b.german), 'de'))
+        return list.sort((a, b) => stripCloze(a.german).localeCompare(stripCloze(b.german), language.code))
       case 'incomplete':
         return list.sort((a, b) => Number(b.tags.includes(INCOMPLETE_TAG)) - Number(a.tags.includes(INCOMPLETE_TAG)) || b.createdAt - a.createdAt)
       default:
         return list.sort((a, b) => b.createdAt - a.createdAt)
     }
-  }, [cards, deckFilter, deferredFilter, sort])
+  }, [cards, deckFilter, deferredFilter, sort, language])
 
   const selectedId = params.get('card')
   const selected = (cards ?? []).find((c) => c.id === selectedId) ?? (wide ? visible[0] : undefined)
@@ -257,6 +259,12 @@ export function LibraryPage() {
     setPicking(false)
     setPicked(new Set())
   }
+  // Nothing of the language you leave stays open: its deck, card, filter and picks.
+  const closeAll = () => {
+    setDeck('all')
+    setFilter('')
+    stopPicking()
+  }
 
   return (
     <>
@@ -288,6 +296,8 @@ export function LibraryPage() {
           </>
         }
       />
+
+      <LanguageTabs onSwitch={closeAll} />
 
       {/* The deck tabs fill a line of their own; below them the filter on the left, sort and select on the right. */}
       <div className="flex flex-col gap-3">
@@ -342,9 +352,9 @@ export function LibraryPage() {
         <div className="rounded-section border border-line">
           <EmptyState
             icon={<Copy size={20} strokeWidth={1.6} />}
-            title={filter ? 'No cards match' : 'No cards here yet'}
+            title={!decks.length ? `No ${language.name} decks yet` : filter ? 'No cards match' : 'No cards here yet'}
             action={
-              !filter &&
+              (!filter || !decks.length) &&
               canEdit && (
                 <div className="flex gap-2">
                   <Button variant="outline" icon={<Upload size={15} strokeWidth={1.8} />} onClick={() => setImportOpen(true)}>
@@ -357,7 +367,7 @@ export function LibraryPage() {
               )
             }
           >
-            {filter ? 'Try another word.' : canEdit ? 'Add a word with its picture, or import a list from a spreadsheet.' : 'An Admin adds the cards.'}
+            {filter && decks.length ? 'Try another word.' : canEdit ? 'Add a word with its picture, or import a list from a spreadsheet.' : 'An Admin adds the cards.'}
           </EmptyState>
         </div>
       ) : (

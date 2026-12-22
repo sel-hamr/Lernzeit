@@ -6,11 +6,13 @@ import { Button } from '@/components/ui/Button'
 import { Field, Input, Segmented, Select, Textarea } from '@/components/ui/form'
 import { useFeedback } from '@/components/ui/feedback'
 import { createDeck, deleteCard, INCOMPLETE_TAG, saveCard, type ImageChange } from '@/data/cards'
-import { useCard, useDecks, useLanguage, useLearningText, useSettings, useLibraryTopics } from '@/data/hooks'
+import { useAllDecks, useCard, useDecks, useLanguage, useLearningText, useSettings, useLibraryTopics } from '@/data/hooks'
 import type { Card, CardType, Gender, Tense } from '@lernzeit/core/types'
 import type { CardEditorRequest } from '@/app/ui'
+import { KeepLanguage } from '@/app/learningLanguage'
 import { tenseProblem, TENSES } from '@lernzeit/core/conjugation'
 import { parseCloze, splitArticle, stripCloze } from '@lernzeit/core/german'
+import { languageOf } from '@lernzeit/core/languages'
 import { speak, voiceOptions } from '@/data/voice'
 import { ImagePicker } from './ImagePicker'
 
@@ -37,10 +39,18 @@ const GENDER_OPTIONS: { value: Gender | 'none'; label: React.ReactNode }[] = [
 
 export function CardEditorDialog({ request, onClose }: { request: CardEditorRequest | null; onClose: () => void }) {
   const card = useCard(request?.cardId)
-  const loading = !!request?.cardId && !card
+  const decks = useAllDecks()
+  const loading = !decks || (!!request?.cardId && !card)
+  // A card stays in its Learning language, so the editor offers that language's decks.
+  const deckId = card?.deckId ?? request?.deckId
+  const language = deckId ? languageOf(decks?.find((d) => d.id === deckId)) : undefined
   return (
     <Dialog open={!!request} onClose={onClose} title={request?.cardId ? 'Edit card' : 'Add card'} size="lg">
-      {request && !loading && <CardForm key={request.cardId ?? 'new'} card={card} request={request} onDone={onClose} />}
+      {request && !loading && (
+        <KeepLanguage key={request.cardId ?? 'new'} language={language}>
+          <CardForm card={card} request={request} onDone={onClose} />
+        </KeepLanguage>
+      )}
     </Dialog>
   )
 }
@@ -107,7 +117,7 @@ function CardForm({ card, request, onDone }: { card?: Card; request: CardEditorR
 
   const validate = (): boolean => {
     const next: typeof errors = {}
-    if (!state.english.trim()) next.english = state.type === 'word' ? `Add the ${language.native.name} word` : `Add the ${language.native.name} sentence`
+    if (!state.english.trim()) next.english = state.type === 'word' ? `Add the ${language.meaning.name} word` : `Add the ${language.meaning.name} sentence`
     if (!state.german.trim()) next.german = state.type === 'word' ? `Add the ${language.name} word` : `Add the ${language.name} sentence`
     if (state.type === 'cloze' && state.german.trim() && !parseCloze(state.german)) next.german = 'Mark the hidden word like {{this}}'
     if (state.type === 'word') for (const tense of TENSES) if (tenseProblem(state[tense])) next[tense] = tenseProblem(state[tense])
@@ -121,12 +131,12 @@ function CardForm({ card, request, onDone }: { card?: Card; request: CardEditorR
     try {
       let targetDeck = deckId
       if (newDeckName !== null) {
-        const deck = await createDeck({ name: newDeckName || 'New deck', topicId: topics[0]?.id })
+        const deck = await createDeck({ name: newDeckName || 'New deck', language: language.code, topicId: topics[0]?.id })
         targetDeck = deck.id
         setNewDeckName(null)
         set('deckId', deck.id)
       } else if (!targetDeck) {
-        const deck = await createDeck({ name: `${language.name} words`, topicId: topics[0]?.id })
+        const deck = await createDeck({ name: `${language.name} words`, language: language.code, topicId: topics[0]?.id })
         targetDeck = deck.id
         set('deckId', deck.id)
       }
@@ -259,7 +269,7 @@ function CardForm({ card, request, onDone }: { card?: Card; request: CardEditorR
 
       <div className="grid gap-5 md:grid-cols-[1fr_240px]">
         <div className="flex flex-col gap-4">
-          <Field label={word ? language.native.name : `${language.native.name} sentence`} htmlFor="card-english" error={errors.english}>
+          <Field label={word ? language.meaning.name : `${language.meaning.name} sentence`} htmlFor="card-english" error={errors.english}>
             <Input
               id="card-english"
               autoFocus={!card}
@@ -364,7 +374,7 @@ function CardForm({ card, request, onDone }: { card?: Card; request: CardEditorR
               <Field label={`Example sentence (${language.name})`} htmlFor="card-ex-de">
                 <Input id="card-ex-de" value={state.exampleDe} onChange={(e) => set('exampleDe', e.target.value)} placeholder="Der Hund spielt im Garten." {...learning} />
               </Field>
-              <Field label={`Example sentence (${language.native.name})`} htmlFor="card-ex-en">
+              <Field label={`Example sentence (${language.meaning.name})`} htmlFor="card-ex-en">
                 <Input
                   id="card-ex-en"
                   value={state.exampleEn}

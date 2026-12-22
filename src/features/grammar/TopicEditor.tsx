@@ -139,7 +139,7 @@ function TopicEditor({ open, topic, onClose, onCreated, onDeleted }: EditorProps
           <Field label="Title" htmlFor="topic-title">
             <Input id="topic-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Der Dativ" autoComplete="off" {...learning} autoFocus={!topic} />
           </Field>
-          <Field label={`${language.native.name} (optional)`} htmlFor="topic-english">
+          <Field label={`${language.meaning.name} (optional)`} htmlFor="topic-english">
             <Input
               id="topic-english"
               value={english}
@@ -182,7 +182,7 @@ function TopicEditor({ open, topic, onClose, onCreated, onDeleted }: EditorProps
             dir="auto"
           />
         </Field>
-        <Field label="Examples" htmlFor="topic-examples" hint={`One per line: ${language.name} = ${language.native.name}. The ${language.native.name} is optional.`}>
+        <Field label="Examples" htmlFor="topic-examples" hint={`One per line: ${language.name} = ${language.meaning.name}. The ${language.meaning.name} is optional.`}>
           <Textarea id="topic-examples" rows={4} value={examples} onChange={(e) => setExamples(e.target.value)} placeholder="Ich helfe dem Mann. = I help the man." {...learning} />
         </Field>
         <Field
@@ -191,7 +191,7 @@ function TopicEditor({ open, topic, onClose, onCreated, onDeleted }: EditorProps
           error={exerciseError}
           hint={
             <>
-              One per line, then <code>= {language.native.name}</code> and <code>{'// why'}</code> if you like. Fill the gap: <code>{'{{dem}}'}</code> typed, <code>{'{{dem|den|der}}'}</code> choices, the first
+              One per line, then <code>= {language.meaning.name}</code> and <code>{'// why'}</code> if you like. Fill the gap: <code>{'{{dem}}'}</code> typed, <code>{'{{dem|den|der}}'}</code> choices, the first
               one right. Find the mistake: <code>{'{{den>dem}}'}</code>. Word order: start with <code>~</code>. Write a sentence: <code>{'prompt => answer'}</code>.
             </>
           }

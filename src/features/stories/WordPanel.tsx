@@ -215,7 +215,7 @@ function AddWordForm({ word, sentence, note, from, onAdded }: { word: string; se
     if (!ready) return
     setSaving(true)
     try {
-      const target = effectiveDeck || (await createDeck({ name: `${language.name} words`, topicId: topics[0]?.id })).id
+      const target = effectiveDeck || (await createDeck({ name: `${language.name} words`, language: language.code, topicId: topics[0]?.id })).id
       const card = await saveCard(
         { deckId: target, type: 'word', english, german, partOfSpeech: note?.partOfSpeech, exampleDe: sentence, tags: from === 'story' ? [INCOMPLETE_TAG, STORY_TAG] : [INCOMPLETE_TAG] },
         { kind: 'keep' },
@@ -236,7 +236,7 @@ function AddWordForm({ word, sentence, note, from, onAdded }: { word: string; se
       <Field label={language.name} htmlFor={`${id}-de`} hint="The base form, with the article for a noun: der Hund, gehen">
         <Input id={`${id}-de`} value={german} onChange={(e) => setGerman(e.target.value)} autoComplete="off" {...learning} />
       </Field>
-      <Field label={language.native.name} htmlFor={`${id}-en`}>
+      <Field label={language.meaning.name} htmlFor={`${id}-en`}>
         <Input id={`${id}-en`} value={english} onChange={(e) => setEnglish(e.target.value)} placeholder="Meaning" autoComplete="off" dir="auto" />
       </Field>
       {decks.length > 1 && (

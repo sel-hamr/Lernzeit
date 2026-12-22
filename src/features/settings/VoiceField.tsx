@@ -6,8 +6,10 @@ import { Field, Select } from '@/components/ui/form'
 import { useFeedback } from '@/components/ui/feedback'
 import { updateSettings } from '@/db/db'
 import { clearClips } from '@/data/clips'
-import { useLanguage, useSettings, useVoices } from '@/data/hooks'
+import { useSettings, useVoices } from '@/data/hooks'
 import { speak, voiceOptions } from '@/data/voice'
+import { PACK } from '@/languages'
+import { learningLanguage } from '@lernzeit/core/languages'
 import { speechSupported } from '@/lib/speech'
 import { downloadThorsten, isThorstenDownloaded, removeThorsten, THORSTEN_SIZE_MB, thorstenSupported } from '@/lib/thorsten'
 
@@ -26,7 +28,8 @@ export const THORSTEN = 'thorsten'
  */
 export function VoiceField() {
   const settings = useSettings()
-  const language = useLanguage()
+  // The voices are German ones, whatever the current Learning language.
+  const language = learningLanguage('de')
   const voices = useVoices(language.speech)
   const { toast, confirm } = useFeedback()
   const [status, setStatus] = useState<Status>(() => (thorstenSupported() ? 'checking' : 'unsupported'))
@@ -114,7 +117,7 @@ export function VoiceField() {
               </option>
             ))}
           </Select>
-          <Button variant="outline" iconOnly aria-label="Test voice" onClick={() => speak(language.sample, voiceOptions(settings))}>
+          <Button variant="outline" iconOnly aria-label="Test voice" onClick={() => speak(PACK.sample, voiceOptions(settings))}>
             <Volume2 size={17} strokeWidth={1.8} />
           </Button>
         </div>

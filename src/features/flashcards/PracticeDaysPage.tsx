@@ -5,7 +5,7 @@ import { ArrowLeft, CalendarDays, ChevronDown, ChevronRight, Play } from 'lucide
 import { Button } from '@/components/ui/Button'
 import { EmptyState, PageHeader, Section } from '@/components/ui/primitives'
 import { CardGerman } from '@/components/GermanWord'
-import { useToday } from '@/data/hooks'
+import { useLanguage, useToday } from '@/data/hooks'
 import { stripCloze } from '@lernzeit/core/german'
 import { formatLongDate, parseDateKey, weekdayOf, WEEKDAY_SHORT } from '@lernzeit/core/time'
 import { formatPracticeDay, monthOf, wordCount } from '@lernzeit/core/practiceDays'
@@ -22,6 +22,7 @@ const monthLabel = (day: string) => parseDateKey(day).toLocaleDateString('en-GB'
 export default function PracticeDaysPage() {
   const list = useDayWords()
   const today = useToday()
+  const language = useLanguage()
   const practise = usePractise()
   const [unfolded, setUnfolded] = useState<Set<string>>(new Set())
 
@@ -57,7 +58,7 @@ export default function PracticeDaysPage() {
 
       {list.length === 0 ? (
         <Section>
-          <EmptyState icon={<CalendarDays size={20} strokeWidth={1.7} />} title="Your practice days show up here">
+          <EmptyState icon={<CalendarDays size={20} strokeWidth={1.7} />} title={`No ${language.name} practice days yet`}>
             Every word you practise in Flashcards is added to that day, so you can practise the whole day again later.
           </EmptyState>
         </Section>

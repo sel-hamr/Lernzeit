@@ -172,6 +172,14 @@ describe('list_cards, move_cards and delete_cards', () => {
     expect(await foodCards()).toHaveLength(4)
   })
 
+  it('refuses to move cards to a deck of another Learning language', async () => {
+    const food = (await store.list<Deck>('decks')).find((d) => d.name === 'Food')!
+    store.put('decks', { ...food, id: 'mots', name: 'Mots', language: 'fr' })
+    await expect(runAction(store, 'move_cards', { deck: 'Food', to: 'Mots', cards: ['Gabel'] })).rejects.toThrow('Cards move only between decks of the same language: "Mots" is French, and the card is German.')
+    await expectCode(runAction(store, 'move_cards', { deck: 'Food', to: 'Mots', cards: ['Gabel'] }), 'invalid_input')
+    expect(await foodCards()).toHaveLength(4)
+  })
+
   it('deletes a card by its id', async () => {
     const fork = (await foodCards()).find((c) => c.german === 'Gabel')!
     expect(await runAction(store, 'delete_cards', { deck: 'Food', cards: [fork.id] })).toEqual({ deck: 'Food', deleted: ['Gabel'], notFound: [] })

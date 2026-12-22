@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { AudioLines, ChevronDown } from 'lucide-react'
 import { updateSettings } from '@/db/db'
-import { useLanguage, useSettings, useVoices } from '@/data/hooks'
+import { useSettings, useVoices } from '@/data/hooks'
 import { stopSpeaking } from '@/data/voice'
+import { learningLanguage } from '@lernzeit/core/languages'
 import { shortVoiceName } from '@/lib/speech'
 import { isThorstenDownloaded, THORSTEN_SIZE_MB, thorstenSupported } from '@/lib/thorsten'
 import { THORSTEN, VOICE_ID } from '@/features/settings/VoiceField'
@@ -15,7 +16,8 @@ import { THORSTEN, VOICE_ID } from '@/features/settings/VoiceField'
  */
 function useVoiceSelect() {
   const settings = useSettings()
-  const language = useLanguage()
+  // The voices are German ones, whatever the current Learning language.
+  const language = learningLanguage('de')
   const voices = useVoices(language.speech)
   const navigate = useNavigate()
   const offerThorsten = thorstenSupported()

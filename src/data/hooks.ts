@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, KV_KEYS, mergeSettings } from '@/db/db'
 import type { ActiveTimer, Card, CardReview, Deck, DocFolder, DocWithReading, DrillStat, ExerciseStat, GrammarTopic, ImageFit, PracticeRun, QuestionResponse, QuestionWithAnswer, ReviewLog, Sentence, SentenceStudy, Session, Settings, StoryWithReading, Task, TopicWithGoal } from '@lernzeit/core/types'
@@ -6,7 +6,7 @@ import { buildQueue, usageToday } from '@lernzeit/core/queue'
 import { practiceDays, type PracticeDay } from '@lernzeit/core/practiceDays'
 import { onVoicesChanged, voicesFor } from '@/lib/speech'
 import { dateKey, nextMidnightMs } from '@lernzeit/core/time'
-import { LANGUAGE, type Language } from './languages'
+import { inDecksOf, inLanguage, learningLanguage, type LearningLanguage } from '@lernzeit/core/languages'
 import type { PendingNote } from './timer'
 import { readTopics } from './topics'
 import { libraryTopics } from '@lernzeit/core/privateTopics'
@@ -19,22 +19,24 @@ export function useSettings(): Settings {
   return useMemo(() => mergeSettings(rows?.[0]?.value, rows?.[1]?.value), [rows])
 }
 
-/** German, explained in English. */
-export function useLanguage(): Language {
-  return LANGUAGE
+/** Set by the providers in src/app/learningLanguage.tsx. */
+export const LanguageContext = createContext<LearningLanguage>(learningLanguage('de'))
+
+/** The Learning language of the page: the User's current one, unless the page keeps another. */
+export function useLanguage(): LearningLanguage {
+  return useContext(LanguageContext)
 }
 
-const LEARNING_TEXT = { lang: LANGUAGE.speech }
-const NATIVE_TEXT = { lang: LANGUAGE.native.code }
-
-/** Attributes for German text. */
+/** Attributes for text in the Learning language. */
 export function useLearningText(): { lang: string } {
-  return LEARNING_TEXT
+  const { speech } = useLanguage()
+  return useMemo(() => ({ lang: speech }), [speech])
 }
 
-/** Attributes for English text: meanings, translations, explanations. */
-export function useNativeText(): { lang: string } {
-  return NATIVE_TEXT
+/** Attributes for text in the Meaning language: meanings, translations, explanations. */
+export function useMeaningText(): { lang: string } {
+  const { code } = useLanguage().meaning
+  return useMemo(() => ({ lang: code }), [code])
 }
 
 const EMPTY: never[] = []
@@ -72,39 +74,64 @@ export function useAllSessions(): Session[] | undefined {
   return useLiveQuery(() => db.sessions.toArray(), [])
 }
 
-export function useDecks(): Deck[] {
-  return useLiveQuery(() => db.decks.orderBy('order').toArray(), []) ?? EMPTY
+/** Every Deck, whatever its Learning language. `undefined` while loading. */
+export function useAllDecks(): Deck[] | undefined {
+  return useLiveQuery(() => db.decks.orderBy('order').toArray(), [])
 }
 
+/*
+ * The hooks below give the material of the page's Learning language only. They read every row and
+ * pick from them here, so a switch never shows the other language's rows while a new query runs.
+ */
+
+/** The Decks of the page's Learning language. */
+export function useDecks(): Deck[] {
+  const decks = useAllDecks()
+  const { code } = useLanguage()
+  return useMemo(() => inLanguage(decks ?? EMPTY, code), [decks, code])
+}
+
+/** The cards, or their reviews, in Decks of the page's Learning language. */
+function useInDecks<T extends { deckId: string }>(rows: T[] | undefined): T[] | undefined {
+  const decks = useAllDecks()
+  const { code } = useLanguage()
+  return useMemo(() => rows && decks && inDecksOf(rows, decks, code), [rows, decks, code])
+}
+
+/** The cards of the page's Learning language. */
 export function useCards(): Card[] | undefined {
-  return useLiveQuery(() => db.cards.toArray(), [])
+  return useInDecks(useLiveQuery(() => db.cards.toArray(), []))
 }
 
 export function useCard(id: string | undefined): Card | undefined {
   return useLiveQuery(() => (id ? db.cards.get(id) : undefined), [id])
 }
 
-export function useAllReviews(): CardReview[] | undefined {
-  return useLiveQuery(() => db.reviews.toArray(), [])
+/** The reviews of the page's Learning language's cards. */
+export function useReviews(): CardReview[] | undefined {
+  return useInDecks(useLiveQuery(() => db.reviews.toArray(), []))
 }
 
 export function useLogsForCard(cardId: string | undefined): ReviewLog[] {
   return useLiveQuery(() => (cardId ? db.reviewLogs.where('cardId').equals(cardId).toArray() : []), [cardId]) ?? EMPTY
 }
 
+/** The ratings of the page's Learning language's cards since a day. */
 export function useLogsSince(day: string): ReviewLog[] {
-  return useLiveQuery(() => db.reviewLogs.where('day').aboveOrEqual(day).toArray(), [day]) ?? EMPTY
+  return useInDecks(useLiveQuery(() => db.reviewLogs.where('day').aboveOrEqual(day).toArray(), [day])) ?? EMPTY
 }
 
-/** Flashcard practice per day, newest first, from every review log. */
+/** Flashcard practice per day, newest first, from every review log: of every Learning language, so pair it with useCards. */
 export function usePracticeDays(): PracticeDay[] | undefined {
   const logs = useLiveQuery(() => db.reviewLogs.toArray(), [])
   return useMemo(() => logs && practiceDays(logs), [logs])
 }
 
-/** Review sessions, newest first. */
+/** The practice runs of the page's Learning language, newest first. */
 export function usePracticeRuns(): PracticeRun[] | undefined {
-  return useLiveQuery(() => db.practiceRuns.orderBy('start').reverse().toArray(), [])
+  const runs = useLiveQuery(() => db.practiceRuns.orderBy('start').reverse().toArray(), [])
+  const { code } = useLanguage()
+  return useMemo(() => runs && inLanguage(runs, code), [runs, code])
 }
 
 export function useTasks(): Task[] | undefined {
@@ -240,11 +267,11 @@ export interface StudyQueue {
   loaded: boolean
 }
 
-/** Today's review queue across all decks (or one deck), honouring daily limits. */
+/** Today's review queue across the decks of the page's Learning language (or one deck), honouring daily limits. */
 export function useStudyQueue(deckId?: string, refreshMs = 60_000): StudyQueue {
   const today = useToday()
   const now = useNow(refreshMs)
-  const reviews = useAllReviews()
+  const reviews = useReviews()
   const decks = useDecks()
   const cards = useCards()
   const logs = useLogsSince(today)

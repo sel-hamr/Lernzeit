@@ -10,11 +10,12 @@ import { CardGerman } from '@/components/GermanWord'
 import { Diff } from '@/components/Diff'
 import { useUI } from '@/app/ui'
 import { useCanEditLibrary } from '@/app/libraryAccess'
+import { KeepLanguage } from '@/app/learningLanguage'
 import { db, newId, updateSettings } from '@/db/db'
 import type { Card, CardReview, Deck, Grade, PracticeDeckTime, PracticeKind, PracticeRun } from '@lernzeit/core/types'
 import { gradeReview, undoGrade } from '@/data/cards'
 import { savePracticeRun } from '@/data/practice'
-import { useActiveTimer, useAllReviews, useCards, useDecks, useLanguage, useNativeText, useSettings, useStudyQueue } from '@/data/hooks'
+import { useActiveTimer, useReviews, useCards, useDecks, useLanguage, useMeaningText, useSettings, useStudyQueue } from '@/data/hooks'
 import { recordReviewTime } from '@/data/timer'
 import { checkAnswer, type CheckResult } from '@lernzeit/core/answer'
 import { isTypingTarget } from '@/lib/browser'
@@ -146,7 +147,7 @@ function PictureQuestion({ card, compact }: { card: Card; compact: boolean }) {
  */
 function Prompt({ card, review, listening, compact, onPlay }: { card: Card; review: CardReview; listening: boolean; compact: boolean; onPlay: () => void }) {
   const language = useLanguage()
-  const nativeText = useNativeText()
+  const meaningText = useMeaningText()
   if (listening) {
     return (
       // The card's speaker plays it again once the answer shows.
@@ -177,7 +178,7 @@ function Prompt({ card, review, listening, compact, onPlay }: { card: Card; revi
           )}
           {/* The answer repeats a word's English, so phones drop it; a sentence keeps it. */}
           <div className={clsx('flex flex-col items-center gap-2 px-2 py-4 text-center', compact && (card.type === 'word' ? 'max-md:hidden' : 'max-md:py-0'))}>
-            <div className={clsx('font-semibold tracking-[-0.01em]', card.type === 'word' ? 'text-[30px]' : 'text-[22px] leading-snug')} {...nativeText}>
+            <div className={clsx('font-semibold tracking-[-0.01em]', card.type === 'word' ? 'text-[30px]' : 'text-[22px] leading-snug')} {...meaningText}>
               {card.english}
             </div>
             <div className={clsx('text-small text-muted', compact && 'max-md:hidden')}>{card.type === 'word' ? `${wordKind(card)} · in ${language.name}` : `Say it in ${language.name}`}</div>
@@ -203,7 +204,7 @@ function Prompt({ card, review, listening, compact, onPlay }: { card: Card; revi
               <ClozeSentence text={card.german} reveal={false} />
             </div>
             {card.english && (
-              <div className="text-small text-muted" {...nativeText}>
+              <div className="text-small text-muted" {...meaningText}>
                 {card.english}
               </div>
             )}
@@ -330,7 +331,7 @@ function Highlighted({ sentence, word }: { sentence: string; word: string }) {
 /** The example sentence under a word's answer. Skipped when it only repeats the card. */
 function Example({ card, onSpeak }: { card: Card; onSpeak: (text: string) => void }) {
   const language = useLanguage()
-  const nativeText = useNativeText()
+  const meaningText = useMeaningText()
   const de = card.exampleDe?.trim()
   const en = card.exampleEn?.trim()
   const repeats = (text?: string) => !!text && [card.german, card.english, germanText(card)].some((t) => sameText(text, t))
@@ -344,7 +345,7 @@ function Example({ card, onSpeak }: { card: Card; onSpeak: (text: string) => voi
             <Highlighted sentence={de} word={splitArticle(card.german).word} />
           </p>
           {en && !repeats(en) && (
-            <p {...nativeText} className="text-[15px] leading-snug text-pretty text-muted">
+            <p {...meaningText} className="text-[15px] leading-snug text-pretty text-muted">
               {en}
             </p>
           )}
@@ -364,11 +365,11 @@ function Example({ card, onSpeak }: { card: Card; onSpeak: (text: string) => voi
 
 function Answer({ card, review, listening, onSpeak }: { card: Card; review: CardReview; listening: boolean; onSpeak: (text: string) => void }) {
   const language = useLanguage()
-  const nativeText = useNativeText()
+  const meaningText = useMeaningText()
   const showImage = (listening || review.direction === 'deToEn') && hasPicture(card) && card.type === 'word'
   if (review.direction === 'deToEn' && !listening) {
     return (
-      <div className="flex flex-col items-center gap-1.5 text-center" {...nativeText}>
+      <div className="flex flex-col items-center gap-1.5 text-center" {...meaningText}>
         <div className={clsx('font-semibold tracking-[-0.01em]', card.type === 'word' ? 'text-[26px]' : 'text-[20px] leading-snug')}>{card.english}</div>
         {card.exampleEn && <div className="text-[15px] leading-snug text-pretty text-muted">{card.exampleEn}</div>}
       </div>
@@ -400,7 +401,16 @@ function Answer({ card, review, listening, onSpeak }: { card: Card; review: Card
   )
 }
 
+/** A round of practice. It runs to its end in the Learning language it started in, whatever another device switches to. */
 export default function ReviewPage() {
+  return (
+    <KeepLanguage>
+      <Round />
+    </KeepLanguage>
+  )
+}
+
+function Round() {
   const [params] = useSearchParams()
   const { state: locationState } = useLocation()
   const navigate = useNavigate()
@@ -414,7 +424,7 @@ export default function ReviewPage() {
   const study = useStudyQueue(undefined, 3_600_000)
   const cards = useCards()
   const decks = useDecks()
-  const allReviews = useAllReviews()
+  const allReviews = useReviews()
   const settings = useSettings()
   const language = useLanguage()
   const timer = useActiveTimer()
@@ -514,6 +524,7 @@ export default function ReviewPage() {
     (p: Omit<Progress, 'current'>) => {
       const run: PracticeRun = {
         id: p.roundId,
+        language: language.code,
         kind: p.kind,
         start: p.startedAt,
         end: p.lastAt,
@@ -526,7 +537,7 @@ export default function ReviewPage() {
       }
       return savePracticeRun(run)
     },
-    [plan],
+    [plan, language],
   )
 
   const review = progress?.current ? reviewById.get(progress.current) : undefined
@@ -780,7 +791,7 @@ export default function ReviewPage() {
           <article key={review.id + progress.reviewed} data-tour="practice-card" className="flex animate-flip-in flex-col gap-3 rounded-flash border border-line bg-main p-3 pb-4 shadow-panel md:gap-5 md:p-4 md:pb-7">
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-1 text-chip text-muted">
               <span className="min-w-0 max-md:flex-1 max-md:truncate">
-                {deck?.name} · {listening ? 'Listening' : directionLabel(review.direction, { learning: language.name, native: language.native.name })}
+                {deck?.name} · {listening ? 'Listening' : directionLabel(review.direction, language)}
               </span>
               <div className="ml-auto flex items-center gap-1">
                 <button type="button" onClick={play} aria-label={`Play ${language.name} audio`} className="flex size-8 items-center justify-center rounded-full hover:bg-field hover:text-ink">
@@ -817,13 +828,13 @@ export default function ReviewPage() {
                   value={typed}
                   readOnly={revealed}
                   onChange={(e) => setTyped(e.target.value)}
-                  placeholder={expectedAnswer(card, review.direction, listening).german ? `Type in ${language.name}, e.g. der Hund` : `Type in ${language.native.name}`}
+                  placeholder={expectedAnswer(card, review.direction, listening).german ? `Type in ${language.name}${language.code === 'de' ? ', e.g. der Hund' : ''}` : `Type in ${language.meaning.name}`}
                   aria-label="Your answer"
                   autoComplete="off"
                   autoCapitalize="off"
                   autoCorrect="off"
                   spellCheck={false}
-                  lang={expectedAnswer(card, review.direction, listening).german ? language.speech : language.native.code}
+                  lang={expectedAnswer(card, review.direction, listening).german ? language.speech : language.meaning.code}
                   dir="auto"
                   className={clsx(
                     'h-12 rounded-row border bg-main px-4 text-center text-[17px] outline-none transition-colors',
@@ -998,6 +1009,7 @@ function SessionDone({
   onPractise?: () => void
 }) {
   const navigate = useNavigate()
+  const language = useLanguage()
   const { openCardEditor } = useUI()
   const canEdit = useCanEditLibrary()
   // Picked cards that were all deleted before the round began.
@@ -1042,7 +1054,7 @@ function SessionDone({
       <div className="rounded-flash border border-line bg-main">
         <EmptyState
           icon={<Check size={20} strokeWidth={1.8} />}
-          title="No cards yet"
+          title={`No ${language.name} cards yet`}
           action={
             <div className="flex flex-wrap justify-center gap-2">
               <Button variant="outline" onClick={() => navigate('/flashcards')}>

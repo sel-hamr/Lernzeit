@@ -1,3 +1,5 @@
+import type { LanguageCode } from './languages'
+
 export type WeekdayKey = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun'
 export type WeekGoals = Record<WeekdayKey, number>
 
@@ -83,8 +85,8 @@ export interface ActiveTimer {
 }
 
 /**
- * The names are from before language packs: "De" is the language you learn
- * and "En" your own, whatever they are.
+ * The names are from before there were several Learning languages: "De" is the
+ * Learning language and "En" its Meaning language, whatever they are.
  */
 export type Direction = 'imageToDe' | 'enToDe' | 'deToEn' | 'cloze'
 export type DeckDirections = { imageToDe: boolean; enToDe: boolean; deToEn: boolean }
@@ -92,6 +94,8 @@ export type DeckDirections = { imageToDe: boolean; enToDe: boolean; deToEn: bool
 export interface Deck {
   id: string
   name: string
+  /** Its Learning language, fixed once created. None means German. Its cards take it. */
+  language?: LanguageCode
   /** Review time and the deck dot colour come from this topic. */
   topicId?: string
   newPerDay: number
@@ -201,6 +205,8 @@ export interface PracticeDeckTime {
 /** One review session in Flashcards, saved after every rating. Practice history lists them. */
 export interface PracticeRun {
   id: string
+  /** The Learning language it practised. None means German. */
+  language?: LanguageCode
   kind: PracticeKind
   /** When the first card was shown. */
   start: number

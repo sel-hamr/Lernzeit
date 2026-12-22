@@ -1,0 +1,228 @@
+// @vitest-environment jsdom
+/*
+ * Flashcards follows the User's current Learning language (docs/languages.md): its tabs switch it, and
+ * its decks, cards, rounds and Practice days are only ever the ones of that language.
+ */
+import 'fake-indexeddb/auto'
+import { act, createElement, type ComponentType } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { db } from '@/db/db'
+import { getLearningLanguage, setLearningLanguage } from '@/data/learningLanguage'
+import type { LanguageCode } from '@lernzeit/core/languages'
+import { newReview } from '@lernzeit/core/srs'
+import type { Card, Deck, PracticeRun, ReviewLog } from '@lernzeit/core/types'
+import { renderPage, type Screen, type Viewer } from '@/test/screen'
+import { SearchBox } from '@/app/layout/Search'
+import { useUI } from '@/app/ui'
+import { LibraryPage } from './LibraryPage'
+import PracticeDaysPage from './PracticeDaysPage'
+import ReviewPage from './ReviewPage'
+
+const deck = (id: string, name: string, language?: LanguageCode): Deck => ({
+  id, name, language, newPerDay: 10, reviewsPerDay: 100, directions: { imageToDe: false, enToDe: true, deToEn: false }, order: id.length, createdAt: 1,
+})
+const card = (deckId: string, german: string, english: string): Card => ({ id: german, deckId, type: 'word', german, english, tags: [], createdAt: 1, updatedAt: 1 })
+
+const CARDS = [card('tiere', 'Hund', 'dog'), card('tiere', 'Katze', 'cat'), card('animaux', 'le chien', 'dog'), card('animaux', 'le loup', 'wolf')]
+
+let screen: Screen | undefined
+
+beforeEach(async () => {
+  await db.open()
+  // A deck from before there were several languages: it stores none, and is German.
+  await db.decks.bulkPut([deck('tiere', 'Tiere'), deck('animaux', 'Animaux', 'fr')])
+  await db.cards.bulkPut(CARDS)
+  await db.reviews.bulkPut(CARDS.map((c) => newReview(c, 'enToDe', 1)))
+})
+
+afterEach(async () => {
+  screen?.unmount()
+  screen = undefined
+  await Promise.all(db.tables.map((table) => table.clear()))
+})
+
+const show = async (page: ComponentType, path = '/', viewer: Viewer = 'admin') => {
+  screen = await renderPage(createElement(page), { viewer, path })
+  return screen
+}
+/** What a switch on the User's phone does to this page once it syncs. */
+const switchElsewhere = (code: LanguageCode) => act(async () => setLearningLanguage(code))
+const text = () => screen!.container.textContent ?? ''
+/** The Learning language tabs, the open one marked. */
+const tabs = () => [...screen!.container.querySelectorAll('[aria-label="Learning language"] [role="tab"]')].map((t) => (t.getAttribute('aria-selected') === 'true' ? `[${t.textContent}]` : t.textContent))
+
+describe('the Learning language tabs', () => {
+  it('switch Flashcards to the decks and cards of the other language, and save the switch', async () => {
+    const page = await show(LibraryPage)
+    await page.findText('Hund')
+    expect(tabs()).toEqual(['[German]', 'French', 'English'])
+    expect(text()).toContain('2 cards in 1 deck')
+    expect(text()).toContain('Tiere')
+    expect(text()).not.toContain('chien')
+
+    await page.click('French')
+    await page.findText('le chien')
+    expect(tabs()).toEqual(['German', '[French]', 'English'])
+    expect(text()).toContain('Animaux')
+    expect(text()).not.toMatch(/Hund|Katze|Tiere/)
+    expect(await getLearningLanguage()).toBe('fr')
+  })
+
+  it('close the open deck, its filter and the picked cards', async () => {
+    const page = await show(LibraryPage, '/?deck=tiere&card=Hund')
+    await page.findText('Practise deck')
+    await page.fill('[aria-label="Filter cards"]', 'Hund')
+    await page.click('Select')
+    await page.click('French')
+    await page.findText('le chien')
+    expect(page.controls()).toContain('Practise')
+    expect(page.controls()).not.toContain('Practise deck')
+    expect(page.container.querySelector('[aria-label="Picked cards"]')).toBeNull()
+    // Going back does not open it again.
+    await page.click('German')
+    await page.findText('Katze')
+    expect(page.controls()).not.toContain('Practise deck')
+  })
+
+  it('open a language with no material, which says so and shows no other material', async () => {
+    const page = await show(LibraryPage)
+    await page.findText('Hund')
+    await page.click('English')
+    await page.findText('No English decks yet')
+    expect(tabs()).toEqual(['German', 'French', '[English]'])
+    expect(text()).toContain('0 cards in 0 decks')
+    expect(text()).not.toMatch(/Hund|chien/)
+    expect(page.controls()).toContain('Add card')
+  })
+
+  it('offer a Normal user every language too, but not to add to an empty one', async () => {
+    const page = await show(LibraryPage, '/', 'normal')
+    await page.findText('Hund')
+    await page.click('English')
+    await page.findText('No English decks yet')
+    expect(page.controls()).not.toContain('Add card')
+  })
+})
+
+describe('adding to a Learning language', () => {
+  it('makes the first deck and its card in the current one', async () => {
+    await setLearningLanguage('en')
+    const page = await show(LibraryPage)
+    await page.findText('No English decks yet')
+    await page.click('Add card')
+    // An English card has its meaning in Arabic.
+    await page.findText('Example sentence (Arabic)')
+    await page.fill('#card-english', 'كلب')
+    await page.fill('#card-german', 'dog')
+    await act(async () => page.container.querySelector<HTMLFormElement>('form:has(#card-english)')!.requestSubmit())
+    await vi.waitFor(async () => expect(await db.cards.count()).toBe(CARDS.length + 1))
+    const added = (await db.cards.toArray()).find((c) => c.german === 'dog')!
+    expect(await db.decks.get(added.deckId)).toMatchObject({ name: 'English words', language: 'en' })
+  })
+
+  it('offers a card only the decks of its own language, in an editor that stays when another device switches', async () => {
+    await db.decks.put(deck('mots', 'Mots', 'fr'))
+    const EditDog = () => {
+      const { openCardEditor } = useUI()
+      return createElement('button', { onClick: () => openCardEditor({ cardId: 'le chien' }) }, 'Edit the dog')
+    }
+    const page = await show(EditDog)
+    await page.click('Edit the dog')
+    await page.findText('Example sentence (French)')
+    const offered = () => [...page.container.querySelectorAll('select[aria-label="Deck"] option')].map((o) => o.textContent)
+    expect(offered()).toEqual(['Mots', 'Animaux', 'New deck…'])
+
+    await page.fill('#card-plural', 'les chiens')
+    await switchElsewhere('en')
+    expect(offered()).toEqual(['Mots', 'Animaux', 'New deck…'])
+    expect(page.container.querySelector<HTMLInputElement>('#card-plural')?.value).toBe('les chiens')
+  })
+})
+
+describe('a round', () => {
+  const answer = async (page: Screen) => {
+    // A click right as the card comes up is lost: the page still hides the answer of each new card.
+    await vi.waitFor(async () => {
+      if (!page.controls().includes('Good3')) await page.click('Show answerSpace')
+      expect(page.controls()).toContain('Good3')
+    })
+    await page.click('Good3')
+  }
+
+  it('asks only cards of the current language, saves it on the practice run, and is not interrupted when another device switches', async () => {
+    await setLearningLanguage('fr')
+    const page = await show(ReviewPage)
+    await page.findText('English → French')
+    await answer(page)
+    await vi.waitFor(async () => expect(await db.practiceRuns.count()).toBe(1))
+    await switchElsewhere('de')
+    expect(text()).toContain('English → French')
+    await answer(page)
+    await vi.waitFor(async () => expect((await db.practiceRuns.toArray())[0].reviewed).toBe(2))
+    expect(await db.practiceRuns.toArray()).toMatchObject([{ language: 'fr', decks: { animaux: { reviewed: 2 } } }])
+    expect((await db.reviewLogs.toArray()).map((l) => l.deckId)).toEqual(['animaux', 'animaux'])
+  })
+
+  it('has nothing to ask in a language without cards, and says which', async () => {
+    await setLearningLanguage('en')
+    const page = await show(ReviewPage)
+    await page.findText('No English cards yet')
+  })
+})
+
+describe('what follows the switch', () => {
+  const log = (deckId: string, cardId: string): ReviewLog => ({ id: cardId, reviewId: `${cardId}:enToDe`, cardId, deckId, direction: 'enToDe', rating: 3, prevState: 0, reviewedAt: 1, durationMs: 1, day: '2026-10-14' })
+  const run = (id: string, deckId: string, language?: LanguageCode): PracticeRun => ({
+    id, language, kind: 'all', start: 1, end: 2, activeMs: 60_000, reviewed: 1, correct: 1, directions: ['enToDe'], decks: { [deckId]: { ms: 60_000, reviewed: 1, correct: 1 } }, day: '2026-10-14',
+  })
+
+  it('is Practice days, with the words of one language', async () => {
+    await db.reviewLogs.bulkPut([log('tiere', 'Hund'), log('animaux', 'le chien'), log('animaux', 'le loup')])
+    await setLearningLanguage('fr')
+    const page = await show(PracticeDaysPage)
+    await page.findText('2 words over 1 day')
+    expect(text()).toContain('le chien')
+    expect(text()).not.toContain('Hund')
+    await switchElsewhere('en')
+    await page.findText('No English practice days yet')
+  })
+
+  it('is Practice history', async () => {
+    // A run from before there were several languages stores none, and is German.
+    await db.practiceRuns.bulkPut([run('old', 'tiere'), run('neu', 'tiere', 'de'), run('fr', 'animaux', 'fr')])
+    const page = await show(LibraryPage)
+    await page.click('Practice history')
+    await page.findText('2Sessions')
+    expect(text()).toContain('English → German')
+    await switchElsewhere('fr')
+    await page.findText('1Session')
+    expect(text()).toContain('English → French')
+    await switchElsewhere('en')
+    await page.findText('No English practice yet')
+  })
+
+  it('is the search for cards', async () => {
+    const page = await show(SearchBox)
+    await act(async () => page.container.querySelector<HTMLInputElement>('input')!.focus())
+    await page.fill('input', 'dog')
+    await page.findText('Hund')
+    expect(text()).not.toContain('chien')
+    await switchElsewhere('fr')
+    await page.findText('le chien')
+    expect(text()).not.toContain('Hund')
+  })
+})
+
+describe('labels', () => {
+  it('name the two languages of the card', async () => {
+    await db.decks.put(deck('animals', 'Animals', 'en'))
+    await db.cards.put(card('animals', 'dog', 'كلب'))
+    await db.reviews.put(newReview(card('animals', 'dog', 'كلب'), 'enToDe', 1))
+    await setLearningLanguage('en')
+    const page = await show(LibraryPage)
+    await page.findText('dog')
+    await page.click('Practise')
+    await page.findText('Arabic → English')
+    expect(text()).not.toContain('→ German')
+  })
+})

@@ -42,6 +42,16 @@ describe('cards', () => {
     expect(library.list<CardReview>('reviews', { cardId: card.id }).every((r) => r.deckId === other.id)).toBe(true)
   })
 
+  it('keeps a card in its Learning language', () => {
+    const { library, deck } = setup()
+    library.put('decks', { ...deck, id: 'mots', name: 'Mots', language: 'fr' })
+    const card = quickAddCard(library, { english: 'dog', german: 'Hund', deckId: deck.id })
+    const refusal = 'Cards move only between decks of the same language: "Mots" is French, and the card is German.'
+    expect(() => moveCard(library, card.id, 'mots')).toThrow(refusal)
+    expect(() => saveCard(library, { deckId: 'mots', type: 'word', english: 'dog', german: 'Hund', tags: [] }, { kind: 'keep' }, card.id)).toThrow(refusal)
+    expect(library.get<Card>('cards', card.id)?.deckId).toBe(deck.id)
+  })
+
   it('rates a review, logs it, and undo restores it', () => {
     const { library, deck } = setup()
     const card = quickAddCard(library, { english: 'dog', german: 'Hund', deckId: deck.id })

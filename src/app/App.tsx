@@ -4,6 +4,7 @@ import { FeedbackProvider } from '@/components/ui/feedback'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { UIProvider } from './ui'
 import { LibraryAccessProvider } from './libraryAccess'
+import { KeepLanguage, LearningLanguageProvider } from './learningLanguage'
 import { AppShell } from './layout/AppShell'
 import { TimeZoneEngine, ReminderEngine, SessionNoteDialog, ThemeSync, TimerEngine } from './engines'
 import { useStarterUpdates } from './useStarterUpdates'
@@ -27,7 +28,23 @@ function Pages() {
     <ErrorBoundary resetKey={pathname}>
       <Suspense fallback={<PageFallback />}>
         <Routes>
-          {features.flatMap((feature) => feature.routes.map(({ path, page: Page }) => <Route key={path} path={path} element={<Page />} />))}
+          {features.flatMap((feature) =>
+            feature.routes.map(({ path, page: Page }) => (
+              <Route
+                key={path}
+                path={path}
+                element={
+                  feature.germanOnly ? (
+                    <KeepLanguage language="de">
+                      <Page />
+                    </KeepLanguage>
+                  ) : (
+                    <Page />
+                  )
+                }
+              />
+            )),
+          )}
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
@@ -58,29 +75,31 @@ function Root() {
   if (account === undefined) return null
   return (
     <LibraryAccessProvider account={account}>
-      <FeedbackProvider>
-        <UIProvider>
-          <ThemeSync />
-          {signedIn ? (
-            <>
-              <TimerEngine />
-              <ReminderEngine />
-              <TimeZoneEngine />
-              <SessionNoteDialog />
-              <TourEngine />
-              <AppShell>
-                <Pages />
-              </AppShell>
-            </>
-          ) : (
-            // Not a route: whatever address you opened is still there once you sign in.
-            <>
-              <LoginPage />
-              {account && <MergeDialog />}
-            </>
-          )}
-        </UIProvider>
-      </FeedbackProvider>
+      <LearningLanguageProvider>
+        <FeedbackProvider>
+          <UIProvider>
+            <ThemeSync />
+            {signedIn ? (
+              <>
+                <TimerEngine />
+                <ReminderEngine />
+                <TimeZoneEngine />
+                <SessionNoteDialog />
+                <TourEngine />
+                <AppShell>
+                  <Pages />
+                </AppShell>
+              </>
+            ) : (
+              // Not a route: whatever address you opened is still there once you sign in.
+              <>
+                <LoginPage />
+                {account && <MergeDialog />}
+              </>
+            )}
+          </UIProvider>
+        </FeedbackProvider>
+      </LearningLanguageProvider>
     </LibraryAccessProvider>
   )
 }

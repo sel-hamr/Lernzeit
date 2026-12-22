@@ -53,10 +53,11 @@ export function isLibraryTable(tbl: SyncTable): boolean {
 /**
  * The kv keys that sync. Every other key stays on its device. `timeZone` is the owner's IANA zone
  * (e.g. "Europe/Berlin"), written by the app when signed in; the Worker dates sessions with it. It
- * is a record of its own, not a setting, so writing it never rewrites the shared settings.
+ * is a record of its own, not a setting, so writing it never rewrites the shared settings. So is
+ * `learningLanguage`, the code of the User's current Learning language (languages.ts).
  * `starterOffer` is what the welcome of older apps left behind; nothing reads it now.
  */
-export const SYNCED_KV_KEYS = ['settings', 'activeTimer', 'seeded', 'starterConjugations', 'starterGrammar', 'starterOffer', 'timeZone'] as const
+export const SYNCED_KV_KEYS = ['settings', 'activeTimer', 'seeded', 'starterConjugations', 'starterGrammar', 'starterOffer', 'timeZone', 'learningLanguage'] as const
 
 /** Settings that belong to one device: its voices, its look and its reminders. */
 export const DEVICE_SETTING_KEYS = [

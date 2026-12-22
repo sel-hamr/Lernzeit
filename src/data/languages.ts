@@ -5,28 +5,6 @@ import { loadPack, PACK, packLevels, type PackLevels } from '@/languages'
 import { readAccount } from '@/sync/account'
 import { installStarterTopics, refreshStarterTopics, STARTER_GRAMMAR_VERSION } from './grammar'
 
-/** The language you learn and your own, as the app shows and speaks them. */
-export interface Language {
-  /** "German" */
-  name: string
-  /** "de-DE", for the voice and the `lang` attribute. */
-  speech: string
-  /** Letters a keyboard may lack: ä, ö, ü, ß. */
-  letters: string[]
-  /** A short sentence to test the voice with. */
-  sample: string
-  native: { code: string; name: string }
-}
-
-/** Lernzeit teaches German, explained in English. */
-export const LANGUAGE: Language = {
-  name: PACK.name,
-  speech: PACK.speech,
-  letters: PACK.letters,
-  sample: PACK.sample,
-  native: { code: 'en', name: 'English' },
-}
-
 /** The pack at the levels you installed. */
 export async function installedContent(database: LernzeitDB = db): Promise<PackLevels> {
   const { levels } = await getSettings(database)

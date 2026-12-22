@@ -4,7 +4,7 @@ import { Volume2 } from 'lucide-react'
 import type { Gender } from '@lernzeit/core/types'
 import type { Piece, WordStatus } from '@lernzeit/core/reader'
 import { statusOf, type AnnotatedStory, type Vocabulary } from './vocabulary'
-import { useLearningText, useNativeText } from '@/data/hooks'
+import { useLearningText, useMeaningText } from '@/data/hooks'
 
 /** A word in the story, by its paragraph and its offset in that paragraph. */
 export interface WordRef {
@@ -69,7 +69,7 @@ export function StoryText({
   hasNote?: (paragraph: number, piece: Piece) => boolean
 }) {
   const learning = useLearningText()
-  const nativeText = useNativeText()
+  const meaningText = useMeaningText()
   const [focused, setFocused] = useState<string | null>(null)
   const keys = story.paragraphs.flatMap((p, paragraph) => p.pieces.filter((piece) => piece.words).map((piece) => wordKey({ paragraph, start: piece.start })))
   // After an edit the focused word may be gone; then the first word takes the tab stop.
@@ -120,7 +120,7 @@ export function StoryText({
             <Volume2 size={16} strokeWidth={1.7} />
           </button>
           {showTranslation && story.translation && (
-            <p {...nativeText} className="col-start-1 text-body text-pretty text-muted">
+            <p {...meaningText} className="col-start-1 text-body text-pretty text-muted">
               {story.translation[index]}
             </p>
           )}

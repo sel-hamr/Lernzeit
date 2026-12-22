@@ -224,6 +224,7 @@ type ActiveTimer = {
 type Deck = {
   id: string;
   name: string;
+  language?: "de" | "fr" | "en"; // its Learning language, fixed once created; none means German (docs/languages.md)
   newPerDay: number;
   reviewsPerDay: number;
   directions: { imageToDe: boolean; enToDe: boolean; deToEn: boolean };
@@ -425,20 +426,21 @@ Each topic gets its own color set (dot, bar, soft block, border, text). New topi
    - title "Flashcards"
    - subtitle "214 cards in 3 decks · 38 due today"
    - buttons: "Add card" (soft yellow) and "Review 38 cards" (dark)
-2. **Tabs**: a pill tab group on `bg-field` with counts: All 214, German A1 120, German A2 64, AI terms 30. On the right, a sort menu, "Due first". On a phone the tabs are one select-style button with the open deck and its count ("All decks · 898", a long name cut short); it opens the deck search menu as a sheet from the bottom, listing every deck with the open one ticked.
-3. **Grid of cards**, about 170px minimum each:
+2. **Language tabs**: German, French, English, a round pill group on `bg-track` directly under the title. They switch the Learning language; an open deck closes ([docs/languages.md](docs/languages.md)).
+3. **Tabs**: a pill tab group on `bg-field` with counts: All 214, German A1 120, German A2 64, AI terms 30. On the right, a sort menu, "Due first". On a phone the tabs are one select-style button with the open deck and its count ("All decks · 898", a long name cut short); it opens the deck search menu as a sheet from the bottom, listing every deck with the open one ticked.
+4. **Grid of cards**, about 170px minimum each:
    - the image on a soft colored background (radius 10px)
    - the German word with its colored article
    - "apple · noun"
    - a bottom row with the due status ("Due today" in red-ink, otherwise for example "in 3 days") and a deck chip
-4. **Selected card**: soft background and a `line-strong` border.
-5. **Detail panel on the right**:
+5. **Selected card**: soft background and a `line-strong` border.
+6. **Detail panel on the right**:
    - a big image
    - the word with its colored article, plus an audio button
    - a details list: English, Plural, Example, Translation, Next review, Reviews (for example "6 · 83% correct")
    - "Practice directions" chips: active ones in sage, inactive in grey
    - buttons: "Edit card" (outlined) and "Review now" (dark)
-6. **Sidebar**: on this page, the "Goals today" section is replaced by "Decks", each name on one line with its card count and practice time. It lists the first 5 decks (the open deck always among them); the rest sit behind "9 more decks", which opens the same centred deck search menu as the tabs' **More** button.
+7. **Sidebar**: on this page, the "Goals today" section is replaced by "Decks", each name on one line with its card count and practice time. It lists the first 5 decks (the open deck always among them); the rest sit behind "9 more decks", which opens the same centred deck search menu as the tabs' **More** button.
 
 **Review session** (Phase 2), in the same style:
 - a big centered card with the image on top and the answer below, as described in section 3

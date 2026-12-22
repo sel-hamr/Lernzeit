@@ -168,6 +168,8 @@ export const KV_KEYS = {
   tour: 'tour',
   /** The owner's IANA time zone, which syncs so the Worker can date sessions (src/data/timeZone.ts). */
   timeZone: 'timeZone',
+  /** The code of the User's current Learning language, which syncs (src/data/learningLanguage.ts). */
+  learningLanguage: 'learningLanguage',
 } as const
 
 export async function getSettings(database: LernzeitDB = db): Promise<Settings> {

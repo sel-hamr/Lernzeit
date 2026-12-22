@@ -7,6 +7,7 @@ import { CARD_PROGRESS_TABLES, reviewChanges } from '@lernzeit/core/cardPack'
 import { cleanConjugation } from '@lernzeit/core/conjugation'
 import { unusedImages } from '@lernzeit/core/docs'
 import { splitArticle } from '@lernzeit/core/german'
+import { crossLanguageMove } from '@lernzeit/core/languages'
 import { splitAtMidnight } from '@lernzeit/core/sessions'
 import { applyGrade } from '@lernzeit/core/srs'
 import { dayKeyAt } from '@lernzeit/core/today'
@@ -31,6 +32,12 @@ export const useReviews = (): CardReview[] => useLiveQuery(['reviews'], (l) => l
 export function useCardMap() {
   const cards = useCards()
   return useMemo(() => new Map(cards.map((c) => [c.id, c])), [cards])
+}
+
+/** A card stays in its Learning language, so that its Progress does too. */
+function checkMove(library: LocalLibrary, card: Card, to: Deck) {
+  const problem = crossLanguageMove(library.get<Deck>('decks', card.deckId), to)
+  if (problem) throw new Error(problem)
 }
 
 function syncReviews(library: LocalLibrary, card: Card, deck: Deck) {
@@ -77,6 +84,7 @@ export function saveCard(library: LocalLibrary, input: CardInput, image: ImageCh
     const deck = library.get<Deck>('decks', input.deckId)
     if (!deck) throw new Error('Deck not found')
     const previous = existingId ? library.get<Card>('cards', existingId) : undefined
+    if (previous) checkMove(library, previous, deck)
     let imageId = previous?.imageId
     if (image.kind === 'set') {
       imageId = image.file.id
@@ -112,6 +120,7 @@ export function moveCard(library: LocalLibrary, id: string, deckId: string): voi
     const card = library.get<Card>('cards', id)
     const deck = library.get<Deck>('decks', deckId)
     if (!card || !deck || card.deckId === deckId) return
+    checkMove(library, card, deck)
     const moved: Card = { ...card, deckId, updatedAt: Date.now() }
     library.put('cards', moved)
     syncReviews(library, moved, deck)

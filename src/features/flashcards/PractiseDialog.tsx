@@ -4,7 +4,7 @@ import clsx from 'clsx'
 import { Check } from 'lucide-react'
 import { Dialog } from '@/components/ui/Dialog'
 import { Button } from '@/components/ui/Button'
-import { useAllReviews, useLanguage } from '@/data/hooks'
+import { useReviews, useLanguage } from '@/data/hooks'
 import type { Deck, Direction } from '@lernzeit/core/types'
 import { ALL_DIRECTIONS, planHref } from '@lernzeit/core/practice'
 import { directionLabel } from '@lernzeit/core/srs'
@@ -20,7 +20,7 @@ export function PractiseDialog({ deck, open, onClose }: { deck?: Deck; open: boo
 
 function PractiseForm({ deck, onClose }: { deck?: Deck; onClose: () => void }) {
   const navigate = useNavigate()
-  const reviews = useAllReviews()
+  const reviews = useReviews()
   const language = useLanguage()
   const [ticked, setTicked] = useState<ReadonlySet<Direction>>(() => new Set(ALL_DIRECTIONS))
 
@@ -50,7 +50,7 @@ function PractiseForm({ deck, onClose }: { deck?: Deck; onClose: () => void }) {
   if (!available.length) {
     return (
       <div className="flex flex-col gap-4 pb-1">
-        <p className="text-body text-muted">{deck ? 'This deck has no cards yet.' : 'There are no cards yet.'} Add a card to practise it.</p>
+        <p className="text-body text-muted">{deck ? 'This deck has no cards yet.' : `There are no ${language.name} cards yet.`} Add a card to practise it.</p>
         <Button variant="outline" className="self-end" onClick={onClose}>
           Close
         </Button>
@@ -81,7 +81,7 @@ function PractiseForm({ deck, onClose }: { deck?: Deck; onClose: () => void }) {
               >
                 {on && <Check size={13} strokeWidth={2.6} />}
               </span>
-              <span className="min-w-0 flex-1 text-body">{directionLabel(d, { learning: language.name, native: language.native.name })}</span>
+              <span className="min-w-0 flex-1 text-body">{directionLabel(d, language)}</span>
               <span className="shrink-0 text-chip text-muted tabular-nums">{counts.get(d)} cards</span>
             </button>
           )

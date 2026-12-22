@@ -5,7 +5,7 @@ describe('what syncs', () => {
   it('lists the synced tables with kv last', () => {
     expect(SYNC_TABLES).toHaveLength(25)
     expect(SYNC_TABLES[SYNC_TABLES.length - 1]).toBe('kv')
-    expect(SYNCED_KV_KEYS).toHaveLength(7)
+    expect(SYNCED_KV_KEYS).toHaveLength(8)
     expect(DEVICE_SETTING_KEYS).toHaveLength(6)
   })
 
@@ -21,6 +21,8 @@ describe('what syncs', () => {
     expect(isSynced('kv', 'settings')).toBe(true)
     // The owner's time zone has a record of its own, so writing it never rewrites the settings.
     expect(isSynced('kv', 'timeZone')).toBe(true)
+    // So has the current Learning language.
+    expect(isSynced('kv', 'learningLanguage')).toBe(true)
     expect(isSynced('cards', 'x')).toBe(true)
     expect(isSynced('clips', 'x')).toBe(false)
     expect(isSynced('outbox', 'x')).toBe(false)

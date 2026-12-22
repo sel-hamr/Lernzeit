@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import type { Card, Story } from '@lernzeit/core/types'
-import { useAllReviews, useCards } from '@/data/hooks'
+import { useReviews, useCards } from '@/data/hooks'
 import { groupByCard } from '@/features/flashcards/summary'
 import {
   alignTranslation,
@@ -27,7 +27,7 @@ export interface Vocabulary {
 
 export function useVocabulary(): Vocabulary {
   const cards = useCards()
-  const reviews = useAllReviews()
+  const reviews = useReviews()
   const lexicon = useMemo(() => buildLexicon(cards ?? []), [cards])
   const byId = useMemo(() => new Map((cards ?? []).map((c) => [c.id, c])), [cards])
   const knowledge = useMemo(() => {

@@ -1,6 +1,7 @@
 import { CARD_PROGRESS_TABLES, cardTextKey, newCardsFor, packCardRows, reviewChanges } from '../cardPack'
 import { unusedImages } from '../docs'
 import { splitArticle } from '../german'
+import { crossLanguageMove } from '../languages'
 import {
   MAX_CARDS_PER_CALL,
   MAX_CARDS_PER_LIST,
@@ -106,7 +107,8 @@ async function moveCard(ctx: ActionContext, card: Card, deck: Deck) {
 }
 
 /**
- * Moves cards with their progress; a card whose text the target deck already has stays put.
+ * Moves cards with their progress, between decks of the same Learning language only; a card whose
+ * text the target deck already has stays put.
  * The cards' reviews are read together, so the store can fetch them in one go.
  */
 export async function moveCards({ deck: fromRef, to: toRef, cards: refs }: MoveCardsParams, ctx: ActionContext): Promise<MoveCardsResult> {
@@ -114,6 +116,8 @@ export async function moveCards({ deck: fromRef, to: toRef, cards: refs }: MoveC
   const from = await findDeck(ctx, fromRef)
   const to = await findDeck(ctx, toRef)
   if (from.id === to.id) throw invalid(`The cards are in "${from.name}" already. Name another deck in to.`)
+  const crossing = crossLanguageMove(from, to)
+  if (crossing) throw invalid(crossing)
   const { found, notFound } = resolveCards(await ctx.store.list<Card>('cards', { deckId: from.id }), refs)
   const taken = new Set((await ctx.store.list<Card>('cards', { deckId: to.id })).map((c) => cardTextKey(c.german)))
   const moving: Card[] = []
