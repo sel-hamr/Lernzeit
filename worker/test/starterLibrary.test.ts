@@ -8,7 +8,7 @@ import { cloudOwnerStatements } from '../../scripts/cloud-owner-sql.ts'
 import type { StarterFile } from '../../scripts/starter-sql.ts'
 import { hashPassword } from '../src/password.ts'
 import starterJson from '../../public/starter/german.json'
-import { PASSWORD, clearSyncData, login, seedLibrary, seedUser } from './helpers.ts'
+import { PASSWORD, clearSyncData, login, seedLibrary, seedUser, syncFetch } from './helpers.ts'
 
 // The starter is in the Library from the start: `npm run cloud:owner` creating the first Admin puts
 // it there, as `wrangler d1 execute` would run it against the real schema (GLOSSARY.md, docs/adr/0001).
@@ -29,7 +29,7 @@ async function pullAll(token: string): Promise<PulledChange[]> {
   const changes: PulledChange[] = []
   let cursor = ''
   for (;;) {
-    const response = await SELF.fetch(`https://x/api/sync/pull?cursor=${cursor}`, { headers: { Authorization: `Bearer ${token}` } })
+    const response = await syncFetch(`https://x/api/sync/pull?cursor=${cursor}`, { headers: { Authorization: `Bearer ${token}` } })
     expect(response.status).toBe(200)
     const page = await response.json<PullResponse>()
     changes.push(...page.changes)

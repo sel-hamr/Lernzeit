@@ -72,21 +72,3 @@ export async function markStoryOpened(id: string, database: LernzeitDB = db) {
 export async function markStoryRead(id: string, database: LernzeitDB = db) {
   await patchReading(id, (reading) => ({ readCount: reading.readCount + 1 }), database)
 }
-
-/** Adds the starter stories that are missing. Returns how many were added. */
-export async function installStarterStories(starter: StarterStory[], database: LernzeitDB = db): Promise<number> {
-  return database.transaction('rw', [database.stories, database.topics], async () => {
-    const present = new Set((await database.stories.bulkGet(starter.map((s) => s.id))).filter((s) => !!s).map((s) => s.id))
-    const topics = await database.topics.toArray()
-    const now = Date.now()
-    const fresh: Story[] = starter.filter((s) => !present.has(s.id)).map(({ topic, ...story }, i) => ({
-      ...story,
-      topicId: topics.find((t) => !t.archived && t.name.toLowerCase() === topic.toLowerCase())?.id,
-      // The Stories page shows the newest first, so later entries get earlier times to keep the list's order.
-      createdAt: now - i,
-      updatedAt: now - i,
-    }))
-    await database.stories.bulkAdd(fresh)
-    return fresh.length
-  })
-}

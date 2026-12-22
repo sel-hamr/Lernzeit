@@ -150,6 +150,11 @@ function AccountGroup() {
             <Text style={[type.small, { color: colors.ink2 }]}>You are offline. This phone keeps working, and your changes upload when the connection is back.</Text>
           </View>
         ) : null}
+        {status.state === 'updateNeeded' ? (
+          <View style={{ paddingVertical: spacing.md }}>
+            <Text style={[type.small, { color: colors.ink2 }]}>{sync.hint}</Text>
+          </View>
+        ) : null}
         {status.stuck.length > 0 ? (
           <View style={{ paddingVertical: spacing.md, gap: spacing.sm }}>
             {status.stuck.map((change) => (

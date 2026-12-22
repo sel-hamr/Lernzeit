@@ -9,7 +9,7 @@ import { getTourFacts, getTourState, markTourSeen } from '@/data/tour'
 import { tourRoute, tourStops, tourTarget, type TourAction, type TourStop } from '@lernzeit/core/tour'
 import { useFeatures } from './plugins'
 
-/** Lets the welcome dialog close and its toast appear before the tour dims the page. */
+/** Lets the page settle, and a toast appear, before the tour dims it. */
 const START_DELAY_MS = 450
 /** How long a page may take to load and show what a stop points at. */
 const WAIT_FOR_PAGE_MS = 4000
@@ -25,9 +25,8 @@ interface TourContext {
 }
 
 /**
- * Runs the tour of the app while it is pending: after the welcome screen, or
- * when Settings asks for it. It walks from page to page, and finishing or
- * closing it marks it seen.
+ * Runs the tour of the app while it is pending: when Settings asks for it. It
+ * walks from page to page, and finishing or closing it marks it seen.
  */
 export function TourEngine() {
   const state = useLiveQuery(() => getTourState(), [], undefined)

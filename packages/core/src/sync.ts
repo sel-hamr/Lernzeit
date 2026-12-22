@@ -54,6 +54,7 @@ export function isLibraryTable(tbl: SyncTable): boolean {
  * The kv keys that sync. Every other key stays on its device. `timeZone` is the owner's IANA zone
  * (e.g. "Europe/Berlin"), written by the app when signed in; the Worker dates sessions with it. It
  * is a record of its own, not a setting, so writing it never rewrites the shared settings.
+ * `starterOffer` is what the welcome of older apps left behind; nothing reads it now.
  */
 export const SYNCED_KV_KEYS = ['settings', 'activeTimer', 'seeded', 'starterConjugations', 'starterGrammar', 'starterOffer', 'timeZone'] as const
 
@@ -97,6 +98,21 @@ export const MAX_PULL_CHANGES = 500
 export const MAX_RECORD_BYTES = 1_000_000
 export const MAX_IMAGE_BYTES = 1_500_000
 export const MAX_ID_LENGTH = 200
+
+/**
+ * The sync version: every request to `/api/sync/*` carries it in the header `SYNC_VERSION_HEADER`,
+ * and the Worker answers 426 to one without it, or with a lower one, so an app that is not updated
+ * stops syncing until it is. Raise it by hand, and only when an older app could damage data.
+ */
+export const SYNC_VERSION = 1
+export const SYNC_VERSION_HEADER = 'X-Lernzeit-Sync'
+/** What an app that is not updated is told. */
+export const UPDATE_NEEDED = 'Update Lernzeit to keep syncing. Your changes are safe on this device.'
+
+/** Whether an app that sent this sync version (null or undefined for none) may sync. */
+export function maySync(version: string | null | undefined): boolean {
+  return /^\d+$/.test(version ?? '') && Number(version) >= SYNC_VERSION
+}
 
 const tables = new Set<string>(SYNC_TABLES)
 const kvKeys = new Set<string>(SYNCED_KV_KEYS)

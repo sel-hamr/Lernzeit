@@ -1,5 +1,6 @@
 /* How sync is doing, in plain words, for the sidebar row, the phone menu and Settings → Account. Shared by the web and the Android app. */
 import { docDateLabel } from './docs'
+import { UPDATE_NEEDED } from './sync'
 import { count } from './text'
 
 /** How a status reads: a dot colour and a chip tone. */
@@ -18,7 +19,7 @@ const changes = (n: number) => count(n, 'change')
 
 /** What the indicator reads: the sync state, the outbox size and the changes the cloud refused. */
 export interface IndicatorStatus {
-  state: 'idle' | 'syncing' | 'offline' | 'signedOut' | 'error'
+  state: 'idle' | 'syncing' | 'offline' | 'signedOut' | 'updateNeeded' | 'error'
   /** What went wrong, in the state error. */
   error?: string
   pending: number
@@ -28,6 +29,7 @@ export interface IndicatorStatus {
 export function syncIndicator(status: IndicatorStatus): SyncIndicator {
   const { state, pending, stuck } = status
   if (state === 'signedOut') return { label: 'Signed out', level: 'error' }
+  if (state === 'updateNeeded') return { label: 'Update needed', level: 'error', hint: UPDATE_NEEDED }
   if (state === 'offline') return { label: pending ? `Offline · ${changes(pending)} waiting` : 'Offline', level: 'waiting' }
   if (state === 'syncing') return { label: 'Syncing…', level: 'waiting', passing: true }
   if (state === 'error') return { label: 'Sync failed', level: 'error', hint: status.error }

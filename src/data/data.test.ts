@@ -6,7 +6,7 @@ import { setFetch } from '@/sync/api'
 import { signedIn, useTestCloud } from '@/test/cloud'
 import { seedGerman } from '@/test/fixtures'
 import { loadPack, packLevels } from '@/languages'
-import { addStarterContent, addStarterConjugations, installLevels, syncStarterTopics } from './languages'
+import { addStarterConjugations, syncStarterTopics } from './languages'
 import { MINUTE } from '@lernzeit/core/time'
 import { completePhase, pauseTimer, resumeTimer, startTimer, stopTimer, getPendingNote, resolvePendingNote, recordReviewTime } from './timer'
 import { createDeck, deleteCard, deleteDeck, gradeReview, moveCard, quickAddCard, saveCard, undoGrade } from './cards'
@@ -18,7 +18,7 @@ import { DEFAULT_GROUP, deleteTopic, saveExerciseAnswer, saveTopic, STARTER_GRAM
 import { createTask, setColumnOrder, toggleTaskDone } from './tasks'
 import { recordTimeZone } from './timeZone'
 import { exportBackup, importCsvRows, parseCardPack, parseCardsCsv, prepareCardPack, restoreBackup, writeCardPack } from './io'
-import { deleteStory, markStoryOpened, markStoryRead, parseLevel, readStory, saveStory } from './stories'
+import { markStoryOpened, markStoryRead, parseLevel, readStory, saveStory } from './stories'
 import { createPrivateTopic, readTopics, updateTopic } from './topics'
 import { readDoc, saveDoc, setDocPinned } from './docs'
 import { DOC_ROOT } from '@lernzeit/core/docs'
@@ -66,7 +66,7 @@ async function germanTopics() {
 }
 
 describe('German pack', () => {
-  it('creates one German topic, with half an hour a day, however many levels are installed', async () => {
+  it('counts toward one German topic, with half an hour a day', async () => {
     // The goal is the User's own Goal for the topic.
     const topics = await readTopics(database)
     expect(topics.map((t) => [t.name, t.goalMinutes.mon])).toEqual([
@@ -104,21 +104,6 @@ describe('German pack', () => {
     expect((await database.images.get(apple.imageId!))?.blob.type).toBe('image/svg+xml')
   })
 
-  it('can install a level again without duplicating anything', async () => {
-    const before = await database.cards.count()
-    const result = await installLevels(['A1'], database)
-    expect(result).toEqual({ cards: 0, stories: 0, questions: 0, topics: 0 })
-    expect(await database.cards.count()).toBe(before)
-    expect(await database.images.count()).toBe(9)
-  })
-
-  it('restores deleted starter cards when the level is installed again', async () => {
-    await database.cards.delete('de-0046')
-    await database.reviews.where('cardId').equals('de-0046').delete()
-    const result = await installLevels(['A1'], database)
-    expect(result.cards).toBe(1)
-    expect((await database.cards.get('de-0046'))?.imageId).toBeDefined()
-  })
 })
 
 describe('card packs', () => {
@@ -414,7 +399,7 @@ describe('tasks', () => {
 })
 
 describe('stories', () => {
-  it('seeds the starter stories once, linked to German, and adds back deleted ones', async () => {
+  it('keeps the order of the list, with every story linked to German', async () => {
     const stories = await database.stories.orderBy('createdAt').reverse().toArray()
     expect(stories).toHaveLength(103)
     // Newest first keeps the list's order: the longer first stories, then the easy ones by theme.
@@ -423,10 +408,6 @@ describe('stories', () => {
     expect(stories.every((s) => s.topicId === stories[0].topicId)).toBe(true)
     expect(await database.storyReading.count()).toBe(0)
     expect(stories[0].topicId).toBe(await germanId())
-    expect(await addStarterContent('stories', database)).toBe(0)
-    await deleteStory('story-0002', database)
-    expect(await addStarterContent('stories', database)).toBe(1)
-    expect(await database.stories.count()).toBe(103)
   })
 
   it('writes every starter story with starter words and a translation that lines up', async () => {
@@ -501,7 +482,7 @@ describe('stories', () => {
 })
 
 describe('questions', () => {
-  it('seeds the starter questions once, in sets, and adds back deleted ones', async () => {
+  it('holds its questions in sets', async () => {
     const questions = await database.questions.toArray()
     expect(questions).toHaveLength(45)
     expect(groupBySet(questions).map((g) => g.set)).toEqual([
@@ -520,10 +501,6 @@ describe('questions', () => {
       expect(q.words?.length, q.id).toBeGreaterThanOrEqual(4)
     }
     expect(await database.answers.count()).toBe(0)
-    expect(await addStarterContent('questions', database)).toBe(0)
-    await deleteQuestion('question-0004', database)
-    expect(await addStarterContent('questions', database)).toBe(1)
-    expect(await database.questions.count()).toBe(45)
   })
 
   it('saves a question tidied up, and keeps its date when edited', async () => {
@@ -653,7 +630,6 @@ describe('drills', () => {
     expect(await database.drillStats.count()).toBe(0)
   })
 
-
   it('backs up drill stats and restores backups made before drills', async () => {
     await database.images.clear()
     const card = (await database.cards.toArray()).find((c) => c.gender)!
@@ -755,7 +731,7 @@ describe('grammar', () => {
     }
   })
 
-  it('installs the topics once in a German install from before packs, and adds back deleted ones on request', async () => {
+  it('installs the topics once in a German install from before packs', async () => {
     const all = (await germanTopics()).length
     // As seeded before the grammar course: no topics, and the grammar never synced.
     await database.grammarTopics.clear()
@@ -763,10 +739,9 @@ describe('grammar', () => {
     await database.kv.put({ key: KV_KEYS.seeded, value: Date.now() })
     expect(await syncStarterTopics(database)).toEqual({ added: all, updated: 0 })
     await deleteTopic('grammar-005', database)
-    // Once means once: a deleted topic stays deleted until you ask for it.
+    // Once means once: a deleted topic stays deleted.
     expect(await syncStarterTopics(database)).toEqual({ added: 0, updated: 0 })
-    expect(await addStarterContent('topics', database)).toBe(1)
-    expect(await database.grammarTopics.count()).toBe(all)
+    expect(await database.grammarTopics.count()).toBe(all - 1)
   })
 
   it('leaves a new install without topics: the packs bring their own', async () => {

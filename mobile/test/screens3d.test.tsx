@@ -17,7 +17,6 @@ jest.mock('../src/services', () => ({ createServices: () => mockServices }))
 function useServices(hidden?: string[]) {
   const library = createLocalLibrary(nodeSqliteAdapter())
   library.setMeta('account', { email: 'a@b.c' })
-  library.put('kv', { key: 'starterOffer', value: 'done' })
   library.put('kv', { key: 'timeZone', value: 'Europe/Berlin' })
   if (hidden) library.put('kv', { key: 'settings', value: { hiddenFeatures: hidden } })
   const tokens = { get: async () => 'tok', set: async () => {}, clear: async () => {} }

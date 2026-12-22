@@ -18,12 +18,19 @@
  * its cursor. So does a cursor whose own record is gone or has an older `seq` (records are never
  * removed and their `seq` only grows), which still shows once other pushes moved the counter past
  * it again. Pull then answers 409 `{ resync: true }`, and the device merges its library in again.
+ *
+ * Every request here carries the app's sync version (`SYNC_VERSION` in core). Without one, or with one
+ * that is too low, it is answered 426 and nothing else happens: the app has to be updated first.
  */
 import { Hono } from 'hono'
+import { createMiddleware } from 'hono/factory'
 import {
   isLibraryTable,
   MAX_PULL_CHANGES,
   MAX_PUSH_BYTES,
+  SYNC_VERSION_HEADER,
+  UPDATE_NEEDED,
+  maySync,
   type PullResponse,
   type PulledChange,
   type PushResponse,
@@ -84,7 +91,16 @@ function parseLimit(text: string | undefined): number {
 
 export const sync = new Hono<AppEnv>()
 
-sync.use('*', requireUser)
+/**
+ * Refuses an app that is not updated with 426 (`SYNC_VERSION`). It comes after the session check, so
+ * a device that was signed out still learns that first.
+ */
+const requireSyncVersion = createMiddleware<AppEnv>(async (c, next) => {
+  if (!maySync(c.req.header(SYNC_VERSION_HEADER))) return c.json({ error: UPDATE_NEEDED }, 426)
+  await next()
+})
+
+sync.use('*', requireUser, requireSyncVersion)
 
 sync.onError((error, c) => {
   if (error instanceof BadRequest) return c.json({ error: error.message }, 400)

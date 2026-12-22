@@ -5,8 +5,8 @@ import { resetAllData, restoreBackup, type Backup } from '@/data/io'
 import { signedIn } from '@/test/cloud'
 import { getDeviceId } from './device'
 import type { Card, Deck, Doc } from '@lernzeit/core/types'
-import { createTestServer, type TestServer } from '@/test/syncServer'
-import { OfflineError, SignedOutError, setFetch } from './api'
+import { createTestServer, SYNC_HEADERS, type TestServer } from '@/test/syncServer'
+import { OfflineError, SignedOutError, UpdateNeededError, setFetch } from './api'
 import { startSync, stopSync, syncNow } from './engine'
 import { getSyncStatus, stuckChanges } from './status'
 
@@ -154,7 +154,7 @@ describe('syncNow', () => {
     expect(await b.cards.get('c1')).toBeDefined()
     expect(await b.images.get('i1')).toBeUndefined()
     expect(await b.meta.get('missingImages')).toEqual({ key: 'missingImages', value: [{ id: 'i1', width: 40, height: 30, fit: 'cover', type: 'image/png' }] })
-    expect(await cursorOf(b)).toBe((await server.fetch('/api/sync/pull?cursor=').then((r) => r.json())).cursor)
+    expect(await cursorOf(b)).toBe((await server.fetch('/api/sync/pull?cursor=', { headers: SYNC_HEADERS }).then((r) => r.json())).cursor)
     expect(getSyncStatus().state).toBe('idle')
     // Pulled again later, with its bytes back, it is applied and no longer missing.
     vi.setSystemTime(2_000)
@@ -196,6 +196,31 @@ describe('syncNow', () => {
     await expect(syncNow(a)).rejects.toBeInstanceOf(SignedOutError)
     expect(getSyncStatus().state).toBe('signedOut')
     expect(await a.outbox.count()).toBe(1)
+  })
+
+  it('an app that is not updated says so, keeps its changes, and carries on from its last position once updated', async () => {
+    await b.cards.put(card('before'))
+    await syncNow(b)
+    await syncNow(a)
+    const cursor = await cursorOf(a)
+    await b.cards.put(card('meanwhile'))
+    await syncNow(b)
+
+    server.updateNeeded = true
+    await a.cards.put(card('mine'))
+    await expect(syncNow(a)).rejects.toBeInstanceOf(UpdateNeededError)
+    expect(getSyncStatus()).toMatchObject({ state: 'updateNeeded' })
+    expect(await a.outbox.count()).toBe(1)
+    expect(await stuckChanges(a)).toEqual([])
+    expect(await cursorOf(a)).toBe(cursor)
+    expect(await a.cards.get('mine')).toEqual(card('mine'))
+
+    server.updateNeeded = false
+    // Only what is new since the cursor comes down: the other browser's card and the echo of this one's.
+    expect(await syncNow(a)).toEqual({ pushed: 1, pulled: 2 })
+    expect(await a.cards.get('meanwhile')).toBeDefined()
+    expect(server.record('cards', 'mine')).toMatchObject({ data: card('mine') })
+    expect(getSyncStatus().state).toBe('idle')
   })
 
   it('a fetch failure sets offline and keeps the outbox', async () => {

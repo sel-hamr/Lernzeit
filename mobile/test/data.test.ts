@@ -1,4 +1,4 @@
-import type { Card, Sentence, SentenceStudy, Topic } from '@lernzeit/core/types'
+import type { Card, Sentence, SentenceStudy } from '@lernzeit/core/types'
 import { uniformGoals } from '@lernzeit/core/goals'
 import { createPrivateTopic, createTopic, readTopics } from '../src/data/topics'
 import { startTimer, stopTimer } from '../src/timer/timerStore'
@@ -9,8 +9,6 @@ import { OfflineError, type Api } from '../src/api'
 import { quickAddCard, createDeck } from '../src/cards/data'
 import { exportBackup, fromBase64, resetAllData, restoreBackup, toBase64 } from '../src/data/backup'
 import { createLocalLibrary, ACCOUNT_KEY } from '../src/store/library'
-import { libraryIsEmpty, setUpLernzeit, shouldOfferStarter, startEmpty, type StarterFile } from '../src/starter/starter'
-import { LAST_SYNCED_KEY } from '../src/sync/status'
 import { createMemoryFiles } from './sync/memoryFiles'
 import { nodeSqliteAdapter } from './store/nodeSqlite'
 
@@ -150,70 +148,5 @@ describe('backup, restore and reset', () => {
     expect(library.count('decks')).toBe(0)
     expect(library.outbox().map((o) => o.id)).toEqual(['timeZone'])
     expect(library.get('kv', 'deviceSettings')).toBeDefined()
-  })
-})
-
-describe('the welcome', () => {
-  const starter: StarterFile = {
-    format: 'lernzeit-starter',
-    version: 1,
-    topic: 'German',
-    pack: {
-      format: 'lernzeit-cards',
-      version: 1,
-      decks: [{ id: 'd1', name: 'A1', topic: 'German' }],
-      cards: [{ id: 'c1', deckId: 'd1', english: 'dog', german: 'Hund', gender: 'der', emoji: '\u{1F415}' }],
-    },
-    stories: [{ id: 's1', title: 'Hallo', text: 'Hallo!', translation: 'Hello!', level: 'A1', tags: [], topic: 'German' }],
-    questions: [{ id: 'q1', question: 'Wie heisst du?' }],
-    grammarTopics: [{ id: 'g1', level: 'A1', title: 'Artikel' }],
-  }
-
-  it('is never offered while signed in: the starter is in the cloud Library from the start', () => {
-    const library = signedIn()
-    expect(shouldOfferStarter(library)).toBe(false)
-    library.setMeta(LAST_SYNCED_KEY, Date.now())
-    expect(shouldOfferStarter(library)).toBe(false)
-  })
-
-  it('without an account keeps the old offer: after a sync, on an empty library, once', () => {
-    const library = createLocalLibrary(nodeSqliteAdapter())
-    expect(shouldOfferStarter(library)).toBe(false)
-    library.setMeta(LAST_SYNCED_KEY, Date.now())
-    expect(shouldOfferStarter(library)).toBe(true)
-    library.put('topics', { id: 't' })
-    expect(shouldOfferStarter(library)).toBe(false)
-    const other = createLocalLibrary(nodeSqliteAdapter())
-    other.setMeta(LAST_SYNCED_KEY, 1)
-    // Another device did the welcome: its marker came with the pull.
-    other.applyRemote((remote) => remote.apply({ tbl: 'kv', id: 'starterOffer', data: { key: 'starterOffer', value: 'done' }, updatedAt: 1, deleted: false }))
-    expect(shouldOfferStarter(other)).toBe(false)
-  })
-
-  it('sets up topics with goals and installs the German starter without pictures', () => {
-    const library = signedIn()
-    const done = setUpLernzeit(library, [{ name: 'Maths', minutes: 45 }], starter)
-    expect(done).toEqual({ topics: 2, cards: 1, stories: 1, questions: 1, grammar: 1 })
-    const topics = readTopics(library)
-    expect(topics.map((t) => t.name).sort()).toEqual(['German', 'Maths'])
-    // The goal picked is the User's own Goal; the Library topic holds none.
-    expect(topics.find((t) => t.name === 'Maths')?.goalMinutes.wed).toBe(45)
-    expect(library.list<Topic>('topics').every((t) => !('goalMinutes' in t))).toBe(true)
-    expect(library.get<Card>('cards', 'c1')?.gender).toBe('der')
-    expect(library.list('reviews')).toHaveLength(2)
-    expect(library.get('kv', 'starterOffer')).toBeDefined()
-    expect(library.get<{ value: string }>('kv', 'tour')?.value).toBe('pending')
-    expect(libraryIsEmpty(library)).toBe(false)
-  })
-
-  it('starting empty only records the choice', () => {
-    const library = signedIn()
-    startEmpty(library)
-    expect(libraryIsEmpty(library)).toBe(true)
-    // Sentences are the User's own, not library data.
-    library.put('sentences', { id: 's1', german: 'Ich bin hier.', translation: 'I am here.', grammar: [], words: [], createdAt: 1, updatedAt: 1 })
-    library.put('sentenceStudy', { id: 's1', seenCount: 1, seenAt: 1, updatedAt: 1 })
-    expect(libraryIsEmpty(library)).toBe(true)
-    expect(library.get<{ value: string }>('kv', 'starterOffer')?.value).toBe('done')
   })
 })

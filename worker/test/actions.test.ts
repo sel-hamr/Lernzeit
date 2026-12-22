@@ -1,4 +1,3 @@
-import { SELF } from 'cloudflare:test'
 import { env } from 'cloudflare:workers'
 import { runAction } from '@lernzeit/core/actions'
 import { seedLibrary as fixtureLibrary } from '@lernzeit/core/actions/fixture.test-utils'
@@ -6,7 +5,7 @@ import type { PulledChange, PullResponse, PushResponse, SyncChange } from '@lern
 import type { Card, Session } from '@lernzeit/core/types'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createD1Store } from '../src/store.ts'
-import { clearSyncData, countingDb, deviceToken, seedLibrary, seedOwner } from './helpers.ts'
+import { clearSyncData, countingDb, deviceToken, seedLibrary, seedOwner, syncFetch } from './helpers.ts'
 
 // The signed-in owner of the helpers, whose records the tools read and write.
 const OWNER = 'owner'
@@ -20,7 +19,7 @@ beforeEach(async () => {
 })
 
 async function push(changes: SyncChange[]): Promise<PushResponse> {
-  const response = await SELF.fetch('https://x/api/sync/push', {
+  const response = await syncFetch('https://x/api/sync/push', {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ changes }),
@@ -33,7 +32,7 @@ async function pullAll(): Promise<PulledChange[]> {
   const changes: PulledChange[] = []
   let cursor = ''
   for (;;) {
-    const response = await SELF.fetch(`https://x/api/sync/pull?cursor=${cursor}`, { headers: { Authorization: `Bearer ${token}` } })
+    const response = await syncFetch(`https://x/api/sync/pull?cursor=${cursor}`, { headers: { Authorization: `Bearer ${token}` } })
     expect(response.status).toBe(200)
     const page = await response.json<PullResponse>()
     changes.push(...page.changes)

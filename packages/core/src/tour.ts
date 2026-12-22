@@ -2,9 +2,8 @@ import { PRACTICE_RETURN } from './queue'
 import { STORY_THEMES } from './storyThemes'
 
 /**
- * The tour of the app that follows the welcome screen, and that Settings can
- * start again. Each stop points at one part of a page and says why it helps
- * you learn. src/app/Tour.tsx runs it with driver.js.
+ * The tour of the app, which Settings can start. Each stop points at one part
+ * of a page and says why it helps you learn. src/app/Tour.tsx runs it with driver.js.
  */
 export interface TourStop {
   id: string

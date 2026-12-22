@@ -1,14 +1,12 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import clsx from 'clsx'
-import { ChevronDown, MessageCircleQuestionMark, Play, Plus, Sparkles } from 'lucide-react'
+import { ChevronDown, MessageCircleQuestionMark, Play, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { buttonClass } from '@/components/ui/buttonClass'
 import { Chip, EmptyState, PageHeader, Section } from '@/components/ui/primitives'
-import { useFeedback } from '@/components/ui/feedback'
-import { useCanEditLibrary, useOffersStarter } from '@/app/libraryAccess'
+import { useCanEditLibrary } from '@/app/libraryAccess'
 import { useLanguage, useLearningText, useQuestions, useResponses } from '@/data/hooks'
-import { addStarterContent } from '@/data/languages'
 import type { QuestionWithAnswer } from '@lernzeit/core/types'
 import { groupBySet } from '@lernzeit/core/questions'
 import { count } from '@lernzeit/core/text'
@@ -51,11 +49,8 @@ export default function QuestionsPage() {
   const language = useLanguage()
   const questions = useQuestions()
   const responses = useResponses()
-  const { toast } = useFeedback()
   const canEdit = useCanEditLibrary()
-  const offersStarter = useOffersStarter()
   const [editing, setEditing] = useState<{ question?: QuestionWithAnswer; set?: string } | null>(null)
-  const [installing, setInstalling] = useState(false)
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
 
   const toggle = (set: string) =>
@@ -73,16 +68,6 @@ export default function QuestionsPage() {
     return byQuestion
   }, [responses])
 
-  const addStarter = async () => {
-    setInstalling(true)
-    try {
-      const added = await addStarterContent('questions')
-      toast(added ? `Added ${count(added, 'starter question')}` : 'All starter questions are already here')
-    } finally {
-      setInstalling(false)
-    }
-  }
-
   const total = questions?.length ?? 0
   const prepared = questions?.filter((q) => q.myAnswer).length ?? 0
 
@@ -93,17 +78,6 @@ export default function QuestionsPage() {
         subtitle={`${count(total, 'question')} · ${prepared} with your answer`}
         actions={
           <>
-            {canEdit && offersStarter && total > 0 && (
-              <Button
-                variant="ghost"
-                disabled={installing}
-                icon={<Sparkles size={15} strokeWidth={1.8} />}
-                onClick={() => void addStarter()}
-                title="Adds the starter questions you do not have yet"
-              >
-                Starter questions
-              </Button>
-            )}
             {canEdit && (
               <Button variant="soft" icon={<Plus size={16} strokeWidth={1.8} />} onClick={() => setEditing({})}>
                 New question
@@ -126,16 +100,9 @@ export default function QuestionsPage() {
             title="No questions yet"
             action={
               canEdit && (
-                <div className="flex flex-wrap justify-center gap-2">
-                  {offersStarter && (
-                    <Button variant="outline" disabled={installing} icon={<Sparkles size={15} strokeWidth={1.8} />} onClick={() => void addStarter()}>
-                      Add starter questions
-                    </Button>
-                  )}
-                  <Button variant="soft" icon={<Plus size={16} strokeWidth={1.8} />} onClick={() => setEditing({})}>
-                    Write a question
-                  </Button>
-                </div>
+                <Button variant="soft" icon={<Plus size={16} strokeWidth={1.8} />} onClick={() => setEditing({})}>
+                  Write a question
+                </Button>
               )
             }
           >

@@ -55,15 +55,3 @@ export async function saveResponse(questionId: string, text: string, database: L
   await database.responses.add(response)
   return response
 }
-
-/** Adds the starter questions that are missing. Returns how many were added. */
-export async function installStarterQuestions(starter: StarterQuestion[], database: LernzeitDB = db): Promise<number> {
-  return database.transaction('rw', database.questions, async () => {
-    const present = new Set((await database.questions.bulkGet(starter.map((q) => q.id))).filter((q) => !!q).map((q) => q.id))
-    const now = Date.now()
-    // The list shows questions oldest first, so later entries get later times to keep the file's order.
-    const fresh: Question[] = starter.filter((q) => !present.has(q.id)).map((q, i) => ({ ...q, createdAt: now + i, updatedAt: now + i }))
-    await database.questions.bulkAdd(fresh)
-    return fresh.length
-  })
-}

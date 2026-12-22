@@ -20,7 +20,7 @@ import { reviewsToWrite } from '@lernzeit/core/cardProgress'
 import { MAX_PUSH_BYTES, MAX_PUSH_CHANGES, type ImageMeta, type PullResponse, type SyncChange } from '@lernzeit/core/sync'
 import type { Card, CardReview, Deck } from '@lernzeit/core/types'
 import { acceptablePulled, batchChanges, changeBytes, pendingNewer, refusal, splitOnRefusal } from '@lernzeit/core/syncRules'
-import { OfflineError, ResyncNeededError, SignedOutError } from '../api'
+import { OfflineError, ResyncNeededError, SignedOutError, UpdateNeededError } from '../api'
 import { ACCOUNT_KEY, type ImageFile, type LocalLibrary, type OutboxEntry } from '../store/library'
 import { platformTimeZone, recordTimeZone } from '../timeZone'
 import { deleteImageFiles, type ImageFiles } from './imageFiles'
@@ -67,7 +67,7 @@ export interface SyncEngine {
   /**
    * Pushes local changes and pulls the cloud's. While a sync runs, calling again queues one more
    * after it (shared by every caller meanwhile). Rejects with SignedOutError (also without an
-   * account, without asking the cloud), OfflineError or another error; the sync status says the same.
+   * account, without asking the cloud), OfflineError, UpdateNeededError or another error; the sync status says the same.
    */
   syncNow(): Promise<SyncResult>
 }
@@ -307,6 +307,7 @@ const noop = () => {}
 function statusFor(error: unknown): SyncStatus {
   if (error instanceof SignedOutError) return { state: 'signedOut' }
   if (error instanceof OfflineError) return { state: 'offline' }
+  if (error instanceof UpdateNeededError) return { state: 'updateNeeded' }
   return { state: 'error', error: error instanceof Error ? error.message : String(error) }
 }
 
@@ -356,9 +357,9 @@ export function createSyncEngine({ library, api, files, timeZone = platformTimeZ
       try {
         pushed = await pushOutbox(context)
       } catch (error) {
-        // Offline or signed out, a pull would fail the same way. After any other failure this
+        // Offline, signed out or too old, a pull would fail the same way. After any other failure this
         // phone still takes in the other devices' changes.
-        if (error instanceof OfflineError || error instanceof SignedOutError) throw error
+        if (error instanceof OfflineError || error instanceof SignedOutError || error instanceof UpdateNeededError) throw error
         pushFailure = error ?? new Error('The push failed.')
       }
       const pulled = await pullAll(context).catch((error) => (error instanceof ResyncNeededError ? resync(context) : Promise.reject(error)))

@@ -2,10 +2,11 @@
  * The Worker's API from the phone, as the web's src/sync/api.ts but over an absolute URL and with
  * the device token as `Authorization: Bearer` instead of a cookie. Every call throws OfflineError
  * when the request cannot be made or gets no answer in time, SignedOutError on 401 (after telling
- * `onSignedOut`), ResyncNeededError on a 409 that asks for a resync, and ApiError on any other
- * refusal, with the server's message. Images go as bytes; reading and writing files is the caller's.
+ * `onSignedOut`), UpdateNeededError on 426, ResyncNeededError on a 409 that asks for a resync, and
+ * ApiError on any other refusal, with the server's message. Every sync request carries the app's
+ * sync version. Images go as bytes; reading and writing files is the caller's.
  */
-import type { PullResponse, PushResponse, SyncChange } from '@lernzeit/core/sync'
+import { SYNC_VERSION, SYNC_VERSION_HEADER, UPDATE_NEEDED, type PullResponse, type PushResponse, type SyncChange } from '@lernzeit/core/sync'
 import { isResync } from '@lernzeit/core/syncRules'
 import type { Role } from '@lernzeit/core/roles'
 
@@ -31,6 +32,14 @@ export class ResyncNeededError extends ApiError {
   constructor(message = 'Resync needed') {
     super(409, message)
     this.name = 'ResyncNeededError'
+  }
+}
+
+/** This app is too old to sync: the Worker's sync version was raised (`SYNC_VERSION` in core). Nothing is lost; it syncs again once updated. */
+export class UpdateNeededError extends ApiError {
+  constructor(message = UPDATE_NEEDED) {
+    super(426, message)
+    this.name = 'UpdateNeededError'
   }
 }
 
@@ -109,6 +118,7 @@ export function createApi({ baseUrl, getToken, onSignedOut, fetch: fetchImpl }: 
 
   async function exchange<T>(path: string, init: RequestInit, read: Read<T>, authenticated: boolean): Promise<T> {
     const headers = new Headers(init.headers)
+    if (path.startsWith('/sync/')) headers.set(SYNC_VERSION_HEADER, String(SYNC_VERSION))
     let sentToken: string | null = null
     if (authenticated) {
       const token = await getToken()
@@ -136,6 +146,7 @@ export function createApi({ baseUrl, getToken, onSignedOut, fetch: fetchImpl }: 
       onSignedOut?.(sentToken)
       throw new SignedOutError(message)
     }
+    if (response.status === 426) throw new UpdateNeededError(message)
     if (isResync(response.status, body)) throw new ResyncNeededError(message)
     throw new ApiError(response.status, message ?? `The server answered ${response.status}.`)
   }

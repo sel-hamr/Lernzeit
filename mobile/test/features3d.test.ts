@@ -9,7 +9,6 @@ import { saveExerciseAnswer, saveTopic, deleteTopic } from '../src/grammar/data'
 import { choicesOf, modeOf, otherAnswers, progressLine, questionLabel, wrongLabel } from '../src/grammar/model'
 import { deleteQuestion, parseWords, saveQuestion, saveResponse } from '../src/questions/data'
 import { addHint, answerCounts, comparisonLabel, hintUsed, questionSets, tallyLine } from '../src/questions/model'
-import { addStarterPart, type StarterFile } from '../src/starter/starter'
 import { addStoryWord, markStoryRead, readStory, saveStory } from '../src/stories/data'
 import { annotateStory, buildVocabulary, difficulty, readLabel, storyTile } from '../src/stories/model'
 import { createLocalLibrary } from '../src/store/library'
@@ -73,33 +72,6 @@ describe('stories', () => {
     const card = addStoryWord(library, { german: 'der Baum', english: 'tree', sentence: 'Der Baum ist groß.' })
     expect(card).toMatchObject({ german: 'Baum', gender: 'der', exampleDe: 'Der Baum ist groß.', tags: ['incomplete', 'story'] })
     expect(library.list('decks')).toHaveLength(1)
-  })
-})
-
-describe('starter parts', () => {
-  const file = {
-    format: 'lernzeit-starter',
-    version: 1,
-    topic: 'German',
-    pack: { format: 'lernzeit-cards', version: 1, decks: [], cards: [] },
-    stories: [
-      { id: 's1', title: 'Eins', text: 'Eins.', level: 'A1', tags: [], topic: 'German' },
-      { id: 's2', title: 'Zwei', text: 'Zwei.', level: 'B2', tags: [], topic: 'German' },
-    ],
-    questions: [{ id: 'q1', set: 'Ich', question: 'Wer bist du?', tags: [], level: 'A1' }],
-    grammarTopics: [{ id: 'g1', title: 'Dativ', group: 'Cases', rule: '', examples: [], exercises: [], level: 'A2' }],
-  } as unknown as StarterFile
-
-  it('adds only what is missing, at the levels the library has', () => {
-    const library = setup()
-    library.put('kv', { key: 'settings', value: { levels: ['A1', 'A2'] } })
-    expect(addStarterPart(library, file, 'stories')).toBe(1)
-    expect(addStarterPart(library, file, 'stories')).toBe(0)
-    expect(readStory(library, 's1')).toMatchObject({ readCount: 0 })
-    expect(library.get('stories', 's2')).toBeUndefined()
-    expect(addStarterPart(library, file, 'questions')).toBe(1)
-    expect(addStarterPart(library, file, 'grammarTopics')).toBe(1)
-    expect(library.get<GrammarTopic>('grammarTopics', 'g1')?.title).toBe('Dativ')
   })
 })
 

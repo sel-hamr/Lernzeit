@@ -14,7 +14,6 @@ jest.mock('../src/services', () => ({ createServices: () => mockServices }))
 function useServices() {
   const library = createLocalLibrary(nodeSqliteAdapter())
   library.setMeta('account', { email: 'a@b.c' })
-  library.put('kv', { key: 'starterOffer', value: 'done' })
   library.put('kv', { key: 'timeZone', value: 'Europe/Berlin' })
   const tokens = { get: async () => 'tok', set: async () => {}, clear: async () => {} }
   const api = { login: jest.fn(), logout: jest.fn(async () => {}), authStatus: jest.fn(async () => ({ signedIn: false })) }

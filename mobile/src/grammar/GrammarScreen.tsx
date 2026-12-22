@@ -7,28 +7,24 @@ import { count } from '@lernzeit/core/text'
 import { formatNextReview, MINUTE } from '@lernzeit/core/time'
 import type { ExerciseStat, GrammarTopic } from '@lernzeit/core/types'
 import { useRouter } from 'expo-router'
-import { ArrowRight, BookA, Check, Ellipsis, Plus, RotateCcw, Sparkles } from 'lucide-react-native'
+import { ArrowRight, BookA, Check, Plus, RotateCcw } from 'lucide-react-native'
 import { useMemo, useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { Screen } from '../components/Screen'
 import { AnimatedBar, AnimatedRing, FadeInUp, RollingNumber } from '../motion'
-import { useStarterPart } from '../starter/useStarterPart'
 import { useNow } from '../timer/hooks'
-import { useCanEditLibrary, useOffersStarter } from '../libraryAccess'
+import { useCanEditLibrary } from '../libraryAccess'
 import { numbers, useTheme } from '../theme'
-import { Badge, Button, Card, EmptyState, GroupedList, IconButton, OptionRow, Row, SectionHeader, Segmented, Sheet, Tile } from '../ui'
+import { Badge, Button, Card, EmptyState, GroupedList, IconButton, Row, SectionHeader, Segmented } from '../ui'
 import { useExerciseStats, useGrammarTopics } from './data'
 
 export function GrammarScreen() {
-  const { colors, spacing } = useTheme()
+  const { spacing } = useTheme()
   const router = useRouter()
   const topics = useGrammarTopics()
   const stats = useExerciseStats()
   const [bySection, setBySection] = useState(false)
-  const [menu, setMenu] = useState(false)
   const canEdit = useCanEditLibrary()
-  const offersStarter = useOffersStarter()
-  const starter = useStarterPart('grammarTopics', ['topic', 'topics'])
   const statsById = useMemo(() => new Map(stats.map((s) => [s.id, s])), [stats])
   const progress = useMemo(() => new Map(topics.map((t) => [t.id, topicProgress(t, statsById)])), [topics, statsById])
   const progressOf = (t: GrammarTopic) => progress.get(t.id) ?? topicProgress(t, statsById)
@@ -38,7 +34,6 @@ export function GrammarScreen() {
   const right = canEdit ? (
     <View style={[styles.row, { gap: spacing.sm }]}>
       <IconButton icon={Plus} label="New topic" onPress={() => router.push('/grammar/edit')} />
-      {offersStarter ? <IconButton icon={Ellipsis} label="More" onPress={() => setMenu(true)} /> : null}
     </View>
   ) : undefined
 
@@ -49,11 +44,10 @@ export function GrammarScreen() {
           <EmptyState
             icon={BookA}
             title="No grammar topics yet"
-            body={canEdit ? `Each topic has the rule, examples and exercises.${offersStarter ? ' The starter topics cover A1 to B1.' : ''}` : 'An Admin adds the topics. Each has the rule, examples and exercises.'}
+            body={canEdit ? 'Each topic has the rule, examples and exercises.' : 'An Admin adds the topics. Each has the rule, examples and exercises.'}
             action={
               canEdit ? (
                 <View style={{ gap: spacing.sm, alignItems: 'center' }}>
-                  {offersStarter ? <Button label="Add starter topics" icon={<Sparkles size={15} strokeWidth={1.8} color={colors.onPrimary} />} busy={starter.busy} onPress={starter.install} /> : null}
                   <Button label="Write a topic" variant="soft" size="sm" onPress={() => router.push('/grammar/edit')} />
                 </View>
               ) : undefined
@@ -85,21 +79,6 @@ export function GrammarScreen() {
           ))}
         </>
       )}
-      <Sheet open={canEdit && offersStarter && menu} onClose={() => setMenu(false)} title="Grammar">
-        <OptionRow
-          label={starter.busy ? 'Adding starter topics…' : 'Add starter topics'}
-          detail="The ones you do not have yet"
-          icon={
-            <Tile bg={colors.raised}>
-              <Sparkles size={20} strokeWidth={1.8} color={colors.ink} />
-            </Tile>
-          }
-          onPress={() => {
-            setMenu(false)
-            starter.install()
-          }}
-        />
-      </Sheet>
     </Screen>
   )
 }

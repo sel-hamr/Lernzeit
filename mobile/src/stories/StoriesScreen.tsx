@@ -1,18 +1,17 @@
 import type { StoryWithReading } from '@lernzeit/core/types'
 import { count } from '@lernzeit/core/text'
 import { useRouter } from 'expo-router'
-import { BookOpen, Ellipsis, Plus, Sparkles, WandSparkles } from 'lucide-react-native'
+import { BookOpen, Plus, WandSparkles } from 'lucide-react-native'
 import { memo, useCallback, useMemo, useState } from 'react'
 import { FlatList, Platform, StyleSheet, Text, View } from 'react-native'
 import { FadeInUp, Pressable } from '../motion'
 import { useTabBarSpace } from '../components/BottomBar'
 import { StoryListSkeleton } from '../components/Skeletons'
-import { useCanEditLibrary, useOffersStarter } from '../libraryAccess'
+import { useCanEditLibrary } from '../libraryAccess'
 import { usePullToSync } from '../sync/PullToSync'
 import { useFirstSync } from '../sync/status'
-import { useStarterPart } from '../starter/useStarterPart'
 import { useTheme } from '../theme'
-import { Badge, Button, EmptyState, IconButton, OptionRow, Sheet, Tile } from '../ui'
+import { Badge, Button, EmptyState } from '../ui'
 import { AiStorySheet } from './AiStorySheet'
 import { useStories, useVocabulary } from './data'
 import { storyTile, type Vocabulary } from './model'
@@ -25,10 +24,7 @@ export function StoriesScreen() {
   const stories = useStories()
   const vocabulary = useVocabulary()
   const [ai, setAi] = useState(false)
-  const [menu, setMenu] = useState(false)
   const canEdit = useCanEditLibrary()
-  const offersStarter = useOffersStarter()
-  const starter = useStarterPart('stories', ['story', 'stories'])
   const barSpace = useTabBarSpace()
   const read = stories.filter((s) => s.readCount > 0).length
   const firstSync = useFirstSync()
@@ -41,7 +37,6 @@ export function StoriesScreen() {
         <Text style={[type.small, styles.grow, { color: colors.muted, paddingHorizontal: 4 }]} numberOfLines={1}>
           {`${count(stories.length, 'story', 'stories')} · ${read} read · tap any word while you read`}
         </Text>
-        {canEdit && offersStarter ? <IconButton icon={Ellipsis} label="More" onPress={() => setMenu(true)} /> : null}
       </View>
       {canEdit ? (
         <View style={[styles.row, { gap: spacing.sm }]}>
@@ -71,7 +66,6 @@ export function StoriesScreen() {
               action={
                 canEdit ? (
                   <View style={{ gap: spacing.sm, alignItems: 'center' }}>
-                    {offersStarter ? <Button label="Add starter stories" icon={<Sparkles size={15} strokeWidth={1.8} color={colors.onPrimary} />} busy={starter.busy} onPress={starter.install} /> : null}
                     <View style={[styles.row, { gap: spacing.sm }]}>
                       <Button label="Write with AI" variant="soft" size="sm" onPress={() => setAi(true)} />
                       <Button label="Write a story" variant="soft" size="sm" onPress={() => router.push('/story/edit')} />
@@ -93,21 +87,6 @@ export function StoriesScreen() {
           return index < 6 ? <FadeInUp index={index}>{tile}</FadeInUp> : tile
         }}
       />
-      <Sheet open={canEdit && offersStarter && menu} onClose={() => setMenu(false)} title="Stories">
-        <OptionRow
-          label={starter.busy ? 'Adding starter stories…' : 'Add starter stories'}
-          detail="The ones you do not have yet"
-          icon={
-            <Tile bg={colors.raised}>
-              <Sparkles size={20} strokeWidth={1.8} color={colors.ink} />
-            </Tile>
-          }
-          onPress={() => {
-            setMenu(false)
-            starter.install()
-          }}
-        />
-      </Sheet>
       <AiStorySheet open={canEdit && ai} onClose={() => setAi(false)} onRead={(id) => router.push(`/story/${id}`)} />
     </View>
   )

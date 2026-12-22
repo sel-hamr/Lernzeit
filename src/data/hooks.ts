@@ -6,7 +6,7 @@ import { buildQueue, usageToday } from '@lernzeit/core/queue'
 import { practiceDays, type PracticeDay } from '@lernzeit/core/practiceDays'
 import { onVoicesChanged, voicesFor } from '@/lib/speech'
 import { dateKey, nextMidnightMs } from '@lernzeit/core/time'
-import { hasLearningData, LANGUAGE, type Language } from './languages'
+import { LANGUAGE, type Language } from './languages'
 import type { PendingNote } from './timer'
 import { readTopics } from './topics'
 import { libraryTopics } from '@lernzeit/core/privateTopics'
@@ -35,11 +35,6 @@ export function useLearningText(): { lang: string } {
 /** Attributes for English text: meanings, translations, explanations. */
 export function useNativeText(): { lang: string } {
   return NATIVE_TEXT
-}
-
-/** False while there is nothing to learn yet; undefined while loading. */
-export function useHasLearningData(): boolean | undefined {
-  return useLiveQuery(() => hasLearningData(db), [])
 }
 
 const EMPTY: never[] = []

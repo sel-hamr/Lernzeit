@@ -1,11 +1,12 @@
 /*
  * The Worker's API, on the same origin under /api. The session is an HttpOnly cookie the browser
  * sends by itself. Every call throws OfflineError when the request cannot be made or gets no answer in
- * time, SignedOutError on 401 and ApiError on any other refusal, with the server's message.
+ * time, SignedOutError on 401, UpdateNeededError on 426 and ApiError on any other refusal, with the
+ * server's message. Every sync request carries the app's sync version.
  */
 import { isResync } from '@lernzeit/core/syncRules'
 import type { Role } from '@lernzeit/core/roles'
-import type { PullResponse, PushResponse, SyncChange } from '@lernzeit/core/sync'
+import { SYNC_VERSION, SYNC_VERSION_HEADER, UPDATE_NEEDED, type PullResponse, type PushResponse, type SyncChange } from '@lernzeit/core/sync'
 
 export class ApiError extends Error {
   readonly status: number
@@ -32,6 +33,14 @@ export class ResyncNeededError extends ApiError {
   constructor(message = 'Resync needed') {
     super(409, message)
     this.name = 'ResyncNeededError'
+  }
+}
+
+/** This app is too old to sync: the Worker's sync version was raised (`SYNC_VERSION` in core). Nothing is lost; it syncs again once updated. */
+export class UpdateNeededError extends ApiError {
+  constructor(message = UPDATE_NEEDED) {
+    super(426, message)
+    this.name = 'UpdateNeededError'
   }
 }
 
@@ -92,9 +101,11 @@ async function request<T>(path: string, init: RequestInit, read: Read<T>, timeou
 }
 
 async function exchange<T>(path: string, init: RequestInit, read: Read<T>): Promise<T> {
+  const headers = new Headers(init.headers)
+  if (path.startsWith('/sync/')) headers.set(SYNC_VERSION_HEADER, String(SYNC_VERSION))
   let response: Response
   try {
-    response = await fetchImpl(`/api${path}`, { credentials: 'same-origin', ...init })
+    response = await fetchImpl(`/api${path}`, { credentials: 'same-origin', ...init, headers })
   } catch (error) {
     throw new OfflineError(error)
   }
@@ -110,6 +121,7 @@ async function exchange<T>(path: string, init: RequestInit, read: Read<T>): Prom
   const body = (await response.json().catch(() => undefined)) as { error?: unknown; resync?: unknown } | undefined
   const message = typeof body?.error === 'string' ? body.error : undefined
   if (response.status === 401) throw new SignedOutError(message)
+  if (response.status === 426) throw new UpdateNeededError(message)
   if (isResync(response.status, body)) throw new ResyncNeededError(message)
   throw new ApiError(response.status, message ?? `The server answered ${response.status}.`)
 }

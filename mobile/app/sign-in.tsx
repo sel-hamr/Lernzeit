@@ -105,7 +105,7 @@ export default function SignIn() {
             <Text style={[styles.title, { color: colors.ink, fontFamily: fonts.semibold }]} accessibilityRole="header">
               Willkommen zurück
             </Text>
-            <Text style={[type.body, { color: colors.muted }]}>Sign in to carry on with your German.</Text>
+            <Text style={[type.body, { color: colors.muted }]}>Sign in to carry on learning.</Text>
           </View>
 
           <View style={{ gap: 6 }}>

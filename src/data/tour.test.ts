@@ -4,7 +4,6 @@ import { LernzeitDB, updateSettings } from '@/db/db'
 import { setFetch } from '@/sync/api'
 import { signedIn, useTestCloud } from '@/test/cloud'
 import { resetAllData } from './io'
-import { setUpLernzeit, startEmpty } from './starter'
 import { getTourFacts, getTourState, markTourSeen, queueTour } from './tour'
 
 let database: LernzeitDB
@@ -35,16 +34,6 @@ describe('tour state', () => {
   it('can be asked for again after it was seen', async () => {
     await markTourSeen(database)
     await queueTour(database)
-    expect(await getTourState(database)).toBe('pending')
-  })
-
-  it('follows the welcome screen when topics are set up', async () => {
-    await setUpLernzeit([{ name: 'AI', minutes: 30 }], undefined, database)
-    expect(await getTourState(database)).toBe('pending')
-  })
-
-  it('follows the welcome screen when starting empty', async () => {
-    await startEmpty(database)
     expect(await getTourState(database)).toBe('pending')
   })
 

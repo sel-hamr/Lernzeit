@@ -8,7 +8,7 @@ import { useSyncExternalStore } from 'react'
 import { ACCOUNT_KEY, type LocalLibrary } from '../store/library'
 import { useLiveQuery } from '../store/live'
 
-export type SyncState = 'idle' | 'syncing' | 'offline' | 'signedOut' | 'error'
+export type SyncState = 'idle' | 'syncing' | 'offline' | 'signedOut' | 'updateNeeded' | 'error'
 
 export interface SyncStatus {
   state: SyncState

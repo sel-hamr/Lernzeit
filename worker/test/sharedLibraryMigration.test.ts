@@ -3,7 +3,7 @@ import { env } from 'cloudflare:workers'
 import type { PullResponse } from '@lernzeit/core/sync'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { hashPassword } from '../src/password.ts'
-import { EMAIL, FIXED_SALT, PASSWORD, login } from './helpers.ts'
+import { EMAIL, FIXED_SALT, PASSWORD, login, syncFetch } from './helpers.ts'
 
 // A database as it is after Users came (0004) and before the shared Library: the Admin's library
 // and Progress all under their own id with their own counter, a phone that has pulled all of it,
@@ -69,7 +69,7 @@ async function tokenFor(email: string): Promise<string> {
 }
 
 async function pullFrom(cursor: string, token: string): Promise<{ status: number; ids: string[] }> {
-  const response = await SELF.fetch(`https://x/api/sync/pull?cursor=${cursor}`, { headers: { Authorization: `Bearer ${token}` } })
+  const response = await syncFetch(`https://x/api/sync/pull?cursor=${cursor}`, { headers: { Authorization: `Bearer ${token}` } })
   if (response.status !== 200) return { status: response.status, ids: [] }
   const page = await response.json<PullResponse>()
   return { status: 200, ids: page.changes.map((change) => `${change.tbl}/${change.id}`).sort() }
@@ -95,7 +95,7 @@ describe('moving the Library into one shared partition', () => {
   })
 
   it("the Admin's phone gets the next write after its cursor", async () => {
-    const push = await SELF.fetch('https://x/api/sync/push', {
+    const push = await syncFetch('https://x/api/sync/push', {
       method: 'POST',
       headers: { Authorization: `Bearer ${PHONE_TOKEN}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ changes: [{ tbl: 'cards', id: 'c2', data: { id: 'c2', deckId: 'd1' }, updatedAt: 2, deleted: false }] }),

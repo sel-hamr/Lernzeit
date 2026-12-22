@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getSettings, LernzeitDB } from '@/db/db'
 import { SYNC_TABLES, imageMeta } from '@lernzeit/core/sync'
 import type { Card, CardReview, Deck, Direction, ReviewLog, StoredImage, Topic } from '@lernzeit/core/types'
-import { createTestServer, type TestServer } from '@/test/syncServer'
+import { SYNC_HEADERS, createTestServer, type TestServer } from '@/test/syncServer'
 import { setFetch } from './api'
 import { stopSync, syncNow } from './engine'
 import { mergeIntoCloud, mergeSummaryText } from './firstSignIn'
@@ -241,7 +241,7 @@ describe('mergeIntoCloud', () => {
       if (raced || method !== 'POST' || path !== '/api/sync/push') return
       raced = true
       const changes = [{ tbl: 'cards', id: 'c2', data: card('c2', 'd1', 'Maus', 'the mouse'), updatedAt: 99_000, deleted: false }]
-      await server.fetch('/api/sync/push', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ changes }) })
+      await server.fetch('/api/sync/push', { method: 'POST', headers: { 'Content-Type': 'application/json', ...SYNC_HEADERS }, body: JSON.stringify({ changes }) })
     }
     const summary = await mergeIntoCloud(a)
     expect(summary.added).toEqual({ cards: 1 })

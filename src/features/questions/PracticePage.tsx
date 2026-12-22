@@ -166,7 +166,7 @@ function Practice({ set, questions, responses, onAgain }: { set?: string; questi
               </Button>
             }
           >
-            {set ? `The set "${set}" has no questions.` : 'Add a question or the starter questions first.'}
+            {set ? `The set "${set}" has no questions.` : 'Add a question first.'}
           </EmptyState>
         </div>
       </Shell>

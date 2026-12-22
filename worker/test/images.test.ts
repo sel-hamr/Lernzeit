@@ -1,7 +1,7 @@
 import { SELF } from 'cloudflare:test'
 import { MAX_IMAGE_BYTES, type SyncChange } from '@lernzeit/core/sync'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { clearSyncData, deviceToken, seedOwner } from './helpers.ts'
+import { clearSyncData, deviceToken, seedOwner, syncFetch } from './helpers.ts'
 
 let token: string
 
@@ -24,7 +24,7 @@ function get(id: string, auth: Record<string, string> = { Authorization: `Bearer
 }
 
 async function push(changes: SyncChange[]): Promise<void> {
-  const response = await SELF.fetch('https://x/api/sync/push', {
+  const response = await syncFetch('https://x/api/sync/push', {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ changes }),
@@ -115,7 +115,7 @@ describe('images', () => {
   it('reset deletes blobs', async () => {
     await put('img-1', PNG)
     await put('img-2', PNG)
-    const response = await SELF.fetch('https://x/api/sync/reset', {
+    const response = await syncFetch('https://x/api/sync/reset', {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: '{}',

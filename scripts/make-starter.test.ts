@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { makeStarter } from './make-starter'
 
@@ -65,5 +67,20 @@ describe('makeStarter', () => {
 
   it('refuses a file that is not a backup', () => {
     expect(() => makeStarter({ ...backup, app: 'other' })).toThrow('not a Lernzeit backup')
+  })
+})
+
+describe('the German starter file', () => {
+  const text = readFileSync(fileURLToPath(new URL('../public/starter/german.json', import.meta.url)), 'utf8')
+
+  it('holds what the docs say', () => {
+    const { pack, stories, questions, grammarTopics } = JSON.parse(text)
+    expect([pack.decks, pack.cards, stories, questions, grammarTopics].map((list) => list.length)).toEqual([52, 898, 107, 44, 27])
+  })
+
+  it('holds nothing personal', () => {
+    for (const field of ['sessions', 'reviewLogs', 'practiceRuns', 'tasks', 'responses', 'fsrs', 'readCount', 'openedAt', 'myAnswer', 'settings', 'goalMinutes']) {
+      expect(text).not.toContain(`"${field}"`)
+    }
   })
 })

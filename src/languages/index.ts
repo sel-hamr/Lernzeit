@@ -23,26 +23,6 @@ export async function loadPack(): Promise<PackContent> {
   return (await import('./de/content')).content
 }
 
-/** How much one level holds, for choosing it. */
-export interface LevelSummary {
-  words: number
-  sentences: number
-  stories: number
-  questions: number
-  grammar: number
-}
-
-export function levelSummary(content: PackContent, level: StoryLevel): LevelSummary {
-  const cards = content.cards.filter((c) => c.level === level)
-  return {
-    words: cards.filter((c) => (c.type ?? 'word') === 'word').length,
-    sentences: cards.filter((c) => c.type === 'sentence' || c.type === 'cloze').length,
-    stories: content.stories.filter((s) => s.level === level).length,
-    questions: content.questions.filter((q) => q.level === level).length,
-    grammar: content.grammar.filter((t) => t.level === level).length,
-  }
-}
-
 /** The pack's levels, in the shapes the installers take. */
 export interface PackLevels {
   cards: CardPack

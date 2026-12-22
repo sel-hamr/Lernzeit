@@ -34,7 +34,6 @@ jest.mock('expo-file-system', () => ({
 function phoneAs(role: Role): { library: LocalLibrary; api: Api; cardId: string } {
   const library = createLocalLibrary(nodeSqliteAdapter())
   library.setMeta('account', { email: 'a@b.c', role })
-  library.put('kv', { key: 'starterOffer', value: 'done' })
   library.put('kv', { key: 'timeZone', value: 'Europe/Berlin' })
   const tokens = { get: async () => 'tok', set: async () => {}, clear: async () => {} }
   const api = {

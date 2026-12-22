@@ -17,13 +17,12 @@ import { END_SOUND_LABEL, playEndSound, unlockAudio } from '@/lib/sound'
 import { formatHM } from '@lernzeit/core/time'
 import { count } from '@lernzeit/core/text'
 import { useAccount } from '@/sync/account'
-import { useCanEditLibrary, useCanMakePrivateTopics, useOffersStarter } from '@/app/libraryAccess'
+import { useCanEditLibrary, useCanMakePrivateTopics } from '@/app/libraryAccess'
 import { AccountGroup } from './AccountGroup'
 import { DataGroup } from './DataGroup'
 import { ClaudeGroup } from './ClaudeGroup'
 import { FeaturesGroup } from './FeaturesGroup'
 import { Group } from './Group'
-import { LevelGroup } from './LevelGroup'
 import { TopicDialog } from './TopicDialog'
 import { UsersGroup } from './UsersGroup'
 import { VoiceField } from './VoiceField'
@@ -185,8 +184,6 @@ export default function SettingsPage() {
   const [permission, setPermission] = useState(notificationPermission())
   const { hash } = useLocation()
   const role = useAccount()?.role
-  const canEdit = useCanEditLibrary()
-  const offersStarter = useOffersStarter()
 
   // Links such as /settings#claude open on that card. The cards above it grow as
   // their data loads, so it is kept in view until the layout settles.
@@ -222,7 +219,6 @@ export default function SettingsPage() {
 
       <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-5">
-          {canEdit && offersStarter && <LevelGroup />}
           <TopicsGroup />
           <DecksGroup />
 

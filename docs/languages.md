@@ -1,6 +1,6 @@
 # Learning languages
 
-> Status: planned. This page describes the feature before it is built. Today Lernzeit teaches German only.
+> Status: being built, in the stages of [the ticket](https://github.com/sel-hamr/Lernzeit/issues/83). Done: the starter offers are gone, and apps that are not updated stop syncing. The rest is planned: today Lernzeit teaches German only.
 
 Learn German, French and English in one Lernzeit, with one login and one shared Library. You see one **Learning language** at a time and switch between them with tabs. Switching changes the material you see and keeps your **Progress** in every language.
 
@@ -96,7 +96,7 @@ The app does not open without signing in, on the web or Android. A new User is a
 
 **The sign-in page** says "Sign in to carry on learning." Its German photos and proverbs stay.
 
-**Removed:** the welcome (web and Android), Settings → Starter content, **Add a level**, and the starter buttons on Stories, Questions and Grammar. They show only to someone who is not signed in, so nobody can reach them today.
+**Removed:** the welcome (web and Android), Settings → Starter content, **Add a level**, and the starter buttons on Stories, Questions and Grammar. They showed only to someone who is not signed in, so nobody could reach them.
 
 ## Cards
 

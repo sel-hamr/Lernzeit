@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { oauthOptions } from '../src/index.ts'
 import { REGISTER_LIMIT, SIGN_IN_BUDGET } from '../src/rateLimit.ts'
 import { DEFAULT_REDIRECT_HOSTS, redirectAllowed, redirectHosts } from '../src/redirects.ts'
-import { EMAIL, PASSWORD, clearSyncData, deviceToken, freshIp, login, seedOwner, seedUser, sessionCookie } from './helpers.ts'
+import { EMAIL, PASSWORD, clearSyncData, deviceToken, freshIp, login, seedOwner, seedUser, sessionCookie, syncFetch } from './helpers.ts'
 import {
   Browser,
   ORIGIN,
@@ -641,7 +641,7 @@ describe('the API next to OAuth', () => {
     const devices = await SELF.fetch(`${ORIGIN}/api/auth/devices`, { headers: { Authorization: `Bearer ${await deviceToken()}` } })
     expect(devices.status).toBe(200)
 
-    const pull = await SELF.fetch(`${ORIGIN}/api/sync/pull`, { headers: { Authorization: `Bearer ${await deviceToken()}` } })
+    const pull = await syncFetch(`${ORIGIN}/api/sync/pull`, { headers: { Authorization: `Bearer ${await deviceToken()}` } })
     expect(pull.status).toBe(200)
 
     const missing = await SELF.fetch(`${ORIGIN}/api/nope`)

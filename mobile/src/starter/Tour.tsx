@@ -5,7 +5,6 @@ import { FadeInUp } from '../motion'
 import { useLiveQuery, useLocalLibrary } from '../store/live'
 import { useTheme } from '../theme'
 import { Button, Tile } from '../ui'
-import { libraryIsEmpty } from './starter'
 
 export const TOUR_STEPS = [
   { title: 'Today', text: 'Your daily goals and the time you studied. Each topic has a goal per weekday, and a bar fills as you study.' },
@@ -19,7 +18,7 @@ function useTourPending(): boolean {
   return useLiveQuery(['kv', 'topics'], (library) => {
     const state = library.get<{ value?: unknown }>('kv', 'tour')?.value
     if (state === 'pending') return true
-    return state === undefined && library.count('topics') > 0 && !libraryIsEmpty(library)
+    return state === undefined && library.count('topics') > 0
   }, [])
 }
 

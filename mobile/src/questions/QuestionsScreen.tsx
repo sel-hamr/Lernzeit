@@ -5,16 +5,15 @@
 import { count } from '@lernzeit/core/text'
 import type { QuestionWithAnswer } from '@lernzeit/core/types'
 import { useRouter } from 'expo-router'
-import { ChevronDown, Ellipsis, MessageCircleQuestionMark, Play, Plus, Sparkles } from 'lucide-react-native'
+import { ChevronDown, MessageCircleQuestionMark, Play, Plus } from 'lucide-react-native'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated'
 import { Screen } from '../components/Screen'
 import { FadeInUp, listEnter, listExit, listLayout, Pressable, RollingNumber, springs } from '../motion'
-import { useStarterPart } from '../starter/useStarterPart'
-import { useCanEditLibrary, useOffersStarter } from '../libraryAccess'
+import { useCanEditLibrary } from '../libraryAccess'
 import { numbers, useTheme } from '../theme'
-import { Badge, Button, Card, EmptyState, GroupedList, IconButton, OptionRow, Row, Sheet, Tile } from '../ui'
+import { Badge, Button, Card, EmptyState, GroupedList, IconButton, Row } from '../ui'
 import { useQuestions, useResponses } from './data'
 import { answerCounts, questionSets } from './model'
 import { QuestionSheet } from './QuestionSheet'
@@ -26,10 +25,7 @@ export function QuestionsScreen() {
   const responses = useResponses()
   const [editing, setEditing] = useState<{ question?: QuestionWithAnswer; set?: string } | null>(null)
   const [expanded, setExpanded] = useState<string[]>([])
-  const [menu, setMenu] = useState(false)
   const canEdit = useCanEditLibrary()
-  const offersStarter = useOffersStarter()
-  const starter = useStarterPart('questions', ['question', 'questions'])
   const sets = useMemo(() => questionSets(questions), [questions])
   const answers = useMemo(() => answerCounts(responses), [responses])
   const prepared = questions.filter((q) => q.myAnswer).length
@@ -42,7 +38,6 @@ export function QuestionsScreen() {
         canEdit ? (
           <View style={[styles.row, { gap: spacing.sm }]}>
             <IconButton icon={Plus} label="New question" onPress={() => setEditing({})} />
-            {offersStarter ? <IconButton icon={Ellipsis} label="More" onPress={() => setMenu(true)} /> : null}
           </View>
         ) : undefined
       }
@@ -56,7 +51,6 @@ export function QuestionsScreen() {
             action={
               canEdit ? (
                 <View style={{ gap: spacing.sm, alignItems: 'center' }}>
-                  {offersStarter ? <Button label="Add starter questions" icon={<Sparkles size={15} strokeWidth={1.8} color={colors.onPrimary} />} busy={starter.busy} onPress={starter.install} /> : null}
                   <Button label="Write a question" variant="soft" size="sm" onPress={() => setEditing({})} />
                 </View>
               ) : undefined
@@ -131,21 +125,6 @@ export function QuestionsScreen() {
         </>
       )}
       <QuestionSheet open={!!editing} answerOnly={!canEdit} question={editing?.question} set={editing?.set} sets={sets.map((s) => s.set)} onClose={() => setEditing(null)} />
-      <Sheet open={canEdit && offersStarter && menu} onClose={() => setMenu(false)} title="Questions">
-        <OptionRow
-          label={starter.busy ? 'Adding starter questions…' : 'Add starter questions'}
-          detail="The ones you do not have yet"
-          icon={
-            <Tile bg={colors.raised}>
-              <Sparkles size={20} strokeWidth={1.8} color={colors.ink} />
-            </Tile>
-          }
-          onPress={() => {
-            setMenu(false)
-            starter.install()
-          }}
-        />
-      </Sheet>
     </Screen>
   )
 }

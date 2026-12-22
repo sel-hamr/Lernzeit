@@ -9,7 +9,7 @@ There is no grading. You see the answers side by side and judge for yourself.
 | Part | File | Job |
 |---|---|---|
 | Practice logic | [src/lib/questions.ts](../src/lib/questions.ts) | Groups questions by set, picks the practice order, compares your answer with the one you wrote |
-| Data | [src/data/questions.ts](../src/data/questions.ts) | Save and delete questions, save responses, starter questions |
+| Data | [src/data/questions.ts](../src/data/questions.ts) | Save and delete questions, save responses |
 | Active time | [src/data/studyTime.ts](../src/data/studyTime.ts) | Counts practice time while the page is in use, shared with story reading |
 | Starter questions | [src/languages/de/questions.ts](../src/languages/de/questions.ts) | The German pack's 45 questions in six sets, with useful words. |
 | Pages | [src/features/questions/](../src/features/questions) | Questions list, editor, practice |
@@ -93,7 +93,7 @@ Questions are not flashcards: they have no FSRS reviews and no grades. So they h
 
 ## Starter questions
 
-Added with their level of the German pack ([languages.md](languages.md)). **Questions → Starter questions** adds back any that are missing from the levels you have, matched by id.
+They come with the German starter in the cloud Library ([cloud.md](cloud.md#create-an-admin)). A question an Admin deletes stays deleted.
 
 | Set | Level | Questions |
 |---|---|---:|

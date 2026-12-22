@@ -25,8 +25,6 @@ function useServices({ hidden, engine, login }: Options = {}) {
   const library = createLocalLibrary(nodeSqliteAdapter())
   library.setMeta('account', ACCOUNT)
   if (hidden) library.put('kv', { key: 'settings', value: { hiddenFeatures: hidden } })
-  // The welcome was done (on another device), so the screens under test are not covered by it.
-  library.put('kv', { key: 'starterOffer', value: 'done' })
   // Settings that came from the cloud, not changes waiting to go up.
   library.acknowledge(library.outbox())
   let token: string | null = 'tok'
@@ -223,10 +221,20 @@ describe('Settings → Account', () => {
     await goToSettings()
     await fireEvent.press(screen.getByRole('button', { name: 'Sign out' }))
     expect(await screen.findByText('Willkommen zurück')).toBeTruthy()
+    expect(screen.getByText('Sign in to carry on learning.')).toBeTruthy()
     expect(engine.syncNow).toHaveBeenCalledTimes(1 + STARTUP_SYNCS)
     expect(alert).not.toHaveBeenCalled()
     expect(library.getMeta('account')).toBeUndefined()
     expect(library.count('decks')).toBe(0)
+  })
+
+  it('says an app that is too old needs an update, and that nothing is lost', async () => {
+    useServices()
+    await open()
+    await goToSettings()
+    await act(() => setSyncStatus({ state: 'updateNeeded' }))
+    expect(await screen.findByText('Update needed')).toBeTruthy()
+    expect(screen.getByText('Update Lernzeit to keep syncing. Your changes are safe on this device.')).toBeTruthy()
   })
 
   it('asks before signing out with changes not uploaded, and keeps everything on Cancel', async () => {

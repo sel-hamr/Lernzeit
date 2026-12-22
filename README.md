@@ -25,7 +25,7 @@ Everyone with an account is a **User**, and every User is an **Admin** or a **No
 - **Progress** (card ratings, answers, exercise scores, Study sessions, Goals, Tasks, reading state, settings and Private topics) belongs to one User. Only they see and change it, and Admins cannot see it either.
 - A **Normal user** reads the Library and practises it. The only thing they make is a Private topic of their own.
 
-Used without signing in, Lernzeit is one person's app with full control of their own library. [docs/adr/0001-shared-library-per-user-progress.md](docs/adr/0001-shared-library-per-user-progress.md) explains the split.
+The apps open once you sign in; after that they also work offline. [docs/adr/0001-shared-library-per-user-progress.md](docs/adr/0001-shared-library-per-user-progress.md) explains the split.
 
 ## What's inside
 
@@ -93,7 +93,7 @@ flowchart LR
 4. **Ask for any grammar rule.** Say *"Explain the Dativ and give me 12 exercises"*. Claude adds a grammar topic with the rule, tables, examples you can listen to, and exercises of four kinds, each with a one-line *why*.
 5. **Speak about your life.** Claude adds speaking questions like the ones in an exam, with a suggested answer. You write your own answer once, then answer from memory and compare.
 
-Everything also works without AI. You can type your own cards, stories, questions and grammar, and the German starter gives you 898 words, 107 stories, 44 questions and 27 grammar topics on day one.
+Everything also works without AI. You can type your own cards, stories, questions and grammar, and the German starter in the cloud Library gives you 898 words, 107 stories, 44 questions and 27 grammar topics on day one.
 
 ### What you can ask Claude
 
@@ -365,7 +365,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173 and sign in as a User, or use it without signing in. Vite sends `/api` to the Worker named by `LERNZEIT_CLOUD_URL` in [.env](.env), which points at the deployed Worker. So by default local development uses your real cloud data.
+Open http://localhost:5173 and sign in as a User. Vite sends `/api` to the Worker named by `LERNZEIT_CLOUD_URL` in [.env](.env), which points at the deployed Worker. So by default local development uses your real cloud data.
 
 ### Run the Worker locally
 
@@ -501,7 +501,7 @@ The Android `versionCode` is derived from `version` in `mobile/package.json`, so
 ```text
 .
 ├── src/                The web app
-│   ├── app/            Shell, routing, feature plugins, welcome and tour, timer and reminder engines
+│   ├── app/            Shell, routing, feature plugins, the tour, timer and reminder engines
 │   ├── components/     Shared UI
 │   ├── data/           Database actions and React hooks
 │   ├── db/             Dexie schema
@@ -523,7 +523,7 @@ The Android `versionCode` is derived from `version` in `mobile/package.json`, so
 │   ├── plugins/        Release signing for prebuild
 │   └── scripts/        build-apk
 ├── docs/               How each part works, plus design specs in docs/superpowers/specs
-├── public/             Icons and the German starter the welcome downloads
+├── public/             Icons and the German starter that cloud:owner puts in the Library
 ├── scripts/            cloud-owner and make-starter
 ├── bin/                The lz command
 └── wrangler.jsonc      The Worker's bindings, routes and redirect allowlist
@@ -554,7 +554,7 @@ Tests sit next to the code they test, as `*.test.ts`.
 | Docs | Markdown in nested folders, read like a README. Pinned and recent docs, tags, read status, search |
 | History | Week calendar, 16-week heatmap, streaks, hours per topic and flashcard stats |
 | Board | Backlog, To do, Doing and Done, with drag and drop on desktop and touch |
-| Settings | Goals per weekday, Private topics, decks, starter content, voice, the Claude connection, features, themes, reminders, the tour, backup and restore, Reset my Progress, account, password and sign out, and for Admins the Users |
+| Settings | Goals per weekday, Private topics, decks, voice, the Claude connection, features, themes, reminders, the tour, backup and restore, Reset my Progress, account, password and sign out, and for Admins the Users |
 
 Press <kbd>/</kbd> anywhere to search cards, tasks and docs.
 
@@ -647,13 +647,13 @@ Reminders and end-of-timer notifications in the web app use the browser's Notifi
 
 ## German content
 
-You can start with ready-made German, start empty and let Claude build your decks, or both. Nothing is added until you ask for it.
+You can study the ready-made German starter, let Claude build your decks, or both.
 
-In the cloud, the starter is in the Library from the start: `npm run cloud:owner` puts it there when it sets up the first Admin of a fresh database, so every User finds it after signing in, and no signed-in app offers or adds it, for any role. Used without signing in, the first time you open Lernzeit with no data, a short welcome asks what you want to learn (German, AI or your own topic) and how much time a day. Picking German adds 898 words and phrases in 52 decks, 107 short stories, 44 speaking questions and 27 grammar topics, all as new cards with no history. It is downloaded only then, from [public/starter/german.json](public/starter/german.json). **Settings → Starter content** adds the A1, A2 or B1 level of the pack in `src/languages/de/`; [docs/languages.md](docs/languages.md) lists what each level holds. Like the welcome, it and the Starter buttons on Stories, Questions and Grammar are offered only without signing in.
+The starter is in the cloud Library from the start: `npm run cloud:owner` puts it there when it sets up the first Admin of a fresh database, so every User finds it after signing in. It holds 898 words and phrases in 52 decks, 107 short stories, 44 speaking questions and 27 grammar topics, all with no history ([public/starter/german.json](public/starter/german.json)). The apps themselves offer and add no starter.
 
-To bring your own cards (an Admin, or anyone not signed in), ask Claude, import a CSV (`english, german, gender, plural, example_de, example_en, tags, deck`, plus optional `emoji`, `verb_forms`, `present`, `past` and `perfect`), import a card pack (JSON with `"format": "lernzeit-cards"`), or type them in the editor. Both file kinds import in **Settings → Decks → Import**.
+To bring your own cards (as an Admin), ask Claude, import a CSV (`english, german, gender, plural, example_de, example_en, tags, deck`, plus optional `emoji`, `verb_forms`, `present`, `past` and `perfect`), import a card pack (JSON with `"format": "lernzeit-cards"`), or type them in the editor. Both file kinds import in **Settings → Decks → Import**.
 
-To refresh the starter from a newer backup, run the command below, then update `GERMAN_SUMMARY` in [src/data/starter.ts](src/data/starter.ts) if the counts changed (a test checks they match):
+To refresh the starter from a newer backup, run the command below, then update the counts above and in [scripts/make-starter.test.ts](scripts/make-starter.test.ts), which checks them:
 
 ```bash
 node scripts/make-starter.ts path/to/lernzeit-backup.json

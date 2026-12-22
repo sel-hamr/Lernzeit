@@ -7,7 +7,6 @@ import { LibraryAccessProvider } from './libraryAccess'
 import { AppShell } from './layout/AppShell'
 import { TimeZoneEngine, ReminderEngine, SessionNoteDialog, ThemeSync, TimerEngine } from './engines'
 import { useStarterUpdates } from './useStarterUpdates'
-import { StarterDialog } from './StarterDialog'
 import { TourEngine } from './Tour'
 import { LoginPage } from '@/features/login/LoginPage'
 import { MergeDialog } from '@/features/login/MergeDialog'
@@ -68,7 +67,6 @@ function Root() {
               <ReminderEngine />
               <TimeZoneEngine />
               <SessionNoteDialog />
-              <StarterDialog />
               <TourEngine />
               <AppShell>
                 <Pages />

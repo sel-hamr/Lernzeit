@@ -2,7 +2,7 @@ import { SELF, applyD1Migrations } from 'cloudflare:test'
 import { env } from 'cloudflare:workers'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { hashPassword } from '../src/password.ts'
-import { EMAIL, FIXED_SALT, PASSWORD, login } from './helpers.ts'
+import { EMAIL, FIXED_SALT, PASSWORD, login, syncFetch } from './helpers.ts'
 
 // A database as it was before Users: one owner, a signed-in phone and a synced record. The
 // migrations up to 0003 build it, then the rest run on top, as `wrangler d1 migrations apply` does.
@@ -55,7 +55,7 @@ describe('migrating the one owner to Users', () => {
   })
 
   it("the owner's synced records are still theirs", async () => {
-    const pull = await SELF.fetch('https://x/api/sync/pull', { headers: { Authorization: `Bearer ${PHONE_TOKEN}` } })
+    const pull = await syncFetch('https://x/api/sync/pull', { headers: { Authorization: `Bearer ${PHONE_TOKEN}` } })
     const body = await pull.json<{ changes: { tbl: string; id: string }[] }>()
     expect(body.changes.map((change) => `${change.tbl}/${change.id}`)).toEqual(['tasks/t1'])
   })

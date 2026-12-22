@@ -1,6 +1,6 @@
 /**
- * Turns a Lernzeit backup into the German starter file the welcome screen
- * installs: decks, cards (with their pictures), stories, speaking questions
+ * Turns a Lernzeit backup into the German starter file that
+ * `npm run cloud:owner` puts into an empty Library: decks, cards (with their pictures), stories, speaking questions
  * and grammar topics. Everything personal is dropped: study sessions,
  * review progress and logs, practice history, answers, scores, tasks,
  * topics, settings and read counts.

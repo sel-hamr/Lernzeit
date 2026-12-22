@@ -80,6 +80,7 @@ export function AccountGroup() {
           <Chip tone={LEVEL_TONE[sync.level]}>{sync.label}</Chip>
         </span>
       </div>
+      {status.state === 'updateNeeded' && <p className="rounded-row bg-field px-4 py-3 text-small text-ink-2">{sync.hint}</p>}
       {status.stuck.length > 0 && (
         <ul className="flex flex-col gap-1.5 rounded-row bg-field px-4 py-3 text-small text-ink-2">
           {status.stuck.map((change) => (

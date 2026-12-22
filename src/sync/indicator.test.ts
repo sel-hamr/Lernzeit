@@ -12,6 +12,11 @@ describe('syncIndicator', () => {
     expect(syncIndicator({ ...base, state: 'offline' })).toMatchObject({ label: 'Offline' })
     expect(syncIndicator({ ...base, state: 'signedOut' })).toMatchObject({ label: 'Signed out', level: 'error' })
     expect(syncIndicator({ ...base, state: 'error', error: 'D1 is down' })).toEqual({ label: 'Sync failed', level: 'error', hint: 'D1 is down' })
+    expect(syncIndicator({ ...base, state: 'updateNeeded', pending: 2 })).toEqual({
+      label: 'Update needed',
+      level: 'error',
+      hint: 'Update Lernzeit to keep syncing. Your changes are safe on this device.',
+    })
     expect(syncIndicator({ ...base, pending: 2 })).toMatchObject({ label: '2 changes waiting', level: 'waiting', passing: true })
     expect(syncIndicator({ ...base, state: 'syncing' }).passing).toBe(true)
     expect(syncIndicator({ ...base, state: 'offline' }).passing).toBeUndefined()

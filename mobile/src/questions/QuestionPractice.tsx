@@ -94,7 +94,7 @@ function Practice({ set, questions, responses, onAgain }: { set?: string; questi
     return (
       <View style={[styles.grow, { backgroundColor: colors.canvas }]}>
         <RoundTop title={title} done={0} total={0} onEnd={leave} />
-        <RoundEmpty icon={MessageCircleQuestionMark} title="No questions here" body={set ? `The set "${set}" has no questions.` : 'Add a question or the starter questions first.'} actionLabel="Back to questions" onAction={leave} />
+        <RoundEmpty icon={MessageCircleQuestionMark} title="No questions here" body={set ? `The set "${set}" has no questions.` : 'Add a question first.'} actionLabel="Back to questions" onAction={leave} />
       </View>
     )
   }
