@@ -5,19 +5,21 @@
  */
 import 'fake-indexeddb/auto'
 import { act, createElement, type ComponentType } from 'react'
-import { useLocation } from 'react-router'
+import { Route, Routes, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db/db'
 import { getLearningLanguage, setLearningLanguage } from '@/data/learningLanguage'
 import type { LanguageCode } from '@lernzeit/core/languages'
 import { newReview } from '@lernzeit/core/srs'
-import { dateKey } from '@lernzeit/core/time'
+import { formatPracticeDay } from '@lernzeit/core/practiceDays'
+import { dateKey, formatLongDate } from '@lernzeit/core/time'
 import type { Card, Deck, PracticeRun, ReviewLog } from '@lernzeit/core/types'
 import { renderPage, type Screen, type Viewer } from '@/test/screen'
 import { SearchBox } from '@/app/layout/Search'
 import { useUI } from '@/app/ui'
 import HistoryPage from '@/features/history/HistoryPage'
 import { LibraryPage } from './LibraryPage'
+import PracticeDayPage from './PracticeDayPage'
 import PracticeDaysPage from './PracticeDaysPage'
 import ReviewPage from './ReviewPage'
 
@@ -104,6 +106,7 @@ describe('the Learning language tabs', () => {
     await switchElsewhere('fr')
     await page.findText('Practise Tiere')
     expect(text()).toContain('English → German')
+    await page.findText('Practise 2 questions')
     await page.click('Practise 2 questions')
     // The round is in the language it was chosen in.
     await page.findText('0 done · 2 left')
@@ -209,8 +212,34 @@ describe('what follows the switch', () => {
     await page.findText('2 words over 1 day')
     expect(text()).toContain('le chien')
     expect(text()).not.toContain('Hund')
-    await switchElsewhere('en')
-    await page.findText('No English practice days yet')
+    page.unmount()
+    await setLearningLanguage('en')
+    await (await show(PracticeDaysPage)).findText('No English practice days yet')
+  })
+
+  it('but not while Practice days are open: they have no tabs, and neither the day nor its round switches', async () => {
+    await db.reviewLogs.bulkPut([log('tiere', 'Hund'), log('animaux', 'le chien')])
+    const Pages = () =>
+      createElement(
+        Routes,
+        null,
+        createElement(Route, { path: '/flashcards/days', element: createElement(PracticeDaysPage) }),
+        createElement(Route, { path: '/flashcards/days/:day', element: createElement(PracticeDayPage) }),
+        createElement(Route, { path: '/flashcards/review', element: createElement(ReviewPage) }),
+      )
+    const page = await show(Pages, '/flashcards/days')
+    await page.findText('1 word over 1 day')
+    await switchElsewhere('fr')
+    expect(text()).toContain('Hund')
+    expect(text()).not.toContain('le chien')
+
+    // The day opened from there, and its round, are still in German.
+    await page.click(`${formatPracticeDay('2026-10-14', dateKey())}${formatLongDate('2026-10-14')}`)
+    await page.findText('Practise all 1')
+    expect(text()).toContain('Hund')
+    expect(text()).not.toContain('le chien')
+    await page.click('Practise all 1')
+    await page.findText('English → German')
   })
 
   it('is Practice history', async () => {
@@ -220,11 +249,22 @@ describe('what follows the switch', () => {
     await page.click('Practice history')
     await page.findText('2Sessions')
     expect(text()).toContain('English → German')
+    // It is open, so another device's switch leaves it alone.
     await switchElsewhere('fr')
-    await page.findText('1Session')
+    await page.findText('le chien')
+    expect(text()).toContain('2Sessions')
+    page.unmount()
+
+    const french = await show(LibraryPage)
+    await french.click('Practice history')
+    await french.findText('1Session')
     expect(text()).toContain('English → French')
-    await switchElsewhere('en')
-    await page.findText('No English practice yet')
+    french.unmount()
+
+    await setLearningLanguage('en')
+    const english = await show(LibraryPage)
+    await english.click('Practice history')
+    await english.findText('No English practice yet')
   })
 
   it('is the ratings in History, by the card and not by the deck it was in then', async () => {

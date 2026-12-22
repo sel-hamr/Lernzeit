@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { useNavigate } from 'react-router'
-import { useCards, usePracticeDays } from '@/data/hooks'
+import { useCards, useLanguage, usePracticeDays } from '@/data/hooks'
 import type { Card } from '@lernzeit/core/types'
 import { pickedState } from '@lernzeit/core/picked'
 import { livingCards } from '@lernzeit/core/practiceDays'
@@ -24,8 +24,9 @@ export function useDayWords(): DayWords[] | undefined {
   }, [days, cards])
 }
 
-/** Starts a practice round with these cards. */
+/** Starts a practice round with these cards, in the page's Learning language. */
 export function usePractise(): (cards: Card[]) => void {
   const navigate = useNavigate()
-  return (cards) => navigate('/flashcards/review', { state: pickedState(cards.map((c) => c.id)) })
+  const { code } = useLanguage()
+  return (cards) => navigate('/flashcards/review', { state: { ...pickedState(cards.map((c) => c.id)), language: code } })
 }

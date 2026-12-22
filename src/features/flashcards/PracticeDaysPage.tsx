@@ -5,6 +5,7 @@ import { ArrowLeft, CalendarDays, ChevronDown, ChevronRight, Play } from 'lucide
 import { Button } from '@/components/ui/Button'
 import { EmptyState, PageHeader, Section } from '@/components/ui/primitives'
 import { CardGerman } from '@/components/GermanWord'
+import { KeepPageLanguage } from '@/app/learningLanguage'
 import { useLanguage, useToday } from '@/data/hooks'
 import { stripCloze } from '@lernzeit/core/german'
 import { formatLongDate, parseDateKey, weekdayOf, WEEKDAY_SHORT } from '@lernzeit/core/time'
@@ -20,6 +21,14 @@ const monthLabel = (day: string) => parseDateKey(day).toLocaleDateString('en-GB'
 
 /** Every day you practised flashcards, one row each: open a day to see its words, or practise it again. */
 export default function PracticeDaysPage() {
+  return (
+    <KeepPageLanguage>
+      <DayList />
+    </KeepPageLanguage>
+  )
+}
+
+function DayList() {
   const list = useDayWords()
   const today = useToday()
   const language = useLanguage()
@@ -109,6 +118,7 @@ export default function PracticeDaysPage() {
 
 /** One day: a small date badge, its word count, a line of its words, and Practise. The whole row opens the day. */
 function DayRow({ entry, today, first, onPractise }: { entry: DayWords; today: string; first: boolean; onPractise: () => void }) {
+  const { code } = useLanguage()
   const isToday = entry.day === today
   const label = formatPracticeDay(entry.day, today)
   const title = label === 'Today' || label === 'Yesterday' ? label : formatLongDate(entry.day)
@@ -128,7 +138,7 @@ function DayRow({ entry, today, first, onPractise }: { entry: DayWords; today: s
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <div className="flex items-baseline gap-2">
           {/* The link covers the row; the Practise button sits above it. */}
-          <Link to={`/flashcards/days/${entry.day}`} className="truncate text-body font-semibold after:absolute after:inset-0">
+          <Link to={`/flashcards/days/${entry.day}`} state={{ language: code }} className="truncate text-body font-semibold after:absolute after:inset-0">
             <span className="sm:hidden">{label}</span>
             <span className="max-sm:hidden">{title}</span>
           </Link>

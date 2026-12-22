@@ -211,9 +211,10 @@ export function LibraryPage() {
   }, [cards, deckFilter, deferredFilter, sort, language])
 
   const selectedId = params.get('card')
-  // The open card stays when another device switches: it is not one of `cards` then.
+  // The open card stays when another device switches: it is not one of `cards` then. While `cards`
+  // has it, it needs no reading, so the first card does not flash in its place.
   const opened = useCard(selectedId ?? undefined)
-  const selected = opened ?? (wide ? visible[0] : undefined)
+  const selected = (cards ?? []).find((c) => c.id === selectedId) ?? opened ?? (wide ? visible[0] : undefined)
   const selectedDeck = useAllDecks()?.find((d) => d.id === selected?.deckId)
   const detail = selected && (
     <KeepLanguage key={selectedDeck?.id} language={selectedDeck && languageOf(selectedDeck)}>

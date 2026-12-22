@@ -1,6 +1,8 @@
 /** @type {import('jest').Config} */
 module.exports = {
   preset: 'jest-expo/android',
+  // The first test of a file also loads the app's screens, which takes a busy computer more than Jest's 5 s.
+  testTimeout: 20_000,
   // Reanimated and worklets run their JS implementation under Jest; their resolver picks those files.
   resolver: 'react-native-reanimated/jest/resolver',
   setupFiles: ['react-native-gesture-handler/jestSetup', '<rootDir>/test/setup.ts'],

@@ -4,6 +4,7 @@
  * and the like give only its material.
  */
 import { useState, type ReactNode } from 'react'
+import { useLocation } from 'react-router'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { learningLanguage, type LanguageCode } from '@lernzeit/core/languages'
 import { LanguageContext, useLanguage } from '@/data/hooks'
@@ -25,4 +26,13 @@ export function KeepLanguage({ language, children }: { language?: LanguageCode; 
   const current = useLanguage()
   const [kept] = useState(() => (language ? learningLanguage(language) : current))
   return <LanguageContext.Provider value={kept}>{children}</LanguageContext.Provider>
+}
+
+/**
+ * KeepLanguage for a page without the tabs. The page that opens it can name its own language
+ * (`state.language`), for a switch that came while that one was open.
+ */
+export function KeepPageLanguage({ children }: { children?: ReactNode }) {
+  const state = useLocation().state as { language?: LanguageCode } | null
+  return <KeepLanguage language={state?.language}>{children}</KeepLanguage>
 }

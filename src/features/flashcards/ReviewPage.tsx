@@ -10,7 +10,7 @@ import { CardGerman } from '@/components/GermanWord'
 import { Diff } from '@/components/Diff'
 import { useUI } from '@/app/ui'
 import { useCanEditLibrary } from '@/app/libraryAccess'
-import { KeepLanguage } from '@/app/learningLanguage'
+import { KeepPageLanguage } from '@/app/learningLanguage'
 import { db, newId, updateSettings } from '@/db/db'
 import type { Card, CardReview, Deck, Grade, PracticeDeckTime, PracticeKind, PracticeRun } from '@lernzeit/core/types'
 import { gradeReview, undoGrade } from '@/data/cards'
@@ -20,7 +20,6 @@ import { recordReviewTime } from '@/data/timer'
 import { checkAnswer, type CheckResult } from '@lernzeit/core/answer'
 import { isTypingTarget } from '@/lib/browser'
 import { germanText, isPluralOnly, parseCloze, splitArticle, stripCloze, wordKind } from '@lernzeit/core/german'
-import type { LanguageCode } from '@lernzeit/core/languages'
 import { readPicked } from '@lernzeit/core/picked'
 import { addDeckTime, addRating, countRatings, inPlan, readPlan, type RoundRatings } from '@lernzeit/core/practice'
 import { buildPickedQueue, buildPracticeQueue, comesBackSoon, deckReturn, pickNextReview, requeueAfterRating, returnLabel, studiesAhead } from '@lernzeit/core/queue'
@@ -402,17 +401,12 @@ function Answer({ card, review, listening, onSpeak }: { card: Card; review: Card
   )
 }
 
-/**
- * A round of practice. It runs to its end in the Learning language it started in, whatever another
- * device switches to. The page that starts it can name that language (`state.language`), for a switch
- * while the round was being chosen.
- */
+/** A round of practice. It runs to its end in the Learning language it started in, whatever another device switches to. */
 export default function ReviewPage() {
-  const state = useLocation().state as { language?: LanguageCode } | null
   return (
-    <KeepLanguage language={state?.language}>
+    <KeepPageLanguage>
       <Round />
-    </KeepLanguage>
+    </KeepPageLanguage>
   )
 }
 

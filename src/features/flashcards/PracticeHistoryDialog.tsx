@@ -5,6 +5,7 @@ import { Dialog } from '@/components/ui/Dialog'
 import { Button } from '@/components/ui/Button'
 import { TextSelect } from '@/components/ui/form'
 import { Dot, EmptyState, StatStrip } from '@/components/ui/primitives'
+import { KeepLanguage } from '@/app/learningLanguage'
 import { useDecks, useLanguage, usePracticeRuns, useTopics } from '@/data/hooks'
 import type { PracticeKind, PracticeRun } from '@lernzeit/core/types'
 import { formatPracticeTime, percentCorrect, practiceTotals, runPart, totalsByDeck } from '@lernzeit/core/practice'
@@ -25,7 +26,11 @@ const KIND_LABEL: Record<PracticeKind, string> = {
 export function PracticeHistoryDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
     <Dialog open={open} onClose={onClose} title="Practice history" description="Every practice session, with the time you spent on the cards." size="lg">
-      {open && <PracticeHistory />}
+      {open && (
+        <KeepLanguage>
+          <PracticeHistory />
+        </KeepLanguage>
+      )}
     </Dialog>
   )
 }
