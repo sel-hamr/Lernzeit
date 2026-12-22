@@ -127,7 +127,8 @@ function cleanStoryWord(note: StoryWord, paragraphs: string[]): StoryWord | stri
       },
       tip: optional(note.tip, 'tip'),
     }
-    return placementProblem(paragraphs, clean) ?? clean
+    // What Claude saves is German until its tools name a language (docs/languages.md, "Claude").
+    return placementProblem(paragraphs, clean, 'de') ?? clean
   } catch (e) {
     return (e as Error).message
   }

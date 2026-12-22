@@ -11,7 +11,7 @@ import type { Card, Deck, Story, StoryReading, StoryWithReading, Topic } from '@
 import { useMemo } from 'react'
 import { createDeck, INCOMPLETE_TAG, saveCard, useCards, useReviews } from '../cards/data'
 import { newId } from '../data/ids'
-import { useInLanguage } from '../data/learningLanguage'
+import { useInLanguage, useLanguage } from '../data/learningLanguage'
 import type { LocalLibrary } from '../store/library'
 import { useLiveQuery } from '../store/live'
 import { buildVocabulary, sortStories, type Vocabulary } from './model'
@@ -37,7 +37,8 @@ export const useStory = (id: string): StoryWithReading | undefined => useLiveQue
 export function useVocabulary(): Vocabulary {
   const cards = useCards()
   const reviews = useReviews()
-  return useMemo(() => buildVocabulary(cards, reviews), [cards, reviews])
+  const { code } = useLanguage()
+  return useMemo(() => buildVocabulary(cards, reviews, code), [cards, reviews, code])
 }
 
 /** Reading (and grammar, question) time goes to the topic of the first deck that has one, whatever its Learning language, else the first topic. */

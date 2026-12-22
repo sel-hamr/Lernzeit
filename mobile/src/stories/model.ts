@@ -4,21 +4,23 @@
  * decks, how hard it reads now, and the lines on its tile.
  */
 import { alignTranslation, annotate, buildLexicon, cardKnowledge, countWords, coverage, readingMinutes, splitParagraphs, wordStatus, type Coverage, type Knowledge, type Lexicon, type Piece, type WordStatus } from '@lernzeit/core/reader'
+import type { LanguageCode } from '@lernzeit/core/languages'
 import { count } from '@lernzeit/core/text'
 import type { Card, CardReview, Gender, Story, StoryWithReading } from '@lernzeit/core/types'
 
+/** The cards of one Learning language, to read its texts with. */
 export interface Vocabulary {
   lexicon: Lexicon
   cards: Map<string, Card>
   knowledge: Map<string, Knowledge>
 }
 
-export function buildVocabulary(cards: Card[], reviews: Pick<CardReview, 'cardId' | 'state' | 'fsrs'>[]): Vocabulary {
+export function buildVocabulary(cards: Card[], reviews: Pick<CardReview, 'cardId' | 'state' | 'fsrs'>[], language: LanguageCode): Vocabulary {
   const byCard = new Map<string, Pick<CardReview, 'state' | 'fsrs'>[]>()
   for (const r of reviews) byCard.set(r.cardId, [...(byCard.get(r.cardId) ?? []), r])
   const knowledge = new Map<string, Knowledge>()
   for (const [cardId, list] of byCard) knowledge.set(cardId, cardKnowledge(list))
-  return { lexicon: buildLexicon(cards), cards: new Map(cards.map((c) => [c.id, c])), knowledge }
+  return { lexicon: buildLexicon(cards, language), cards: new Map(cards.map((c) => [c.id, c])), knowledge }
 }
 
 export const statusOf = (piece: Piece, vocabulary: Vocabulary): WordStatus => wordStatus(piece.cardIds, (id) => vocabulary.knowledge.get(id))

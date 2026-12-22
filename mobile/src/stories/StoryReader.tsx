@@ -138,7 +138,7 @@ function Reader({ story }: { story: StoryWithReading }) {
   const annotated = useMemo(() => annotateStory(story, vocabulary), [story, vocabulary])
   const units = useMemo(() => annotated.paragraphs.map((p) => flowUnits(p.pieces)), [annotated])
   const texts = useMemo(() => annotated.paragraphs.map((p) => p.text), [annotated])
-  const storyWords = useMemo(() => indexStoryWords(splitParagraphs(story.text), story.words), [story.text, story.words])
+  const storyWords = useMemo(() => indexStoryWords(splitParagraphs(story.text), story.words, languageOf(story)), [story])
   const { coverage } = annotated
   const level = difficulty(coverage)
   const player = useStoryPlayer(texts)

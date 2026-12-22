@@ -8,6 +8,7 @@ import { createElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db/db'
 import { setFetch } from '@/sync/api'
+import { setLearningLanguage } from '@/data/learningLanguage'
 import { renderPage, type Screen } from '@/test/screen'
 import type { GrammarTopic, Sentence, SentenceWord } from '@lernzeit/core/types'
 import { DAY } from '@lernzeit/core/time'
@@ -190,5 +191,40 @@ describe('studying', () => {
     await page.click('Delete')
     await page.findText('Are you getting on here?')
     expect(await db.sentences.get('salt')).toBeUndefined()
+  })
+})
+
+describe('a French Sentence', () => {
+  const ecole: Sentence = {
+    id: 'ecole',
+    language: 'fr',
+    german: 'J’aime l’école.',
+    translation: 'I love school.',
+    grammar: [{ rule: 'le and la drop their vowel before a vowel.', why: 'école starts with é.' }],
+    // The notes write the straight apostrophe, the Sentence the curly one.
+    words: [note("J'", { baseForm: 'je' }), note('aime'), note("l'"), note('école')],
+    createdAt: NOW,
+    updatedAt: NOW,
+  }
+
+  beforeEach(async () => {
+    await setLearningLanguage('fr')
+    await db.sentences.put(ecole)
+    await db.decks.put({ id: 'mots', name: 'Mots', language: 'fr', newPerDay: 10, reviewsPerDay: 100, directions: { imageToDe: false, enToDe: true, deToEn: false }, order: 0, createdAt: 1 })
+    await db.cards.bulkPut([
+      { id: 'c-ecole', deckId: 'mots', type: 'word', german: "l'école", english: 'school', nounGender: 'f', partOfSpeech: 'noun', tags: [], createdAt: 1, updatedAt: 1 },
+      { id: 'c-je', deckId: 'mots', type: 'word', german: 'je', english: 'I', partOfSpeech: 'pronoun', tags: [], createdAt: 1, updatedAt: 1 },
+    ])
+  })
+
+  it('has a note on each elided word, and links the words to their French cards', async () => {
+    const page = await show()
+    await page.findText('I love school.')
+    // J’ and l’ are words of their own.
+    expect(page.controls()).toEqual(expect.arrayContaining(['J’', 'aime', 'l’', 'école']))
+    await page.click('école')
+    await page.findText('Show card')
+    await page.click('J’')
+    await page.findText('Show card')
   })
 })

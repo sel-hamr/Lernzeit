@@ -41,6 +41,18 @@ Then for each word in the text:
 1. The longest phrase wins: *zu Hause* is one match, but never across punctuation.
 2. Mid-sentence, a capital points to cards written with one (*das Essen*, *Sie*) and a small letter to the rest (*essen*, *sie*). At the start of a sentence both can be meant, and both are shown.
 3. Forms listed on the card beat forms built from an ending: *Arbeit* is the noun, not the stem of *arbeiten*.
+4. A joined word with no card of its own opens its main word's: *geht's* → *geht*.
+
+### French and English
+
+A story is read only with the cards of its own Learning language, by that language's rules (`packages/core/src/readerForms.ts`, from [languages.md](languages.md#tap-a-word-and-how-much-of-this-story-you-know)):
+
+- **Words:** French splits an elided word off with its apostrophe (*l'* + *école*, *j'* + *aime*), but *aujourd'hui* and *quelqu'un* are one word. English keeps a contraction or possessive whole (*don't*, *John's*). Hyphenated words are one word. The straight and the curly apostrophe are the same. Stories and Sentences split words the same way.
+- **French forms:** what the card holds (plural, feminine, verb forms and the four tenses), regular verb endings of *-er*, *-ir* and *-re* verbs, *-s*, *-x* and *-aux*, and a list of irregular verbs (*vais*, *irai*).
+- **English forms:** the verb forms on the card, *-s*, *-ed*, *-ing*, *-er*, *-est*, and a list of irregular verbs (*went*, *gone*).
+- **Joined words** open their main word: *j'* → *je*, *du* → *de*, *don't* → *do*, *John's* → *John*.
+- **Two-word verbs:** *se lever* is found in *lève* and does not mark every *se*. *get up* is found in *got up*, but not in *get* alone.
+- **Capitals** choose between cards only in German: in English, *work* as a noun and as a verb shows both cards.
 
 ## How well a card is known
 

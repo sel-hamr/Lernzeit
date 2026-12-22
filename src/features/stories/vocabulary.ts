@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import type { Card, Story } from '@lernzeit/core/types'
-import { useReviews, useCards } from '@/data/hooks'
+import { useReviews, useCards, useLanguage } from '@/data/hooks'
 import { groupByCard } from '@/features/flashcards/summary'
 import {
   alignTranslation,
@@ -28,7 +28,9 @@ export interface Vocabulary {
 export function useVocabulary(): Vocabulary {
   const cards = useCards()
   const reviews = useReviews()
-  const lexicon = useMemo(() => buildLexicon(cards ?? []), [cards])
+  const { code } = useLanguage()
+  // The cards of the page's Learning language, read by its rules: a text meets only its own language's cards.
+  const lexicon = useMemo(() => buildLexicon(cards ?? [], code), [cards, code])
   const byId = useMemo(() => new Map((cards ?? []).map((c) => [c.id, c])), [cards])
   const knowledge = useMemo(() => {
     const map = new Map<string, Knowledge>()

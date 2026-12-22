@@ -51,7 +51,7 @@ function Reader({ story }: { story: StoryWithReading }) {
   // After an edit the selected word may no longer be there; then nothing is selected.
   const paragraph = selected ? annotated.paragraphs[selected.paragraph] : undefined
   const piece = paragraph?.pieces.find((p) => p.words && p.start === selected?.start)
-  const storyWords = useMemo(() => indexStoryWords(splitParagraphs(story.text), story.words), [story.text, story.words])
+  const storyWords = useMemo(() => indexStoryWords(splitParagraphs(story.text), story.words, languageOf(story)), [story])
   const match = piece && selected ? storyWordAt(storyWords, selected.paragraph, piece) : undefined
   const closeNote = useCallback(() => setNoteClosed(true), [])
 

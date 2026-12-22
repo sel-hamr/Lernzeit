@@ -16,7 +16,7 @@ import { speak, stopSpeaking, voiceOptions, warmUpVoice } from '@/data/voice'
 import { WordPanel } from '@/features/stories/WordPanel'
 import { useVocabulary, type Vocabulary } from '@/features/stories/vocabulary'
 import { isTypingTarget, useMediaQuery } from '@/lib/browser'
-import type { LanguageCode } from '@lernzeit/core/languages'
+import { languageOf, type LanguageCode } from '@lernzeit/core/languages'
 import type { Sentence, SentenceStudy } from '@lernzeit/core/types'
 import { annotate } from '@lernzeit/core/reader'
 import { matchesSentenceSearch, seenLabel, sentenceOrder, sentencePieces, withArrivals } from '@lernzeit/core/sentences'
@@ -178,7 +178,7 @@ interface ShownWord {
 /** Each word of the Sentence with its note, and the cards found the way the story reader finds them. */
 function shownWords(sentence: Sentence, vocabulary: Vocabulary): (ShownWord | string)[] {
   const reader = annotate(sentence.german, vocabulary.lexicon).filter((p) => p.words)
-  return sentencePieces(sentence.german, sentence.words).map((piece) => {
+  return sentencePieces(sentence.german, sentence.words, languageOf(sentence)).map((piece) => {
     if (!piece.word) return piece.text
     // "zu Hause" is one piece for the reader: both its words take its cards.
     const cards = reader.find((p) => p.start <= piece.start && piece.start < p.start + p.text.length)

@@ -5,7 +5,7 @@
  * Search narrows which ones Previous and Next go through. Claude adds them: the header's Add with
  * Claude opens it, or shows how to connect it first.
  */
-import type { LanguageCode } from '@lernzeit/core/languages'
+import { languageOf, type LanguageCode } from '@lernzeit/core/languages'
 import { annotate } from '@lernzeit/core/reader'
 import { matchesSentenceSearch, seenLabel, sentenceOrder, sentencePieces, withArrivals } from '@lernzeit/core/sentences'
 import { MINUTE } from '@lernzeit/core/time'
@@ -252,7 +252,7 @@ interface ShownWord {
 /** Each word of the German with its note, and the cards found the way the story reader finds them. */
 function shownWords(sentence: Sentence, vocabulary: Vocabulary): ShownWord[] {
   const reader = annotate(sentence.german, vocabulary.lexicon).filter((p) => p.words)
-  return sentencePieces(sentence.german, sentence.words).map((piece) => {
+  return sentencePieces(sentence.german, sentence.words, languageOf(sentence)).map((piece) => {
     if (!piece.word) return { ...piece, cardIds: [] }
     // "zu Hause" is one piece for the reader: both its words take its cards.
     const cards = reader.find((p) => p.start <= piece.start && piece.start < p.start + p.text.length)

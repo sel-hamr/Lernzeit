@@ -32,7 +32,7 @@ describe('stories', () => {
     const known: CardReview = { ...library.list<CardReview>('reviews', { cardId: hund.id })[0] }
     known.state = 2
     known.fsrs = { ...known.fsrs, state: 2, due: Date.now() + 30 * DAY, scheduled_days: 30 }
-    const vocabulary = buildVocabulary(library.list<Card>('cards'), [known])
+    const vocabulary = buildVocabulary(library.list<Card>('cards'), [known], 'de')
     const story = { text: 'Der Hund schläft.\n\nDie Katze spielt.', translation: 'The dog sleeps.\n\nThe cat plays.' }
     const annotated = annotateStory(story, vocabulary)
     expect(annotated.paragraphs).toHaveLength(2)
@@ -41,6 +41,18 @@ describe('stories', () => {
     expect(annotated.coverage.known).toBe(1)
     expect(annotated.coverage.new).toBe(1)
     expect(difficulty(annotated.coverage)?.label).toBe('Hard for now')
+  })
+
+  it('reads a French story with the French cards, by French forms', () => {
+    const library = setup()
+    const deck = createDeck(library, { name: 'Mots', language: 'fr' })
+    quickAddCard(library, { english: 'dog', german: 'le chien', deckId: deck.id })
+    quickAddCard(library, { english: 'school', german: "l'école", deckId: deck.id })
+    const vocabulary = buildVocabulary(library.list<Card>('cards'), [], 'fr')
+    const { paragraphs, coverage } = annotateStory({ text: "Les chiens vont à l’école." }, vocabulary)
+    expect(paragraphs[0].pieces.filter((p) => p.cardIds.length).map((p) => p.text)).toEqual(['chiens', 'école'])
+    // l’ is a word of its own: les, chiens, vont, à, l’, école.
+    expect(coverage.words).toBe(6)
   })
 
   it('reads how hard a story is from the share of familiar words', () => {
@@ -63,7 +75,7 @@ describe('stories', () => {
     expect(readStory(library, edited.id)?.readCount).toBe(1)
     expect(edited.createdAt).toBe(story.createdAt)
     expect(() => saveStory(library, { language: 'de', title: '', text: 'x', tags: [] })).toThrow('title')
-    const tile = storyTile(readStory(library, story.id)!, buildVocabulary([], []))
+    const tile = storyTile(readStory(library, story.id)!, buildVocabulary([], [], 'de'))
     expect(tile).toMatchObject({ initial: 'I', read: 'Read once', meta: '8 words · 1 min', inDecks: '0% in your decks' })
   })
 

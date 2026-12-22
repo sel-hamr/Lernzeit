@@ -25,6 +25,7 @@ import {
   type SentenceListItem,
   type UpdateSentenceParams,
 } from '../protocol'
+import { languageOf, type LanguageCode } from '../languages'
 import { sentenceKey, sentenceWords, wordNotesProblem } from '../sentences'
 import { foldText } from '../text'
 import type { Gender, GrammarTopic, Sentence, SentenceStudy, SentenceWord } from '../types'
@@ -37,7 +38,7 @@ const GENDERS: readonly Gender[] = ['der', 'die', 'das']
  * Sentence `n` (from 1) of the call, trimmed and with only the fields a Sentence has, or an
  * `invalid_input` that names it. An AI app could send anything; the type only covers well-formed calls.
  */
-function cleanSentence(input: NewSentence, n: number): NewSentence {
+function cleanSentence(input: NewSentence, n: number, language: LanguageCode): NewSentence {
   const refuse = (problem: string): never => {
     const german = typeof input?.german === 'string' ? ` ("${input.german.trim()}")` : ''
     throw invalid(`Sentence ${n}${german}: ${problem}`)
@@ -53,7 +54,7 @@ function cleanSentence(input: NewSentence, n: number): NewSentence {
 
   if (typeof input !== 'object' || input === null) return refuse('send it as an object.')
   const german = text(input.german, 'german', MAX_SENTENCE_CHARS)
-  if (sentenceWords(german).length > MAX_SENTENCE_WORDS) refuse(`keep it to ${MAX_SENTENCE_WORDS} words.`)
+  if (sentenceWords(german, language).length > MAX_SENTENCE_WORDS) refuse(`keep it to ${MAX_SENTENCE_WORDS} words.`)
   const grammar = list(input.grammar, 'grammar')
   if (grammar.length < 1 || grammar.length > MAX_SENTENCE_GRAMMAR) refuse(`write 1 to ${MAX_SENTENCE_GRAMMAR} grammar points.`)
 
@@ -91,7 +92,7 @@ function cleanSentence(input: NewSentence, n: number): NewSentence {
       }
     }),
   }
-  const problem = wordNotesProblem(clean.german, clean.words)
+  const problem = wordNotesProblem(clean.german, clean.words, language)
   if (problem) refuse(problem)
   return clean
 }
@@ -213,9 +214,9 @@ export async function readSentence({ sentence: ref }: ReadSentenceParams, ctx: A
  */
 export async function updateSentence({ sentence: ref, ...content }: UpdateSentenceParams, ctx: ActionContext): Promise<SentenceDetails> {
   checkSentenceRef(ref)
-  const clean = cleanSentence(content, 1)
   const [{ sentences, studyOf }, findTopic] = await Promise.all([sentencesWithStudy(ctx), grammarTopicFinder(ctx)])
   const old = findSentence(sentences, ref)
+  const clean = cleanSentence(content, 1, languageOf(old))
   const other = withGerman(sentences, clean.german, old.id)
   if (other) {
     throw new BridgeError(
@@ -233,7 +234,8 @@ export async function createSentences({ sentences }: CreateSentencesParams, ctx:
   if (!Array.isArray(sentences) || sentences.length < 1 || sentences.length > MAX_SENTENCES_PER_CALL) {
     throw invalid(`Send 1 to ${MAX_SENTENCES_PER_CALL} sentences per call.`)
   }
-  const clean = sentences.map((input, i) => cleanSentence(input, i + 1))
+  // What Claude saves is German until its tools name a language (docs/languages.md, "Claude").
+  const clean = sentences.map((input, i) => cleanSentence(input, i + 1, 'de'))
   const findTopic = await grammarTopicFinder(ctx)
   /** The id of the Sentence that has each German, by sentenceKey. */
   const idOfGerman = new Map<string, string>()
