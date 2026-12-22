@@ -8,10 +8,10 @@ import { PillToggle } from '@/components/ui/form'
 import { EmptyState, Kbd } from '@/components/ui/primitives'
 import { Diff } from '@/components/Diff'
 import { useCanEditLibrary } from '@/app/libraryAccess'
-import { useDecks, useLearningText, useQuestions, useResponses, useSettings, useTopics } from '@/data/hooks'
+import { KeepLanguage } from '@/app/learningLanguage'
+import { useLanguage, useLearningText, useQuestions, useResponses, useSettings } from '@/data/hooks'
 import { saveResponse } from '@/data/questions'
-import { pickStoryTopic } from '@/data/stories'
-import { useActiveStudyTime, type ActiveRun } from '@/data/studyTime'
+import { useActiveStudyTime, useStudyTopicId, type ActiveRun } from '@/data/studyTime'
 import { recordQuestionTime } from '@/data/timer'
 import type { QuestionResponse, QuestionWithAnswer } from '@lernzeit/core/types'
 import { isTypingTarget, useStoredToggle } from '@/lib/browser'
@@ -32,7 +32,16 @@ interface Tally {
   skipped: number
 }
 
+/** A round of questions. It runs to its end in the Learning language it started in, whatever another device switches to. */
 export default function PracticePage() {
+  return (
+    <KeepLanguage>
+      <Rounds />
+    </KeepLanguage>
+  )
+}
+
+function Rounds() {
   const [params] = useSearchParams()
   const set = params.get('set') ?? undefined
   const questions = useQuestions()
@@ -54,10 +63,9 @@ export default function PracticePage() {
 
 function Practice({ set, questions, responses, onAgain }: { set?: string; questions: QuestionWithAnswer[]; responses: QuestionResponse[]; onAgain: () => void }) {
   const learning = useLearningText()
+  const language = useLanguage()
   const navigate = useNavigate()
   const settings = useSettings()
-  const decks = useDecks()
-  const topics = useTopics()
   // The order is fixed when the round starts; edits still show, because questions are looked up live.
   const [order] = useState(() => practiceOrder(set ? questions.filter((q) => q.set === set) : questions, lastAnswered(responses)).map((q) => q.id))
   const [index, setIndex] = useState(0)
@@ -78,7 +86,7 @@ function Practice({ set, questions, responses, onAgain }: { set?: string; questi
   while (at < order.length && !byId.has(order[at])) at++
   const question = byId.get(order[at] ?? '')
 
-  const topicId = pickStoryTopic(decks, topics)
+  const topicId = useStudyTopicId()
   const saveTime = useCallback((run: ActiveRun) => recordQuestionTime({ ...run, set }), [set])
   useActiveStudyTime({ kind: 'questions', id: set ?? 'all', topicId, enabled: settings.countQuestionTime, save: saveTime })
 
@@ -222,7 +230,7 @@ function Practice({ set, questions, responses, onAgain }: { set?: string; questi
               <div className="flex flex-wrap justify-center gap-2 pb-1">
                 {question.english && (
                   <PillToggle pressed={showEnglish} onChange={setShowEnglish} icon={<Languages size={15} strokeWidth={1.8} aria-hidden />}>
-                    English
+                    {language.meaning.name}
                   </PillToggle>
                 )}
                 {hints.length > 0 && (
@@ -306,7 +314,7 @@ function Practice({ set, questions, responses, onAgain }: { set?: string; questi
                 </Row>
               )}
               {question.english && (
-                <Row label="English">
+                <Row label={language.meaning.name}>
                   <span className="text-muted">{question.english}</span>
                 </Row>
               )}

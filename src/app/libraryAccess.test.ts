@@ -260,6 +260,7 @@ describe('Settings', () => {
   it('lets an Admin add and edit topics and decks', async () => {
     const page = await show(SettingsPage, 'admin')
     await page.findText('Tiere')
+    await page.findText('Deutsch')
     expect(page.controls()).toEqual(expect.arrayContaining(['Add topic', 'New deck', 'Import']))
     await page.click(page.controls().find((name) => name.startsWith('Deutsch'))!)
     await page.findText('Every day')
@@ -322,7 +323,7 @@ describe('the starter', () => {
 
   const emptyOffersOn = async (viewer: Viewer) => {
     const offered: string[] = []
-    for (const [page, text] of [[StoriesPage, 'No stories yet'], [QuestionsPage, 'No questions yet'], [GrammarPage, 'No grammar topics yet']] as const) {
+    for (const [page, text] of [[StoriesPage, 'No German stories yet'], [QuestionsPage, 'No German questions yet'], [GrammarPage, 'No German grammar topics yet']] as const) {
       const shown = await show(page, viewer)
       await shown.findText(text)
       offered.push(...shown.controls().filter((name) => EMPTY_OFFERS.includes(name)))

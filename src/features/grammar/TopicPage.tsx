@@ -6,7 +6,9 @@ import { Button } from '@/components/ui/Button'
 import { Chip, EmptyState, ProgressBar, Section } from '@/components/ui/primitives'
 import { GermanWord } from '@/components/GermanWord'
 import { useCanEditLibrary } from '@/app/libraryAccess'
+import { KeepLanguage } from '@/app/learningLanguage'
 import { useCards, useExerciseStats, useGrammarTopic, useLearningText, useSettings } from '@/data/hooks'
+import { languageOf } from '@lernzeit/core/languages'
 import type { Card, GrammarTopic, TopicDrill } from '@lernzeit/core/types'
 import { drillQuestions, TENSE_LABEL } from '@lernzeit/core/drills'
 import { EXERCISE_KIND, parseExercise, topicProgress, type ExerciseForm } from '@lernzeit/core/grammar'
@@ -25,6 +27,7 @@ const DRILL_ABOUT: Record<TopicDrill['kind'], { unit: string; none: string }> = 
   verbs: { unit: 'verb', none: 'None of your verbs has its conjugation yet. Add it in the card editor.' },
 }
 
+/** An open grammar topic. It is read in its own Learning language, whichever one the User is in. */
 export default function TopicPage() {
   const { topicId } = useParams()
   const topic = useGrammarTopic(topicId)
@@ -43,7 +46,11 @@ export default function TopicPage() {
       </Section>
     )
   }
-  return <Topic topic={topic} />
+  return (
+    <KeepLanguage key={topic.id} language={languageOf(topic)}>
+      <Topic topic={topic} />
+    </KeepLanguage>
+  )
 }
 
 function Topic({ topic }: { topic: GrammarTopic }) {

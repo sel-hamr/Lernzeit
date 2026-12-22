@@ -105,10 +105,11 @@ function defined<T extends object>(value: T): T {
 }
 
 /** A clean Sentence as it is stored, its grammar topics linked by id. */
-function toSentence(input: NewSentence, findTopic: (ref: string) => GrammarTopic, base: Pick<Sentence, 'id' | 'createdAt' | 'updatedAt'>): Sentence {
+function toSentence(input: NewSentence, findTopic: (ref: string) => GrammarTopic, base: Pick<Sentence, 'id' | 'language' | 'createdAt' | 'updatedAt'>): Sentence {
   const link = (ref: string | undefined) => (ref ? findTopic(ref).id : undefined)
   return defined<Sentence>({
     id: base.id,
+    language: base.language,
     german: input.german,
     translation: input.translation,
     source: input.source,
@@ -207,8 +208,8 @@ export async function readSentence({ sentence: ref }: ReadSentenceParams, ctx: A
 }
 
 /**
- * Rewrites a Sentence with its full new content, validated as on create. It keeps its id and
- * createdAt, and its seen count, which lives apart in `sentenceStudy`.
+ * Rewrites a Sentence with its full new content, validated as on create. It keeps its id, Learning
+ * language and createdAt, and its seen count, which lives apart in `sentenceStudy`.
  */
 export async function updateSentence({ sentence: ref, ...content }: UpdateSentenceParams, ctx: ActionContext): Promise<SentenceDetails> {
   checkSentenceRef(ref)
@@ -222,7 +223,7 @@ export async function updateSentence({ sentence: ref, ...content }: UpdateSenten
       `The user already has "${other.german}" as another sentence (id ${other.id}). Change that one instead, or delete one of the two.`,
     )
   }
-  const sentence = toSentence(clean, findTopic, { id: old.id, createdAt: old.createdAt, updatedAt: ctx.now })
+  const sentence = toSentence(clean, findTopic, { id: old.id, language: old.language, createdAt: old.createdAt, updatedAt: ctx.now })
   ctx.store.put('sentences', sentence)
   // Every link was just found by findTopic, so it has a title.
   return details(ctx, sentence, studyOf(sentence.id), (id) => findTopic(id).title)

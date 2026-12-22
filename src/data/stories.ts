@@ -1,4 +1,5 @@
 import { db, newId, type LernzeitDB } from '@/db/db'
+import type { LanguageCode } from '@lernzeit/core/languages'
 import type { Story, StoryReading, StoryWithReading } from '@lernzeit/core/types'
 import { storyReadingWith, withStoryReading, withStoryReadings } from '@lernzeit/core/personal'
 import { normalizeStory, pickStoryTopic, type StoryInput } from '@lernzeit/core/stories'
@@ -19,7 +20,8 @@ export async function defaultStoryTopicId(database: LernzeitDB = db): Promise<st
   return pickStoryTopic(decks, topics)
 }
 
-export async function saveStory(input: StoryInput, existingId?: string, database: LernzeitDB = db): Promise<Story> {
+/** Saves a story: a new one in `language`, while an edit keeps the Learning language it has. */
+export async function saveStory({ language, ...input }: StoryInput & { language: LanguageCode }, existingId?: string, database: LernzeitDB = db): Promise<Story> {
   const data = normalizeStory(input)
   if (!data.title) throw new Error('A story needs a title')
   if (!data.text) throw new Error('A story needs some text')
@@ -27,7 +29,7 @@ export async function saveStory(input: StoryInput, existingId?: string, database
     const now = Date.now()
     const previous = existingId ? await database.stories.get(existingId) : undefined
     const story: Story = {
-      ...previous,
+      ...(previous ?? { language }),
       ...data,
       id: previous?.id ?? newId(),
       createdAt: previous?.createdAt ?? now,

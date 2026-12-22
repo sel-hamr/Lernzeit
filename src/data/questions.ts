@@ -1,4 +1,5 @@
 import { db, newId, type LernzeitDB } from '@/db/db'
+import type { LanguageCode } from '@lernzeit/core/languages'
 import type { Question, QuestionResponse, QuestionWithAnswer } from '@lernzeit/core/types'
 import { answerRecord, withAnswers } from '@lernzeit/core/personal'
 import { normalizeQuestion, type QuestionInput } from '@lernzeit/core/questions'
@@ -13,13 +14,14 @@ export function parseWords(text: string): string[] {
   return text.split(/[,;\n]/).map((w) => w.trim()).filter(Boolean)
 }
 
-export async function saveQuestion(input: QuestionInput, existingId?: string, database: LernzeitDB = db): Promise<Question> {
+/** Saves a question: a new one in `language`, while an edit keeps the Learning language it has. */
+export async function saveQuestion({ language, ...input }: QuestionInput & { language: LanguageCode }, existingId?: string, database: LernzeitDB = db): Promise<Question> {
   const data = normalizeQuestion(input)
   if (!data.question) throw new Error('A question needs some text')
   return database.transaction('rw', database.questions, async () => {
     const now = Date.now()
     const previous = existingId ? await database.questions.get(existingId) : undefined
-    const question: Question = { ...previous, ...data, id: previous?.id ?? newId(), createdAt: previous?.createdAt ?? now, updatedAt: now }
+    const question: Question = { ...(previous ?? { language }), ...data, id: previous?.id ?? newId(), createdAt: previous?.createdAt ?? now, updatedAt: now }
     await database.questions.put(question)
     return question
   })

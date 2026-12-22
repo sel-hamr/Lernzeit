@@ -10,9 +10,8 @@ import { Diff } from '@/components/Diff'
 import { CardGerman, GermanWord } from '@/components/GermanWord'
 import { saveDrillAnswer } from '@/data/drills'
 import { saveExerciseAnswer } from '@/data/grammar'
-import { useDecks, useLearningText, useSettings, useTopics } from '@/data/hooks'
-import { pickStoryTopic } from '@/data/stories'
-import { useActiveStudyTime, type ActiveRun } from '@/data/studyTime'
+import { useLearningText, useSettings } from '@/data/hooks'
+import { useActiveStudyTime, useStudyTopicId, type ActiveRun } from '@/data/studyTime'
 import { recordGrammarTime } from '@/data/timer'
 import type { Card, Gender, GrammarTopic } from '@lernzeit/core/types'
 import { isTypingTarget } from '@/lib/browser'
@@ -96,8 +95,6 @@ export function Round({ title, exit, exitLabel, initial, topics, cards, showTopi
   const learning = useLearningText()
   const navigate = useNavigate()
   const settings = useSettings()
-  const decks = useDecks()
-  const studyTopics = useTopics()
   const [items, setItems] = useState<RoundItem[]>(initial)
   const [index, setIndex] = useState(0)
   const [typed, setTyped] = useState('')
@@ -117,7 +114,7 @@ export function Round({ title, exit, exitLabel, initial, topics, cards, showTopi
   const card = question && question.kind !== 'exercise' ? cards.get(question.cardId) : undefined
   const topic = question?.kind === 'exercise' ? topics.get(question.topicId) : undefined
 
-  const timeTopic = pickStoryTopic(decks, studyTopics)
+  const timeTopic = useStudyTopicId()
   const saveTime = useCallback((run: ActiveRun) => recordGrammarTime({ ...run, title: timeTitle }), [timeTitle])
   useActiveStudyTime({ kind: 'grammar', id: timeId, topicId: timeTopic, enabled: settings.countGrammarTime, save: saveTime })
 

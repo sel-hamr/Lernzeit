@@ -47,6 +47,13 @@ describe('add_grammar', () => {
     expect(saved.exercises.map((e) => e.text)).toEqual(['Ich helfe {{dem|den}} Mann.', 'Er dankt {{dem}} Arzt.'])
   })
 
+  it('keeps the Learning language of the topic it adds to', async () => {
+    const articles: GrammarTopic = { id: 'fr-articles', language: 'fr', title: 'Les articles', group: 'Noms', rule: '', examples: [], exercises: [], createdAt: 1, updatedAt: 1 }
+    store.put('grammarTopics', articles)
+    await runAction(store, 'add_grammar', { topic: 'fr-articles', rule: 'le, la, les' })
+    expect(await store.get<GrammarTopic>('grammarTopics', 'fr-articles')).toMatchObject({ rule: 'le, la, les', language: 'fr' })
+  })
+
   it('fills in the rule of a topic that has none, and finds a topic by id', async () => {
     const first = await runAction(store, 'add_grammar', { topic: 'Dativ', exercises: [exercise] })
     const again = await runAction(store, 'add_grammar', { topic: first.topic.id, rule: 'The rule.' })

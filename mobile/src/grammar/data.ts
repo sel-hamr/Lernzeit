@@ -21,7 +21,7 @@ export function saveTopic(library: LocalLibrary, input: TopicInput, existingId?:
   return library.write(() => {
     const now = Date.now()
     const previous = existingId ? library.get<GrammarTopic>('grammarTopics', existingId) : undefined
-    const topic: GrammarTopic = { ...data, id: previous?.id ?? newId(), createdAt: previous?.createdAt ?? now, updatedAt: now }
+    const topic: GrammarTopic = { ...previous, ...data, id: previous?.id ?? newId(), createdAt: previous?.createdAt ?? now, updatedAt: now }
     if (!topic.drill) delete topic.drill
     library.put('grammarTopics', topic)
     if (previous) {

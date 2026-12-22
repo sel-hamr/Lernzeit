@@ -152,7 +152,7 @@ A small "+" button that is always visible.
 - **Streaks**: current and longest streak of hitting the goal, per topic.
 - **Charts**: hours per topic per week and per month.
 - **Weekly review**: "This week: 18h studied of 31h goal (58%)".
-- **Flashcard stats**:
+- **Flashcard stats**, for one Learning language at a time, with the language tabs on their box:
   - total cards
   - cards learned
   - cards due today
@@ -399,15 +399,16 @@ Each topic gets its own color set (dot, bar, soft block, border, text). New topi
    - title "Today"
    - subtitle with the date and time left, for example "Wednesday, 14 October · 2:25 h left to reach your goals"
    - buttons: "Add card" (soft yellow) and "Start timer" (dark)
-2. **Stats strip**: one bordered card split into 3 parts by thin vertical lines:
+2. **Stats strip**: one bordered card split into 2 parts by a thin vertical line, the same in every Learning language:
    - "2:05 h / studied of 4:30 h today"
-   - "38 / cards due · 12 new"
    - "12 days / German streak"
 3. **Left column**:
    - **Daily goals** card: one row per topic with the dot, name, "1:10 of 2:30 h", a rounded progress bar, "1:20 left", and an outlined "Start" button.
    - **Today's sessions** card: time range, topic, note, and a duration chip.
 4. **Right column**:
+   - **Language tabs**, above the two parts that follow them: the word of the day and the practice.
    - **Word of the day** card: image on a soft background, the colored article plus the word, English and plural, and an example sentence.
+   - **Practice**: "12m / German flashcards practised · 38 cards".
    - **To do today** card: checkbox, title, and a priority chip.
 
 **Focus timer**
@@ -457,6 +458,7 @@ Each topic gets its own color set (dot, bar, soft block, border, text). New topi
    - each study session is a rounded block in its topic color, showing the topic and duration
 4. **Bottom left: "Daily goals"**: one row per topic, for example "German, 2:30 h every day", with a chip like "Hit 3 of 7".
 5. **Bottom right: "Last 16 weeks" heatmap**: square cells, 13px with radius 3px, on a 5-step sage scale from `#F1F1EC` to `#4E7A3E`, with the streak shown.
+6. **Below, "German flashcards"**: the flashcard stats, with the language tabs under the box's title.
 
 **Board** (Phase 3), in the same style:
 - columns are `bg-soft` panels with rounded corners

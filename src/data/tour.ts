@@ -1,5 +1,7 @@
 import { db, getSettings, KV_KEYS, type LernzeitDB } from '@/db/db'
+import { inDecksOf, inLanguage } from '@lernzeit/core/languages'
 import type { TourFacts } from '@lernzeit/core/tour'
+import { getLearningLanguage } from './learningLanguage'
 import { readStories } from './stories'
 
 /** Where the tour stands: never asked for, waiting to run, or done. */
@@ -16,16 +18,23 @@ export async function queueTour(database: LernzeitDB = db): Promise<void> {
 }
 
 /**
- * What the tour can show in this browser: cards to practise, the story to
- * open (the first in the Stories list that has word notes, else the first),
- * and whether practice asks you to recall or to type. `wide` is the screen's
- * business, so the caller adds it.
+ * What the tour can show in this browser, in the User's current Learning
+ * language: cards to practise, the story to open (the first in the Stories
+ * list that has word notes, else the first), and whether practice asks you to
+ * recall or to type. `wide` is the screen's business, so the caller adds it.
  */
 export async function getTourFacts(database: LernzeitDB = db): Promise<Omit<TourFacts, 'wide'>> {
   // In the order of the Stories page: last opened or added first.
-  const [cards, listed, settings] = await Promise.all([database.cards.count(), readStories(database), getSettings(database)])
+  const [code, decks, cards, stories, settings] = await Promise.all([
+    getLearningLanguage(database),
+    database.decks.toArray(),
+    database.cards.toArray(),
+    readStories(database),
+    getSettings(database),
+  ])
+  const listed = inLanguage(stories, code)
   const story = listed.find((s) => s.words?.length) ?? listed[0]
-  return { cards: cards > 0, story: story?.id, recall: !settings.typingMode && !settings.listeningMode }
+  return { cards: inDecksOf(cards, decks, code).length > 0, story: story?.id, recall: !settings.typingMode && !settings.listeningMode }
 }
 
 /** The tour was finished or closed, so it does not start by itself again. */

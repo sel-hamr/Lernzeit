@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import clsx from 'clsx'
 import { ChevronDown, MessageCircleQuestionMark, Play, Plus } from 'lucide-react'
+import { LanguageTabs } from '@/components/LanguageTabs'
 import { Button } from '@/components/ui/Button'
 import { buttonClass } from '@/components/ui/buttonClass'
 import { Chip, EmptyState, PageHeader, Section } from '@/components/ui/primitives'
@@ -93,11 +94,13 @@ export default function QuestionsPage() {
         }
       />
 
+      <LanguageTabs onSwitch={() => setExpanded(new Set())} />
+
       {questions && !total ? (
         <div className="rounded-section border border-line">
           <EmptyState
             icon={<MessageCircleQuestionMark size={20} strokeWidth={1.6} />}
-            title="No questions yet"
+            title={`No ${language.name} questions yet`}
             action={
               canEdit && (
                 <Button variant="soft" icon={<Plus size={16} strokeWidth={1.8} />} onClick={() => setEditing({})}>

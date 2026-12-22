@@ -433,6 +433,37 @@ describe('the Learning language of a Deck', () => {
   })
 })
 
+describe('the Learning language of a story, Question and grammar topic', () => {
+  const story = { title: 'Au parc', text: 'Le chat joue.', tags: [] }
+  const question = { set: 'Travail', question: 'Que fais-tu ?', tags: [] }
+  const topic = { title: 'Les articles', group: 'Noms', rule: 'le, la, les', examples: [], exercises: [], drill: undefined }
+
+  it('is stored when it is made and stays when it is edited, whatever the User learns then', async () => {
+    const { id: storyId } = await saveStory({ ...story, language: 'fr' }, undefined, database)
+    const { id: questionId } = await saveQuestion({ ...question, language: 'fr' }, undefined, database)
+    const { id: topicId } = await saveTopic({ ...topic, language: 'fr' }, undefined, database)
+    await saveStory({ ...story, title: 'Dans le parc', language: 'de' }, storyId, database)
+    await saveQuestion({ ...question, set: 'Le travail', language: 'de' }, questionId, database)
+    await saveTopic({ ...topic, rule: 'le, la, l’, les', language: 'de' }, topicId, database)
+    expect(await database.stories.get(storyId)).toMatchObject({ title: 'Dans le parc', language: 'fr' })
+    expect(await database.questions.get(questionId)).toMatchObject({ set: 'Le travail', language: 'fr' })
+    expect(await database.grammarTopics.get(topicId)).toMatchObject({ rule: 'le, la, l’, les', language: 'fr' })
+  })
+
+  it('stays unnamed on those from before there were several, which are German', async () => {
+    const old = { createdAt: 1, updatedAt: 1 }
+    await database.stories.put({ ...story, ...old, id: 'old' })
+    await database.questions.put({ ...question, ...old, id: 'old' })
+    await database.grammarTopics.put({ ...topic, ...old, id: 'old' })
+    await saveStory({ ...story, title: 'Neu', language: 'fr' }, 'old', database)
+    await saveQuestion({ ...question, set: 'Neu', language: 'fr' }, 'old', database)
+    await saveTopic({ ...topic, title: 'Neu', language: 'fr' }, 'old', database)
+    expect(await database.stories.get('old')).not.toHaveProperty('language')
+    expect(await database.questions.get('old')).not.toHaveProperty('language')
+    expect(await database.grammarTopics.get('old')).not.toHaveProperty('language')
+  })
+})
+
 describe('tasks', () => {
   it('moves tasks between columns and marks them done', async () => {
     const a = await createTask({ title: 'A', status: 'todo', priority: 'high' }, database)
@@ -476,25 +507,25 @@ describe('stories', () => {
   it('saves a story tidied up, and keeps its history when edited', async () => {
     expect(parseLevel(' b1')).toBe('B1')
     expect(parseLevel('D7')).toBeUndefined()
-    const story = await saveStory({ title: '  Mein Tag ', text: '\nIch lerne Deutsch.\n', translation: '   ', level: 'B1', topicId: '', tags: ['me', ' me ', ''] }, undefined, database)
+    const story = await saveStory({ language: 'de', title: '  Mein Tag ', text: '\nIch lerne Deutsch.\n', translation: '   ', level: 'B1', topicId: '', tags: ['me', ' me ', ''] }, undefined, database)
     expect(story).toMatchObject({ title: 'Mein Tag', text: 'Ich lerne Deutsch.', translation: undefined, level: 'B1', topicId: undefined, tags: ['me'] })
     await markStoryRead(story.id, database)
     await markStoryOpened(story.id, database)
     vi.setSystemTime(at(2026, 10, 15, 9, 0))
-    const edited = await saveStory({ title: 'Mein Tag', text: 'Ich lerne viel Deutsch.', level: undefined, tags: [] }, story.id, database)
+    const edited = await saveStory({ language: 'de', title: 'Mein Tag', text: 'Ich lerne viel Deutsch.', level: undefined, tags: [] }, story.id, database)
     expect(edited).toMatchObject({ id: story.id, createdAt: story.createdAt, text: 'Ich lerne viel Deutsch.' })
     expect(edited.updatedAt).toBeGreaterThan(story.updatedAt)
     // Reading it is the User's own, apart from the story: editing keeps it.
     expect(await readStory(story.id, database)).toMatchObject({ readCount: 1, openedAt: at(2026, 10, 14, 14, 2).getTime() })
-    await expect(saveStory({ title: ' ', text: 'x', tags: [] }, undefined, database)).rejects.toThrow('title')
-    await expect(saveStory({ title: 'x', text: ' ', tags: [] }, undefined, database)).rejects.toThrow('needs some text')
+    await expect(saveStory({ language: 'de', title: ' ', text: 'x', tags: [] }, undefined, database)).rejects.toThrow('title')
+    await expect(saveStory({ language: 'de', title: 'x', text: ' ', tags: [] }, undefined, database)).rejects.toThrow('needs some text')
   })
 
   it('keeps the teaching notes when the story is edited', async () => {
     const note = { word: 'lerne', sentence: 'Ich lerne Deutsch.', baseForm: 'lernen', partOfSpeech: 'verb', translation: 'learn' }
-    const story = await saveStory({ title: 'Mein Tag', text: 'Ich lerne Deutsch.', tags: [], words: [note] }, undefined, database)
+    const story = await saveStory({ language: 'de', title: 'Mein Tag', text: 'Ich lerne Deutsch.', tags: [], words: [note] }, undefined, database)
     // The editor sends only its own fields.
-    await saveStory({ title: 'Neu', text: story.text, level: 'A1', topicId: story.topicId, tags: story.tags }, story.id, database)
+    await saveStory({ language: 'de', title: 'Neu', text: story.text, level: 'A1', topicId: story.topicId, tags: story.tags }, story.id, database)
     expect(await database.stories.get(story.id)).toMatchObject({ title: 'Neu', words: [note] })
   })
 
@@ -553,26 +584,26 @@ describe('questions', () => {
 
   it('saves a question tidied up, and keeps its date when edited', async () => {
     const question = await saveQuestion(
-      { set: '  ', question: ' Was ist dein Beruf? ', english: ' ', suggested: '', level: 'a2' as 'A2', tags: ['x', ' x'] },
+      { language: 'de', set: '  ', question: ' Was ist dein Beruf? ', english: ' ', suggested: '', level: 'a2' as 'A2', tags: ['x', ' x'] },
       undefined,
       database,
     )
     expect(question).toMatchObject({ set: DEFAULT_SET, question: 'Was ist dein Beruf?', english: undefined, suggested: undefined, words: undefined, level: 'A2', tags: ['x'] })
     expect(parseWords(' Lehrer, die  Ärztin;;\narbeiten als ')).toEqual(['Lehrer', 'die  Ärztin', 'arbeiten als'])
-    const withWords = await saveQuestion({ set: 'Arbeit', question: 'Wo arbeitest du?', words: ['bei', ' die  Firma ', 'Bei', ''], tags: [] }, undefined, database)
+    const withWords = await saveQuestion({ language: 'de', set: 'Arbeit', question: 'Wo arbeitest du?', words: ['bei', ' die  Firma ', 'Bei', ''], tags: [] }, undefined, database)
     expect(withWords.words).toEqual(['bei', 'die Firma'])
     vi.setSystemTime(at(2026, 10, 15, 9, 0))
     await saveMyAnswer(question.id, ' Ich bin Entwickler. ', database)
-    const edited = await saveQuestion({ ...question, set: ' Arbeit  und Schule ' }, question.id, database)
+    const edited = await saveQuestion({ ...question, language: 'de', set: ' Arbeit  und Schule ' }, question.id, database)
     expect(edited).toMatchObject({ id: question.id, set: 'Arbeit und Schule', createdAt: question.createdAt })
     // The User's own answer is kept apart from the question, tidied, and stays when it is edited.
     expect((await readQuestions(database)).find((q) => q.id === question.id)?.myAnswer).toBe('Ich bin Entwickler.')
     expect(edited.updatedAt).toBeGreaterThan(question.updatedAt)
-    await expect(saveQuestion({ set: 'x', question: '  ', tags: [] }, undefined, database)).rejects.toThrow('needs some text')
+    await expect(saveQuestion({ language: 'de', set: 'x', question: '  ', tags: [] }, undefined, database)).rejects.toThrow('needs some text')
   })
 
   it('keeps every typed answer, and deletes them with their question', async () => {
-    const { id } = await saveQuestion({ set: 'Arbeit', question: 'Wo arbeitest du?', tags: [] }, undefined, database)
+    const { id } = await saveQuestion({ language: 'de', set: 'Arbeit', question: 'Wo arbeitest du?', tags: [] }, undefined, database)
     expect(await saveResponse(id, '   ', database)).toBeUndefined()
     const first = await saveResponse(id, ' Ich arbeite in Berlin. ', database)
     vi.setSystemTime(at(2026, 10, 15, 9, 0))
@@ -808,7 +839,7 @@ describe('grammar', () => {
     // As installed by an older version: fewer exercises, no explanations, one exercise since removed.
     const old = { ...plain, exercises: [...plain.exercises.slice(0, 3).map(({ id, text, en }) => ({ id, text, en })), { id: 'grammar-001-99', text: 'Alt {{x}}.' }] }
     await database.grammarTopics.put(old)
-    await saveTopic({ ...edited, summary: 'My own words' }, edited.id, database)
+    await saveTopic({ ...edited, language: 'de', summary: 'My own words' }, edited.id, database)
     await saveExerciseAnswer('grammar-001', 'grammar-001-01', false, database)
     await saveExerciseAnswer('grammar-001', 'grammar-001-99', false, database)
     await deleteTopic('grammar-003', database)
@@ -826,6 +857,7 @@ describe('grammar', () => {
   it('saves a topic tidied up, and drops the scores of removed exercises', async () => {
     const topic = await saveTopic(
       {
+        language: 'de',
         title: '  Der  Dativ ',
         group: ' ',
         rule: ' Wem? ',
@@ -841,11 +873,11 @@ describe('grammar', () => {
     await saveExerciseAnswer(topic.id, 'x1', false, database)
     await saveExerciseAnswer(topic.id, 'x2', false, database)
     expect(await database.exerciseStats.get('x1')).toMatchObject({ topicId: topic.id, wrong: 1, score: 2 })
-    await saveTopic({ ...topic, exercises: [topic.exercises[1]] }, topic.id, database)
+    await saveTopic({ ...topic, language: 'de', exercises: [topic.exercises[1]] }, topic.id, database)
     expect((await database.exerciseStats.toArray()).map((s) => s.id)).toEqual(['x2'])
     await deleteTopic(topic.id, database)
     expect(await database.exerciseStats.count()).toBe(0)
-    await expect(saveTopic({ ...topic, title: ' ' }, undefined, database)).rejects.toThrow('title')
+    await expect(saveTopic({ ...topic, language: 'de', title: ' ' }, undefined, database)).rejects.toThrow('title')
   })
 
   it('mixes questions about your cards into a linked topic', async () => {
@@ -978,7 +1010,7 @@ describe('backups of the User’s own state', () => {
     await database.images.clear()
     const topicId = await germanId()
     const [question] = await readQuestions(database)
-    const story = await saveStory({ title: 'Im Park', text: 'Die Katze spielt.', tags: [], words: [] }, undefined, database)
+    const story = await saveStory({ language: 'de', title: 'Im Park', text: 'Die Katze spielt.', tags: [], words: [] }, undefined, database)
     const doc = await saveDoc({ title: 'Tipps', body: 'Lies.', folderId: DOC_ROOT, tags: [] }, undefined, database)
     await saveMyAnswer(question.id, 'Ich heiße Sam.', database)
     await markStoryRead(story.id, database)

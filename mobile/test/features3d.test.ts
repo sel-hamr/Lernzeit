@@ -111,6 +111,14 @@ describe('grammar', () => {
     deleteTopic(library, topic.id)
     expect(library.count('exerciseStats')).toBe(0)
   })
+
+  it('keeps the Learning language of a topic made on the web', () => {
+    const library = setup()
+    const articles = { title: 'Les articles', group: 'Noms', rule: 'le, la, les', examples: [], exercises: [] }
+    library.put('grammarTopics', { ...articles, id: 'fr', language: 'fr', createdAt: 1, updatedAt: 1 })
+    saveTopic(library, { ...articles, title: 'Articles' }, 'fr')
+    expect(library.get<GrammarTopic>('grammarTopics', 'fr')).toMatchObject({ title: 'Articles', language: 'fr' })
+  })
 })
 
 describe('questions', () => {

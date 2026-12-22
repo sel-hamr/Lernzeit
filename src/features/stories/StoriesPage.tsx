@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { BookOpen, Plus, WandSparkles } from 'lucide-react'
+import { LanguageTabs } from '@/components/LanguageTabs'
 import { Button } from '@/components/ui/Button'
 import { Chip, EmptyState, PageHeader } from '@/components/ui/primitives'
 import { useCanEditLibrary } from '@/app/libraryAccess'
@@ -79,11 +80,13 @@ export default function StoriesPage() {
         }
       />
 
+      <LanguageTabs />
+
       {stories && !stories.length ? (
         <div className="rounded-section border border-line">
           <EmptyState
             icon={<BookOpen size={20} strokeWidth={1.6} />}
-            title="No stories yet"
+            title={`No ${language.name} stories yet`}
             action={
               canEdit && (
                 <div className="flex flex-wrap justify-center gap-2">

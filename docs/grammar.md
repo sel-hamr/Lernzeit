@@ -38,6 +38,8 @@ Each has a rule with tables, 3 or 4 examples with their English, and 12 to 16 ex
 
 ## The Grammar page
 
+Tabs under the title switch between German, French and English (web only so far). The path, **Continue** and **Review** hold only the current language's topics, and a new topic gets that language, which never changes ([languages.md](languages.md)). An open topic and a round stay in their own language, with the words of that language's cards.
+
 - **Continue** shows the next topic on your path with its progress: the one you started and have not mastered, or else the first new one. **Practise** starts a round; for a new topic, **Start: read the rule** opens it first.
 - **Review** shows how many exercises are due, and when the next one is if none are. **Start review** practises them.
 - **Your path** lists the topics by level (A1, A2, B1, then topics without a level); **By section** lists them by section. The choice is remembered in this browser.
@@ -105,7 +107,7 @@ Each exercise remembers when it is due again:
 | 2nd, 3rd, 4th, 5th time in a row | 3, 7, 16, 35 days later |
 | 6th time and after | 75 days later |
 
-**Review** practises up to 20 due exercises from every topic, most overdue first, in mixed order, each labelled with its topic. It works like practice, and only asks exercises you have practised before. Card questions are not reviewed here; your cards have their own schedule in Flashcards.
+**Review** practises up to 20 due exercises from every topic of the current Learning language, most overdue first, in mixed order, each labelled with its topic. It works like practice, and only asks exercises you have practised before. Card questions are not reviewed here; your cards have their own schedule in Flashcards.
 
 ## Writing a topic
 
@@ -117,8 +119,8 @@ Each exercise remembers when it is due again:
 | Section | Pick one or type a new one. Empty means *My topics* |
 | Level | A1 to C2, or none. The path orders topics by it |
 | Rule | A blank line starts a new paragraph. `- ` lines make a list, `\| a \| b \|` lines a table (a `\|---\|---\|` line under the first row marks the header), `### ` a heading, `**bold**` and `*italic*` |
-| Examples | One per line: `German = English`. The English is optional |
-| Exercises | One per line: `exercise = English // why`. English and why are optional |
+| Examples | One per line: `German = English`, or the two languages of the topic. The meaning is optional |
+| Exercises | One per line: `exercise = English // why`. The meaning and why are optional |
 | Also practise with my cards | None, der / die / das, plurals, or your verbs (every tense, or one) |
 
 The four kinds of exercise:
@@ -169,7 +171,7 @@ Card scores are kept per card and drill, and shared between topics: a noun you g
 
 | Table | Fields | Index |
 |---|---|---|
-| `grammarTopics` | `id`, `title`, `english`, `group`, `level`, `summary`, `rule`, `examples` (`de`, `en`), `exercises` (`id`, `text`, `en`, `why`), `drill` (`kind`, `tense`), `createdAt`, `updatedAt` | `id, group, createdAt` |
+| `grammarTopics` | `id`, `language` (none means German), `title`, `english`, `group`, `level`, `summary`, `rule`, `examples` (`de`, `en`), `exercises` (`id`, `text`, `en`, `why`), `drill` (`kind`, `tense`), `createdAt`, `updatedAt` | `id, group, createdAt` |
 | `exerciseStats` | `id` (the exercise id), `topicId`, `right`, `wrong`, `score`, `streak`, `lastAt`, `due` | `id, topicId` |
 | `drillStats` | `id` (`cardId:drill`), `cardId`, `drill`, `right`, `wrong`, `score`, `lastAt` | `id, cardId, drill` |
 
@@ -178,7 +180,7 @@ Card scores are kept per card and drill, and shared between topics: a noun you g
 - `grammarTopics` is in the shared Library, which only Admins change. `exerciseStats` and `drillStats` are each User's own Progress.
 - All three tables are in backups. Backups made before grammar restore without them.
 
-Practice and review time count toward the first deck's topic, for example German, like question practice does, unless a timer is already running for it. Each is saved as a session with a note such as *Grammar: Dativ* or *Grammar: Review*. **Settings → Count grammar practice as study time** turns it off.
+Practice and review time count toward the first deck's topic, for example German, whatever language you practise, like question practice does, unless a timer is already running for it. Each is saved as a session with a note such as *Grammar: Dativ* or *Grammar: Review*. **Settings → Count grammar practice as study time** turns it off.
 
 ## Later
 

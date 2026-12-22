@@ -2,12 +2,13 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import clsx from 'clsx'
 import { ArrowRight, BookA, Check, ChevronRight, Plus, RotateCcw } from 'lucide-react'
+import { LanguageTabs } from '@/components/LanguageTabs'
 import { Button } from '@/components/ui/Button'
 import { buttonClass } from '@/components/ui/buttonClass'
 import { Segmented } from '@/components/ui/form'
 import { Chip, EmptyState, PageHeader, ProgressBar, Section } from '@/components/ui/primitives'
 import { useCanEditLibrary } from '@/app/libraryAccess'
-import { useExerciseStats, useGrammarTopics, useLearningText, useNow } from '@/data/hooks'
+import { useExerciseStats, useGrammarTopics, useLanguage, useLearningText, useNow } from '@/data/hooks'
 import type { ExerciseStat, GrammarTopic } from '@lernzeit/core/types'
 import { useStoredToggle } from '@/lib/browser'
 import { dueExercises, groupTopics, levelGroups, nextTopic, topicProgress, type TopicProgress } from '@lernzeit/core/grammar'
@@ -157,6 +158,7 @@ function Course({ topics, stats, progressOf }: { topics: GrammarTopic[]; stats: 
 }
 
 export default function GrammarPage() {
+  const language = useLanguage()
   const topics = useGrammarTopics()
   const stats = useExerciseStats()
   const navigate = useNavigate()
@@ -186,11 +188,13 @@ export default function GrammarPage() {
         }
       />
 
+      <LanguageTabs />
+
       {topics && !total ? (
         <div className="rounded-section border border-line">
           <EmptyState
             icon={<BookA size={20} strokeWidth={1.6} />}
-            title="No grammar topics yet"
+            title={`No ${language.name} grammar topics yet`}
             action={
               canEdit && (
                 <Button variant="soft" icon={<Plus size={16} strokeWidth={1.8} />} onClick={() => setEditing(true)}>

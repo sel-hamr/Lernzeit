@@ -11,6 +11,7 @@ import { useUI } from '@/app/ui'
 import { useCanEditLibrary } from '@/app/libraryAccess'
 import { createDeck, INCOMPLETE_TAG, saveCard } from '@/data/cards'
 import { useDecks, useLanguage, useLearningText, useSettings, useLibraryTopics } from '@/data/hooks'
+import { setLearningLanguage } from '@/data/learningLanguage'
 import { STORY_TAG } from '@/data/stories'
 import type { Card, StoryWord, TopicColor } from '@lernzeit/core/types'
 import { LAST_DECK_KEY } from '@/features/flashcards/QuickAdd'
@@ -96,6 +97,11 @@ function CardBlock({ card, knowledge, compact, onSpeak }: { card: Card; knowledg
   const navigate = useNavigate()
   const chip = KNOWLEDGE_CHIP[knowledge]
   const kind = [wordKind(card), card.gender && GENDER_LABEL[card.gender]].filter(Boolean).join(', ')
+  // Flashcards shows the current language, which another device may have switched since this text was opened.
+  const openCard = async () => {
+    await setLearningLanguage(language.code)
+    navigate(`/flashcards?card=${card.id}`)
+  }
   const rows: [string, string][] = []
   if (card.plural) rows.push(['Plural', card.plural])
   if (card.verbForms) rows.push(['Verb forms', card.verbForms])
@@ -139,7 +145,7 @@ function CardBlock({ card, knowledge, compact, onSpeak }: { card: Card; knowledg
           ))}
         </dl>
       )}
-      <Button variant="outline" className="mx-2" onClick={() => navigate(`/flashcards?card=${card.id}`)}>
+      <Button variant="outline" className="mx-2" onClick={() => void openCard()}>
         Open card
       </Button>
     </article>
@@ -178,8 +184,8 @@ function UnknownWord({
           <Volume2 size={18} strokeWidth={1.8} />
         </Button>
       </div>
-      {/* A note from another sentence may mean something else here, so the dictionary stays one tap away. */}
-      {!note && (
+      {/* A note from another sentence may mean something else here, so the dictionary (LEO's is German) stays one tap away. */}
+      {!note && language.code === 'de' && (
         <a
           href={`https://dict.leo.org/englisch-deutsch/${encodeURIComponent(word)}`}
           target="_blank"
@@ -233,7 +239,7 @@ function AddWordForm({ word, sentence, note, from, onAdded }: { word: string; se
   return (
     <form onSubmit={submit} className="flex flex-col gap-3.5 rounded-row border border-line bg-soft p-4">
       <div className="text-small font-medium">Add it to a deck</div>
-      <Field label={language.name} htmlFor={`${id}-de`} hint="The base form, with the article for a noun: der Hund, gehen">
+      <Field label={language.name} htmlFor={`${id}-de`} hint={language.code === 'de' ? 'The base form, with the article for a noun: der Hund, gehen' : undefined}>
         <Input id={`${id}-de`} value={german} onChange={(e) => setGerman(e.target.value)} autoComplete="off" {...learning} />
       </Field>
       <Field label={language.meaning.name} htmlFor={`${id}-en`}>

@@ -7,6 +7,7 @@ import { Dialog } from '@/components/ui/Dialog'
 import { Field, Segmented, Select, Textarea } from '@/components/ui/form'
 import { useFeedback } from '@/components/ui/feedback'
 import { AI_TAG } from '@lernzeit/core/actions'
+import { KeepLanguage } from '@/app/learningLanguage'
 import { useDecks, useLearningText, useSettings, useStories } from '@/data/hooks'
 import { STORY_LEVELS } from '@/data/stories'
 import type { StoryLevel } from '@lernzeit/core/types'
@@ -48,7 +49,11 @@ function savedChoices(): unknown {
 export function AiStoryDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
     <Dialog open={open} onClose={onClose} title="Write a story with AI" description="Claude writes a story with the words of the decks you choose and saves it to your library." size="lg">
-      {open && <AiStoryForm onClose={onClose} />}
+      {open && (
+        <KeepLanguage>
+          <AiStoryForm onClose={onClose} />
+        </KeepLanguage>
+      )}
     </Dialog>
   )
 }

@@ -261,6 +261,8 @@ export interface StoryWord {
 
 export interface Story {
   id: string
+  /** Its Learning language, fixed once created. None means German. */
+  language?: LanguageCode
   title: string
   /** In the language you learn. A blank line starts a new paragraph. */
   text: string
@@ -321,7 +323,7 @@ export interface SentenceWord {
   baseForm: string
   partOfSpeech: string
   gender?: Gender
-  /** Short English meaning. */
+  /** Short meaning. */
   translation: string
   /** One simple line explaining the word. */
   meaning: string
@@ -333,14 +335,16 @@ export interface SentenceWord {
 }
 
 /**
- * A German sentence a User saved to remember: their own Progress, which Claude writes in full
+ * A sentence a User saved to remember: their own Progress, which Claude writes in full
  * (GLOSSARY.md, docs/adr/0002). How often it was seen is kept apart, in `SentenceStudy`.
  */
 export interface Sentence {
   id: string
+  /** Its Learning language, fixed once created. None means German. */
+  language?: LanguageCode
   /** The sentence, corrected. */
   german: string
-  /** One natural English translation. */
+  /** One natural translation. */
   translation: string
   /** Where the User met it, in one line. */
   source?: string
@@ -366,6 +370,8 @@ export interface SentenceStudy {
 
 export interface Question {
   id: string
+  /** Its Learning language, fixed once created. None means German. */
+  language?: LanguageCode
   /** Group name, e.g. "Sich vorstellen". Practice takes one set or all of them. */
   set: string
   /** In the language you learn. */
@@ -453,6 +459,8 @@ export interface TopicDrill {
 /** A grammar topic: the rule, examples and exercises. Stands on its own; `drill` adds questions from your cards. */
 export interface GrammarTopic {
   id: string
+  /** Its Learning language, fixed once created. None means German. */
+  language?: LanguageCode
   /** Name in the language you learn, e.g. "Der Dativ". */
   title: string
   english?: string

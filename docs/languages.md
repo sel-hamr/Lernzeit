@@ -1,6 +1,6 @@
 # Learning languages
 
-> Status: being built, in the stages of [the ticket](https://github.com/sel-hamr/Lernzeit/issues/83). Done: the starter offers are gone, apps that are not updated stop syncing, and on the web Flashcards has the language tabs, with Decks and practice runs that store their language. The rest is planned: stories, Questions, grammar and Sentences are German only, and Android does not switch yet.
+> Status: being built, in the stages of [the ticket](https://github.com/sel-hamr/Lernzeit/issues/83). Done: the starter offers are gone, apps that are not updated stop syncing, and the web switches: Decks, practice runs, stories, Questions, grammar topics and Sentences store their language, and Flashcards, Grammar, Stories, Sentences, Questions, Today and History have the tabs. The rest is planned. Until then Android shows every language at once, and what Claude or Android adds is German.
 
 Learn German, French and English in one Lernzeit, with one login and one shared Library. You see one **Learning language** at a time and switch between them with tabs. Switching changes the material you see and keeps your **Progress** in every language.
 

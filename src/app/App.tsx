@@ -4,7 +4,7 @@ import { FeedbackProvider } from '@/components/ui/feedback'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { UIProvider } from './ui'
 import { LibraryAccessProvider } from './libraryAccess'
-import { KeepLanguage, LearningLanguageProvider } from './learningLanguage'
+import { LearningLanguageProvider } from './learningLanguage'
 import { AppShell } from './layout/AppShell'
 import { TimeZoneEngine, ReminderEngine, SessionNoteDialog, ThemeSync, TimerEngine } from './engines'
 import { useStarterUpdates } from './useStarterUpdates'
@@ -28,23 +28,7 @@ function Pages() {
     <ErrorBoundary resetKey={pathname}>
       <Suspense fallback={<PageFallback />}>
         <Routes>
-          {features.flatMap((feature) =>
-            feature.routes.map(({ path, page: Page }) => (
-              <Route
-                key={path}
-                path={path}
-                element={
-                  feature.germanOnly ? (
-                    <KeepLanguage language="de">
-                      <Page />
-                    </KeepLanguage>
-                  ) : (
-                    <Page />
-                  )
-                }
-              />
-            )),
-          )}
+          {features.flatMap((feature) => feature.routes.map(({ path, page: Page }) => <Route key={path} path={path} element={<Page />} />))}
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

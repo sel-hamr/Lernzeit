@@ -3,11 +3,12 @@ import clsx from 'clsx'
 import { Check, Clock3, ListTodo, Play, Plus, Volume2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Chip, Dot, EmptyState, PageHeader, PriorityChip, ProgressBar, Section, SectionHeader, StatStrip } from '@/components/ui/primitives'
+import { LanguageTabs } from '@/components/LanguageTabs'
 import { CardImage } from '@/components/CardImage'
 import { CardGerman } from '@/components/GermanWord'
 import { useUI } from '@/app/ui'
 import { useCanEditLibrary } from '@/app/libraryAccess'
-import { useLanguage, usePracticeRuns, useSettings, useTasks, useTopics } from '@/data/hooks'
+import { useLanguage, usePracticeRuns, useSettings, useTasks, useToday, useTopics } from '@/data/hooks'
 import { useTodayProgress, type TopicProgress } from '@/data/progress'
 import { todaySubtitle } from '@lernzeit/core/today'
 import { useStreaks, useWordOfTheDay } from '@/data/stats'
@@ -16,6 +17,7 @@ import { useStartTimer } from '@/features/timer/useStartTimer'
 import { PRIORITY_ORDER } from '@/lib/colors'
 import { germanText } from '@lernzeit/core/german'
 import { formatPracticeTime, practiceTotals } from '@lernzeit/core/practice'
+import { count } from '@lernzeit/core/text'
 import { speak, voiceOptions } from '@/data/voice'
 import { dateKey, formatClock, formatDayMonthShort, formatHM } from '@lernzeit/core/time'
 import { isPaused } from '@lernzeit/core/timer'
@@ -64,7 +66,6 @@ function GoalRow({ row, running, onStart }: { row: TopicProgress; running: boole
 }
 
 function DailyGoals() {
-  const language = useLanguage()
   const progress = useTodayProgress()
   const startTimer = useStartTimer()
   const navigate = useNavigate()
@@ -74,7 +75,7 @@ function DailyGoals() {
       <SectionHeader title="Daily goals" action={<span className="text-small text-muted">Resets at midnight</span>} className="pb-2" />
       {progress.topics.length === 0 ? (
         <EmptyState title="No topics yet" action={canEdit && <Button onClick={() => navigate('/settings')}>Add a topic</Button>}>
-          Topics hold your daily goals, for example {language.name} 30 min a day.
+          Topics hold your daily goals, for example 30 min a day.
         </EmptyState>
       ) : (
         progress.topics.map((row) => (
@@ -195,6 +196,25 @@ function WordOfTheDay() {
   )
 }
 
+/** Today's practice runs of the current Learning language, added up. */
+function PractisedToday() {
+  const language = useLanguage()
+  const today = useToday()
+  const practised = practiceTotals((usePracticeRuns() ?? []).filter((r) => r.day === today))
+  return (
+    <StatStrip
+      items={[
+        {
+          value: formatPracticeTime(practised.ms),
+          label: `${language.name} flashcards practised · ${count(practised.reviewed, 'card')}`,
+          to: '/flashcards',
+          title: 'Open your decks',
+        },
+      ]}
+    />
+  )
+}
+
 function TodoToday() {
   const tasks = useTasks()
   const { openTaskEditor } = useUI()
@@ -258,8 +278,6 @@ function TodoToday() {
 
 export function TodayPage() {
   const progress = useTodayProgress()
-  const runs = usePracticeRuns()
-  const practisedToday = practiceTotals((runs ?? []).filter((r) => r.day === progress.today))
   const streaks = useStreaks()
   const { openCardEditor } = useUI()
   const canEdit = useCanEditLibrary()
@@ -292,12 +310,6 @@ export function TodayPage() {
         items={[
           { value: `${formatHM(progress.totalDone)} h`, label: `studied of ${formatHM(progress.totalGoal)} h today` },
           {
-            value: formatPracticeTime(practisedToday.ms),
-            label: `flashcards practised · ${practisedToday.reviewed} ${practisedToday.reviewed === 1 ? 'card' : 'cards'}`,
-            to: '/flashcards',
-            title: 'Open your decks',
-          },
-          {
             value: `${streak} ${streak === 1 ? 'day' : 'days'}`,
             label: mainTopic ? `${mainTopic.name} streak` : 'streak',
           },
@@ -310,7 +322,12 @@ export function TodayPage() {
           <TodaysSessions />
         </div>
         <div className="flex min-w-0 flex-[2_1_300px] flex-col gap-5">
-          <WordOfTheDay />
+          {/* The parts that follow the Learning language, under its tabs. Everything else here covers them all. */}
+          <div className="flex flex-col gap-3">
+            <LanguageTabs />
+            <WordOfTheDay />
+            <PractisedToday />
+          </div>
           <TodoToday />
         </div>
       </div>

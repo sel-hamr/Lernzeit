@@ -9,6 +9,5 @@ export const sentencesPlugin = definePlugin({
   icon: TextQuote,
   path: '/sentences',
   description: 'Your own sentences, with a note on every word.',
-  germanOnly: true,
   routes: [{ path: '/sentences', page: lazy(() => import('./SentencesPage')) }],
 })

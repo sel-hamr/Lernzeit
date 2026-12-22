@@ -4,6 +4,7 @@ import { LernzeitDB, updateSettings } from '@/db/db'
 import { setFetch } from '@/sync/api'
 import { signedIn, useTestCloud } from '@/test/cloud'
 import { resetAllData } from './io'
+import { setLearningLanguage } from './learningLanguage'
 import { getTourFacts, getTourState, markTourSeen, queueTour } from './tour'
 
 let database: LernzeitDB
@@ -58,6 +59,16 @@ describe('tour state', () => {
       { ...base, id: 'newer', title: 'Newer', createdAt: 2 },
     ] as never)
     expect((await getTourFacts(database)).story).toBe('newer')
+  })
+
+  it('is about the current Learning language', async () => {
+    await database.decks.add({ id: 'tiere', name: 'Tiere' } as never)
+    await database.cards.add({ id: 'Hund', deckId: 'tiere' } as never)
+    const base = { tags: [], text: 'Un jour.', createdAt: 1 }
+    await database.stories.bulkAdd([{ ...base, id: 'german', title: 'Ein Tag' }, { ...base, id: 'french', title: 'Un jour', language: 'fr' }] as never)
+    expect(await getTourFacts(database)).toMatchObject({ cards: true, story: 'german' })
+    await setLearningLanguage('fr', database)
+    expect(await getTourFacts(database)).toMatchObject({ cards: false, story: 'french' })
   })
 
   it('knows when practice asks you to type', async () => {

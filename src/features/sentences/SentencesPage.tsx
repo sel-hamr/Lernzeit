@@ -1,20 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import clsx from 'clsx'
 import { ArrowLeft, ArrowRight, Ellipsis, Search, TextQuote, Trash2, Volume2 } from 'lucide-react'
+import { LanguageTabs } from '@/components/LanguageTabs'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
 import { EmptyState, PageHeader, Section } from '@/components/ui/primitives'
 import { useFeedback } from '@/components/ui/feedback'
+import { KeepLanguage } from '@/app/learningLanguage'
 import { useFeatures } from '@/app/plugins'
-import { useDecks, useGrammarTopics, useLanguage, useLearningText, useMeaningText, useNow, useSentences, useSentenceStudies, useSettings, useTopics } from '@/data/hooks'
+import { useGrammarTopics, useLanguage, useLearningText, useMeaningText, useNow, useSentences, useSentenceStudies, useSettings } from '@/data/hooks'
 import { deleteSentence, markSentenceSeen } from '@/data/sentences'
-import { pickStoryTopic } from '@/data/stories'
-import { useActiveStudyTime } from '@/data/studyTime'
+import { useActiveStudyTime, useStudyTopicId } from '@/data/studyTime'
 import { recordSentenceTime } from '@/data/timer'
 import { speak, stopSpeaking, voiceOptions, warmUpVoice } from '@/data/voice'
 import { WordPanel } from '@/features/stories/WordPanel'
 import { useVocabulary, type Vocabulary } from '@/features/stories/vocabulary'
 import { isTypingTarget, useMediaQuery } from '@/lib/browser'
+import type { LanguageCode } from '@lernzeit/core/languages'
 import type { Sentence, SentenceStudy } from '@lernzeit/core/types'
 import { annotate } from '@lernzeit/core/reader'
 import { matchesSentenceSearch, seenLabel, sentenceOrder, sentencePieces, withArrivals } from '@lernzeit/core/sentences'
@@ -25,7 +27,22 @@ import { SentenceNote, TopicLink, type TopicTitles } from './SentenceNote'
 /** The width at which the reader's word panel sits beside the text. */
 const WIDE = '(min-width: 1100px)'
 
+/**
+ * Only the tabs here switch the page. A switch on another device leaves the open Sentence, and a word
+ * being added from it, where they are, and shows once the User comes back.
+ */
 export default function SentencesPage() {
+  const current = useLanguage()
+  const [code, setCode] = useState(current.code)
+  return (
+    <KeepLanguage key={code} language={code}>
+      <Sentences onSwitch={setCode} />
+    </KeepLanguage>
+  )
+}
+
+function Sentences({ onSwitch }: { onSwitch: (code: LanguageCode) => void }) {
+  const language = useLanguage()
   const sentences = useSentences()
   const studies = useSentenceStudies()
   const loaded = sentences && studies
@@ -37,14 +54,15 @@ export default function SentencesPage() {
         subtitle={sentences?.length ? `${count(sentences.length, 'sentence')} · tap any word for its note` : undefined}
         actions={<AddWithClaudeButton />}
       />
+      <LanguageTabs onSwitch={onSwitch} />
       {!loaded ? (
         <div className="h-60" aria-busy="true" />
       ) : sentences.length ? (
         <Study sentences={sentences} studies={studies} />
       ) : (
         <div className="rounded-section border border-line">
-          <EmptyState icon={<TextQuote size={20} strokeWidth={1.6} />} title="No sentences yet" action={<ClaudeCheck />}>
-            Give Claude a German sentence and it saves it here, corrected, with a note on every word.
+          <EmptyState icon={<TextQuote size={20} strokeWidth={1.6} />} title={`No ${language.name} sentences yet`} action={<ClaudeCheck />}>
+            Give Claude a sentence in {language.name} and it saves it here, corrected, with a note on every word.
           </EmptyState>
         </div>
       )}
@@ -54,9 +72,8 @@ export default function SentencesPage() {
 
 /** One Sentence at a time, in study order, with a search that narrows which ones Previous and Next go through. */
 function Study({ sentences, studies }: { sentences: Sentence[]; studies: SentenceStudy[] }) {
+  const language = useLanguage()
   const settings = useSettings()
-  const decks = useDecks()
-  const topics = useTopics()
   const { confirm } = useFeedback()
   const now = useNow(60_000)
   // The order is fixed on arrival, so seeing a Sentence does not move it; Sentences Claude saves meanwhile join it.
@@ -82,7 +99,7 @@ function Study({ sentences, studies }: { sentences: Sentence[]; studies: Sentenc
     if (shownId) void markSentenceSeen(shownId)
   }, [shownId])
 
-  const topicId = pickStoryTopic(decks, topics)
+  const topicId = useStudyTopicId()
   useActiveStudyTime({ kind: 'sentences', id: 'all', topicId, enabled: settings.countSentenceTime, save: recordSentenceTime })
 
   // Speech started here stops when you leave the page.
@@ -140,7 +157,7 @@ function Study({ sentences, studies }: { sentences: Sentence[]; studies: Sentenc
       ) : (
         <div className="rounded-section border border-line">
           <EmptyState icon={<Search size={20} strokeWidth={1.6} />} title="No sentences match">
-            Search looks in the German and the translation.
+            Search looks in the {language.name} and the translation.
           </EmptyState>
         </div>
       )}
@@ -148,7 +165,7 @@ function Study({ sentences, studies }: { sentences: Sentence[]; studies: Sentenc
   )
 }
 
-/** A word of the Sentence as shown: its piece of the German, its note and the cards it is a form of. */
+/** A word of the Sentence as shown: its piece of the text, its note and the cards it is a form of. */
 interface ShownWord {
   text: string
   start: number
@@ -156,7 +173,7 @@ interface ShownWord {
   cardIds: string[]
 }
 
-/** Each word of the German with its note, and the cards found the way the story reader finds them. */
+/** Each word of the Sentence with its note, and the cards found the way the story reader finds them. */
 function shownWords(sentence: Sentence, vocabulary: Vocabulary): (ShownWord | string)[] {
   const reader = annotate(sentence.german, vocabulary.lexicon).filter((p) => p.words)
   return sentencePieces(sentence.german, sentence.words).map((piece) => {

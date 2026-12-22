@@ -1,4 +1,5 @@
 import { db, newId, type LernzeitDB } from '@/db/db'
+import type { LanguageCode } from '@lernzeit/core/languages'
 import type { ExerciseStat, GrammarTopic } from '@lernzeit/core/types'
 import { nextExerciseStat, normalizeTopic, type TopicInput } from '@lernzeit/core/grammar'
 
@@ -7,14 +8,17 @@ export { DEFAULT_GROUP, type TopicInput } from '@lernzeit/core/grammar'
 /** A grammar topic from the German pack, as it is installed. */
 export type StarterTopic = Omit<GrammarTopic, 'createdAt' | 'updatedAt'>
 
-/** Saves a topic. Exercises that were removed take their scores with them. */
-export async function saveTopic(input: TopicInput, existingId?: string, database: LernzeitDB = db): Promise<GrammarTopic> {
+/**
+ * Saves a topic: a new one in `language`, while an edit keeps the Learning language it has.
+ * Exercises that were removed take their scores with them.
+ */
+export async function saveTopic({ language, ...input }: TopicInput & { language: LanguageCode }, existingId?: string, database: LernzeitDB = db): Promise<GrammarTopic> {
   const data = normalizeTopic(input)
   if (!data.title) throw new Error('A topic needs a title')
   return database.transaction('rw', [database.grammarTopics, database.exerciseStats], async () => {
     const now = Date.now()
     const previous = existingId ? await database.grammarTopics.get(existingId) : undefined
-    const topic: GrammarTopic = { ...data, id: previous?.id ?? newId(), createdAt: previous?.createdAt ?? now, updatedAt: now }
+    const topic: GrammarTopic = { ...(previous ?? { language }), ...data, id: previous?.id ?? newId(), createdAt: previous?.createdAt ?? now, updatedAt: now }
     if (!topic.drill) delete topic.drill
     await database.grammarTopics.put(topic)
     if (previous) {

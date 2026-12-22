@@ -17,7 +17,7 @@ import { byId, invalid, key, type ActionContext } from './shared'
 
 /** Saves a topic as the editor does. Exercises that were removed take their scores with them. */
 function saveTopic(ctx: ActionContext, input: TopicInput, previous?: GrammarTopic): GrammarTopic {
-  const topic: GrammarTopic = { ...normalizeTopic(input), id: previous?.id ?? ctx.newId(), createdAt: previous?.createdAt ?? ctx.now, updatedAt: ctx.now }
+  const topic: GrammarTopic = { ...previous, ...normalizeTopic(input), id: previous?.id ?? ctx.newId(), createdAt: previous?.createdAt ?? ctx.now, updatedAt: ctx.now }
   if (!topic.drill) delete topic.drill
   ctx.store.put('grammarTopics', topic)
   if (previous) {

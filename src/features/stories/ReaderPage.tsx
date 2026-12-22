@@ -7,8 +7,10 @@ import { EmptyState, PageHeader, Section } from '@/components/ui/primitives'
 import { PillToggle } from '@/components/ui/form'
 import { useFeedback } from '@/components/ui/feedback'
 import { useCanEditLibrary } from '@/app/libraryAccess'
+import { KeepLanguage } from '@/app/learningLanguage'
 import { useLanguage, useLearningText, useSettings, useStory } from '@/data/hooks'
 import { markStoryOpened, markStoryRead } from '@/data/stories'
+import { languageOf } from '@lernzeit/core/languages'
 import type { StoryWithReading } from '@lernzeit/core/types'
 import { isTypingTarget, useMediaQuery, useStoredToggle } from '@/lib/browser'
 import { readingMinutes, sentenceAt, splitParagraphs } from '@lernzeit/core/reader'
@@ -247,6 +249,7 @@ function Reader({ story }: { story: StoryWithReading }) {
   )
 }
 
+/** An open story. It is read in its own Learning language, whichever one the User is in. */
 export default function ReaderPage() {
   const { storyId } = useParams()
   const story = useStory(storyId)
@@ -268,5 +271,9 @@ export default function ReaderPage() {
       </div>
     )
   }
-  return <Reader key={story.id} story={story} />
+  return (
+    <KeepLanguage key={story.id} language={languageOf(story)}>
+      <Reader story={story} />
+    </KeepLanguage>
+  )
 }

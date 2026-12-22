@@ -300,6 +300,12 @@ describe('update_sentence', () => {
     store.put('sentenceStudy', { id: 's-salt', seenCount: 3, seenAt: NOW, updatedAt: NOW } satisfies SentenceStudy)
   })
 
+  it('keeps the Learning language of the Sentence', async () => {
+    store.put('sentences', stored('s-sel', 'Passe-moi le sel.', 1, { language: 'fr' }))
+    await runAction(store, 'update_sentence', { sentence: 's-sel', ...salt({ german: 'Gib mir Salz.', words: [note('Gib'), note('mir'), note('Salz')] }) })
+    expect(await store.get<Sentence>('sentences', 's-sel')).toMatchObject({ german: 'Gib mir Salz.', language: 'fr' })
+  })
+
   it('rewrites the whole Sentence, keeping its id, createdAt and seen count, and returns it as read_sentence does', async () => {
     const updated = await runAction(store, 'update_sentence', {
       sentence: ' kannst du mir bitte das salz geben ',

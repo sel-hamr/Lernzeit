@@ -549,7 +549,7 @@ Tests sit next to the code they test, as `*.test.ts`.
 | Focus timer | Countdown, Pomodoro and free mode. Keeps running through a refresh, a closed tab or a sleeping phone |
 | Flashcards | Your decks, each practised whole in the directions you pick, practice history, word, sentence and cloze cards, typing and listening modes |
 | Grammar | A course from A1 to B1: 27 topics with the rule, examples and 384 explained exercises of four kinds, a path with progress, and spaced review |
-| Stories | Short German stories read with your decks: words light up by how well you know them, and any word can become a card |
+| Stories | Short stories read with your decks: words light up by how well you know them, and any word can become a card |
 | Questions | Speaking questions: write your own answer once, then answer from memory and compare |
 | Docs | Markdown in nested folders, read like a README. Pinned and recent docs, tags, read status, search |
 | History | Week calendar, 16-week heatmap, streaks, hours per topic and flashcard stats |
@@ -573,7 +573,7 @@ Press <kbd>/</kbd> anywhere to search cards, tasks and docs.
 <summary><b>Flashcards</b></summary>
 <br />
 
-- Tabs under the title switch between German, French and English (web only so far). Each deck belongs to one of them, and everything on the page follows the switch. [docs/languages.md](docs/languages.md) has the plan for the rest of the app.
+- Tabs under the title switch between German, French and English (web only so far). Grammar, Stories, Sentences, Questions, Today and History have the same tabs. Each deck belongs to one language, and everything on the page follows the switch. Goals, study time, tasks and docs are the same in all three. [docs/languages.md](docs/languages.md) has the plan for the rest of the app.
 - Word, sentence and cloze cards (`Der Hund {{spielt}} im Garten.`), coloured by gender: <b>der</b> blue, <b>die</b> red, <b>das</b> green.
 - Deck tabs fit on one line; the rest sit behind a **more** button that opens a deck search (case, accents and ß don't matter). There are no due counts.
 - **Practise deck** asks which directions to take: Image → German, English → German, German → English or Cloze (the labels name the two languages of the card, such as Arabic → English). The session asks every card in those directions, and your rating says when it comes back: **Again** 3 cards later, **Hard** 8, **Good** 15, and **Easy** not again. The session ends once every card is rated **Easy**. Ratings are still kept with FSRS ([ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs)).
@@ -617,7 +617,7 @@ Press <kbd>/</kbd> anywhere to search cards, tasks and docs.
 <summary><b>Questions, Docs, History and Board</b></summary>
 <br />
 
-- **Questions** have the German, the English, your own answer and a suggested answer, grouped in sets. You type your answer from memory and compare; every answer you type is kept, so you can see it improve. There is no grading. [docs/questions.md](docs/questions.md)
+- **Questions** have the question, its meaning, your own answer and a suggested answer, grouped in sets. You type your answer from memory and compare; every answer you type is kept, so you can see it improve. There is no grading. [docs/questions.md](docs/questions.md)
 - **Docs** read like a GitHub README: tables, task lists, highlighted code with a Copy button, images and a table of contents. A doc reopens where you stopped. [docs/docs.md](docs/docs.md)
 - **History** has a week calendar (zoom with <kbd>Ctrl</kbd> + wheel), a day view, a 16-week heatmap, streaks, hours per topic and flashcard stats. A changed goal applies from that day on, so past days keep their goal.
 - **Board** has four columns with drag and drop on desktop and touch, and filters by topic, priority or **Today**.

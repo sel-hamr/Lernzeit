@@ -28,8 +28,6 @@ export interface FeaturePlugin {
   description?: string
   /** Shown at the end of its sidebar link, e.g. the running timer. */
   badge?: ComponentType
-  /** Its material stores no Learning language yet, so it is German and its pages do not follow the switch. */
-  germanOnly?: boolean
   /** Cannot be turned off. */
   required?: boolean
 }

@@ -1,20 +1,18 @@
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { EmptyState, ProgressBar } from '@/components/ui/primitives'
+import { KeepLanguage } from '@/app/learningLanguage'
 import { useCards, useDrillStats, useExerciseStats, useGrammarTopic, useLearningText } from '@/data/hooks'
+import { languageOf } from '@lernzeit/core/languages'
 import type { Card, DrillStat, ExerciseStat, GrammarTopic } from '@lernzeit/core/types'
 import { buildTopicRound, topicProgress } from '@lernzeit/core/grammar'
 import { topicPath } from './paths'
 import { Round } from './Round'
 
-/** A practice round of one topic: its exercises, and your words when it links a card drill. */
+/** A practice round of one topic, in the topic's Learning language: its exercises, and your words when it links a card drill. */
 export default function PracticePage() {
   const { topicId } = useParams()
   const topic = useGrammarTopic(topicId)
-  const cards = useCards()
-  const drillStats = useDrillStats()
-  const exerciseStats = useExerciseStats()
-  const [round, setRound] = useState(0)
 
   if (topic === null) {
     return (
@@ -30,11 +28,25 @@ export default function PracticePage() {
       </div>
     )
   }
-  if (!topic || !cards || !drillStats || !exerciseStats) return <div className="h-60" aria-busy="true" />
+  if (!topic) return <div className="h-60" aria-busy="true" />
+  return (
+    <KeepLanguage key={topic.id} language={languageOf(topic)}>
+      <Rounds topic={topic} />
+    </KeepLanguage>
+  )
+}
+
+function Rounds({ topic }: { topic: GrammarTopic }) {
+  const cards = useCards()
+  const drillStats = useDrillStats()
+  const exerciseStats = useExerciseStats()
+  const [round, setRound] = useState(0)
+
+  if (!cards || !drillStats || !exerciseStats) return <div className="h-60" aria-busy="true" />
   return (
     <TopicRound
       // A new round picks again, with the answers just given.
-      key={`${topic.id}:${round}`}
+      key={round}
       topic={topic}
       cards={cards}
       drillStats={drillStats}

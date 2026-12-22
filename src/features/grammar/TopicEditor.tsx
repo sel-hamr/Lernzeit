@@ -5,9 +5,11 @@ import { Button } from '@/components/ui/Button'
 import { Field, Input, Select, Textarea } from '@/components/ui/form'
 import { useFeedback } from '@/components/ui/feedback'
 import { DEFAULT_GROUP, deleteTopic, saveTopic } from '@/data/grammar'
+import { KeepLanguage } from '@/app/learningLanguage'
 import { useGrammarTopics, useLanguage, useLearningText } from '@/data/hooks'
 import { parseLevel, STORY_LEVELS } from '@/data/stories'
 import { newId } from '@/db/db'
+import { languageOf } from '@lernzeit/core/languages'
 import type { GrammarTopic, TopicDrill } from '@lernzeit/core/types'
 import { exerciseProblem, formatLines, groupTopics, mergeExercises, parseLines } from '@lernzeit/core/grammar'
 
@@ -35,15 +37,21 @@ interface EditorProps {
   onDeleted?: () => void
 }
 
-/** Adds a grammar topic, or edits `topic`. */
+/** Adds a grammar topic in the current Learning language, or edits `topic`. */
 export function TopicEditorDialog(props: EditorProps) {
   // A fresh form each time it opens, so a closed draft never comes back.
-  return <TopicEditor key={props.open ? (props.topic?.id ?? 'new') : 'closed'} {...props} />
+  return (
+    <KeepLanguage key={props.open ? (props.topic?.id ?? 'new') : 'closed'} language={props.topic && languageOf(props.topic)}>
+      <TopicEditor {...props} />
+    </KeepLanguage>
+  )
 }
 
 function TopicEditor({ open, topic, onClose, onCreated, onDeleted }: EditorProps) {
   const learning = useLearningText()
   const language = useLanguage()
+  // The examples are German with English meanings.
+  const examplesFit = language.code === 'de'
   const topics = useGrammarTopics()
   const { toast, confirm } = useFeedback()
   const formId = useId()
@@ -73,6 +81,7 @@ function TopicEditor({ open, topic, onClose, onCreated, onDeleted }: EditorProps
     try {
       const saved = await saveTopic(
         {
+          language: language.code,
           title,
           english,
           group,
@@ -137,14 +146,14 @@ function TopicEditor({ open, topic, onClose, onCreated, onDeleted }: EditorProps
       >
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Title" htmlFor="topic-title">
-            <Input id="topic-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Der Dativ" autoComplete="off" {...learning} autoFocus={!topic} />
+            <Input id="topic-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={examplesFit ? 'Der Dativ' : undefined} autoComplete="off" {...learning} autoFocus={!topic} />
           </Field>
           <Field label={`${language.meaning.name} (optional)`} htmlFor="topic-english">
             <Input
               id="topic-english"
               value={english}
               onChange={(e) => setEnglish(e.target.value)}
-              placeholder="The dative case"
+              placeholder={examplesFit ? 'The dative case' : undefined}
               autoComplete="off"
               dir="auto"
             />
@@ -171,19 +180,19 @@ function TopicEditor({ open, topic, onClose, onCreated, onDeleted }: EditorProps
           </Field>
         </div>
         <Field label="Summary (optional)" htmlFor="topic-summary" hint="One line under the title.">
-          <Input id="topic-summary" value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="To whom? dem, der, dem, den." autoComplete="off" dir="auto" />
+          <Input id="topic-summary" value={summary} onChange={(e) => setSummary(e.target.value)} placeholder={examplesFit ? 'To whom? dem, der, dem, den.' : undefined} autoComplete="off" dir="auto" />
         </Field>
         <Field
           label="Rule"
           htmlFor="topic-rule"
           hint="A blank line starts a new paragraph. Lines starting with - make a list, lines like | a | b | a table, ### a heading. **bold**, *italic*."
         >
-          <Textarea id="topic-rule" rows={8} value={rule} onChange={(e) => setRule(e.target.value)} placeholder={'The dative answers *Wem?*\n\n| | masculine | feminine |\n|---|---|---|\n| Dativ | dem | der |'}
+          <Textarea id="topic-rule" rows={8} value={rule} onChange={(e) => setRule(e.target.value)} placeholder={examplesFit ? 'The dative answers *Wem?*\n\n| | masculine | feminine |\n|---|---|---|\n| Dativ | dem | der |' : undefined}
             dir="auto"
           />
         </Field>
         <Field label="Examples" htmlFor="topic-examples" hint={`One per line: ${language.name} = ${language.meaning.name}. The ${language.meaning.name} is optional.`}>
-          <Textarea id="topic-examples" rows={4} value={examples} onChange={(e) => setExamples(e.target.value)} placeholder="Ich helfe dem Mann. = I help the man." {...learning} />
+          <Textarea id="topic-examples" rows={4} value={examples} onChange={(e) => setExamples(e.target.value)} placeholder={examplesFit ? 'Ich helfe dem Mann. = I help the man.' : undefined} {...learning} />
         </Field>
         <Field
           label="Exercises"
@@ -201,12 +210,16 @@ function TopicEditor({ open, topic, onClose, onCreated, onDeleted }: EditorProps
             rows={8}
             value={exercises}
             onChange={(e) => setExercises(e.target.value)}
-            placeholder={[
-              'Ich helfe {{dem|den|der}} Mann. = I help the man. // helfen takes the dative.',
-              'Ich danke {{den>dem}} Arzt. = I thank the doctor. // danken takes the dative.',
-              '~ Ich gebe dem Mann das Buch. = I give the man the book.',
-              'die Kinder: Ich helfe … => Ich helfe den Kindern.',
-            ].join('\n')}
+            placeholder={
+              examplesFit
+                ? [
+                    'Ich helfe {{dem|den|der}} Mann. = I help the man. // helfen takes the dative.',
+                    'Ich danke {{den>dem}} Arzt. = I thank the doctor. // danken takes the dative.',
+                    '~ Ich gebe dem Mann das Buch. = I give the man the book.',
+                    'die Kinder: Ich helfe … => Ich helfe den Kindern.',
+                  ].join('\n')
+                : undefined
+            }
             aria-invalid={!!exerciseError}
             {...learning}
           />

@@ -6,7 +6,7 @@ import { buildQueue, usageToday } from '@lernzeit/core/queue'
 import { practiceDays, type PracticeDay } from '@lernzeit/core/practiceDays'
 import { onVoicesChanged, voicesFor } from '@/lib/speech'
 import { dateKey, nextMidnightMs } from '@lernzeit/core/time'
-import { inDecksOf, inLanguage, learningLanguage, type LearningLanguage } from '@lernzeit/core/languages'
+import { inDecksOf, inLanguage, learningLanguage, type LanguageCode, type LearningLanguage } from '@lernzeit/core/languages'
 import type { PendingNote } from './timer'
 import { readTopics } from './topics'
 import { libraryTopics } from '@lernzeit/core/privateTopics'
@@ -80,13 +80,17 @@ export function useAllDecks(): Deck[] | undefined {
 }
 
 /**
- * The Decks of the page's Learning language. Like the cards, reviews, ratings and practice runs below,
- * they are picked here from every row, so a switch never shows the other language's while a query runs.
+ * The Decks of the page's Learning language. Like everything below that belongs to one language, they
+ * are picked here from every row, so a switch never shows the other language's while a query runs.
  */
 export function useDecks(): Deck[] {
-  const decks = useAllDecks()
+  return useInLanguage(useAllDecks()) ?? EMPTY
+}
+
+/** The records of the page's Learning language. */
+function useInLanguage<T extends { language?: LanguageCode }>(records: T[] | undefined): T[] | undefined {
   const { code } = useLanguage()
-  return useMemo(() => inLanguage(decks ?? EMPTY, code), [decks, code])
+  return useMemo(() => records && inLanguage(records, code), [records, code])
 }
 
 /** The cards, or their reviews, in Decks of the page's Learning language. */
@@ -132,9 +136,7 @@ export function usePracticeDays(): PracticeDay[] | undefined {
 
 /** The practice runs of the page's Learning language, newest first. */
 export function usePracticeRuns(): PracticeRun[] | undefined {
-  const runs = useLiveQuery(() => db.practiceRuns.orderBy('start').reverse().toArray(), [])
-  const { code } = useLanguage()
-  return useMemo(() => runs && inLanguage(runs, code), [runs, code])
+  return useInLanguage(useLiveQuery(() => db.practiceRuns.orderBy('start').reverse().toArray(), []))
 }
 
 export function useTasks(): Task[] | undefined {
@@ -155,9 +157,9 @@ export function useDocFolders(): DocFolder[] | undefined {
   return useLiveQuery(async () => (await db.docFolders.toArray()).sort((a, b) => a.name.localeCompare(b.name)), [])
 }
 
-/** Stories with the User's own reading of each, last opened or added first. */
+/** The stories of the page's Learning language with the User's own reading of each, last opened or added first. */
 export function useStories(): StoryWithReading[] | undefined {
-  return useLiveQuery(() => readStories(db), [])
+  return useInLanguage(useLiveQuery(() => readStories(db), []))
 }
 
 /** `undefined` while loading, `null` when there is no such story. */
@@ -165,19 +167,19 @@ export function useStory(id: string | undefined): StoryWithReading | null | unde
   return useLiveQuery(async () => (id ? readStory(id, db) : null), [id])
 }
 
-/** Questions with the User's own answer to each. */
+/** The questions of the page's Learning language with the User's own answer to each. */
 export function useQuestions(): QuestionWithAnswer[] | undefined {
-  return useLiveQuery(() => readQuestions(db), [])
+  return useInLanguage(useLiveQuery(() => readQuestions(db), []))
 }
 
-/** Every answer typed in practice, oldest first. */
+/** Every answer typed in practice, oldest first: of every Learning language, so pair it with useQuestions. */
 export function useResponses(): QuestionResponse[] | undefined {
   return useLiveQuery(() => db.responses.orderBy('at').toArray(), [])
 }
 
-/** The User's Sentences, in no order: the page orders them (@lernzeit/core/sentences). */
+/** The User's Sentences in the page's Learning language, in no order: the page orders them (@lernzeit/core/sentences). */
 export function useSentences(): Sentence[] | undefined {
-  return useLiveQuery(() => db.sentences.toArray(), [])
+  return useInLanguage(useLiveQuery(() => db.sentences.toArray(), []))
 }
 
 /** How often the User has seen each Sentence. A record may outlive its Sentence, and is then ignored. */
@@ -185,9 +187,9 @@ export function useSentenceStudies(): SentenceStudy[] | undefined {
   return useLiveQuery(() => db.sentenceStudy.toArray(), [])
 }
 
-/** Grammar topics, oldest first. */
+/** The grammar topics of the page's Learning language, oldest first. */
 export function useGrammarTopics(): GrammarTopic[] | undefined {
-  return useLiveQuery(() => db.grammarTopics.orderBy('createdAt').toArray(), [])
+  return useInLanguage(useLiveQuery(() => db.grammarTopics.orderBy('createdAt').toArray(), []))
 }
 
 /** `undefined` while loading, `null` when there is no such topic. */
@@ -195,12 +197,18 @@ export function useGrammarTopic(id: string | undefined): GrammarTopic | null | u
   return useLiveQuery(async () => (id ? ((await db.grammarTopics.get(id)) ?? null) : null), [id])
 }
 
-/** How each grammar exercise has gone. */
+/** How each exercise in the page's Learning language's grammar topics has gone. */
 export function useExerciseStats(): ExerciseStat[] | undefined {
-  return useLiveQuery(() => db.exerciseStats.toArray(), [])
+  const stats = useLiveQuery(() => db.exerciseStats.toArray(), [])
+  const topics = useGrammarTopics()
+  return useMemo(() => {
+    if (!stats || !topics) return undefined
+    const ids = new Set(topics.map((t) => t.id))
+    return stats.filter((s) => ids.has(s.topicId))
+  }, [stats, topics])
 }
 
-/** How each card does in each drill. */
+/** How each card does in each drill: of every Learning language, so pair it with useCards. */
 export function useDrillStats(): DrillStat[] | undefined {
   return useLiveQuery(() => db.drillStats.toArray(), [])
 }

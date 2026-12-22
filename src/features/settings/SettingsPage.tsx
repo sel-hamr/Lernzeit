@@ -257,7 +257,7 @@ export default function SettingsPage() {
             </div>
             <Switch
               label="Count flashcard reviews as study time"
-              description={`Review time goes to the deck's topic, for example ${language.name}.`}
+              description="Review time goes to the deck's topic, for example German."
               checked={settings.countReviewTime}
               onChange={(v) => void updateSettings({ countReviewTime: v })}
             />
@@ -269,19 +269,19 @@ export default function SettingsPage() {
             />
             <Switch
               label="Count question practice as study time"
-              description={`Active practice time goes to the first deck's topic, for example ${language.name}, unless a timer is already running for it.`}
+              description="Active practice time goes to the first deck's topic, for example German, unless a timer is already running for it."
               checked={settings.countQuestionTime}
               onChange={(v) => void updateSettings({ countQuestionTime: v })}
             />
             <Switch
               label="Count grammar practice as study time"
-              description={`Active practice time goes to the first deck's topic, for example ${language.name}, unless a timer is already running for it.`}
+              description="Active practice time goes to the first deck's topic, for example German, unless a timer is already running for it."
               checked={settings.countGrammarTime}
               onChange={(v) => void updateSettings({ countGrammarTime: v })}
             />
             <Switch
               label="Count sentence study as study time"
-              description={`Active time on Sentences goes to the first deck's topic, for example ${language.name}, unless a timer is already running for it.`}
+              description="Active time on Sentences goes to the first deck's topic, for example German, unless a timer is already running for it."
               checked={settings.countSentenceTime}
               onChange={(v) => void updateSettings({ countSentenceTime: v })}
             />
@@ -326,7 +326,7 @@ export default function SettingsPage() {
             />
           </Group>
 
-          <Group title="Reminders" description={`A notification if a goal is still open at these times, for example “You still have 1:00 h of ${language.name} today”.`}>
+          <Group title="Reminders" description="A notification if a goal is still open at these times, for example “You still have 1:00 h of German today”.">
             <Switch
               label="Goal reminders"
               description={

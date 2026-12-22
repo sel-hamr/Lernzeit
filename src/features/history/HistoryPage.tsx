@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react'
 import clsx from 'clsx'
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Flame } from 'lucide-react'
+import { LanguageTabs } from '@/components/LanguageTabs'
 import { Chip, Dot, EmptyState, PageHeader, Section, SectionHeader, StatStrip } from '@/components/ui/primitives'
 import { TextSelect } from '@/components/ui/form'
-import { useReviews, useAllSessions, useCards, useLogsSince, usePracticeRuns, useToday, useTopics } from '@/data/hooks'
+import { useReviews, useAllSessions, useCards, useLanguage, useLogsSince, usePracticeRuns, useToday, useTopics } from '@/data/hooks'
 import { useStreaks } from '@/data/stats'
 import { describeGoals, earliestDay, indexMinutes } from '@lernzeit/core/goals'
 import { allGoalsStreak, topicWeek, weekSummary } from '@lernzeit/core/history'
@@ -56,7 +57,9 @@ function WeekPicker({ monday, thisMonday, onChange }: { monday: string; thisMond
   )
 }
 
+/** The only part of History that follows the Learning language: the rest covers every Topic. */
 function FlashcardStats({ today }: { today: string }) {
+  const language = useLanguage()
   const cards = useCards()
   const reviews = useReviews()
   const logs = useLogsSince(addDays(today, -29))
@@ -76,7 +79,8 @@ function FlashcardStats({ today }: { today: string }) {
   ]
   return (
     <Section className="flex flex-col gap-5 px-6 pt-5 pb-4">
-      <SectionHeader title="Flashcards" subtitle={`${reviewsToday} ${reviewsToday === 1 ? 'review' : 'reviews'} today · ${logs.length} in the last 30 days`} />
+      <SectionHeader title={`${language.name} flashcards`} subtitle={`${reviewsToday} ${reviewsToday === 1 ? 'review' : 'reviews'} today · ${logs.length} in the last 30 days`} />
+      <LanguageTabs />
       <div className="grid grid-cols-2 gap-px overflow-hidden rounded-row border border-line bg-line sm:grid-cols-4">
         {tiles.map((t) => (
           <div key={t.label} className="flex flex-col gap-1 bg-main px-4 py-3.5">
