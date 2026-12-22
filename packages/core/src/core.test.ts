@@ -174,9 +174,9 @@ describe('typed answers', () => {
   })
 
   it('can count a missing umlaut as wrong, but still take ue for ü', () => {
-    expect(checkAnswer('Apfel', 'Äpfel', { missingUmlaut: false })).toMatchObject({ verdict: 'wrong', notes: ['Watch the umlauts'] })
-    expect(checkAnswer('Aepfel', 'Äpfel', { missingUmlaut: false }).verdict).toBe('close')
-    expect(checkAnswer('äpfel', 'Äpfel', { missingUmlaut: false }).verdict).toBe('close')
+    expect(checkAnswer('Apfel', 'Äpfel', { exercise: true })).toMatchObject({ verdict: 'wrong', notes: ['Watch the umlauts'] })
+    expect(checkAnswer('Aepfel', 'Äpfel', { exercise: true }).verdict).toBe('close')
+    expect(checkAnswer('äpfel', 'Äpfel', { exercise: true }).verdict).toBe('close')
   })
 
   it('treats a missing article as close but a wrong article as wrong', () => {
@@ -186,14 +186,13 @@ describe('typed answers', () => {
     expect(checkAnswer('das Hund', 'der Hund').verdict).toBe('wrong')
   })
 
-  it('does the same for French and Spanish articles and accents', () => {
-    expect(checkAnswer('maison', 'la maison')).toMatchObject({ verdict: 'close', notes: ['Remember the article: la'] })
-    expect(checkAnswer('le maison', 'la maison').verdict).toBe('wrong')
-    expect(checkAnswer('el perro', 'el perro').verdict).toBe('exact')
-    expect(checkAnswer("l'ecole", "l'école")).toMatchObject({ verdict: 'close', notes: ['Watch the accents'] })
-    expect(checkAnswer('Como estas', '¿Cómo estás?').verdict).toBe('close')
-    expect(checkAnswer('ecole', 'école', { missingUmlaut: false }).verdict).toBe('wrong')
-    expect(checkAnswer('كيف حالك', 'كيف حالك؟').verdict).toBe('exact')
+  it('does the same for French articles and accents', () => {
+    const fr = { language: 'fr' } as const
+    expect(checkAnswer('maison', 'la maison', fr)).toMatchObject({ verdict: 'close', notes: ['Remember the article: la'] })
+    expect(checkAnswer('le maison', 'la maison', fr).verdict).toBe('wrong')
+    expect(checkAnswer("l'ecole", "l'école", fr)).toMatchObject({ verdict: 'close', notes: ['Watch the accents'] })
+    expect(checkAnswer('ecole', 'école', { ...fr, exercise: true }).verdict).toBe('wrong')
+    expect(checkAnswer('كيف حالك', 'كيف حالك؟', { language: 'ar' }).verdict).toBe('exact')
   })
 
   it('rejects a different word', () => {

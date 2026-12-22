@@ -189,7 +189,7 @@ function Practice({ set, questions, responses, onAgain }: { set?: string; questi
     )
   }
 
-  const comparison = phase === 'answered' && question.myAnswer && response ? compareWithAnswer(response.text, question.myAnswer) : undefined
+  const comparison = phase === 'answered' && question.myAnswer && response ? compareWithAnswer(response.text, question.myAnswer, language.code) : undefined
   const used = new Set(typed.toLowerCase().split(/\s+/))
 
   return (

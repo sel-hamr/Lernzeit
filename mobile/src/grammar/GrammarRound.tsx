@@ -93,7 +93,7 @@ function Round({ topic, review, topics, onAgain }: { topic?: GrammarTopic; revie
 
   const answer = (value: string) => {
     if (!question || result) return
-    const checked = checkQuestion(question, value)
+    const checked = checkQuestion(question, value, code)
     setResult(checked)
     setGiven(value)
     if (checked.correct) haptics.tap()

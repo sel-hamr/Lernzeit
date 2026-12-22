@@ -142,7 +142,7 @@ export function Round({ title, exit, exitLabel, initial, topics, cards, showTopi
   const answer = useCallback(
     (value: string) => {
       if (!question || result) return
-      const checked = checkQuestion(question, value)
+      const checked = checkQuestion(question, value, code)
       setResult(checked)
       setGiven(value)
       if (item.attempt === 0) setFirstTry((m) => new Map(m).set(questionKey(question), { question, correct: checked.correct }))
@@ -151,7 +151,7 @@ export function Round({ title, exit, exitLabel, initial, topics, cards, showTopi
       else void saveDrillAnswer(question.cardId, question.kind, checked.correct)
       if (settings.autoPlayAudio) say(spoken)
     },
-    [question, item, result, at, settings.autoPlayAudio, say, spoken],
+    [question, item, result, at, settings.autoPlayAudio, say, spoken, code],
   )
 
   const checkOrder = useCallback(() => answer(built.map((i) => tiles[i]).join(' ')), [answer, built, tiles])

@@ -17,7 +17,7 @@ import { gradeReview, undoGrade } from '@/data/cards'
 import { savePracticeRun } from '@/data/practice'
 import { useActiveTimer, useReviews, useCards, useDecks, useLanguage, useMeaningText, useSettings, useStudyQueue } from '@/data/hooks'
 import { recordReviewTime } from '@/data/timer'
-import { checkAnswer, type CheckResult } from '@lernzeit/core/answer'
+import { checkCardAnswer, expectedAnswer, type CheckResult } from '@lernzeit/core/answer'
 import { isTypingTarget } from '@/lib/browser'
 import { parseCloze, stripCloze, wordKind } from '@lernzeit/core/german'
 import { cardText, cardTitle, isPluralOnly } from '@lernzeit/core/wordCards'
@@ -62,24 +62,6 @@ interface HistoryEntry {
   logId: string
   topicId?: string
   durationMs: number
-}
-
-/** Expected typed answer for a review, and whether it is German. */
-function expectedAnswer(card: Card, direction: CardReview['direction'], listening: boolean, language: LanguageCode): { text: string; german: boolean } {
-  if (listening) return { text: cardText(card, language), german: true }
-  if (direction === 'deToEn') return { text: card.english, german: false }
-  if (direction === 'cloze') return { text: parseCloze(card.german)?.answer ?? stripCloze(card.german), german: true }
-  return { text: cardText(card, language), german: true }
-}
-
-function checkTyped(typed: string, expected: { text: string; german: boolean }): CheckResult {
-  if (expected.german) return checkAnswer(typed, expected.text)
-  // English answers may list alternatives: "to go, to walk".
-  const options = expected.text.split(/[,;/]/).map((s) => s.trim()).filter(Boolean)
-  const results = [expected.text, ...options].map((o) => checkAnswer(typed.replace(/^(to|the|a|an)\s+/i, ''), o.replace(/^(to|the|a|an)\s+/i, '')))
-  const rank = { exact: 0, close: 1, wrong: 2 }
-  const best = results.sort((a, b) => rank[a.verdict] - rank[b.verdict])[0]
-  return { ...best, diff: checkAnswer(typed, expected.text).diff }
 }
 
 function ClozeSentence({ text, reveal }: { text: string; reveal: boolean }) {
@@ -605,7 +587,7 @@ function Round() {
   const reveal = useCallback(() => {
     if (!card || !review || revealed) return
     if (typing) {
-      const result = checkTyped(typed, expectedAnswer(card, review.direction, listening, language.code))
+      const result = checkCardAnswer(typed, expectedAnswer(card, review.direction, listening, language.code), language.code)
       setCheck(result)
     }
     setRevealed(true)
@@ -836,7 +818,7 @@ function Round() {
                   value={typed}
                   readOnly={revealed}
                   onChange={(e) => setTyped(e.target.value)}
-                  placeholder={expectedAnswer(card, review.direction, listening, language.code).german ? `Type in ${language.name}${language.code === 'de' ? ', e.g. der Hund' : ''}` : `Type in ${language.meaning.name}`}
+                  placeholder={expectedAnswer(card, review.direction, listening, language.code).german ? `Type in ${language.name}${TYPING_EXAMPLE[language.code]}` : `Type in ${language.meaning.name}`}
                   aria-label="Your answer"
                   autoComplete="off"
                   autoCapitalize="off"
@@ -971,6 +953,9 @@ function Verdict({ check, typed }: { check: CheckResult; typed: string }) {
     </div>
   )
 }
+
+/** How a typed word looks, in the placeholder: with its article, or bare in English. */
+const TYPING_EXAMPLE: Record<LanguageCode, string> = { de: ', e.g. der Hund', fr: ', e.g. le chien', en: '' }
 
 /** Practising a deck or picked cards: a rating says when the card comes back in the session. */
 const practisesDeck = (kind: PracticeKind) => kind === 'all' || kind === 'picked'

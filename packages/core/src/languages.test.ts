@@ -5,11 +5,15 @@ import type { Deck } from './types'
 
 describe('the Learning languages', () => {
   it('are German and French, explained in English, and English, explained in Arabic', () => {
-    expect(LEARNING_LANGUAGES).toEqual([
+    expect(LEARNING_LANGUAGES).toMatchObject([
       { code: 'de', name: 'German', speech: 'de-DE', meaning: { code: 'en', name: 'English' } },
       { code: 'fr', name: 'French', speech: 'fr-FR', meaning: { code: 'en', name: 'English' } },
       { code: 'en', name: 'English', speech: 'en-US', meaning: { code: 'ar', name: 'Arabic' } },
     ])
+  })
+
+  it('offer the letters a keyboard may not have: French its accents and œ, English none', () => {
+    expect(LEARNING_LANGUAGES.map((l) => l.letters.join(' '))).toEqual(['ä ö ü ß', 'é è ê ë à â ç î ï ô ù û œ', ''])
   })
 
   it('name the two languages of a card in its practice directions', () => {

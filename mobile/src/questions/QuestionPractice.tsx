@@ -118,7 +118,7 @@ function Practice({ set, questions, responses, onAgain }: { set?: string; questi
     )
   }
 
-  const comparison = phase === 'answered' && question.myAnswer && response ? compareWithAnswer(response.text, question.myAnswer) : undefined
+  const comparison = phase === 'answered' && question.myAnswer && response ? compareWithAnswer(response.text, question.myAnswer, code) : undefined
   const zone = library.get<{ value?: unknown }>('kv', 'timeZone')?.value
   return (
     <View style={[styles.grow, { backgroundColor: colors.canvas }]} onTouchStart={touch}>

@@ -94,6 +94,8 @@ Typed answers are checked like typing mode, with one difference:
 
 Typing mode accepts a missing umlaut as a slip. Grammar does not, because the umlaut is often the point: *Äpfel*, *fährst*.
 
+French and English topics follow the table in [languages.md](languages.md#checking-answers): a missing French accent (*ecole*) and a missing English apostrophe (*dont*) are wrong here, *oe* for *œ* is a slip, *do not* for *don't* and British or American spelling are right, and an English article too many or missing is wrong. `ae`, `oe` and `ue` stand for an umlaut only in German.
+
 Word order is compared without capitals or punctuation, so any right order counts. When another right order starts with a different word, the first word's tile is shown in lowercase, so its capital does not give the start away; commas are left off the tiles because they move with the order.
 
 ## Review

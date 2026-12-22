@@ -1,13 +1,12 @@
 import { useLanguage } from '@/data/hooks'
-import { PACK } from '@/languages'
 
-/** Buttons for the German letters a keyboard may not have: ä, ö, ü, ß. */
+/** Buttons for the letters of the Learning language a keyboard may not have: ä ö ü ß, é è ê … œ. English has none. */
 export function LetterButtons({ onLetter }: { onLetter: (letter: string) => void }) {
-  const { code } = useLanguage()
-  if (code !== 'de') return null
+  const { letters } = useLanguage()
+  if (!letters.length) return null
   return (
     <div className="flex flex-wrap justify-center gap-1.5">
-      {PACK.letters.map((ch) => (
+      {letters.map((ch) => (
         <button
           key={ch}
           type="button"

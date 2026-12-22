@@ -1,5 +1,6 @@
 import type { Question, QuestionResponse, QuestionWithAnswer } from './types'
 import { checkAnswer, type DiffPart } from './answer'
+import type { LanguageCode } from './languages'
 import { parseLevel } from './stories'
 
 /** Sets in the order their first question was added, each with its questions oldest first. */
@@ -56,8 +57,8 @@ function similarity(diff: DiffPart[]): number {
 const CLOSE_ENOUGH = 0.75
 
 /** Compares what was typed with the user's own answer. */
-export function compareWithAnswer(typed: string, answer: string): Comparison {
-  const check = checkAnswer(typed, answer)
+export function compareWithAnswer(typed: string, answer: string, language: LanguageCode): Comparison {
+  const check = checkAnswer(typed, answer, { language })
   if (check.verdict === 'exact') return { kind: 'same' }
   if (check.verdict === 'close' || similarity(check.diff) >= CLOSE_ENOUGH) return { kind: 'close', notes: check.notes, diff: check.diff }
   return { kind: 'different' }

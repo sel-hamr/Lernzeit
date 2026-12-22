@@ -580,7 +580,7 @@ Press <kbd>/</kbd> anywhere to search cards, tasks and docs.
 - **Practice history** saves every session after each rating, so one you leave half-way counts too: start and end, time on the cards (at most two minutes a card), reviews and how many were right, and the time per deck.
 - **Select** lets you tick cards across decks and practise only those.
 - After a card, the next one is always a different word. A word repeats only when it is the last one left.
-- Typing mode accepts small slips (`ue` for `ü`, a missing umlaut, lowercase, a missing article), then shows the exact spelling with the wrong letters marked. Listening mode plays the German and you type what you hear, at 0.6×, 0.8×, 1× or 1.2×.
+- Typing mode accepts small slips (`ue` for `ü`, a missing umlaut, lowercase, a missing article), then shows the exact spelling with the wrong letters marked. French and English have rules of their own, such as *oe* for *œ* and British or American spelling ([docs/languages.md](docs/languages.md#checking-answers)). Listening mode plays the German and you type what you hear, at 0.6×, 0.8×, 1× or 1.2×.
 - The Thorsten voice is a natural German voice that runs on your device. It downloads once (63 MB) and then needs no internet, key or account. Voice by Thorsten Müller ([Thorsten-Voice](https://github.com/thorstenMueller/Thorsten-Voice), public domain). [docs/voice.md](docs/voice.md) explains it.
 - Images can be uploaded, pasted with <kbd>Ctrl</kbd>+<kbd>V</kbd> or dropped, and are resized to 600 px wide WebP. A card can use an emoji instead.
 - The **+** button quick-adds an English and German pair, tagged `incomplete`.

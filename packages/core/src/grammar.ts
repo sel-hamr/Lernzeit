@@ -1,5 +1,6 @@
 import type { Card, DrillStat, ExerciseStat, GrammarExercise, GrammarTopic, StoryLevel } from './types'
 import { checkAnswer, type CheckResult } from './answer'
+import type { LanguageCode } from './languages'
 import { checkDrill, orderByNeed, pickQuestion, pickRound, scoreAfter, shuffle, spokenAnswer, type DrillQuestion, type DrillResult } from './drills'
 import { parseLevel } from './stories'
 import { DAY, MINUTE } from './time'
@@ -332,8 +333,8 @@ export function questionKey(question: RoundQuestion): string {
 const RANK: Record<CheckResult['verdict'], number> = { exact: 0, close: 1, wrong: 2 }
 
 /** The best check of a typed answer against each right one; a wrong answer is compared with the first. */
-function checkTyped(typed: string, answers: string[]): DrillResult {
-  const checks = answers.map((a) => checkAnswer(typed, a, { missingUmlaut: false }))
+function checkTyped(typed: string, answers: string[], language: LanguageCode): DrillResult {
+  const checks = answers.map((a) => checkAnswer(typed, a, { language, exercise: true }))
   const best = checks.reduce((a, b) => (RANK[b.verdict] < RANK[a.verdict] ? b : a))
   const check = best.verdict === 'wrong' ? checks[0] : best
   return { correct: check.verdict !== 'wrong', check }
@@ -344,13 +345,13 @@ function checkTyped(typed: string, answers: string[]): DrillResult {
  * mistake), the words in the order tapped, or typed text. Typed text may have
  * small slips, but not a missing umlaut.
  */
-export function checkQuestion(question: RoundQuestion, answer: string): DrillResult {
-  if (question.kind !== 'exercise') return checkDrill(question, answer)
+export function checkQuestion(question: RoundQuestion, answer: string, language: LanguageCode): DrillResult {
+  if (question.kind !== 'exercise') return checkDrill(question, answer, language)
   const { form } = question
-  if (form.type === 'gap') return form.options ? { correct: form.answers.includes(answer) } : checkTyped(answer, form.answers)
+  if (form.type === 'gap') return form.options ? { correct: form.answers.includes(answer) } : checkTyped(answer, form.answers, language)
   if (form.type === 'mistake') return { correct: Number(answer) === form.wrongIndex }
   if (form.type === 'order') return { correct: form.answers.some((a) => plain(a) === plain(answer)) }
-  return checkTyped(answer, form.answers)
+  return checkTyped(answer, form.answers, language)
 }
 
 /** The right sentence of an exercise question. */

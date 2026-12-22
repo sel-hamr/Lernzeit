@@ -2,6 +2,7 @@ import type { Card, DrillKind, DrillStat, Gender, Tense } from './types'
 import { checkAnswer, diffChars, type CheckResult } from './answer'
 import { formsOf, isImpersonal, PERSONS, TENSES, type Person } from './conjugation'
 import { splitArticle } from './german'
+import type { LanguageCode } from './languages'
 
 /*
  * Questions about your own cards, for grammar practice: the gender, plural
@@ -158,7 +159,7 @@ export interface DrillResult {
 const RANK: Record<CheckResult['verdict'], number> = { exact: 0, close: 1, wrong: 2 }
 
 /** Checks an answer. ue for ü and lowercase are fine; a missing umlaut is not, because that is what is drilled. */
-export function checkDrill(question: DrillQuestion, answer: string): DrillResult {
+export function checkDrill(question: DrillQuestion, answer: string, language: LanguageCode): DrillResult {
   if (question.kind === 'gender') return { correct: answer === question.answer }
 
   if (question.kind === 'plural') {
@@ -167,13 +168,13 @@ export function checkDrill(question: DrillQuestion, answer: string): DrillResult
     if (typed.gender && typed.gender !== 'die') {
       return { correct: false, check: { verdict: 'wrong', notes: ['The plural article is always die'], diff: diffChars(typed.word, expected) } }
     }
-    const check = checkAnswer(typed.word, expected, { missingUmlaut: false })
+    const check = checkAnswer(typed.word, expected, { language, exercise: true })
     return { correct: check.verdict !== 'wrong', check }
   }
 
   const words = answer.trim().split(/\s+/)
   const typed = words.length > 1 && PRONOUNS[question.person].includes(words[0].toLowerCase()) ? words.slice(1).join(' ') : answer
-  const checks = question.answers.map((a) => checkAnswer(typed, a, { missingUmlaut: false }))
+  const checks = question.answers.map((a) => checkAnswer(typed, a, { language, exercise: true }))
   const best = checks.reduce((a, b) => (RANK[b.verdict] < RANK[a.verdict] ? b : a))
   // A wrong answer is shown against the spelling the drill shows.
   const check = best.verdict === 'wrong' ? checks[0] : best

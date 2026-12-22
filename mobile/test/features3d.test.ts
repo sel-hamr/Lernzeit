@@ -139,7 +139,7 @@ describe('questions', () => {
     expect(hintUsed('Lehrer', 'Ich arbeite')).toBe(false)
     expect(addHint('Ich arbeite  ', 'als')).toBe('Ich arbeite als')
     expect(addHint('', 'Ich')).toBe('Ich')
-    expect(comparisonLabel(compareWithAnswer('Ich wohne in Berlin.', 'Ich wohne in Berlin.')).label).toBe('Matches your answer')
+    expect(comparisonLabel(compareWithAnswer('Ich wohne in Berlin.', 'Ich wohne in Berlin.', 'de')).label).toBe('Matches your answer')
     expect(comparisonLabel({ kind: 'different' }).tone).toBe('neutral')
   })
 

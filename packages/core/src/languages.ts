@@ -15,15 +15,17 @@ export interface LearningLanguage {
   speech: string
   /** Its Meaning language. "Arabic" is Modern Standard Arabic. */
   meaning: { code: string; name: string }
+  /** The letters a keyboard may not have, offered as buttons where an answer is typed. */
+  letters: readonly string[]
 }
 
 const ENGLISH = { code: 'en', name: 'English' }
 
 /** In the order of the tabs. */
 export const LEARNING_LANGUAGES: readonly LearningLanguage[] = [
-  { code: 'de', name: 'German', speech: 'de-DE', meaning: ENGLISH },
-  { code: 'fr', name: 'French', speech: 'fr-FR', meaning: ENGLISH },
-  { code: 'en', name: 'English', speech: 'en-US', meaning: { code: 'ar', name: 'Arabic' } },
+  { code: 'de', name: 'German', speech: 'de-DE', meaning: ENGLISH, letters: ['ä', 'ö', 'ü', 'ß'] },
+  { code: 'fr', name: 'French', speech: 'fr-FR', meaning: ENGLISH, letters: ['é', 'è', 'ê', 'ë', 'à', 'â', 'ç', 'î', 'ï', 'ô', 'ù', 'û', 'œ'] },
+  { code: 'en', name: 'English', speech: 'en-US', meaning: { code: 'ar', name: 'Arabic' }, letters: [] },
 ]
 
 /** What records from before there were several languages are, and what a User learns until they switch. */

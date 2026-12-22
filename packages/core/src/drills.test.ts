@@ -115,36 +115,36 @@ describe('checking an answer', () => {
 
   it('takes the pressed article for der / die / das', () => {
     const q: DrillQuestion = { kind: 'gender', cardId: hund.id, answer: 'der' }
-    expect(checkDrill(q, 'der').correct).toBe(true)
-    expect(checkDrill(q, 'das').correct).toBe(false)
+    expect(checkDrill(q, 'der', 'de').correct).toBe(true)
+    expect(checkDrill(q, 'das', 'de').correct).toBe(false)
   })
 
   it('takes a plural with or without die', () => {
-    expect(checkDrill(plural, 'die Äpfel').check?.verdict).toBe('exact')
-    expect(checkDrill(plural, 'Äpfel').check?.verdict).toBe('exact')
-    expect(checkDrill(plural, 'äpfel').correct).toBe(true)
-    expect(checkDrill(plural, 'Aepfel').correct).toBe(true)
+    expect(checkDrill(plural, 'die Äpfel', 'de').check?.verdict).toBe('exact')
+    expect(checkDrill(plural, 'Äpfel', 'de').check?.verdict).toBe('exact')
+    expect(checkDrill(plural, 'äpfel', 'de').correct).toBe(true)
+    expect(checkDrill(plural, 'Aepfel', 'de').correct).toBe(true)
   })
 
   it('counts a missing umlaut or a singular article as wrong', () => {
-    expect(checkDrill(plural, 'Apfel').correct).toBe(false)
-    const der = checkDrill(plural, 'der Äpfel')
+    expect(checkDrill(plural, 'Apfel', 'de').correct).toBe(false)
+    const der = checkDrill(plural, 'der Äpfel', 'de')
     expect(der.correct).toBe(false)
     expect(der.check?.notes[0]).toContain('die')
   })
 
   it('takes a verb form with or without its pronoun', () => {
-    expect(checkDrill(verb('du', ['fährst']), 'fährst').correct).toBe(true)
-    expect(checkDrill(verb('du', ['fährst']), 'du fährst').check?.verdict).toBe('exact')
-    expect(checkDrill(verb('er', ['fährt']), 'sie fährt').correct).toBe(true)
-    expect(checkDrill(verb('du', ['fährst']), 'fahrst').correct).toBe(false)
+    expect(checkDrill(verb('du', ['fährst']), 'fährst', 'de').correct).toBe(true)
+    expect(checkDrill(verb('du', ['fährst']), 'du fährst', 'de').check?.verdict).toBe('exact')
+    expect(checkDrill(verb('er', ['fährt']), 'sie fährt', 'de').correct).toBe(true)
+    expect(checkDrill(verb('du', ['fährst']), 'fahrst', 'de').correct).toBe(false)
   })
 
   it('takes either spelling when a form has two', () => {
     const q = verb('du', ['fandest', 'fandst'])
-    expect(checkDrill(q, 'fandst').check?.verdict).toBe('exact')
+    expect(checkDrill(q, 'fandst', 'de').check?.verdict).toBe('exact')
     // A wrong answer is compared with the spelling that is shown.
-    expect(checkDrill(q, 'findst').check?.diff).toEqual(diffChars('findst', 'fandest'))
+    expect(checkDrill(q, 'findst', 'de').check?.diff).toEqual(diffChars('findst', 'fandest'))
   })
 
   it('says the whole answer aloud with its pronoun', () => {

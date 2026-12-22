@@ -1,6 +1,6 @@
 /* eslint-disable react-hooks/purity, react-hooks/set-state-in-effect, react-hooks/preserve-manual-memoization --
    a practice round reads the clock when a card is shown or rated and resets its per-card state when the card changes, as the web ReviewPage does */
-import type { CheckResult } from '@lernzeit/core/answer'
+import { checkCardAnswer, expectedAnswer, type CheckResult } from '@lernzeit/core/answer'
 import { parseCloze, stripCloze, wordKind } from '@lernzeit/core/german'
 import { cardText, isPluralOnly } from '@lernzeit/core/wordCards'
 import { addDeckTime, addRating, readPlan, type ReviewPlan } from '@lernzeit/core/practice'
@@ -30,7 +30,7 @@ import { zoneOf } from '../timer/timerStore'
 import { AnimatedBar, AnimatedCheck, FadeInUp, haptics, Pressable, RollingNumber, springs, SWEEP_DELAY_MS, timings } from '../motion'
 import { CHROME_FONT_SCALE, numbers, useTheme } from '../theme'
 import { Button, Chip, EmptyState, IconButton, Sheet, ToggleRow } from '../ui'
-import { checkTyped, expectedAnswer, pickedRound, practisesDeck, roundFor, startRound, type Progress } from './round'
+import { pickedRound, practisesDeck, roundFor, startRound, type Progress } from './round'
 import { dayWords } from './days'
 import { markExample } from './example'
 import { pictureHeights } from './layout'
@@ -181,7 +181,7 @@ function Round() {
   const reveal = () => {
     if (!card || !review || revealed) return
     if (typing) {
-      const result = checkTyped(typed, expectedAnswer(card, review.direction, listening, language.code))
+      const result = checkCardAnswer(typed, expectedAnswer(card, review.direction, listening, language.code), language.code)
       setCheck(result)
       if (result.verdict === 'wrong') haptics.warning()
       else haptics.success()
