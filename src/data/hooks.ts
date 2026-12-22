@@ -80,8 +80,8 @@ export function useAllDecks(): Deck[] | undefined {
 }
 
 /**
- * The Decks of the page's Learning language. Like everything below that belongs to one language, they
- * are picked here from every row, so a switch never shows the other language's while a query runs.
+ * The Decks of the page's Learning language. Like everything below that says so, they are picked
+ * here from every row, so a switch never shows the other language's while a query runs.
  */
 export function useDecks(): Deck[] {
   return useInLanguage(useAllDecks()) ?? EMPTY
@@ -182,7 +182,7 @@ export function useSentences(): Sentence[] | undefined {
   return useInLanguage(useLiveQuery(() => db.sentences.toArray(), []))
 }
 
-/** How often the User has seen each Sentence. A record may outlive its Sentence, and is then ignored. */
+/** How often the User has seen each Sentence, of every Learning language. A record may outlive its Sentence, and is then ignored. */
 export function useSentenceStudies(): SentenceStudy[] | undefined {
   return useLiveQuery(() => db.sentenceStudy.toArray(), [])
 }

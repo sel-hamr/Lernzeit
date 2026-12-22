@@ -2,7 +2,7 @@
 
 Read short stories with your decks. Every word that is in a deck is highlighted by how well you know it, nouns take their gender colour, and tapping any word shows its card or adds it to a deck. In AI stories, important words also explain themselves: what they mean, why they have this form here, and a tip.
 
-Each story stores its [Learning language](languages.md), which never changes. On the web, tabs under the title switch between German, French and English: the page lists only the current language's stories, and a new story gets that language. An open story stays in its own language, with the words of that language's decks. This page's examples and its rules for word forms are German.
+Each story stores its [Learning language](languages.md), which never changes. On the web, tabs under the title switch between German, French and English: the page lists only the stories of the current Learning language, and a new story gets that one. An open story stays in its own, with the words of the decks in it. This page's examples and its rules for word forms are German.
 
 ## Where things live
 

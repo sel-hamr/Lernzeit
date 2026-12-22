@@ -6,7 +6,7 @@ Save the sentences you want to remember, and study them until you do. You give C
 
 A **Sentence** is part of a User's own **Progress** ([ADR 0002](adr/0002-sentences-are-progress.md)). Only that User sees it, every User can save them, Normal users included, and it is not a card and not in the Library.
 
-Each Sentence stores its [Learning language](languages.md), which never changes. On the web, tabs under the title switch between German, French and English, and the page shows only the current language's Sentences. Claude saves German Sentences only, for now.
+Each Sentence stores its [Learning language](languages.md), which never changes. On the web, tabs under the title switch between German, French and English, and the page shows only the Sentences of the current Learning language. Claude saves German Sentences only, for now.
 
 ## Saving a Sentence
 
@@ -92,11 +92,11 @@ Sentences are studied, not tested. There is no typing, rating, word ordering or 
 - **The matching flashcard is shown separately**, as in the story reader. Words that match a card get a dotted underline.
   - Wide screens (1100px and up): a panel beside the Sentence uses the reader's word panel. It shows the card with New / Learning / Known and **Open card**, or "Not in your decks yet" with **Add card** for Admins.
   - Narrow screens: the note has **Show card** (or **Add to a deck**), which opens it in a dialog.
-- **Search**: the box above the card narrows which Sentences Previous and Next go through ("2 of 5 matching"). It matches the Sentence and the translation, in the current language. There is no separate list page.
+- **Search**: the box above the card narrows which Sentences Previous and Next go through ("2 of 5 matching"). It matches the Sentence and the translation, in the current Learning language. There is no separate list page.
 - **Order**: never-seen Sentences first, newest of those first, then the ones seen longest ago, so every Sentence comes back in turn.
 - **Seen**: a Sentence counts as seen once it is on screen, at most once per local day. There is no button. The card shows "Seen 4 times · last 3 days ago", or "New".
 - **Delete**: the ⋯ menu on the card, with a confirmation first. The next Sentence then shows.
-- **Switching**: only this page's own tabs switch it. When another device switches, the open Sentence and a word being added from it stay, and the new language shows once you come back to the page.
+- **Switching**: only this page's own tabs switch it. When another device switches, the open Sentence and a word being added from it stay, and the new Learning language shows once you come back to the page. Tapping the tab that is shown keeps the User in it.
 - **Study time**: active time on the page is saved as a **Study session**, the same way story reading is. It goes to the same Topic that Questions practice uses, unless a timer is already running for it. A new setting, **Count sentence study as study time**, controls it and is on by default.
 
 ## Where it is in the app
@@ -105,7 +105,7 @@ Sentences are studied, not tested. There is no typing, rating, word ordering or 
 - **Menu order**: Today, Timer, Flashcards, Grammar, Stories, **Sentences**, Questions, Docs, History, Board. It sits next to Stories because it uses the reader's word panel.
 - **Phone**: in the menu. The bottom bar stays Today, Cards, Stories, Timer. The bar stays visible on the page.
 - **Settings → Features**: a switch, on by default, with the description "Your own sentences, with a note on every word." Turning it off removes the page from the menu and deletes nothing. Claude can still save Sentences.
-- **Empty state**: "No German sentences yet" (or the current language), then "Give Claude a sentence in German and it saves it here, corrected, with a note on every word." Below that is the same Claude check as in Stories' **Write with AI**:
+- **Empty state**: "No German sentences yet" (or French, or English), then "Give Claude a German sentence and it saves it here, corrected, with a note on every word.", or in French and English "Claude saves only German sentences so far." Below that is the same Claude check as in Stories' **Write with AI**:
   - not connected: a **Connect Claude** link to Settings → Claude
   - connected: **Open Claude**, which opens a chat with "Save this German sentence to Lernzeit: " for the User to finish
 

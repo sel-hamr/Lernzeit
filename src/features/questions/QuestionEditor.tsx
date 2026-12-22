@@ -22,8 +22,9 @@ interface EditorProps {
 }
 
 /**
- * Adds a question in the current Learning language, or edits `question`. The question is in the Library, and `answerOnly` (for those
- * who do not change it, a Normal user) leaves just the User's own answer to write, their Progress.
+ * Adds a question in the current Learning language, or edits `question`. The question is in the
+ * Library, and `answerOnly` (for those who do not change it, a Normal user) leaves just the User's
+ * own answer to write, their Progress.
  */
 export function QuestionEditorDialog({ answerOnly, ...props }: EditorProps & { answerOnly?: boolean }) {
   // A fresh form each time it opens, so a closed draft never comes back.
@@ -94,7 +95,7 @@ function QuestionEditor({ open, question, set: startSet, onClose, onDeleted }: E
   const learning = useLearningText()
   const language = useLanguage()
   // The examples are German with English meanings.
-  const examples = language.code === 'de'
+  const examplesFit = language.code === 'de'
   const questions = useQuestions()
   const { toast, confirm } = useFeedback()
   const formId = useId()
@@ -171,26 +172,26 @@ function QuestionEditor({ open, question, set: startSet, onClose, onDeleted }: E
         className="flex flex-col gap-5"
       >
         <Field label="Question" htmlFor="question-text">
-          <Input id="question-text" value={text} onChange={(e) => setText(e.target.value)} placeholder={examples ? 'Was ist dein Beruf?' : undefined} autoComplete="off" {...learning} autoFocus={!question} />
+          <Input id="question-text" value={text} onChange={(e) => setText(e.target.value)} placeholder={examplesFit ? 'Was ist dein Beruf?' : undefined} autoComplete="off" {...learning} autoFocus={!question} />
         </Field>
         <Field label={`${language.meaning.name} (optional)`} htmlFor="question-english">
           <Input
             id="question-english"
             value={english}
             onChange={(e) => setEnglish(e.target.value)}
-            placeholder={examples ? 'What is your job?' : undefined}
+            placeholder={examplesFit ? 'What is your job?' : undefined}
             autoComplete="off"
             dir="auto"
           />
         </Field>
         <Field label="Your answer" htmlFor="question-mine" hint="Your real answer, about your life. This is the one you practise.">
-          <Textarea id="question-mine" rows={2} value={myAnswer} onChange={(e) => setMyAnswer(e.target.value)} placeholder={examples ? 'Ich bin Softwareentwickler.' : undefined} {...learning} />
+          <Textarea id="question-mine" rows={2} value={myAnswer} onChange={(e) => setMyAnswer(e.target.value)} placeholder={examplesFit ? 'Ich bin Softwareentwickler.' : undefined} {...learning} />
         </Field>
         <Field label="Suggested answer (optional)" htmlFor="question-suggested" hint="An example answer that shows the sentence pattern.">
-          <Textarea id="question-suggested" rows={2} value={suggested} onChange={(e) => setSuggested(e.target.value)} placeholder={examples ? 'Ich arbeite als Lehrerin.' : undefined} {...learning} />
+          <Textarea id="question-suggested" rows={2} value={suggested} onChange={(e) => setSuggested(e.target.value)} placeholder={examplesFit ? 'Ich arbeite als Lehrerin.' : undefined} {...learning} />
         </Field>
         <Field label="Useful words (optional)" htmlFor="question-words" hint="Separate them with commas. Practice offers them as hints, with the words of your answer.">
-          <Input id="question-words" value={words} onChange={(e) => setWords(e.target.value)} placeholder={examples ? 'Lehrer, die Ärztin, arbeiten als' : undefined} autoComplete="off" {...learning} />
+          <Input id="question-words" value={words} onChange={(e) => setWords(e.target.value)} placeholder={examplesFit ? 'Lehrer, die Ärztin, arbeiten als' : undefined} autoComplete="off" {...learning} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Set" htmlFor="question-set">

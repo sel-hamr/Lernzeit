@@ -41,7 +41,7 @@ function StoryForm({ story, onClose, onSaved, onDeleted }: { story?: Story; onCl
   const learning = useLearningText()
   const language = useLanguage()
   // The examples are German with English meanings.
-  const examples = language.code === 'de'
+  const examplesFit = language.code === 'de'
   const decks = useDecks()
   const topics = useLibraryTopics()
   const { toast, confirm } = useFeedback()
@@ -92,7 +92,7 @@ function StoryForm({ story, onClose, onSaved, onDeleted }: { story?: Story; onCl
       className="flex flex-col gap-5"
     >
       <Field label="Title" htmlFor="story-title">
-        <Input id="story-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={examples ? 'Ein Tag in Berlin' : undefined} autoComplete="off" {...learning} autoFocus={!story} />
+        <Input id="story-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={examplesFit ? 'Ein Tag in Berlin' : undefined} autoComplete="off" {...learning} autoFocus={!story} />
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Level" htmlFor="story-level">
@@ -121,7 +121,7 @@ function StoryForm({ story, onClose, onSaved, onDeleted }: { story?: Story; onCl
         htmlFor="story-text"
         hint={text.trim() ? `${count(paragraphs, 'paragraph')} · ${count(countWords(text), 'word')}. Leave an empty line between paragraphs.` : 'Leave an empty line between paragraphs.'}
       >
-        <Textarea id="story-text" rows={10} value={text} onChange={(e) => setText(e.target.value)} {...learning} placeholder={examples ? 'Anna wohnt in Berlin. Sie hat einen Hund.' : undefined} />
+        <Textarea id="story-text" rows={10} value={text} onChange={(e) => setText(e.target.value)} {...learning} placeholder={examplesFit ? 'Anna wohnt in Berlin. Sie hat einen Hund.' : undefined} />
       </Field>
       <Field
         label={`${language.meaning.name} translation (optional)`}
@@ -137,7 +137,7 @@ function StoryForm({ story, onClose, onSaved, onDeleted }: { story?: Story; onCl
           rows={6}
           value={translation}
           onChange={(e) => setTranslation(e.target.value)}
-          placeholder={examples ? 'Anna lives in Berlin. She has a dog.' : undefined}
+          placeholder={examplesFit ? 'Anna lives in Berlin. She has a dog.' : undefined}
           dir="auto"
         />
       </Field>

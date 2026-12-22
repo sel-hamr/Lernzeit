@@ -32,7 +32,7 @@ A personal question has no single right answer, so **Your answer** is the one yo
 
 ## The Questions page
 
-Tabs under the title switch between German, French and English (web only so far). The page, its sets and **Practise all** hold only the current language's questions, and a new question gets that language. A round you started runs to its end in its own language.
+Tabs under the title switch between German, French and English (web only so far). The page, its sets and **Practise all** hold only the questions of the current Learning language, and a new question gets that one. A round you started runs to its end in the one it started in.
 
 Each set is a card with its name, how many questions it has and how many have your answer. **Show questions** opens the list under the card, **Add** adds a question to the set, and **Practise** starts a round with it. **Practise all** at the top takes every question.
 

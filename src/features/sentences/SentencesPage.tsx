@@ -62,7 +62,9 @@ function Sentences({ onSwitch }: { onSwitch: (code: LanguageCode) => void }) {
       ) : (
         <div className="rounded-section border border-line">
           <EmptyState icon={<TextQuote size={20} strokeWidth={1.6} />} title={`No ${language.name} sentences yet`} action={<ClaudeCheck />}>
-            Give Claude a sentence in {language.name} and it saves it here, corrected, with a note on every word.
+            {language.code === 'de'
+              ? 'Give Claude a German sentence and it saves it here, corrected, with a note on every word.'
+              : 'Claude saves only German sentences so far.'}
           </EmptyState>
         </div>
       )}

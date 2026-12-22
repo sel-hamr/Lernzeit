@@ -38,7 +38,7 @@ Each has a rule with tables, 3 or 4 examples with their English, and 12 to 16 ex
 
 ## The Grammar page
 
-Tabs under the title switch between German, French and English (web only so far). The path, **Continue** and **Review** hold only the current language's topics, and a new topic gets that language, which never changes ([languages.md](languages.md)). An open topic and a round stay in their own language, with the words of that language's cards.
+Tabs under the title switch between German, French and English (web only so far). The path, **Continue** and **Review** hold only the topics of the current Learning language, and a new topic gets that one, for good ([languages.md](languages.md)). An open topic and a round stay in the topic's, with the words of the cards in it.
 
 - **Continue** shows the next topic on your path with its progress: the one you started and have not mastered, or else the first new one. **Practise** starts a round; for a new topic, **Start: read the rule** opens it first.
 - **Review** shows how many exercises are due, and when the next one is if none are. **Start review** practises them.
@@ -119,7 +119,7 @@ Each exercise remembers when it is due again:
 | Section | Pick one or type a new one. Empty means *My topics* |
 | Level | A1 to C2, or none. The path orders topics by it |
 | Rule | A blank line starts a new paragraph. `- ` lines make a list, `\| a \| b \|` lines a table (a `\|---\|---\|` line under the first row marks the header), `### ` a heading, `**bold**` and `*italic*` |
-| Examples | One per line: `German = English`, or the two languages of the topic. The meaning is optional |
+| Examples | One per line: `German = English`, or the topic's Learning language = its Meaning language. The meaning is optional |
 | Exercises | One per line: `exercise = English // why`. The meaning and why are optional |
 | Also practise with my cards | None, der / die / das, plurals, or your verbs (every tense, or one) |
 

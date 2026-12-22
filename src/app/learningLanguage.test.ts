@@ -69,8 +69,12 @@ const show = async (page: ComponentType, { path = '/', route, viewer = 'admin' }
   screen = await renderPage(createElement(page), { viewer, path, route })
   return screen
 }
-/** What a switch on the User's phone does to this page once it syncs. */
-const switchElsewhere = (code: LanguageCode) => act(async () => setLearningLanguage(code))
+/** What a switch on the User's phone does to this page once it syncs, with the time a page needs to follow it. */
+const switchElsewhere = (code: LanguageCode) =>
+  act(async () => {
+    await setLearningLanguage(code)
+    await new Promise<void>((done) => setTimeout(done, 100))
+  })
 const text = () => screen!.container.textContent ?? ''
 const field = (selector: string) => screen!.container.querySelector<HTMLInputElement | HTMLTextAreaElement>(selector)
 const submit = (selector: string) => act(async () => field(selector)!.form!.requestSubmit())
@@ -160,6 +164,18 @@ describe('Questions', () => {
     await page.click('English')
     await page.findText('No English questions yet')
     expect(page.controls()).toContain('Write a question')
+  })
+
+  it('opens a set in one language only, also when both have one of that name', async () => {
+    await db.questions.bulkPut([question('de-own', 'Mine', 'Wie geht es dir?'), question('fr-own', 'Mine', 'Comment vas-tu ?', 'fr')])
+    await db.questions.bulkDelete(['beruf', 'metier', 'ville'])
+    const page = await show(QuestionsPage)
+    await page.findText('Mine')
+    await page.click('Show questions')
+    await page.findText('Wie geht es dir?')
+    await switchElsewhere('fr')
+    expect(page.controls()).toContain('Show questions')
+    expect(text()).not.toContain('Comment vas-tu ?')
   })
 
   it('saves a new question in the language its editor opened in, though another device switches meanwhile', async () => {
@@ -274,6 +290,14 @@ describe('Grammar', () => {
 })
 
 describe('Sentences', () => {
+  it('does not say that Claude saves French or English Sentences yet', async () => {
+    await setLearningLanguage('en')
+    const page = await show(SentencesPage)
+    await page.findText('No English sentences yet')
+    await page.findText('Claude saves only German sentences so far.')
+    expect(text()).not.toContain('Give Claude a')
+  })
+
   it('has the tabs and shows only the Sentences of the current language', async () => {
     const page = await show(SentencesPage, { viewer: 'normal' })
     await page.findText('Gib mir das Salz.')
@@ -289,7 +313,6 @@ describe('Sentences', () => {
 
     await page.click('English')
     await page.findText('No English sentences yet')
-    expect(text()).toContain('Give Claude a sentence in English')
     expect(page.controls()).toContain('Add with Claude')
   })
 
@@ -312,6 +335,11 @@ describe('Sentences', () => {
     expect(field('input[placeholder="Meaning"]')?.value).toBe('salt')
     expect(text()).toContain('Gib mir das Salz.')
     expect(tabs()).toEqual(['[German]', 'French', 'English'])
+    // The tab shown still switches: the User stays in German everywhere.
+    await page.click('German')
+    await vi.waitFor(async () => expect(await getLearningLanguage()).toBe('de'))
+    expect(field('input[placeholder="Meaning"]')?.value).toBe('salt')
+    await switchElsewhere('fr')
     // The page the User goes to next is in the new language, and so is this one when they come back.
     page.unmount()
     const again = await show(SentencesPage)

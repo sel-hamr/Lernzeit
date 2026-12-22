@@ -88,7 +88,7 @@ describe('with no Sentences', () => {
   it('explains them and opens Claude when it is connected', async () => {
     const page = await show()
     await page.findText('No German sentences yet')
-    await page.findText('Give Claude a sentence in German and it saves it here, corrected, with a note on every word.')
+    await page.findText('Give Claude a German sentence and it saves it here, corrected, with a note on every word.')
     await vi.waitFor(() => expect(page.controls()).toContain('Open Claude'))
     expect(page.controls()).toContain('Add with Claude')
     expect(text()).toContain('save_sentence')

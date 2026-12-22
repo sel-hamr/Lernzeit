@@ -52,13 +52,16 @@ export default function QuestionsPage() {
   const responses = useResponses()
   const canEdit = useCanEditLibrary()
   const [editing, setEditing] = useState<{ question?: QuestionWithAnswer; set?: string } | null>(null)
+  // Two Learning languages can have a set of the same name, so an open set is kept with its language.
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
+  const setKey = (set: string) => `${language.code}:${set}`
 
   const toggle = (set: string) =>
     setExpanded((current) => {
       const next = new Set(current)
-      if (next.has(set)) next.delete(set)
-      else next.add(set)
+      const key = setKey(set)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
       return next
     })
 
@@ -94,7 +97,7 @@ export default function QuestionsPage() {
         }
       />
 
-      <LanguageTabs onSwitch={() => setExpanded(new Set())} />
+      <LanguageTabs />
 
       {questions && !total ? (
         <div className="rounded-section border border-line">
@@ -117,7 +120,7 @@ export default function QuestionsPage() {
       ) : (
         <div className="flex flex-col gap-3">
           {groups.map(({ set, questions: items }) => {
-            const open = expanded.has(set)
+            const open = expanded.has(setKey(set))
             const withAnswer = items.filter((q) => q.myAnswer).length
             return (
               <Section key={set} className="overflow-hidden">
