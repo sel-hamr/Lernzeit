@@ -113,7 +113,7 @@ describe('with no Sentences', () => {
     servicesWith()
     const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined)
     await open()
-    expect(await screen.findByText('No sentences yet')).toBeTruthy()
+    expect(await screen.findByText('No German sentences yet')).toBeTruthy()
     expect(screen.getByText('Give Claude a German sentence and it saves it here, corrected, with a note on every word.')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Add with Claude' })).toBeTruthy()
     expect(screen.getByText(/save_sentence/)).toBeTruthy()
@@ -209,7 +209,7 @@ describe('word notes and cards', () => {
 
   it('underlines words with a card and shows the card in a sheet', async () => {
     const library = withSentences()
-    const deck = createDeck(library, { name: 'Küche' })
+    const deck = createDeck(library, { name: 'Küche', language: 'de' })
     quickAddCard(library, { english: 'salt', german: 'das Salz', deckId: deck.id })
     await open()
     await fireEvent.press(await screen.findByRole('button', { name: 'Next' }))
@@ -224,14 +224,14 @@ describe('word notes and cards', () => {
 
   it('adds a word without a card to a deck, filled in from its note', async () => {
     const library = withSentences()
-    createDeck(library, { name: 'Küche' })
+    createDeck(library, { name: 'Küche', language: 'de' })
     await open()
     await fireEvent.press(await screen.findByRole('button', { name: 'Next' }))
     await screen.findByText('Pass me the salt.')
     await fireEvent.press(screen.getByText('Salz'))
     await fireEvent.press(await screen.findByRole('button', { name: 'Add to a deck' }))
     expect(await screen.findByText('Not in your decks yet.')).toBeTruthy()
-    expect(screen.getByLabelText('English').props.value).toBe('salt')
+    expect(screen.getAllByLabelText('English').at(-1)!.props.value).toBe('salt')
     await fireEvent.press(screen.getByRole('button', { name: 'Add card' }))
     await waitFor(() => expect(library.list<Card>('cards')).toEqual([expect.objectContaining({ german: 'Salz', gender: 'das', english: 'salt', exampleDe: 'Gib mir das Salz.', tags: ['incomplete'] })]))
   })
@@ -281,7 +281,7 @@ describe('study time', () => {
   function withTopic(options?: Parameters<typeof servicesWith>[0]) {
     const library = withSentences(options)
     const topic = createTopic(library, { name: 'Deutsch', color: 'blue', goals: uniformGoals(30) }, '2026-12-01')
-    createDeck(library, { name: 'Wörter', topicId: topic.id })
+    createDeck(library, { name: 'Wörter', language: 'de', topicId: topic.id })
     return { library, topic }
   }
 

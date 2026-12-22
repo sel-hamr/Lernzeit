@@ -5,11 +5,12 @@
  */
 import { sentenceSeen } from '@lernzeit/core/sentences'
 import type { Sentence, SentenceStudy } from '@lernzeit/core/types'
+import { useInLanguage } from '../data/learningLanguage'
 import type { LocalLibrary } from '../store/library'
 import { useLiveQuery } from '../store/live'
 
-/** The User's Sentences, in no order: the screen orders them (@lernzeit/core/sentences). */
-export const useSentences = (): Sentence[] => useLiveQuery(['sentences'], (l) => l.list<Sentence>('sentences'), [])
+/** The User's Sentences in this screen's Learning language, in no order: the screen orders them (@lernzeit/core/sentences). */
+export const useSentences = (): Sentence[] => useInLanguage(useLiveQuery(['sentences'], (l) => l.list<Sentence>('sentences'), []))
 
 /** How often the User has seen each Sentence. A record may outlive its Sentence, and is then ignored. */
 export const useSentenceStudies = (): SentenceStudy[] => useLiveQuery(['sentenceStudy'], (l) => l.list<SentenceStudy>('sentenceStudy'), [])

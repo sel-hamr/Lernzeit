@@ -27,7 +27,7 @@ export const FEATURES: readonly Feature[] = [
   { id: 'grammar', label: 'Grammar', short: 'Grammar', icon: BookA, description: 'Grammar topics with rules and exercises.' },
   { id: 'stories', label: 'Stories', short: 'Stories', icon: BookOpen, description: 'Short texts to read, with notes on the words.' },
   { id: 'sentences', label: 'Sentences', short: 'Sentences', icon: TextQuote, description: 'Your own sentences, with a note on every word.' },
-  { id: 'questions', label: 'Questions', short: 'Q&A', icon: MessageCircleQuestionMark, description: 'Questions to answer in German.' },
+  { id: 'questions', label: 'Questions', short: 'Q&A', icon: MessageCircleQuestionMark, description: 'Questions to answer in the language you learn.' },
   { id: 'docs', label: 'Docs', short: 'Docs', icon: FileText, description: 'Markdown you saved to read.' },
 ]
 

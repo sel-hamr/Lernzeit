@@ -1,5 +1,10 @@
+import { KeepLanguage } from '../src/data/learningLanguage'
 import { PracticeHistory } from '../src/practice/PracticeHistory'
 
 export default function PracticeHistoryPage() {
-  return <PracticeHistory />
+  return (
+    <KeepLanguage>
+      <PracticeHistory />
+    </KeepLanguage>
+  )
 }

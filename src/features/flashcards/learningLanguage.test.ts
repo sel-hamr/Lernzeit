@@ -5,6 +5,7 @@
  */
 import 'fake-indexeddb/auto'
 import { act, createElement, type ComponentType } from 'react'
+import { useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db/db'
 import { getLearningLanguage, setLearningLanguage } from '@/data/learningLanguage'
@@ -84,6 +85,29 @@ describe('the Learning language tabs', () => {
     await page.click('German')
     await page.findText('Katze')
     expect(page.controls()).not.toContain('Practise deck')
+  })
+
+  it('leave an open card and the round being chosen alone when another device switches', async () => {
+    const Pages = () => createElement(useLocation().pathname === '/flashcards/review' ? ReviewPage : LibraryPage)
+    const page = await show(Pages, '/?deck=tiere&card=Hund')
+    await page.findText('Practise card')
+    await switchElsewhere('fr')
+    await page.findText('le chien')
+    expect(tabs()).toEqual(['German', '[French]', 'English'])
+    expect(page.controls()).toContain('Practise card')
+    expect(page.controls()).toContain('Play German audio')
+    expect(text()).toContain('English → German')
+
+    await switchElsewhere('de')
+    await page.findText('Practise deck')
+    await page.click('Practise deck')
+    await switchElsewhere('fr')
+    await page.findText('Practise Tiere')
+    expect(text()).toContain('English → German')
+    await page.click('Practise 2 questions')
+    // The round is in the language it was chosen in.
+    await page.findText('0 done · 2 left')
+    expect(text()).toContain('English → German')
   })
 
   it('open a language with no material, which says so and shows no other material', async () => {

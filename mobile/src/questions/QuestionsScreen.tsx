@@ -1,5 +1,5 @@
 /*
- * The Questions page, as the web's: questions in sets, like the speaking part of an exam. Write
+ * The Questions page, as the web's: the Learning language tabs, then its questions in sets, like the speaking part of an exam. Write
  * your own answer once, then answer from memory and compare. Practise one set or all of them.
  */
 import { count } from '@lernzeit/core/text'
@@ -9,7 +9,9 @@ import { ChevronDown, MessageCircleQuestionMark, Play, Plus } from 'lucide-react
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated'
+import { LanguageTabs } from '../components/LanguageTabs'
 import { Screen } from '../components/Screen'
+import { useLanguage } from '../data/learningLanguage'
 import { FadeInUp, listEnter, listExit, listLayout, Pressable, RollingNumber, springs } from '../motion'
 import { useCanEditLibrary } from '../libraryAccess'
 import { numbers, useTheme } from '../theme'
@@ -21,9 +23,11 @@ import { QuestionSheet } from './QuestionSheet'
 export function QuestionsScreen() {
   const { colors, type, spacing } = useTheme()
   const router = useRouter()
+  const language = useLanguage()
   const questions = useQuestions()
   const responses = useResponses()
   const [editing, setEditing] = useState<{ question?: QuestionWithAnswer; set?: string } | null>(null)
+  // Two Learning languages can have a set of the same name, so an open set is kept with its language.
   const [expanded, setExpanded] = useState<string[]>([])
   const canEdit = useCanEditLibrary()
   const sets = useMemo(() => questionSets(questions), [questions])
@@ -38,12 +42,13 @@ export function QuestionsScreen() {
         canEdit ? <IconButton icon={Plus} label="New question" onPress={() => setEditing({})} /> : undefined
       }
     >
+      <LanguageTabs />
       {!questions.length ? (
         <FadeInUp>
           <EmptyState
             icon={MessageCircleQuestionMark}
-            title="No questions yet"
-            body={canEdit ? 'Practise answering German questions, like in the speaking part of an exam. Write your own answer once, then answer from memory and compare.' : 'An Admin adds the questions. Then you practise answering them, like in the speaking part of an exam.'}
+            title={`No ${language.name} questions yet`}
+            body={canEdit ? `Practise answering ${language.name} questions, like in the speaking part of an exam. Write your own answer once, then answer from memory and compare.` : 'An Admin adds the questions. Then you practise answering them, like in the speaking part of an exam.'}
             action={
               canEdit ? <Button label="Write a question" variant="soft" size="sm" onPress={() => setEditing({})} /> : undefined
             }
@@ -62,9 +67,10 @@ export function QuestionsScreen() {
             </Card>
           </FadeInUp>
           {sets.map(({ set, questions: items, line }, i) => {
-            const open = expanded.includes(set)
+            const key = `${language.code}:${set}`
+            const open = expanded.includes(key)
             return (
-              <Animated.View key={set} layout={listLayout}>
+              <Animated.View key={key} layout={listLayout}>
               <FadeInUp index={1 + i} style={{ gap: spacing.sm }}>
                 <Card style={{ gap: spacing.md }}>
                   <View style={[styles.row, { gap: spacing.md }]}>
@@ -77,7 +83,7 @@ export function QuestionsScreen() {
                   <View style={[styles.row, { gap: spacing.sm }]}>
                     <Button label="Practise" size="sm" icon={<Play size={13} color={colors.onPrimary} fill={colors.onPrimary} />} onPress={() => practise(set)} style={styles.grow} />
                     <Pressable
-                      onPress={() => setExpanded(open ? expanded.filter((s) => s !== set) : [...expanded, set])}
+                      onPress={() => setExpanded(open ? expanded.filter((k) => k !== key) : [...expanded, key])}
                       accessibilityRole="button"
                       accessibilityLabel={open ? 'Hide questions' : 'Show questions'}
                       accessibilityState={{ expanded: open }}

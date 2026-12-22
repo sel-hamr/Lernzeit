@@ -1,5 +1,7 @@
 import { buildToday, type TodayView } from '@lernzeit/core/today'
-import type { Card, CardReview, PracticeRun, Session } from '@lernzeit/core/types'
+import type { PracticeRun, Session } from '@lernzeit/core/types'
+import { useCards, useReviews } from '../cards/data'
+import { useInLanguage } from '../data/learningLanguage'
 import { readTopics, TOPIC_TABLES } from '../data/topics'
 import { useEffect, useMemo, useState } from 'react'
 import { AppState } from 'react-native'
@@ -28,9 +30,10 @@ export function useTodayView(): TodayScreenView {
   )
   const topics = useLiveQuery(TOPIC_TABLES, readTopics, [])
   const sessions = useLiveQuery(['sessions'], (library) => library.list<Session>('sessions'), [])
-  const cards = useLiveQuery(['cards'], (library) => library.list<Card>('cards'), [])
-  const reviews = useLiveQuery(['reviews'], (library) => library.list<CardReview>('reviews'), [])
-  const practiceRuns = useLiveQuery(['practiceRuns'], (library) => library.list<PracticeRun>('practiceRuns'), [])
+  // The word of the day and the practice are the current Learning language's; time and streaks count every one.
+  const cards = useCards()
+  const reviews = useReviews()
+  const practiceRuns = useInLanguage(useLiveQuery(['practiceRuns'], (library) => library.list<PracticeRun>('practiceRuns'), []))
 
   const timer = useActiveTimer()
   // A running timer adds to today's minutes as it goes: read again every 15 seconds.

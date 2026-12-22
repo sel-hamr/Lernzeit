@@ -5,6 +5,7 @@
  * Search narrows which ones Previous and Next go through. Claude adds them: the header's Add with
  * Claude opens it, or shows how to connect it first.
  */
+import type { LanguageCode } from '@lernzeit/core/languages'
 import { annotate } from '@lernzeit/core/reader'
 import { matchesSentenceSearch, seenLabel, sentenceOrder, sentencePieces, withArrivals } from '@lernzeit/core/sentences'
 import { MINUTE } from '@lernzeit/core/time'
@@ -13,7 +14,9 @@ import { ArrowLeft, ArrowRight, Ellipsis, ExternalLink, Search, SearchX, TextQuo
 import { useEffect, useMemo, useState } from 'react'
 import { Linking, StyleSheet, Text, TextInput, View } from 'react-native'
 import { claudeUrl, ConnectClaude, useClaudeConnection, type ClaudeConnection } from '../claude/connection'
+import { LanguageTabs } from '../components/LanguageTabs'
 import { Screen } from '../components/Screen'
+import { KeepLanguage, useLanguage } from '../data/learningLanguage'
 import { useSettings } from '../data/settings'
 import { useHiddenFeatures } from '../features'
 import { useGrammarTopics } from '../grammar/data'
@@ -37,7 +40,22 @@ const SAVE_SENTENCE_PROMPT = 'Save this German sentence to Lernzeit: '
 
 const openClaude = () => void Linking.openURL(claudeUrl(SAVE_SENTENCE_PROMPT)).catch(() => {})
 
+/**
+ * Only the tabs here switch the screen. A switch on another device leaves the open Sentence, and a
+ * word being added from it, where they are, and shows once the User comes back.
+ */
 export function SentencesScreen() {
+  const current = useLanguage()
+  const [code, setCode] = useState(current.code)
+  return (
+    <KeepLanguage key={code} language={code}>
+      <Sentences onSwitch={setCode} />
+    </KeepLanguage>
+  )
+}
+
+function Sentences({ onSwitch }: { onSwitch: (code: LanguageCode) => void }) {
+  const language = useLanguage()
   const { colors, type, spacing } = useTheme()
   const library = useLocalLibrary()
   const settings = useSettings()
@@ -52,14 +70,15 @@ export function SentencesScreen() {
 
   return (
     <Screen title="Sentences" right={<IconButton icon={WandSparkles} label="Add with Claude" onPress={add} />} onTouchStart={touch}>
+      <LanguageTabs onSwitch={onSwitch} />
       {sentences.length ? (
         <Study sentences={sentences} studies={studies} />
       ) : (
         <FadeInUp>
           <EmptyState
             icon={TextQuote}
-            title="No sentences yet"
-            body="Give Claude a German sentence and it saves it here, corrected, with a note on every word."
+            title={`No ${language.name} sentences yet`}
+            body={language.code === 'de' ? 'Give Claude a German sentence and it saves it here, corrected, with a note on every word.' : 'Claude saves only German sentences so far.'}
             action={<ClaudeCheck connection={claude} onConnect={() => setConnecting(true)} />}
           />
         </FadeInUp>
@@ -126,6 +145,7 @@ function ClaudeCheck({ connection, onConnect }: { connection: ClaudeConnection; 
 /** One Sentence at a time, in study order, with a search that narrows which ones Previous and Next go through. */
 function Study({ sentences, studies }: { sentences: Sentence[]; studies: SentenceStudy[] }) {
   const { colors, type, spacing, radius, shadow } = useTheme()
+  const { name } = useLanguage()
   const library = useLocalLibrary()
   const now = useNow(true, MINUTE)
   // The order is fixed on arrival, so seeing a Sentence does not move it; Sentences Claude saves meanwhile join it.
@@ -213,7 +233,7 @@ function Study({ sentences, studies }: { sentences: Sentence[]; studies: Sentenc
           onDelete={() => remove(sentence)}
         />
       ) : (
-        <EmptyState icon={SearchX} title="No sentences match" body="Search looks in the German and the translation." />
+        <EmptyState icon={SearchX} title="No sentences match" body={`Search looks in the ${name} and the translation.`} />
       )}
     </>
   )
@@ -257,6 +277,7 @@ function SentenceCard({
 }) {
   const theme = useTheme()
   const { colors, type, spacing, radius, shadow } = theme
+  const { name } = useLanguage()
   const vocabulary = useVocabulary()
   const grammarTopics = useGrammarTopics()
   const hidden = useHiddenFeatures()
@@ -333,7 +354,7 @@ function SentenceCard({
                 </View>
               ))}
             </View>
-            <IconButton icon={Volume2} label="Play the German sentence" variant="raised" onPress={() => say(sentence.german)} />
+            <IconButton icon={Volume2} label={`Play the ${name} sentence`} variant="raised" onPress={() => say(sentence.german)} />
           </View>
           <Text style={[type.body, { color: colors.ink2 }]}>{sentence.translation}</Text>
         </View>

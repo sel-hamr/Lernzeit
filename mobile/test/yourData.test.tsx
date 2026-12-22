@@ -44,7 +44,7 @@ function phoneAs(role: Role): { library: LocalLibrary; api: Api; cardId: string 
     resetProgress: jest.fn(async () => ({ at: 5_000 })),
   } as unknown as Api
   mockServices = { library, account: createAccountService({ library, api, tokens }), api, engine: undefined }
-  const deck = createDeck(library, { name: 'Tiere' })
+  const deck = createDeck(library, { name: 'Tiere', language: 'de' })
   const card = quickAddCard(library, { english: 'dog', german: 'der Hund', deckId: deck.id })
   library.put('tasks', { id: 'task1', title: 'Vokabeln', priority: 'medium', status: 'todo', order: 0, createdAt: 1 })
   return { library, api, cardId: card.id }

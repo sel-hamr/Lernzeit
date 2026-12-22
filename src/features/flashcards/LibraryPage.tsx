@@ -11,8 +11,10 @@ import { CardGerman } from '@/components/GermanWord'
 import { LanguageTabs } from '@/components/LanguageTabs'
 import { useUI } from '@/app/ui'
 import { useCanEditLibrary } from '@/app/libraryAccess'
+import { KeepLanguage } from '@/app/learningLanguage'
 import { INCOMPLETE_TAG } from '@/data/cards'
-import { useCards, useDecks, useLanguage, useLogsForCard, usePracticeRuns, useSettings, useTopics } from '@/data/hooks'
+import { useAllDecks, useCard, useCards, useDecks, useLanguage, useLogsForCard, usePracticeRuns, useSettings, useTopics } from '@/data/hooks'
+import { languageOf } from '@lernzeit/core/languages'
 import type { Card, Deck, Topic } from '@lernzeit/core/types'
 import { useMediaQuery } from '@/lib/browser'
 import { GENDER_LABEL, germanText, stripCloze, wordKind } from '@lernzeit/core/german'
@@ -153,7 +155,7 @@ function CardDetail({ card, deck }: { card: Card; deck?: Deck }) {
             Edit card
           </Button>
         )}
-        <Button variant="primary" className="flex-1" onClick={() => navigate(`/flashcards/review?card=${card.id}`)}>
+        <Button variant="primary" className="flex-1" onClick={() => navigate(`/flashcards/review?card=${card.id}`, { state: { language: language.code } })}>
           Practise card
         </Button>
       </div>
@@ -178,7 +180,8 @@ export function LibraryPage() {
   const [shown, setShown] = useState(PAGE)
   const [deckDialog, setDeckDialog] = useState<{ id: string | null } | null>(null)
   const [importOpen, setImportOpen] = useState(false)
-  const [practiseOpen, setPractiseOpen] = useState(false)
+  // The deck to practise, kept from when the popup opened; no deck is every deck.
+  const [practise, setPractise] = useState<{ deck?: Deck } | null>(null)
   const [historyOpen, setHistoryOpen] = useState(false)
   // Select mode: the cards ticked for a round of their own, in the order they were ticked.
   const [picking, setPicking] = useState(false)
@@ -208,7 +211,15 @@ export function LibraryPage() {
   }, [cards, deckFilter, deferredFilter, sort, language])
 
   const selectedId = params.get('card')
-  const selected = (cards ?? []).find((c) => c.id === selectedId) ?? (wide ? visible[0] : undefined)
+  // The open card stays when another device switches: it is not one of `cards` then.
+  const opened = useCard(selectedId ?? undefined)
+  const selected = opened ?? (wide ? visible[0] : undefined)
+  const selectedDeck = useAllDecks()?.find((d) => d.id === selected?.deckId)
+  const detail = selected && (
+    <KeepLanguage key={selectedDeck?.id} language={selectedDeck && languageOf(selectedDeck)}>
+      <CardDetail card={selected} deck={selectedDeck} />
+    </KeepLanguage>
+  )
 
   const select = (id: string | null) => {
     const next = new URLSearchParams(params)
@@ -290,7 +301,7 @@ export function LibraryPage() {
               </Button>
             )}
             {/* Opens the directions popup for the open deck, or every deck on All. */}
-            <Button data-tour="flashcards-practise" variant="primary" disabled={!cardsHere} onClick={() => setPractiseOpen(true)}>
+            <Button data-tour="flashcards-practise" variant="primary" disabled={!cardsHere} onClick={() => setPractise({ deck })}>
               {deck ? 'Practise deck' : 'Practise'}
             </Button>
           </>
@@ -394,7 +405,7 @@ export function LibraryPage() {
           </div>
           {wide && selected && !picking && (
             <section className="sticky top-8 flex min-w-0 flex-[1_1_280px] flex-col rounded-section border border-line bg-main p-2.5 pb-4 shadow-panel">
-              <CardDetail card={selected} deck={deckById.get(selected.deckId)} />
+              {detail}
             </section>
           )}
         </div>
@@ -439,7 +450,7 @@ export function LibraryPage() {
 
       {!wide && (
         <Dialog open={!picking && !!selectedId && !!selected} onClose={() => select(null)} title="Card">
-          {selected && <CardDetail card={selected} deck={deckById.get(selected.deckId)} />}
+          {detail}
         </Dialog>
       )}
       {canEdit && (
@@ -448,7 +459,7 @@ export function LibraryPage() {
           <ImportCsvDialog open={importOpen} onClose={() => setImportOpen(false)} defaultDeckId={deck?.id} />
         </>
       )}
-      <PractiseDialog deck={deck} open={practiseOpen} onClose={() => setPractiseOpen(false)} />
+      <PractiseDialog deck={practise?.deck} open={!!practise} onClose={() => setPractise(null)} />
       <PracticeHistoryDialog open={historyOpen} onClose={() => setHistoryOpen(false)} />
     </>
   )

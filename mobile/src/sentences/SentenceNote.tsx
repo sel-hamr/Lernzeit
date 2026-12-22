@@ -12,6 +12,7 @@ import { ArrowRight, Lightbulb, Volume2, X } from 'lucide-react-native'
 import type { ReactNode } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { Inline } from '../components/RuleText'
+import { useLanguage } from '../data/learningLanguage'
 import { FadeInUp, Pressable } from '../motion'
 import { useTheme } from '../theme'
 import { IconButton } from '../ui'
@@ -50,6 +51,7 @@ export function SentenceNote({
   children?: ReactNode
 }) {
   const { colors, type, spacing, radius } = useTheme()
+  const { name } = useLanguage()
   // A split verb reads and sounds as one: "steigt … ein".
   const parts = note.alsoTap?.length ? [note.word, ...note.alsoTap] : [word]
   const kind = [note.partOfSpeech, note.gender && GENDER_LABEL[note.gender]].filter(Boolean).join(', ')
@@ -69,7 +71,7 @@ export function SentenceNote({
             <Text style={[type.bodyMedium, { color: colors.accentInk }]}>{note.translation}</Text>
             <Text style={[type.chip, { color: colors.muted }]}>{[kind, !isBaseForm && baseFormText(note)].filter(Boolean).join(' · ')}</Text>
           </View>
-          <IconButton icon={Volume2} label="Play German audio" variant="ghost" size={36} onPress={() => onSpeak(parts.join(' '))} />
+          <IconButton icon={Volume2} label={`Play ${name} audio`} variant="ghost" size={36} onPress={() => onSpeak(parts.join(' '))} />
           <IconButton icon={X} label="Close the note" variant="ghost" size={36} onPress={onClose} />
         </View>
 

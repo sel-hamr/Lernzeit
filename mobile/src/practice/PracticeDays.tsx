@@ -6,6 +6,7 @@ import { CalendarDays, Play } from 'lucide-react-native'
 import { useState } from 'react'
 import { Text, View } from 'react-native'
 import { Screen } from '../components/Screen'
+import { useLanguage } from '../data/learningLanguage'
 import { useToday } from '../data/useToday'
 import { FadeInUp } from '../motion'
 import { numbers, useTheme } from '../theme'
@@ -17,10 +18,11 @@ const PAGE = 45
 
 const monthLabel = (day: string) => parseDateKey(day).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
 
-/** Every day you practised flashcards, one row each, by month: open a day for its words, or practise today again. */
+/** Every day you practised flashcards of the current Learning language, one row each, by month: open a day for its words, or practise today again. */
 export function PracticeDays() {
   const { colors, spacing } = useTheme()
   const router = useRouter()
+  const { code, name } = useLanguage()
   const days = usePracticeDays()
   const today = useToday()
   const [shown, setShown] = useState(PAGE)
@@ -43,7 +45,7 @@ export function PracticeDays() {
             label={`Practise today · ${todays.words.length.toLocaleString('en')}`}
             size="lg"
             icon={<Play size={15} color={colors.onPrimary} fill={colors.onPrimary} />}
-            onPress={() => router.push({ pathname: '/practice', params: { day: today } })}
+            onPress={() => router.push({ pathname: '/practice', params: { day: today, language: code } })}
             haptic="tap"
           />
         ) : undefined
@@ -51,7 +53,7 @@ export function PracticeDays() {
     >
       {days.length === 0 ? (
         <FadeInUp>
-          <EmptyState icon={CalendarDays} title="Your practice days show up here" body="Every word you practise is added to that day, so you can practise the whole day again later." />
+          <EmptyState icon={CalendarDays} title={`No ${name} practice days yet`} body="Every word you practise is added to that day, so you can practise the whole day again later." />
         </FadeInUp>
       ) : (
         <>

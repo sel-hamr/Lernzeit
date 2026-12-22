@@ -1,12 +1,14 @@
 /*
  * A grammar round, as the web's Round: one topic's exercises with questions about your own cards,
- * or the review of what is due from every topic. One question at a time: pick a choice, type, tap
+ * or the review of what is due from every topic of the current Learning language. It runs to its end
+ * in that language. One question at a time: pick a choice, type, tap
  * the wrong word or build the sentence from words. A wrong answer comes back later in the round;
  * every answer updates its score. The end shows what to work on.
  */
 import { buildReviewRound, buildTopicRound, checkQuestion, claudeChatUrl, askClaudePrompt, filledSentence, questionKey, spokenQuestion, topicProgress, type ExerciseQuestion, type RoundItem, type RoundQuestion } from '@lernzeit/core/grammar'
 import { requeue, TENSE_LABEL, type DrillResult } from '@lernzeit/core/drills'
 import { germanText } from '@lernzeit/core/german'
+import { languageOf } from '@lernzeit/core/languages'
 import type { Card, GrammarTopic } from '@lernzeit/core/types'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { ArrowRight, BookA, Check, Delete, Lightbulb, MessageCircle, Volume2 } from 'lucide-react-native'
@@ -16,6 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { CardPicture, GermanLine } from '../cards/CardPicture'
 import { useCards } from '../cards/data'
 import { DiffText, RoundDone, RoundEmpty, RoundTop } from '../components/RoundParts'
+import { KeepLanguage, useLanguage } from '../data/learningLanguage'
 import { useSettings } from '../data/settings'
 import { AnimatedBar, FadeInUp, haptics, Pressable } from '../motion'
 import { useSay } from '../speech'
@@ -24,12 +27,22 @@ import { useLocalLibrary } from '../store/live'
 import { useActiveStudyTime } from '../study/studyTime'
 import { numbers, useTheme } from '../theme'
 import { Badge, Button, Chip, IconButton } from '../ui'
-import { saveDrillAnswer, saveExerciseAnswer, useDrillStats, useExerciseStats, useGrammarTopics } from './data'
+import { saveDrillAnswer, saveExerciseAnswer, useDrillStats, useExerciseStats, useGrammarTopic, useGrammarTopics } from './data'
 import { articleOf, choicesOf, modeOf, otherAnswers, placeholderOf, pronounOf, questionLabel, wrongLabel } from './model'
 
 const NO_TILES: string[] = []
 
 export function GrammarRoundPage() {
+  const { topic: id } = useLocalSearchParams<{ topic?: string }>()
+  const topic = useGrammarTopic(String(id ?? ''))
+  return (
+    <KeepLanguage language={topic && languageOf(topic)}>
+      <Rounds />
+    </KeepLanguage>
+  )
+}
+
+function Rounds() {
   const params = useLocalSearchParams<{ topic?: string; review?: string }>()
   const topics = useGrammarTopics()
   const [round, setRound] = useState(0)
@@ -47,6 +60,7 @@ function Round({ topic, review, topics, onAgain }: { topic?: GrammarTopic; revie
   const exerciseStats = useExerciseStats()
   const drillStats = useDrillStats()
   const say = useSay()
+  const { code } = useLanguage()
   const cards = useMemo(() => new Map(cardList.map((c) => [c.id, c])), [cardList])
   const topicsById = useMemo(() => new Map(topics.map((t) => [t.id, t])), [topics])
   const statsMap = () => new Map(exerciseStats.map((s) => [s.id, s]))
@@ -184,11 +198,13 @@ function Round({ topic, review, topics, onAgain }: { topic?: GrammarTopic; revie
                   cursorColor={colors.ink}
                   style={[type.section, styles.input, { color: colors.ink, backgroundColor: colors.raised, borderRadius: radius.row }]}
                 />
-                <View style={[styles.row, { justifyContent: 'center', gap: spacing.sm }]}>
-                  {['ä', 'ö', 'ü', 'ß'].map((ch) => (
-                    <Chip key={ch} label={ch} onPress={() => (setTyped((t) => t + ch), inputRef.current?.focus())} />
-                  ))}
-                </View>
+                {code === 'de' ? (
+                  <View style={[styles.row, { justifyContent: 'center', gap: spacing.sm }]}>
+                    {['ä', 'ö', 'ü', 'ß'].map((ch) => (
+                      <Chip key={ch} label={ch} onPress={() => (setTyped((t) => t + ch), inputRef.current?.focus())} />
+                    ))}
+                  </View>
+                ) : null}
               </View>
             ) : null}
           </FadeInUp>

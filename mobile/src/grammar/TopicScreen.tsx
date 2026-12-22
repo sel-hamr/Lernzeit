@@ -1,9 +1,10 @@
 /*
  * A grammar topic, as the web's TopicPage: how well you know it, the rule, examples to hear, your
- * own words it practises too, and its exercises with their answers.
+ * own words it practises too, and its exercises with their answers. It stays in its Learning language.
  */
 import { drillQuestions, TENSE_LABEL } from '@lernzeit/core/drills'
 import { EXERCISE_KIND, parseExercise, topicProgress, type ExerciseForm } from '@lernzeit/core/grammar'
+import { languageOf } from '@lernzeit/core/languages'
 import { count } from '@lernzeit/core/text'
 import type { Card as CardType, GrammarTopic, TopicDrill } from '@lernzeit/core/types'
 import { useLocalSearchParams, useRouter } from 'expo-router'
@@ -13,6 +14,7 @@ import { StyleSheet, Text, View } from 'react-native'
 import { useCards } from '../cards/data'
 import { RuleText } from '../components/RuleText'
 import { Screen } from '../components/Screen'
+import { KeepLanguage } from '../data/learningLanguage'
 import { AnimatedBar, FadeInUp, Pressable } from '../motion'
 import { useCanEditLibrary } from '../libraryAccess'
 import { useSay } from '../speech'
@@ -38,7 +40,11 @@ export function TopicPage() {
       </Screen>
     )
   }
-  return <Topic topic={topic} />
+  return (
+    <KeepLanguage key={topic.id} language={languageOf(topic)}>
+      <Topic topic={topic} />
+    </KeepLanguage>
+  )
 }
 
 function Topic({ topic }: { topic: GrammarTopic }) {

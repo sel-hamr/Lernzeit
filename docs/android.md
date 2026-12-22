@@ -100,3 +100,14 @@ server sets `LERNZEIT_API_URL` before building (see `mobile/app.config.ts`).
 After upgrading a deployment from before Users, install the new build on every phone: an older
 build may break once Library Topics no longer carry goal minutes
 ([cloud.md](cloud.md#upgrading-an-existing-deployment)).
+
+## Learning languages
+
+The app shows one Learning language at a time, as the web does ([languages.md](languages.md)). In code:
+
+- `mobile/src/data/learningLanguage.tsx` holds the current one. `useDecks()`, `useCards()`,
+  `useStories()` and the other hooks give only its material, and every save of a new item names it.
+- `LanguageTabs` goes on a screen that follows the switch: Cards, Grammar, Stories, Sentences,
+  Questions, and Today above "Your decks" and the word of the day.
+- A screen that must not change while it is open (a round, a card, a story, an editor) sits in a
+  `KeepLanguage`. An open `Sheet` keeps the language by itself until it closes.

@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { CardPicture, GermanLine } from '../src/cards/CardPicture'
 import { useCards, useDecks } from '../src/cards/data'
 import { cardMatches } from '../src/cards/search'
+import { KeepLanguage, useLanguage } from '../src/data/learningLanguage'
 import { useDocs } from '../src/docs/data'
 import { useHiddenFeatures } from '../src/features'
 import { FadeInUp, Pressable } from '../src/motion'
@@ -36,8 +37,17 @@ function snippet(text: string, q: string, around = 40): string {
 
 const has = (q: string, ...texts: (string | undefined)[]) => texts.some((t) => !!t && t.toLowerCase().includes(q))
 
-/** Search: your cards, stories and docs as you type; a tap opens the one you want. */
+/** Search, in the Learning language it opened in: its cards and stories, and your docs, as you type; a tap opens the one you want. */
 export default function SearchPage() {
+  return (
+    <KeepLanguage>
+      <SearchScreen />
+    </KeepLanguage>
+  )
+}
+
+function SearchScreen() {
+  const { code, name, meaning } = useLanguage()
   const { colors, type, spacing, radius, shadow } = useTheme()
   const insets = useSafeAreaInsets()
   const router = useRouter()
@@ -53,7 +63,7 @@ export default function SearchPage() {
   const { items, total } = useMemo(() => {
     if (!q) return { items: [] as Item[], total: 0 }
     const lower = q.toLowerCase()
-    const foundCards = hidden.includes('flashcards') ? [] : cards.filter((c) => cardMatches(c, q)).sort((a, b) => a.german.localeCompare(b.german, 'de'))
+    const foundCards = hidden.includes('flashcards') ? [] : cards.filter((c) => cardMatches(c, q)).sort((a, b) => a.german.localeCompare(b.german, code))
     const foundStories = hidden.includes('stories') ? [] : stories.filter((s) => has(lower, s.title, s.text, s.translation, s.tags.join(' ')))
     const foundDocs = hidden.includes('docs') ? [] : docs.filter((d) => has(lower, d.title, d.body, d.tags.join(' ')))
     const list: Item[] = []
@@ -71,7 +81,7 @@ export default function SearchPage() {
       for (const doc of foundDocs.slice(0, LIMIT)) list.push({ kind: 'doc', key: `d-${doc.id}`, doc, line: has(lower, doc.title) ? snippet(doc.body, '', 40) : snippet(doc.body, q) })
     }
     return { items: list, total: foundCards.length + foundStories.length + foundDocs.length }
-  }, [q, cards, stories, docs, hidden])
+  }, [q, cards, stories, docs, hidden, code])
 
   const what = [!hidden.includes('flashcards') && 'cards', !hidden.includes('stories') && 'stories', !hidden.includes('docs') && 'docs'].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' and $1')
 
@@ -167,9 +177,9 @@ export default function SearchPage() {
         ListEmptyComponent={
           <FadeInUp style={{ paddingTop: spacing.sm }}>
             {q ? (
-              <EmptyState icon={SearchX} title="Nothing found" body={`Nothing in your ${what || 'library'} has “${q}” in it. Check the spelling, or try the English word.`} />
+              <EmptyState icon={SearchX} title="Nothing found" body={`Nothing in your ${what || 'library'} has “${q}” in it. Check the spelling, or try the ${meaning.name} word.`} />
             ) : (
-              <EmptyState icon={Search} title="Search everything" body={cards.length || stories.length || docs.length ? `Type a word in German or English to look through your ${what}.` : 'Once you add cards, stories or docs, you can find them here.'} />
+              <EmptyState icon={Search} title="Search everything" body={cards.length || stories.length || docs.length ? `Type a word in ${name} or ${meaning.name} to look through your ${what}.` : 'Once you add cards, stories or docs, you can find them here.'} />
             )}
           </FadeInUp>
         }

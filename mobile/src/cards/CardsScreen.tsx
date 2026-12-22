@@ -1,4 +1,5 @@
 import { germanText } from '@lernzeit/core/german'
+import type { LearningLanguage } from '@lernzeit/core/languages'
 import { directionsFor } from '@lernzeit/core/srs'
 import { ALL_DIRECTIONS } from '@lernzeit/core/practice'
 import type { Card, Direction } from '@lernzeit/core/types'
@@ -9,7 +10,9 @@ import { count } from '@lernzeit/core/text'
 import { Platform, StyleSheet, Text, TextInput, View } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { haptics, listEnter, listExit, listLayout, Pressable } from '../motion'
+import { LanguageTabs } from '../components/LanguageTabs'
 import { CardListSkeleton } from '../components/Skeletons'
+import { useLanguage } from '../data/learningLanguage'
 import { usePullToSync } from '../sync/PullToSync'
 import { useFirstSync } from '../sync/status'
 import { useTabBarSpace } from '../components/BottomBar'
@@ -18,41 +21,39 @@ import { CHROME_FONT_SCALE, numbers, useTheme } from '../theme'
 import { Button, Chip, EmptyState, Field, IconButton, OptionRow, Sheet, Tile } from '../ui'
 import { CardPicture, GermanLine } from './CardPicture'
 import { createDeck, INCOMPLETE_TAG, quickAddCard, useCards, useDecks } from './data'
+import { directionName } from './directions'
 import { cardMatches } from './search'
 import { useCanEditLibrary } from '../libraryAccess'
 
 type Filter = 'all' | 'incomplete' | 'nopicture'
 type Sort = 'newest' | 'oldest' | 'german' | 'english'
-const SORTS: [Sort, string][] = [
+const sorts = ({ name, meaning }: LearningLanguage): [Sort, string][] => [
   ['newest', 'Newest'],
   ['oldest', 'Oldest'],
-  ['german', 'German A-Z'],
-  ['english', 'English A-Z'],
+  ['german', `${name} A-Z`],
+  ['english', `${meaning.name} A-Z`],
 ]
 const FILTERS: [Filter, string][] = [
   ['all', 'All cards'],
   ['incomplete', 'Incomplete'],
   ['nopicture', 'No picture'],
 ]
-const DIRECTION_LABEL: Record<Direction, string> = { imageToDe: 'Picture to German', enToDe: 'English to German', deToEn: 'German to English', cloze: 'Fill the gap' }
 
-/** The Cards tab: the deck card with Practise, search with a filter button (show and sort in a sheet), one grouped card list and the floating Practise button (adding cards is in the ⋯ menu). */
+/** The Cards tab: the Learning language tabs, the deck card with Practise, search with a filter button (show and sort in a sheet), one grouped card list and the floating Practise button (adding cards is in the ⋯ menu). */
 export function CardsScreen() {
   const { colors, type, spacing, radius, shadow, fonts, sizes } = useTheme()
   const router = useRouter()
   const library = useLocalLibrary()
+  const language = useLanguage()
   const barSpace = useTabBarSpace()
   const fabBottom = useTabBarSpace(spacing.lg)
   const decks = useDecks()
   const cards = useCards()
-  // Today's carousel opens a deck here with `?deck=<id>`.
-  const { deck: deckParam } = useLocalSearchParams<{ deck?: string }>()
+  // Today's carousel opens a deck here with `?deck=<id>&at=<when>`, so a second tap on it opens it again.
+  const { deck: deckParam, at } = useLocalSearchParams<{ deck?: string; at?: string }>()
   const [deckId, setDeckId] = useState(deckParam ?? 'all')
-  const [seenParam, setSeenParam] = useState(deckParam)
-  if (deckParam !== seenParam) {
-    setSeenParam(deckParam)
-    if (deckParam) setDeckId(deckParam)
-  }
+  const opening = deckParam && `${deckParam}:${at ?? ''}`
+  const [opened, setOpened] = useState(opening)
   const [newDeck, setNewDeck] = useState(false)
   const canEdit = useCanEditLibrary()
   const refresh = usePullToSync()
@@ -64,6 +65,19 @@ export function CardsScreen() {
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
   const [sort, setSort] = useState<Sort>('newest')
+  // Nothing of the language you leave stays: its open deck, search, filter and sort.
+  const [pickedIn, setPickedIn] = useState(language)
+  if (pickedIn !== language) {
+    setPickedIn(language)
+    setDeckId('all')
+    setSearch('')
+    setFilter('all')
+    setSort('newest')
+  }
+  if (opening !== opened) {
+    setOpened(opening)
+    if (deckParam) setDeckId(deckParam)
+  }
 
   const deck = decks.find((d) => d.id === deckId)
   const firstSync = useFirstSync()
@@ -84,20 +98,21 @@ export function CardsScreen() {
     const by: Record<Sort, (a: Card, b: Card) => number> = {
       newest: (a, b) => b.createdAt - a.createdAt,
       oldest: (a, b) => a.createdAt - b.createdAt,
-      german: (a, b) => a.german.localeCompare(b.german, 'de'),
-      english: (a, b) => a.english.localeCompare(b.english),
+      german: (a, b) => a.german.localeCompare(b.german, language.code),
+      english: (a, b) => a.english.localeCompare(b.english, language.meaning.code),
     }
     return list.sort(by[sort])
-  }, [cards, deck, filter, search, sort])
+  }, [cards, deck, filter, language, search, sort])
 
   const total = deck ? (counts.get(deck.id) ?? 0) : cards.length
   const targetDeck = deck?.id ?? decks[0]?.id ?? ''
-  const sortLabel = SORTS.find(([s]) => s === sort)?.[1] ?? 'Newest'
+  const sortLabel = sorts(language).find(([s]) => s === sort)?.[1] ?? 'Newest'
   const filterLabel = FILTERS.find(([f]) => f === filter)?.[1] ?? 'All cards'
   const filtered = filter !== 'all' || sort !== 'newest'
   const countLine = `${shown.length === total ? count(total, 'card') : `${shown.length} of ${count(total, 'card')}`}${sort === 'newest' ? '' : ` · ${sortLabel}`}`
   const header = (
     <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
+      <LanguageTabs />
       <View style={[styles.row, { gap: spacing.sm }]}>
         <View style={[styles.deckCard, { backgroundColor: colors.card, borderRadius: radius.block + 4, paddingRight: spacing.sm }, shadow.card]}>
           <Pressable
@@ -178,7 +193,7 @@ export function CardsScreen() {
           ) : cards.length === 0 ? (
             <EmptyState
               icon={Copy}
-              title={decks.length ? 'No cards yet' : 'No decks yet'}
+              title={decks.length ? 'No cards yet' : `No ${language.name} decks yet`}
               body={
                 !canEdit
                   ? 'An Admin adds the cards. Once they are here, practise them.'
@@ -190,7 +205,7 @@ export function CardsScreen() {
                 !canEdit ? undefined : decks.length ? (
                   <View style={[styles.row, { gap: spacing.sm }]}>
                     <Button label="Add a card" size="sm" icon={<Plus size={15} strokeWidth={2} color={colors.onPrimary} />} onPress={() => setAdd(true)} />
-                    <Button label="Import a CSV" variant="soft" size="sm" icon={<Upload size={15} color={colors.ink} />} onPress={() => router.push({ pathname: '/import-csv', params: { deckId: targetDeck } })} />
+                    <Button label="Import a CSV" variant="soft" size="sm" icon={<Upload size={15} color={colors.ink} />} onPress={() => router.push({ pathname: '/import-csv', params: { deckId: targetDeck, language: language.code } })} />
                   </View>
                 ) : (
                   <Button label="New deck" size="sm" icon={<FolderPlus size={15} strokeWidth={1.8} color={colors.onPrimary} />} onPress={() => setNewDeck(true)} />
@@ -294,7 +309,7 @@ export function CardsScreen() {
           <OptionRow key={f} label={label} selected={filter === f} onPress={() => setFilter(f)} />
         ))}
         <Text style={[type.small, styles.group, { color: colors.muted, paddingHorizontal: spacing.lg, paddingTop: spacing.lg }]}>Sort</Text>
-        {SORTS.map(([s, label]) => (
+        {sorts(language).map(([s, label]) => (
           <OptionRow key={s} label={label} selected={sort === s} onPress={() => setSort(s)} />
         ))}
       </Sheet>
@@ -316,7 +331,7 @@ export function CardsScreen() {
               accessibilityLabel="New card"
               onPress={() => {
                 setMenu(false)
-                router.push({ pathname: '/card/edit', params: { deckId: targetDeck } })
+                router.push({ pathname: '/card/edit', params: { deckId: targetDeck, language: language.code } })
               }}
             />
             <MenuRow
@@ -352,18 +367,18 @@ export function CardsScreen() {
             accessibilityLabel="Import cards from a CSV"
             onPress={() => {
               setMenu(false)
-              router.push({ pathname: '/import-csv', params: { deckId: targetDeck } })
+              router.push({ pathname: '/import-csv', params: { deckId: targetDeck, language: language.code } })
             }}
           />
         )}
       </Sheet>
 
-      <QuickAddSheet open={canEdit && add} onClose={() => setAdd(false)} deckId={deck?.id ?? decks[0]?.id} onAdd={(input) => quickAddCard(library, input)} deckName={(deck ?? decks[0])?.name}
+      <QuickAddSheet key={language.code} open={canEdit && add} onClose={() => setAdd(false)} deckId={deck?.id ?? decks[0]?.id} onAdd={(input) => quickAddCard(library, input)} deckName={(deck ?? decks[0])?.name}
         onFull={
           targetDeck
             ? () => {
                 setAdd(false)
-                router.push({ pathname: '/card/edit', params: { deckId: targetDeck } })
+                router.push({ pathname: '/card/edit', params: { deckId: targetDeck, language: language.code } })
               }
             : undefined
         }
@@ -372,7 +387,7 @@ export function CardsScreen() {
         open={canEdit && newDeck}
         onClose={() => setNewDeck(false)}
         onCreate={(name) => {
-          const made = createDeck(library, { name })
+          const made = createDeck(library, { name, language: language.code })
           setDeckId(made.id)
           setNewDeck(false)
         }}
@@ -384,7 +399,7 @@ export function CardsScreen() {
 
 const cardKey = (c: Card) => c.id
 
-/** One row of the card list, which reads as one white grouped list: the picture, the German with a coloured article, the English. */
+/** One row of the card list, which reads as one white grouped list: the picture, the word with a coloured article, its meaning. */
 const CardRow = memo(function CardRow({ card, first, last, onOpen }: { card: Card; first: boolean; last: boolean; onOpen: (id: string) => void }) {
   const { colors, type, spacing, radius, topics, fonts } = useTheme()
   const incomplete = card.tags.includes(INCOMPLETE_TAG)
@@ -431,6 +446,7 @@ function MenuRow({ icon, label, onPress, accessibilityLabel }: { icon: React.Rea
 
 function QuickAddSheet({ open, onClose, deckId, deckName, onAdd, onFull }: { open: boolean; onClose: () => void; deckId?: string; deckName?: string; onAdd: (input: { english: string; german: string; deckId: string }) => void; onFull?: () => void }) {
   const { spacing, colors, type } = useTheme()
+  const { name, meaning, code } = useLanguage()
   const [english, setEnglish] = useState('')
   const [german, setGerman] = useState('')
   // The last card added, so you see it went in while the fields clear for the next.
@@ -468,8 +484,8 @@ function QuickAddSheet({ open, onClose, deckId, deckName, onAdd, onFull }: { ope
             <Text style={[type.small, { color: colors.ink2, flexShrink: 1 }]} numberOfLines={1} accessibilityLiveRegion="polite">{`Added «${added}»`}</Text>
           </Animated.View>
         ) : null}
-        <Field ref={englishRef} label="English" value={english} onChangeText={setEnglish} autoCapitalize="none" autoFocus returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => germanRef.current?.focus()} />
-        <Field ref={germanRef} label="German (with article if a noun)" value={german} onChangeText={setGerman} autoCapitalize="none" returnKeyType="done" submitBehavior="submit" onSubmitEditing={submit} />
+        <Field ref={englishRef} label={meaning.name} value={english} onChangeText={setEnglish} autoCapitalize="none" autoFocus returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => germanRef.current?.focus()} />
+        <Field ref={germanRef} label={code === 'de' ? 'German (with article if a noun)' : name} value={german} onChangeText={setGerman} autoCapitalize="none" returnKeyType="done" submitBehavior="submit" onSubmitEditing={submit} />
         {onFull ? (
           <Pressable onPress={onFull} scaleTo={0.97} accessibilityRole="button" accessibilityLabel="Open the full editor" hitSlop={8} style={{ alignSelf: 'flex-start' }}>
             <Text style={[type.small, { color: colors.ink2, textDecorationLine: 'underline' }]}>Need a picture or forms? Open the full editor</Text>
@@ -483,6 +499,7 @@ function QuickAddSheet({ open, onClose, deckId, deckName, onAdd, onFull }: { ope
 /** Name a new deck; it opens in the list right away. */
 function NewDeckSheet({ open, onClose, onCreate }: { open: boolean; onClose: () => void; onCreate: (name: string) => void }) {
   const { spacing, colors, type } = useTheme()
+  const { meaning } = useLanguage()
   const [name, setName] = useState('')
   if (!open && name) setName('')
   const create = () => {
@@ -493,7 +510,7 @@ function NewDeckSheet({ open, onClose, onCreate }: { open: boolean; onClose: () 
   return (
     <Sheet open={open} onClose={onClose} title="New deck" footer={<Button label="Create deck" size="lg" disabled={!name.trim()} onPress={create} />}>
       <View style={{ gap: spacing.md, paddingHorizontal: spacing.md, paddingBottom: spacing.xs }}>
-        <Text style={[type.small, { color: colors.muted }]}>Practised from pictures and from English. Change the directions on the web.</Text>
+        <Text style={[type.small, { color: colors.muted }]}>{`Practised from pictures and from ${meaning.name}. Change the directions on the web.`}</Text>
         <Field label="Name" value={name} onChangeText={setName} autoFocus returnKeyType="done" onSubmitEditing={create} maxLength={60} />
       </View>
     </Sheet>
@@ -504,6 +521,7 @@ function NewDeckSheet({ open, onClose, onCreate }: { open: boolean; onClose: () 
 function PractiseSheet({ open, onClose, deckId }: { open: boolean; onClose: () => void; deckId?: string }) {
   const { spacing, colors, type } = useTheme()
   const router = useRouter()
+  const language = useLanguage()
   const decks = useDecks()
   const cards = useCards()
   const available = useMemo(() => {
@@ -519,7 +537,7 @@ function PractiseSheet({ open, onClose, deckId }: { open: boolean; onClose: () =
   const picked = available.filter((d) => !off.includes(d))
   const start = () => {
     onClose()
-    const params: Record<string, string> = { cards: 'all' }
+    const params: Record<string, string> = { cards: 'all', language: language.code }
     if (deckId) params.decks = deckId
     if (picked.length && picked.length < available.length) params.dirs = picked.join(',')
     router.push({ pathname: '/practice', params })
@@ -535,7 +553,7 @@ function PractiseSheet({ open, onClose, deckId }: { open: boolean; onClose: () =
         <Text style={[type.small, { color: colors.muted }]}>Every card, rated Again, Hard, Good or Easy. Easy finishes a card for the round.</Text>
         <View style={[styles.row, { flexWrap: 'wrap', gap: spacing.sm }]}>
           {available.map((d) => (
-            <Chip key={d} label={DIRECTION_LABEL[d]} selected={!off.includes(d)} onPress={() => setOff(off.includes(d) ? off.filter((x) => x !== d) : [...off, d])} />
+            <Chip key={d} label={directionName(d, language)} selected={!off.includes(d)} onPress={() => setOff(off.includes(d) ? off.filter((x) => x !== d) : [...off, d])} />
           ))}
         </View>
       </View>

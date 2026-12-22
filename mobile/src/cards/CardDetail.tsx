@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router'
 import { Pencil, Play, SearchX, Volume2 } from 'lucide-react-native'
 import { StyleSheet, Text, View } from 'react-native'
 import { Screen } from '../components/Screen'
+import { useLanguage } from '../data/learningLanguage'
 import { useSettings } from '../data/settings'
 import { FadeInUp } from '../motion'
 import { sayOptions, speak as speakText } from '../speech'
@@ -13,9 +14,20 @@ import { Badge, Button, EmptyState, IconButton } from '../ui'
 import { CardPicture, GermanLine } from './CardPicture'
 import { useCanEditLibrary } from '../libraryAccess'
 import { useDecks } from './data'
+import { KeepCardLanguage } from './KeepCardLanguage'
 
-/** One card: picture, German with its article, English, forms and examples. */
+/** One card in its own Learning language: picture, the word with its article, its meaning, forms and examples. */
 export function CardDetail() {
+  const { id } = useLocalSearchParams<{ id: string }>()
+  return (
+    <KeepCardLanguage cardId={id}>
+      <Detail />
+    </KeepCardLanguage>
+  )
+}
+
+function Detail() {
+  const { meaning } = useLanguage()
   const { id } = useLocalSearchParams<{ id: string }>()
   const card = useLiveQuery(['cards'], (l) => l.get<Card>('cards', String(id)), [id])
   const decks = useDecks()
@@ -39,7 +51,7 @@ export function CardDetail() {
       ['Past', card.conjugation?.past],
       ['Perfect', card.conjugation?.perfect],
       ['Example', card.exampleDe],
-      ['Example, English', card.exampleEn],
+      [`Example, ${meaning.name}`, card.exampleEn],
       ['Tags', card.tags.join(', ')],
     ] as [string, string | undefined][]
   ).filter((l): l is [string, string] => !!l[1])

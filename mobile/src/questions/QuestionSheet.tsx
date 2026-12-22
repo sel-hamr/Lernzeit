@@ -1,6 +1,6 @@
 /*
  * Write or edit a question in a sheet (the web's QuestionEditor): the set it belongs to, the
- * question, its English, your own answer (the one you practise), a suggested answer and useful
+ * question, its meaning, your own answer (the one you practise), a suggested answer and useful
  * words. Deleting takes its old answers along. The question is the Library's, so only an Admin
  * writes it; your own answer is yours (Progress), so `answerOnly` gives a Normal user a sheet with
  * just that.
@@ -10,6 +10,7 @@ import type { QuestionWithAnswer } from '@lernzeit/core/types'
 import { Trash2 } from 'lucide-react-native'
 import { useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
+import { useLanguage } from '../data/learningLanguage'
 import { confirmDelete, notice } from '../notice'
 import { useLocalLibrary } from '../store/live'
 import { useTheme } from '../theme'
@@ -68,6 +69,7 @@ function AnswerForm({ question, onClose }: { question: QuestionWithAnswer; onClo
 
 function Form({ question, set, sets, onClose, onDeleted }: { question?: QuestionWithAnswer; set?: string; sets: string[]; onClose: () => void; onDeleted?: () => void }) {
   const { colors, spacing } = useTheme()
+  const { code, meaning } = useLanguage()
   const library = useLocalLibrary()
   const [group, setGroup] = useState(question?.set ?? set ?? sets[0] ?? DEFAULT_SET)
   const [text, setText] = useState(question?.question ?? '')
@@ -80,7 +82,7 @@ function Form({ question, set, sets, onClose, onDeleted }: { question?: Question
     if (!text.trim()) return
     try {
       library.write(() => {
-        const saved = saveQuestion(library, { set: group, question: text, english, suggested, words: parseWords(words), level: question?.level, tags: question?.tags ?? [] }, question?.id)
+        const saved = saveQuestion(library, { language: code, set: group, question: text, english, suggested, words: parseWords(words), level: question?.level, tags: question?.tags ?? [] }, question?.id)
         if (mine.trim() !== (question?.myAnswer ?? '')) saveMyAnswer(library, saved.id, mine)
       })
       onClose()
@@ -105,8 +107,8 @@ function Form({ question, set, sets, onClose, onDeleted }: { question?: Question
           ))}
         </View>
       ) : null}
-      <Field label="Question" value={text} onChangeText={setText} multiline placeholder="Was machst du am Wochenende?" />
-      <Field label="English (optional)" value={english} onChangeText={setEnglish} />
+      <Field label="Question" value={text} onChangeText={setText} multiline placeholder={code === 'de' ? 'Was machst du am Wochenende?' : undefined} />
+      <Field label={`${meaning.name} (optional)`} value={english} onChangeText={setEnglish} />
       <Field label="Your answer (your real answer, the one you practise)" value={mine} onChangeText={setMine} multiline />
       <Field label="Suggested answer (optional)" value={suggested} onChangeText={setSuggested} multiline />
       <Field label="Useful words (separate them with commas)" value={words} onChangeText={setWords} autoCapitalize="none" />

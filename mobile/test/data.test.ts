@@ -31,7 +31,7 @@ describe('backup, restore and reset', () => {
   it('exports pictures as data URLs and restores the whole library after emptying the cloud', async () => {
     const files = createMemoryFiles()
     const library = signedIn()
-    const deck = createDeck(library, { name: 'Words' })
+    const deck = createDeck(library, { name: 'Words', language: 'de' })
     const card = quickAddCard(library, { english: 'dog', german: 'der Hund', deckId: deck.id })
     const path = files.pathFor('pic')
     await files.write(path, new Uint8Array([9, 8, 7]))
@@ -142,7 +142,7 @@ describe('backup, restore and reset', () => {
 
   it('reset empties every synced table but keeps this phone’s own settings', async () => {
     const library = signedIn()
-    createDeck(library, { name: 'Words' })
+    createDeck(library, { name: 'Words', language: 'de' })
     library.put('kv', { key: 'deviceSettings', value: { theme: 'dark' } })
     await resetAllData(library, api())
     expect(library.count('decks')).toBe(0)

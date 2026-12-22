@@ -26,7 +26,7 @@ const DAY = 86_400_000
 describe('stories', () => {
   it('finds your cards in a story and says how well they cover it', () => {
     const library = setup()
-    const deck = createDeck(library, { name: 'A1' })
+    const deck = createDeck(library, { name: 'A1', language: 'de' })
     const hund = quickAddCard(library, { english: 'dog', german: 'der Hund', deckId: deck.id })
     quickAddCard(library, { english: 'cat', german: 'die Katze', deckId: deck.id })
     const known: CardReview = { ...library.list<CardReview>('reviews', { cardId: hund.id })[0] }
@@ -55,21 +55,21 @@ describe('stories', () => {
 
   it('saves a story, keeps its read count and notes, and counts a read', () => {
     const library = setup()
-    const story = saveStory(library, { title: ' Im Park ', text: 'Wir gehen in den Park.', level: 'A1', tags: ['a', ' ', 'a'], words: [] })
+    const story = saveStory(library, { language: 'de', title: ' Im Park ', text: 'Wir gehen in den Park.', level: 'A1', tags: ['a', ' ', 'a'], words: [] })
     expect(story).toMatchObject({ title: 'Im Park', tags: ['a'] })
     expect(readStory(library, story.id)?.readCount).toBe(0)
     markStoryRead(library, story.id)
-    const edited = saveStory(library, { title: 'Im Park', text: 'Wir gehen in den Park. Es ist schön.', tags: [] }, story.id)
+    const edited = saveStory(library, { language: 'de', title: 'Im Park', text: 'Wir gehen in den Park. Es ist schön.', tags: [] }, story.id)
     expect(readStory(library, edited.id)?.readCount).toBe(1)
     expect(edited.createdAt).toBe(story.createdAt)
-    expect(() => saveStory(library, { title: '', text: 'x', tags: [] })).toThrow('title')
+    expect(() => saveStory(library, { language: 'de', title: '', text: 'x', tags: [] })).toThrow('title')
     const tile = storyTile(readStory(library, story.id)!, buildVocabulary([], []))
     expect(tile).toMatchObject({ initial: 'I', read: 'Read once', meta: '8 words · 1 min', inDecks: '0% in your decks' })
   })
 
   it('adds a tapped word as an incomplete story card, making a deck when there is none', () => {
     const library = setup()
-    const card = addStoryWord(library, { german: 'der Baum', english: 'tree', sentence: 'Der Baum ist groß.' })
+    const card = addStoryWord(library, { language: 'de', german: 'der Baum', english: 'tree', sentence: 'Der Baum ist groß.' })
     expect(card).toMatchObject({ german: 'Baum', gender: 'der', exampleDe: 'Der Baum ist groß.', tags: ['incomplete', 'story'] })
     expect(library.list('decks')).toHaveLength(1)
   })
@@ -100,11 +100,11 @@ describe('grammar', () => {
 
   it('keeps scores of kept exercises when a topic is saved, and drops them with the topic', () => {
     const library = setup()
-    const topic = saveTopic(library, { title: 'Dativ', group: '', rule: 'x', examples: [], exercises: [{ id: 'e1', text: 'Ich helfe {{dem}} Mann.' }, { id: 'e2', text: 'Mit {{dem}} Bus.' }] })
+    const topic = saveTopic(library, { language: 'de', title: 'Dativ', group: '', rule: 'x', examples: [], exercises: [{ id: 'e1', text: 'Ich helfe {{dem}} Mann.' }, { id: 'e2', text: 'Mit {{dem}} Bus.' }] })
     expect(topic.group).toBe('My topics')
     saveExerciseAnswer(library, topic.id, 'e1', true)
     saveExerciseAnswer(library, topic.id, 'e2', false)
-    saveTopic(library, { ...topic, exercises: [topic.exercises[0]] }, topic.id)
+    saveTopic(library, { language: 'de', ...topic, exercises: [topic.exercises[0]] }, topic.id)
     expect(library.listIds('exerciseStats').sort()).toEqual(['e1'])
     const stats = new Map(library.list<ExerciseStat>('exerciseStats').map((s) => [s.id, s]))
     expect(progressLine(topicProgress(library.get<GrammarTopic>('grammarTopics', topic.id)!, stats))).toMatch(/of 1 exercise known/)
@@ -116,7 +116,7 @@ describe('grammar', () => {
     const library = setup()
     const articles = { title: 'Les articles', group: 'Noms', rule: 'le, la, les', examples: [], exercises: [] }
     library.put('grammarTopics', { ...articles, id: 'fr', language: 'fr', createdAt: 1, updatedAt: 1 })
-    saveTopic(library, { ...articles, title: 'Articles' }, 'fr')
+    saveTopic(library, { language: 'de', ...articles, title: 'Articles' }, 'fr')
     expect(library.get<GrammarTopic>('grammarTopics', 'fr')).toMatchObject({ title: 'Articles', language: 'fr' })
   })
 })
@@ -145,7 +145,7 @@ describe('questions', () => {
 
   it('keeps typed answers, not blank ones, and deletes them with their question', () => {
     const library = setup()
-    const question = saveQuestion(library, { set: ' ', question: 'Wie heißt du?', words: parseWords('Ich, heiße,, '), tags: [] })
+    const question = saveQuestion(library, { language: 'de', set: ' ', question: 'Wie heißt du?', words: parseWords('Ich, heiße,, '), tags: [] })
     expect(question.set).toBe('My questions')
     expect(question.words).toEqual(['Ich', 'heiße'])
     expect(saveResponse(library, question.id, '   ')).toBeUndefined()

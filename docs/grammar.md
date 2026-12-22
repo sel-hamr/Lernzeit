@@ -38,7 +38,7 @@ Each has a rule with tables, 3 or 4 examples with their English, and 12 to 16 ex
 
 ## The Grammar page
 
-Tabs under the title switch between German, French and English (web only so far). The path, **Continue** and **Review** hold only the topics of the current Learning language, and a new topic gets that one, for good ([languages.md](languages.md)). An open topic and a round stay in the topic's, with the words of the cards in it.
+Tabs under the title switch between German, French and English, on the web and Android. The path, **Continue** and **Review** hold only the topics of the current Learning language, and a new topic gets that one, for good ([languages.md](languages.md)). An open topic and a round stay in the topic's, with the words of the cards in it.
 
 - **Continue** shows the next topic on your path with its progress: the one you started and have not mastered, or else the first new one. **Practise** starts a round; for a new topic, **Start: read the rule** opens it first.
 - **Review** shows how many exercises are due, and when the next one is if none are. **Start review** practises them.

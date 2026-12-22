@@ -17,6 +17,8 @@ import Svg, { Circle, G } from 'react-native-svg'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { CardPicture, GermanLine, germanWrap } from '../cards/CardPicture'
 import { gradeReview, recordReviewTime, removeReviewTime, savePracticeRun, undoGrade, useCards, useDecks, useReviews } from '../cards/data'
+import { KeepCardLanguage } from '../cards/KeepCardLanguage'
+import { useLanguage } from '../data/learningLanguage'
 import { useSaveSettings, useSettings } from '../data/settings'
 import { newId } from '../data/ids'
 import { prepareSpeech, sayOptions, speak as speakText, stopSpeaking } from '../speech'
@@ -50,9 +52,19 @@ const hasPicture = (c: Pick<Card, 'imageId' | 'emoji'>) => !!c.imageId || !!c.em
  * Practice, full screen (no tab bar), after the best flashcard apps: one card on a stack with the
  * rating counters above it (Quizlet). Show answer turns it over first, then the ratings show when
  * the card comes back in the round, as the web says it ("in 3 cards", "done"), on chunky tiles that press down (Duolingo). Once turned, the
- * card can be swiped too: right Good, left Again, up Easy. Before that a swipe only turns it.
+ * card can be swiped too: right Good, left Again, up Easy. Before that a swipe only turns it. The
+ * round runs to its end in the Learning language of its cards.
  */
 export function PracticeScreen() {
+  const { card, decks, language } = useLocalSearchParams<{ card?: string; decks?: string; language?: string }>()
+  return (
+    <KeepCardLanguage cardId={card} deckId={decks?.split(',')[0]} language={language}>
+      <Round />
+    </KeepCardLanguage>
+  )
+}
+
+function Round() {
   // `day`: practise every word of that practice day again (Practice days).
   const params = useLocalSearchParams<{ decks?: string; dirs?: string; cards?: string; card?: string; day?: string }>()
   const router = useRouter()
@@ -62,6 +74,7 @@ export function PracticeScreen() {
   const { colors, type, spacing, radius, scheme } = useTheme()
   const settings = useSettings()
   const saveSettings = useSaveSettings()
+  const language = useLanguage()
   const cards = useCards()
   const decks = useDecks()
   const reviews = useReviews()
@@ -180,6 +193,7 @@ export function PracticeScreen() {
   const saveRound = (p: Omit<Progress, 'current'>) => {
     const run: PracticeRun = {
       id: p.roundId,
+      language: language.code,
       kind: p.kind,
       start: p.startedAt,
       end: p.lastAt,
@@ -280,7 +294,7 @@ export function PracticeScreen() {
   // A card's two faces. Only the top card's (`live`) has the answer field; the next one shows its shape.
   const faces = (c: Card, r: CardReview, live: boolean) => {
     const german = expectedAnswer(c, r.direction, listening).german
-    const placeholder = german ? 'Type in German, e.g. der Hund' : 'Type in English'
+    const placeholder = german ? `Type in ${language.name}${language.code === 'de' ? ', e.g. der Hund' : ''}` : `Type in ${language.meaning.name}`
     const field = { borderRadius: radius.row, backgroundColor: colors.raised }
     return {
       front: (
@@ -312,11 +326,13 @@ export function PracticeScreen() {
                   </Text>
                 </View>
               )}
-              <View style={[styles.row, { justifyContent: 'center', gap: spacing.sm }]}>
-                {['ä', 'ö', 'ü', 'ß'].map((ch) => (
-                  <Chip key={ch} label={ch} onPress={() => (setTyped((t) => t + ch), inputRef.current?.focus())} />
-                ))}
-              </View>
+              {language.code === 'de' ? (
+                <View style={[styles.row, { justifyContent: 'center', gap: spacing.sm }]}>
+                  {['ä', 'ö', 'ü', 'ß'].map((ch) => (
+                    <Chip key={ch} label={ch} onPress={() => (setTyped((t) => t + ch), inputRef.current?.focus())} />
+                  ))}
+                </View>
+              ) : null}
             </View>
           ) : null}
         </Front>
@@ -358,7 +374,7 @@ export function PracticeScreen() {
       <AnimatedBar value={pct} height={4} color={colors.primary} track={colors.track} label="Round progress" style={{ marginHorizontal: spacing.pageX }} />
 
       {over ? (
-        <Done progress={progress} moreLabel={progress.kind === 'picked' || progress.kind === 'all' ? 'Practise again' : 'Practise more'} onUndo={history.length ? undo : undefined} onMore={again && buildIds(again === 'all' ? 'all' : 'due').ids.length > 0 ? practiseMore : undefined} onLeave={leave} />
+        <Done progress={progress} noCards={cards.length === 0} moreLabel={progress.kind === 'picked' || progress.kind === 'all' ? 'Practise again' : 'Practise more'} onUndo={history.length ? undo : undefined} onMore={again && buildIds(again === 'all' ? 'all' : 'due').ids.length > 0 ? practiseMore : undefined} onLeave={leave} />
       ) : (
         <KeyboardAvoidingView style={styles.grow} behavior="padding">
           <View style={[styles.row, { paddingHorizontal: spacing.pageX, paddingTop: spacing.md, gap: spacing.sm }]}>
@@ -440,7 +456,7 @@ export function PracticeScreen() {
             />
           ) : null}
           <ToggleRow label="Typing" hint="Type the answer before it shows" value={settings.typingMode} onChange={(v) => saveSettings({ typingMode: v })} />
-          <ToggleRow label="Listening" hint="Hear the German, type what you hear" value={listening} onChange={(v) => saveSettings({ listeningMode: v })} />
+          <ToggleRow label="Listening" hint={`Hear the ${language.name}, type what you hear`} value={listening} onChange={(v) => saveSettings({ listeningMode: v })} />
           <Text style={[type.small, { color: colors.muted, paddingTop: spacing.sm }]}>Speaking speed</Text>
           <View style={[styles.row, { gap: spacing.sm }]}>
             {SPEEDS.map((s) => (
@@ -591,6 +607,7 @@ const bigFor = (card: Card) => (card.type === 'word' ? { fontSize: 34, lineHeigh
 /** The front of the card: a big rounded picture when there is one, the prompt big in the middle, "Tap to flip" (or the answer field) at the bottom. */
 function Front({ card, review, listening, typing, onFlip, onPlay, children }: { card: Card; review: CardReview; listening: boolean; typing: boolean; onFlip: () => void; onPlay: () => void; children?: ReactNode }) {
   const { colors, type, spacing } = useTheme()
+  const { name } = useLanguage()
   const { height } = useWindowDimensions()
   const [hint, setHint] = useState(false)
   // Pictures fit the phone: smaller on a 640 dp screen, and with the answer field (and keyboard) below.
@@ -612,7 +629,7 @@ function Front({ card, review, listening, typing, onFlip, onPlay, children }: { 
       <View style={{ gap: spacing.lg }}>
         {picture(sized.large)}
         <View style={{ alignItems: 'center', gap: 6 }}>
-          <Text style={[type.section, { color: colors.ink, textAlign: 'center' }]}>What is this in German?</Text>
+          <Text style={[type.section, { color: colors.ink, textAlign: 'center' }]}>{`What is this in ${name}?`}</Text>
           {hint ? (
             <Text style={[type.small, { color: colors.muted }]}>{`${wordKind(card)} · ${card.english}`}</Text>
           ) : (
@@ -644,7 +661,7 @@ function Front({ card, review, listening, typing, onFlip, onPlay, children }: { 
               {card.english}
             </Text>
           )}
-          <Text style={[type.small, { color: colors.muted, textAlign: 'center' }]}>{cloze ? card.english : card.type === 'word' ? `${wordKind(card)} · in German` : 'Say it in German'}</Text>
+          <Text style={[type.small, { color: colors.muted, textAlign: 'center' }]}>{cloze ? card.english : card.type === 'word' ? `${wordKind(card)} · in ${name}` : `Say it in ${name}`}</Text>
         </View>
       </View>
     )
@@ -653,7 +670,7 @@ function Front({ card, review, listening, typing, onFlip, onPlay, children }: { 
     <>
       {review.direction === 'deToEn' && !listening ? (
         <View style={styles.corner}>
-          <IconButton icon={Volume2} label="Play German audio" variant="raised" size={44} onPress={onPlay} />
+          <IconButton icon={Volume2} label={`Play ${name} audio`} variant="raised" size={44} onPress={onPlay} />
         </View>
       ) : null}
       <View style={[styles.grow, { justifyContent: 'center', paddingVertical: spacing.lg }]}>{prompt}</View>
@@ -693,16 +710,17 @@ function ClozeSentence({ text, reveal, style }: { text: string; reveal: boolean;
   )
 }
 
-/** The back: the German big with its article in colour, the plural, the English and the example with the word marked; audio in the corner. */
+/** The back: the word big with its article in colour, the plural, the meaning and the example with the word marked; audio in the corner. */
 function Back({ card, review, listening, onSpeak, onPlay }: { card: Card; review: CardReview; listening: boolean; onSpeak: (text: string) => void; onPlay: () => void }) {
   const { colors, type, spacing, radius, fonts } = useTheme()
+  const { name } = useLanguage()
   const big = { ...type.title, ...bigFor(card), textAlign: 'center' as const, color: colors.ink }
   const line = [type.body, { color: colors.muted, textAlign: 'center' as const }]
   const english = review.direction === 'deToEn' && !listening
   return (
     <View style={styles.grow}>
       <View style={styles.corner}>
-        <IconButton icon={Volume2} label="Play German audio" variant="raised" size={44} onPress={onPlay} />
+        <IconButton icon={Volume2} label={`Play ${name} audio`} variant="raised" size={44} onPress={onPlay} />
       </View>
       <View style={[styles.grow, { justifyContent: 'center', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xxxl }]}>
         {hasPicture(card) ? <CardPicture card={card} height={88} emojiSize={42} style={[styles.thumb, { marginBottom: spacing.sm }]} /> : null}
@@ -842,8 +860,9 @@ function Donut({ segments, colorOf, size = 184, stroke = 16, label, children }: 
 }
 
 /** The end of a round: the ring of ratings sweeps in around a check that draws itself, then a headline, the numbers and what next. */
-function Done({ progress, moreLabel, onUndo, onMore, onLeave }: { progress: Progress; moreLabel: string; onUndo?: () => void; onMore?: () => void; onLeave: () => void }) {
+function Done({ progress, noCards, moreLabel, onUndo, onMore, onLeave }: { progress: Progress; /** The Learning language has none at all. */ noCards: boolean; moreLabel: string; onUndo?: () => void; onMore?: () => void; onLeave: () => void }) {
   const { colors, type, spacing, radius, shadow, scheme } = useTheme()
+  const { name } = useLanguage()
   const insets = useSafeAreaInsets()
   const summary = roundSummary(progress.ratings)
   const reviewed = progress.reviewed
@@ -853,7 +872,7 @@ function Done({ progress, moreLabel, onUndo, onMore, onLeave }: { progress: Prog
   if (!reviewed) {
     return (
       <View style={[styles.grow, { padding: spacing.pageX, justifyContent: 'center' }]}>
-        <EmptyState icon={Layers} title="Nothing to practise" body="There are no cards for this round." action={<Button label="Done" onPress={onLeave} />} />
+        <EmptyState icon={Layers} title={noCards ? `No ${name} cards yet` : 'Nothing to practise'} body="There are no cards for this round." action={<Button label="Done" onPress={onLeave} />} />
       </View>
     )
   }

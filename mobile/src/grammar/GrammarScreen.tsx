@@ -1,5 +1,5 @@
 /*
- * The Grammar page, as the web's: the next topic on your path and today's review on top, then
+ * The Grammar page, as the web's: the Learning language tabs, then the next topic on your path and today's review on top, then
  * every topic by level (your path) or by section, each with a ring that fills as you learn it.
  */
 import { dueExercises, groupTopics, levelGroups, nextTopic, topicProgress, type TopicProgress } from '@lernzeit/core/grammar'
@@ -10,7 +10,9 @@ import { useRouter } from 'expo-router'
 import { ArrowRight, BookA, Check, Plus, RotateCcw } from 'lucide-react-native'
 import { useMemo, useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
+import { LanguageTabs } from '../components/LanguageTabs'
 import { Screen } from '../components/Screen'
+import { useLanguage } from '../data/learningLanguage'
 import { AnimatedBar, AnimatedRing, FadeInUp, RollingNumber } from '../motion'
 import { useNow } from '../timer/hooks'
 import { useCanEditLibrary } from '../libraryAccess'
@@ -21,6 +23,7 @@ import { useExerciseStats, useGrammarTopics } from './data'
 export function GrammarScreen() {
   const { spacing } = useTheme()
   const router = useRouter()
+  const { name } = useLanguage()
   const topics = useGrammarTopics()
   const stats = useExerciseStats()
   const [bySection, setBySection] = useState(false)
@@ -35,11 +38,12 @@ export function GrammarScreen() {
 
   return (
     <Screen title="Grammar" right={right}>
+      <LanguageTabs />
       {!topics.length ? (
         <FadeInUp>
           <EmptyState
             icon={BookA}
-            title="No grammar topics yet"
+            title={`No ${name} grammar topics yet`}
             body={canEdit ? 'Each topic has the rule, examples and exercises.' : 'An Admin adds the topics. Each has the rule, examples and exercises.'}
             action={
               canEdit ? <Button label="Write a topic" variant="soft" size="sm" onPress={() => router.push('/grammar/edit')} /> : undefined

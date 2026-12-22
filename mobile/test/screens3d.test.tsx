@@ -40,7 +40,7 @@ describe('stories', () => {
 
   it('shows a tapped word’s card, or adds an unknown one', async () => {
     const library = useServices()
-    const deck = createDeck(library, { name: 'A1' })
+    const deck = createDeck(library, { name: 'A1', language: 'de' })
     quickAddCard(library, { english: 'dog', german: 'der Hund', deckId: deck.id })
     library.put('stories', story)
     await renderRouter(routes, { initialUrl: '/story/s1' })

@@ -18,6 +18,7 @@ import { stackAnimation } from '../src/motion'
 import { createServices } from '../src/services'
 import { followRoleOnSync } from '../src/role'
 import { useCanEditLibrary } from '../src/libraryAccess'
+import { LearningLanguageProvider } from '../src/data/learningLanguage'
 import { LocalLibraryProvider } from '../src/store/live'
 import { SyncEngineProvider } from '../src/sync/engineContext'
 import { startSyncTriggers } from '../src/sync/triggers'
@@ -78,9 +79,11 @@ export default function RootLayout() {
         <LocalLibraryProvider library={services.library}>
           <AccountProvider service={services.account}>
             <SyncEngineProvider engine={services.engine}>
-              <SettingsTheme>
-                <Screens />
-              </SettingsTheme>
+              <LearningLanguageProvider>
+                <SettingsTheme>
+                  <Screens />
+                </SettingsTheme>
+              </LearningLanguageProvider>
             </SyncEngineProvider>
           </AccountProvider>
         </LocalLibraryProvider>

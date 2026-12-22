@@ -7,13 +7,14 @@ import { CARD_PROGRESS_TABLES, reviewChanges } from '@lernzeit/core/cardPack'
 import { cleanConjugation } from '@lernzeit/core/conjugation'
 import { unusedImages } from '@lernzeit/core/docs'
 import { splitArticle } from '@lernzeit/core/german'
-import { crossLanguageMove } from '@lernzeit/core/languages'
+import { crossLanguageMove, type LanguageCode } from '@lernzeit/core/languages'
 import { splitAtMidnight } from '@lernzeit/core/sessions'
 import { applyGrade } from '@lernzeit/core/srs'
 import { dayKeyAt } from '@lernzeit/core/today'
 import type { Card, CardReview, Deck, Doc, Grade, PracticeRun, ReviewLog, Session } from '@lernzeit/core/types'
 import { useMemo } from 'react'
 import { newId } from '../data/ids'
+import { useInDecksOfLanguage, useInLanguage } from '../data/learningLanguage'
 import type { ImageFile, LocalLibrary } from '../store/library'
 import { useLiveQuery } from '../store/live'
 import { zoneOf } from '../timer/timerStore'
@@ -25,9 +26,13 @@ export type CardInput = Omit<Card, 'id' | 'createdAt' | 'updatedAt' | 'imageId'>
 /** The image change the editor asks for; `set` brings a file already written (see images.ts). */
 export type ImageChange = { kind: 'keep' } | { kind: 'remove' } | { kind: 'set'; file: ImageFile }
 
-export const useDecks = (): Deck[] => useLiveQuery(['decks'], (l) => l.list<Deck>('decks').sort((a, b) => a.order - b.order), [])
-export const useCards = (): Card[] => useLiveQuery(['cards'], (l) => l.list<Card>('cards'), [])
-export const useReviews = (): CardReview[] => useLiveQuery(['reviews'], (l) => l.list<CardReview>('reviews'), [])
+/** The Decks of every Learning language, for what is about none of them: study time goes to a Topic. */
+export const useAllDecks = (): Deck[] => useLiveQuery(['decks'], (l) => l.list<Deck>('decks').sort((a, b) => a.order - b.order), [])
+
+/** The Decks, cards and reviews of this screen's Learning language. */
+export const useDecks = (): Deck[] => useInLanguage(useAllDecks())
+export const useCards = (): Card[] => useInDecksOfLanguage(useLiveQuery(['cards'], (l) => l.list<Card>('cards'), []), useAllDecks())
+export const useReviews = (): CardReview[] => useInDecksOfLanguage(useLiveQuery(['reviews'], (l) => l.list<CardReview>('reviews'), []), useAllDecks())
 
 export function useCardMap() {
   const cards = useCards()
@@ -99,7 +104,7 @@ export function saveCard(library: LocalLibrary, input: CardInput, image: ImageCh
   })
 }
 
-/** The "+": English and German only, tagged incomplete. */
+/** The "+": the word and its meaning only, tagged incomplete. */
 export function quickAddCard(library: LocalLibrary, input: { english: string; german: string; deckId: string }): Card {
   return saveCard(library, { deckId: input.deckId, type: 'word', english: input.english, german: input.german, tags: [INCOMPLETE_TAG] }, { kind: 'keep' })
 }
@@ -127,9 +132,10 @@ export function moveCard(library: LocalLibrary, id: string, deckId: string): voi
   })
 }
 
-export function createDeck(library: LocalLibrary, input: { name: string; topicId?: string }): Deck {
+/** A new Deck, last of the Decks of every language. Its language is fixed. */
+export function createDeck(library: LocalLibrary, input: { name: string; language: LanguageCode; topicId?: string }): Deck {
   const order = Math.max(-1, ...library.list<Deck>('decks').map((d) => d.order)) + 1
-  const deck: Deck = { id: newId(), name: input.name.trim() || 'New deck', topicId: input.topicId, newPerDay: 15, reviewsPerDay: 150, directions: { imageToDe: true, enToDe: true, deToEn: false }, order, createdAt: Date.now() }
+  const deck: Deck = { id: newId(), name: input.name.trim() || 'New deck', language: input.language, topicId: input.topicId, newPerDay: 15, reviewsPerDay: 150, directions: { imageToDe: true, enToDe: true, deToEn: false }, order, createdAt: Date.now() }
   library.put('decks', deck)
   return deck
 }

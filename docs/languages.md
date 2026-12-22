@@ -1,6 +1,6 @@
 # Learning languages
 
-> Status: being built, in the stages of [the ticket](https://github.com/sel-hamr/Lernzeit/issues/83). Done: the starter offers are gone, apps that are not updated stop syncing, and the web switches: Decks, practice runs, stories, Questions, grammar topics and Sentences store their language, and Flashcards, Grammar, Stories, Sentences, Questions, Today and History have the tabs. The rest is planned. Until then Android shows every language at once, and what Claude or Android adds is German.
+> Status: being built, in the stages of [the ticket](https://github.com/sel-hamr/Lernzeit/issues/83). Done: the starter offers are gone, apps that are not updated stop syncing, and the web and Android switch: Decks, practice runs, stories, Questions, grammar topics and Sentences store their language, and Flashcards, Grammar, Stories, Sentences, Questions, Today and the web's History have the tabs. The rest is planned. Until then what Claude adds is German.
 
 Learn German, French and English in one Lernzeit, with one login and one shared Library. You see one **Learning language** at a time and switch between them with tabs. Switching changes the material you see and keeps your **Progress** in every language.
 
@@ -56,7 +56,7 @@ All the tabs set the same current Learning language, so switching on one page sw
 - You stay on the same page, now with the other language's material. An open Deck closes, and Flashcards shows all Decks of the new language.
 - A running timer goes on with its Topic, with no message.
 - You leave a Practice round before switching. Leaving works as today: every rating is saved, only the place in the round is lost, and nothing asks "Are you sure?".
-- A switch made on another device never interrupts. An open round runs to its end in its own language, and an open item or an editor with unsaved text stays. The new language shows once the User goes back to a page with tabs.
+- A switch made on another device never interrupts. An open round runs to its end in its own language, and an open item or an editor with unsaved text stays. The new language shows once the User goes back to a page with tabs. On Android an open sheet counts too, so the page behind it switches when the sheet closes.
 
 **A language with no material:** all three tabs always show, for every User, and an empty language can be selected. Its pages say, for example, "No English stories yet", with the usual button for those who may add one. They never show another language's material.
 

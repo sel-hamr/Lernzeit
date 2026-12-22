@@ -28,7 +28,7 @@ beforeEach(() => setSyncStatus({ state: 'idle' }))
 describe('practice days', () => {
   it('lists each day, opens its words and practises them all again', async () => {
     const library = useServices()
-    const deck = createDeck(library, { name: 'A1' })
+    const deck = createDeck(library, { name: 'A1', language: 'de' })
     for (const [german, english] of [['der Hund', 'dog'], ['die Katze', 'cat'], ['das Haus', 'house']]) quickAddCard(library, { english, german, deckId: deck.id })
     const cards = library.list<Card>('cards')
     const byEnglish = (e: string) => cards.find((c) => c.english === e)!

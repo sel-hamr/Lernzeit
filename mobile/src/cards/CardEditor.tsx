@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { Alert, Image, StyleSheet, Text, View } from 'react-native'
 import { Screen } from '../components/Screen'
 import { useDiscardGuard } from '../components/useDiscardGuard'
+import { useLanguage } from '../data/learningLanguage'
 import { useLiveQuery, useLocalLibrary } from '../store/live'
 import type { ImageFile } from '../store/library'
 import { useTheme } from '../theme'
@@ -12,6 +13,7 @@ import { FadeInUp } from '../motion'
 import { Button, Card as Panel, Chip, Field, SelectRow } from '../ui'
 import { deleteCard, saveCard, useDecks, type ImageChange } from './data'
 import { pickCardImage } from './images'
+import { KeepCardLanguage } from './KeepCardLanguage'
 
 const TYPES: { value: CardType; label: string }[] = [
   { value: 'word', label: 'Word' },
@@ -20,8 +22,18 @@ const TYPES: { value: CardType; label: string }[] = [
 ]
 const GENDERS: (Gender | '')[] = ['', 'der', 'die', 'das']
 
-/** The card editor, for a new card (`deckId` given) or an existing one (`id`). */
+/** The card editor, for a new card (`deckId` given) or an existing one (`id`), in the Learning language of its Deck. */
 export function CardEditor() {
+  const { id, deckId, language } = useLocalSearchParams<{ id?: string; deckId?: string; language?: string }>()
+  return (
+    <KeepCardLanguage cardId={id} deckId={deckId} language={language}>
+      <Editor />
+    </KeepCardLanguage>
+  )
+}
+
+function Editor() {
+  const { code, name, meaning } = useLanguage()
   const { id, deckId: deckParam } = useLocalSearchParams<{ id?: string; deckId?: string }>()
   const library = useLocalLibrary()
   const router = useRouter()
@@ -64,8 +76,8 @@ export function CardEditor() {
 
   const save = () => {
     if (!form.deckId) return setError('Add a deck first.')
-    if (!form.english.trim() || !form.german.trim()) return setError('English and German are both needed.')
-    if (form.type === 'cloze' && !/\{\{.+?\}\}/.test(form.german)) return setError('Mark the gap with {{ }}, like: Der Hund {{spielt}} im Garten.')
+    if (!form.english.trim() || !form.german.trim()) return setError(`${meaning.name} and ${name} are both needed.`)
+    if (form.type === 'cloze' && !/\{\{.+?\}\}/.test(form.german)) return setError(code === 'de' ? 'Mark the gap with {{ }}, like: Der Hund {{spielt}} im Garten.' : 'Mark the gap with {{ }}.')
     const conjugation: Conjugation = { present: form.present, past: form.past, perfect: form.perfect }
     try {
       saveCard(
@@ -167,9 +179,9 @@ export function CardEditor() {
 
       <FadeInUp index={2}>
         <Panel title="Words">
-          <Field label="English" value={form.english} onChangeText={(v) => set('english', v)} autoCapitalize="none" />
+          <Field label={meaning.name} value={form.english} onChangeText={(v) => set('english', v)} autoCapitalize="none" />
           <Field
-            label={form.type === 'cloze' ? 'German sentence, gap in {{ }}' : form.type === 'word' ? 'German (without article)' : 'German'}
+            label={form.type === 'cloze' ? `${name} sentence, gap in {{ }}` : form.type === 'word' && code === 'de' ? 'German (without article)' : name}
             value={form.german}
             onChangeText={(v) => set('german', v)}
             autoCapitalize="none"
@@ -202,8 +214,8 @@ export function CardEditor() {
 
       <FadeInUp index={4}>
         <Panel title="Examples">
-          <Field label="Example (German)" value={form.exampleDe} onChangeText={(v) => set('exampleDe', v)} multiline />
-          <Field label="Example (English)" value={form.exampleEn} onChangeText={(v) => set('exampleEn', v)} multiline />
+          <Field label={`Example (${name})`} value={form.exampleDe} onChangeText={(v) => set('exampleDe', v)} multiline />
+          <Field label={`Example (${meaning.name})`} value={form.exampleEn} onChangeText={(v) => set('exampleEn', v)} multiline />
         </Panel>
       </FadeInUp>
 

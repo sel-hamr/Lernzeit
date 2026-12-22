@@ -14,6 +14,7 @@ import { Linking, StyleSheet, Text, View } from 'react-native'
 import { CardPicture, GermanLine } from '../cards/CardPicture'
 import { INCOMPLETE_TAG, useDecks } from '../cards/data'
 import { Inline } from '../components/RuleText'
+import { setLearningLanguage, useLanguage } from '../data/learningLanguage'
 import { FadeInUp, haptics } from '../motion'
 import { useCanEditLibrary } from '../libraryAccess'
 import { notice } from '../notice'
@@ -87,6 +88,7 @@ function WordPanel({ tapped, vocabulary, onSay, onClose }: { tapped: TappedWord;
 
 function WordNote({ word, match, onSay }: { word: string; match: StoryWordMatch; onSay: (text: string) => void }) {
   const { colors, type, spacing, radius, fonts } = useTheme()
+  const { name } = useLanguage()
   const { note, here } = match
   // A split verb reads and sounds as one: "steigt ... ein".
   const parts = here && note.alsoTap?.length ? [note.word, ...note.alsoTap] : [word]
@@ -101,7 +103,7 @@ function WordNote({ word, match, onSay }: { word: string; match: StoryWordMatch;
           <Text style={[type.section, { color: colors.accentInk }]}>{note.translation}</Text>
           <Text style={[type.small, { color: colors.muted }]}>{[kind, !isBaseForm && baseFormText(note)].filter(Boolean).join(' · ')}</Text>
         </View>
-        <IconButton icon={Volume2} label="Play German audio" variant="raised" onPress={() => onSay(parts.join(' '))} />
+        <IconButton icon={Volume2} label={`Play ${name} audio`} variant="raised" onPress={() => onSay(parts.join(' '))} />
       </View>
       {note.meaning ? <Inline text={note.meaning} style={[type.body, { color: colors.ink2 }]} /> : null}
       {!here && note.grammar ? <Text style={[type.small, { color: colors.muted }]}>From another sentence in this story.</Text> : null}
@@ -131,6 +133,8 @@ function WordNote({ word, match, onSay }: { word: string; match: StoryWordMatch;
 
 function CardBlock({ card, knowledge, isForm, word, from, onSay, onClose }: { card: Card; knowledge: Knowledge; isForm: boolean; word: string; from: WordSource; onSay: (text: string) => void; onClose: () => void }) {
   const { colors, type, spacing, radius } = useTheme()
+  const { code, name } = useLanguage()
+  const library = useLocalLibrary()
   const router = useRouter()
   const kind = [wordKind(card), card.gender && GENDER_LABEL[card.gender]].filter(Boolean).join(', ')
   const rows: [string, string][] = []
@@ -147,7 +151,7 @@ function CardBlock({ card, knowledge, isForm, word, from, onSay, onClose }: { ca
           <GermanLine card={card} style={[type.title, { fontSize: 24, lineHeight: 30, color: colors.ink }]} />
           <Text style={[type.small, { color: colors.muted }]}>{`${card.english} · ${kind}`}</Text>
         </View>
-        <IconButton icon={Volume2} label="Play German audio" variant="raised" onPress={() => onSay(germanText(card))} />
+        <IconButton icon={Volume2} label={`Play ${name} audio`} variant="raised" onPress={() => onSay(germanText(card))} />
       </View>
       <View style={[styles.row, { gap: spacing.xs }]}>
         <Badge label={chip.label} tone={chip.tone} />
@@ -168,6 +172,8 @@ function CardBlock({ card, knowledge, isForm, word, from, onSay, onClose }: { ca
         variant="soft"
         onPress={() => {
           onClose()
+          // The User goes on in the language of the card, so that Cards has it when they come to it.
+          setLearningLanguage(library, code)
           router.push(`/card/${card.id}`)
         }}
       />
@@ -177,6 +183,7 @@ function CardBlock({ card, knowledge, isForm, word, from, onSay, onClose }: { ca
 
 function UnknownWord({ word, sentence, note, from, showHeader, onSay, onAdded }: { word: string; sentence: string; note?: PanelNote; from: WordSource; showHeader: boolean; onSay: (text: string) => void; onAdded: (id: string) => void }) {
   const { colors, type, spacing, radius } = useTheme()
+  const { code, name, meaning } = useLanguage()
   const library = useLocalLibrary()
   const decks = useDecks()
   const canEdit = useCanEditLibrary()
@@ -186,7 +193,7 @@ function UnknownWord({ word, sentence, note, from, showHeader, onSay, onAdded }:
   const ready = !!german.trim() && !!english.trim()
   const add = () => {
     if (!ready) return
-    const card = addStoryWord(library, { german, english, deckId, sentence, partOfSpeech: note?.partOfSpeech, from })
+    const card = addStoryWord(library, { language: code, german, english, deckId, sentence, partOfSpeech: note?.partOfSpeech, from })
     haptics.success()
     notice(`Added “${germanText(card)}”`)
     onAdded(card.id)
@@ -199,19 +206,19 @@ function UnknownWord({ word, sentence, note, from, showHeader, onSay, onAdded }:
             <Text style={[type.title, { color: colors.ink }]}>{word}</Text>
             <Text style={[type.small, { color: colors.muted }]}>Not in your decks yet.</Text>
           </View>
-          <IconButton icon={Volume2} label="Play German audio" variant="raised" onPress={() => onSay(word)} />
+          <IconButton icon={Volume2} label={`Play ${name} audio`} variant="raised" onPress={() => onSay(word)} />
         </View>
       ) : null}
       {/* A note from another sentence may mean something else here, so the dictionary stays one tap away. */}
-      {!note ? (
+      {!note && code === 'de' ? (
         <Button label="Look it up on LEO" variant="ghost" size="sm" icon={<ExternalLink size={14} strokeWidth={1.8} color={colors.ink} />} onPress={() => void Linking.openURL(`https://dict.leo.org/englisch-deutsch/${encodeURIComponent(word)}`)} style={{ alignSelf: 'flex-start' }} />
       ) : null}
       {/* Adding a card changes the Library, so a Normal user only looks the word up. */}
       {canEdit ? (
         <View style={{ backgroundColor: colors.raised, borderRadius: radius.block, padding: spacing.lg, gap: spacing.md }}>
           <Text style={[type.bodyMedium, { color: colors.ink }]}>Add it to a deck</Text>
-          <Field label="German (the base form, der Hund, gehen)" value={german} onChangeText={setGerman} onCanvas autoCapitalize="none" autoCorrect={false} />
-          <Field label="English" value={english} onChangeText={setEnglish} onCanvas placeholder="Meaning" autoCapitalize="none" />
+          <Field label={code === 'de' ? 'German (the base form, der Hund, gehen)' : name} value={german} onChangeText={setGerman} onCanvas autoCapitalize="none" autoCorrect={false} />
+          <Field label={meaning.name} value={english} onChangeText={setEnglish} onCanvas placeholder="Meaning" autoCapitalize="none" />
           {decks.length > 1 ? (
             <View style={styles.wrap}>
               {decks.map((d) => (

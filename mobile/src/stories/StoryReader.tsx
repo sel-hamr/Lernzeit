@@ -3,8 +3,9 @@
  * words from your decks carry a thin underline for how well you know them and nouns take their
  * article's colour. A mini player at the bottom reads the story aloud paragraph by paragraph with
  * expo-speech (hold a paragraph to start there). Active reading time counts toward the story's
- * topic, and "Mark as read" counts the read.
+ * topic, and "Mark as read" counts the read. The story and its words stay in its Learning language.
  */
+import { languageOf } from '@lernzeit/core/languages'
 import { readingMinutes, sentenceAt, splitParagraphs, type Piece } from '@lernzeit/core/reader'
 import { indexStoryWords, storyWordAt } from '@lernzeit/core/storyWords'
 import { count } from '@lernzeit/core/text'
@@ -15,6 +16,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Pressable as RNPressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { KeepLanguage } from '../data/learningLanguage'
 import { useSettings } from '../data/settings'
 import { FadeInUp, haptics, listEnter, listExit, Pressable } from '../motion'
 import { notice } from '../notice'
@@ -47,7 +49,11 @@ export function StoryReaderPage() {
       </View>
     )
   }
-  return <Reader key={story.id} story={story} />
+  return (
+    <KeepLanguage key={story.id} language={languageOf(story)}>
+      <Reader story={story} />
+    </KeepLanguage>
+  )
 }
 
 /**

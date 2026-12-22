@@ -7,6 +7,7 @@ import { Text } from 'react-native'
 import { GermanLine } from '../cards/CardPicture'
 import { useDecks } from '../cards/data'
 import { Screen } from '../components/Screen'
+import { KeepLanguage, useLanguage } from '../data/learningLanguage'
 import { useToday } from '../data/useToday'
 import { FadeInUp } from '../motion'
 import { numbers, useTheme } from '../theme'
@@ -16,8 +17,17 @@ import { useDayWords } from './days'
 /** Words listed before "Show more", so a day of hundreds of words opens quickly. */
 const PAGE = 80
 
-/** One practice day: all its words, and Practise all to go over them again together. */
+/** One practice day in one Learning language: all its words, and Practise all to go over them again together. */
 export function PracticeDay() {
+  return (
+    <KeepLanguage>
+      <Day />
+    </KeepLanguage>
+  )
+}
+
+function Day() {
+  const { code } = useLanguage()
   const { day = '' } = useLocalSearchParams<{ day?: string }>()
   const { colors, type } = useTheme()
   const router = useRouter()
@@ -37,7 +47,7 @@ export function PracticeDay() {
             label={`Practise all ${words.length.toLocaleString('en')}`}
             size="lg"
             icon={<Play size={15} color={colors.onPrimary} fill={colors.onPrimary} />}
-            onPress={() => router.push({ pathname: '/practice', params: { day } })}
+            onPress={() => router.push({ pathname: '/practice', params: { day, language: code } })}
             haptic="tap"
           />
         ) : undefined

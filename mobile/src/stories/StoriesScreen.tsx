@@ -6,7 +6,9 @@ import { memo, useCallback, useMemo, useState } from 'react'
 import { FlatList, Platform, StyleSheet, Text, View } from 'react-native'
 import { FadeInUp, Pressable } from '../motion'
 import { useTabBarSpace } from '../components/BottomBar'
+import { LanguageTabs } from '../components/LanguageTabs'
 import { StoryListSkeleton } from '../components/Skeletons'
+import { useLanguage } from '../data/learningLanguage'
 import { useCanEditLibrary } from '../libraryAccess'
 import { usePullToSync } from '../sync/PullToSync'
 import { useFirstSync } from '../sync/status'
@@ -17,10 +19,11 @@ import { useStories, useVocabulary } from './data'
 import { storyTile, type Vocabulary } from './model'
 import { CoverageBar, StoryCover } from './parts'
 
-/** The Stories tab: every story with its cover, how much of it your decks cover, and how hard it reads now. */
+/** The Stories tab: the Learning language tabs, then every story of the current one with its cover, how much of it your decks cover, and how hard it reads now. */
 export function StoriesScreen() {
   const { colors, type, spacing } = useTheme()
   const router = useRouter()
+  const { name } = useLanguage()
   const stories = useStories()
   const vocabulary = useVocabulary()
   const [ai, setAi] = useState(false)
@@ -33,6 +36,7 @@ export function StoriesScreen() {
 
   const header = (
     <View style={{ gap: spacing.md, paddingBottom: spacing.sm }}>
+      <LanguageTabs />
       <View style={[styles.row, { gap: spacing.sm }]}>
         <Text style={[type.small, styles.grow, { color: colors.muted, paddingHorizontal: 4 }]} numberOfLines={1}>
           {`${count(stories.length, 'story', 'stories')} · ${read} read · tap any word while you read`}
@@ -53,7 +57,7 @@ export function StoriesScreen() {
         data={stories}
         keyExtractor={storyKey}
         refreshControl={refresh}
-        ListHeaderComponent={stories.length ? header : undefined}
+        ListHeaderComponent={stories.length ? header : <LanguageTabs />}
         ListEmptyComponent={
           firstSync ? (
             <StoryListSkeleton />
@@ -61,8 +65,8 @@ export function StoriesScreen() {
           <FadeInUp>
             <EmptyState
               icon={BookOpen}
-              title="No stories yet"
-              body={canEdit ? 'Read short German stories with your decks. Words you are learning light up, and any word can become a card.' : 'An Admin adds the stories. Words you are learning light up as you read.'}
+              title={`No ${name} stories yet`}
+              body={canEdit ? `Read short ${name} stories with your decks. Words you are learning light up, and any word can become a card.` : 'An Admin adds the stories. Words you are learning light up as you read.'}
               action={
                 canEdit ? (
                   <View style={{ gap: spacing.sm, alignItems: 'center' }}>

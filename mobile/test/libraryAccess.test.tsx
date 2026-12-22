@@ -25,7 +25,7 @@ function signedInAs(role: Role): { library: LocalLibrary; cardId: string } {
   const tokens = { get: async () => 'tok', set: async () => {}, clear: async () => {} }
   const api = { login: jest.fn(), logout: jest.fn(async () => {}), authStatus: jest.fn(async () => ({ signedIn: true, role })) }
   mockServices = { library, account: createAccountService({ library, api, tokens }), engine: undefined }
-  const deck = createDeck(library, { name: 'Tiere' })
+  const deck = createDeck(library, { name: 'Tiere', language: 'de' })
   const card = quickAddCard(library, { english: 'dog', german: 'der Hund', deckId: deck.id })
   return { library, cardId: card.id }
 }
@@ -128,7 +128,7 @@ describe('Stories', () => {
   it('offers no starter stories or writing to a Normal user with none yet', async () => {
     signedInAs('normal')
     await renderRouter(routes, { initialUrl: '/stories' })
-    expect(await screen.findByText('No stories yet')).toBeTruthy()
+    expect(await screen.findByText('No German stories yet')).toBeTruthy()
     for (const write of [...WRITES, 'Add starter stories', 'Write a story']) expect(button(write)).toBeNull()
   })
 
@@ -167,7 +167,7 @@ describe('Grammar', () => {
   it('offers no starter topics or writing to a Normal user with none yet', async () => {
     signedInAs('normal')
     await renderRouter(routes, { initialUrl: '/more/grammar' })
-    expect(await screen.findByText('No grammar topics yet')).toBeTruthy()
+    expect(await screen.findByText('No German grammar topics yet')).toBeTruthy()
     expect(button('Add starter topics')).toBeNull()
     expect(button('Write a topic')).toBeNull()
   })
@@ -217,7 +217,7 @@ describe('Questions', () => {
   it('offers no starter questions or writing to a Normal user with none yet', async () => {
     signedInAs('normal')
     await renderRouter(routes, { initialUrl: '/more/questions' })
-    expect(await screen.findByText('No questions yet')).toBeTruthy()
+    expect(await screen.findByText('No German questions yet')).toBeTruthy()
     expect(button('Add starter questions')).toBeNull()
     expect(button('Write a question')).toBeNull()
   })
@@ -238,9 +238,9 @@ describe('Questions', () => {
 describe('the starter', () => {
   // The cloud Library has the starter from the start (`npm run cloud:owner`): the app never offers it.
   const PAGES = [
-    { url: '/stories', empty: 'No stories yet', offer: 'Add starter stories', write: 'Write a story', item: ['stories', { id: 's1', title: 'Im Park', text: 'Die Katze spielt im Park.', tags: [], createdAt: 1, updatedAt: 1 }], shown: 'Im Park' },
-    { url: '/more/questions', empty: 'No questions yet', offer: 'Add starter questions', write: 'Write a question', item: ['questions', { id: 'q1', set: 'Sich vorstellen', question: 'Wie heißt du?', tags: [], createdAt: 1, updatedAt: 1 }], shown: 'Sich vorstellen' },
-    { url: '/more/grammar', empty: 'No grammar topics yet', offer: 'Add starter topics', write: 'Write a topic', item: ['grammarTopics', { id: 'g1', title: 'Der Dativ', group: 'Cases', rule: 'Nach mit kommt der Dativ.', examples: [], exercises: [], createdAt: 1, updatedAt: 1 }], shown: 'Der Dativ' },
+    { url: '/stories', empty: 'No German stories yet', offer: 'Add starter stories', write: 'Write a story', item: ['stories', { id: 's1', title: 'Im Park', text: 'Die Katze spielt im Park.', tags: [], createdAt: 1, updatedAt: 1 }], shown: 'Im Park' },
+    { url: '/more/questions', empty: 'No German questions yet', offer: 'Add starter questions', write: 'Write a question', item: ['questions', { id: 'q1', set: 'Sich vorstellen', question: 'Wie heißt du?', tags: [], createdAt: 1, updatedAt: 1 }], shown: 'Sich vorstellen' },
+    { url: '/more/grammar', empty: 'No German grammar topics yet', offer: 'Add starter topics', write: 'Write a topic', item: ['grammarTopics', { id: 'g1', title: 'Der Dativ', group: 'Cases', rule: 'Nach mit kommt der Dativ.', examples: [], exercises: [], createdAt: 1, updatedAt: 1 }], shown: 'Der Dativ' },
   ] as const
 
   it('is not offered to an Admin with an empty Library', async () => {

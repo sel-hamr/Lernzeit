@@ -7,17 +7,29 @@ import { Check, FileSpreadsheet, FileUp } from 'lucide-react-native'
 import { useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { Screen } from '../components/Screen'
+import { useLanguage } from '../data/learningLanguage'
 import { FadeInUp, haptics } from '../motion'
 import { useLocalLibrary } from '../store/live'
 import { numbers, useTheme } from '../theme'
 import { Badge, Button, Card, SelectRow, Tile } from '../ui'
 import { importCsvRows } from './csvImport'
 import { useDecks } from './data'
+import { KeepCardLanguage } from './KeepCardLanguage'
 
 const COLUMNS = 'english, german, gender, plural, example_de, example_en, tags, deck, emoji (also type, verb_forms, present, past, perfect). Only english and german are needed.'
 
-/** Import cards from a CSV file: pick it, see what it holds, choose the deck for rows without one. */
+/** Import cards from a CSV file in one Learning language: pick it, see what it holds, choose the deck for rows without one. */
 export function ImportCsv() {
+  const { deckId, language } = useLocalSearchParams<{ deckId?: string; language?: string }>()
+  return (
+    <KeepCardLanguage deckId={deckId} language={language}>
+      <Import />
+    </KeepCardLanguage>
+  )
+}
+
+function Import() {
+  const language = useLanguage()
   const { deckId } = useLocalSearchParams<{ deckId?: string }>()
   const library = useLocalLibrary()
   const router = useRouter()
@@ -43,7 +55,7 @@ export function ImportCsv() {
   const run = () => {
     if (!preview) return
     try {
-      const done = importCsvRows(library, preview.rows, deck)
+      const done = importCsvRows(library, preview.rows, deck, language.code)
       setMessage(`Imported ${count(done.cards, 'card')}${done.newDecks ? ` and ${count(done.newDecks, 'new deck')}` : ''}.`)
       setPreview(undefined)
       haptics.success()

@@ -1,7 +1,7 @@
 /*
  * Practising questions, as the web's: one question at a time, oldest answered first. Type your
  * answer (it is kept, so you see how your answers change) or show the answer, then compare with
- * your own and the suggested one. Hint words and the English help; everything can be heard.
+ * your own and the suggested one. Hint words and the meaning help; everything can be heard.
  */
 import { compareWithAnswer, hintWords, lastAnswered, practiceOrder } from '@lernzeit/core/questions'
 import { formatDayMonthShort } from '@lernzeit/core/time'
@@ -13,6 +13,7 @@ import { useMemo, useRef, useState, type ComponentRef, type ReactNode } from 're
 import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { DiffText, RoundDone, RoundEmpty, RoundTop } from '../components/RoundParts'
+import { KeepLanguage, useLanguage } from '../data/learningLanguage'
 import { useSettings } from '../data/settings'
 import { FadeInUp, haptics } from '../motion'
 import { useSay } from '../speech'
@@ -28,7 +29,16 @@ import { QuestionSheet } from './QuestionSheet'
 
 type Phase = 'ask' | 'answered' | 'shown'
 
+/** A round, to its end in the Learning language it opened in. */
 export function QuestionPracticePage() {
+  return (
+    <KeepLanguage>
+      <Rounds />
+    </KeepLanguage>
+  )
+}
+
+function Rounds() {
   const { set } = useLocalSearchParams<{ set?: string }>()
   const questions = useQuestions()
   const responses = useResponses()
@@ -43,6 +53,7 @@ function Practice({ set, questions, responses, onAgain }: { set?: string; questi
   const library = useLocalLibrary()
   const settings = useSettings()
   const say = useSay()
+  const { code, meaning } = useLanguage()
   const canEdit = useCanEditLibrary()
   // The order is fixed when the round starts; edits still show, because questions are looked up live.
   const [order] = useState(() => practiceOrder(set ? questions.filter((q) => q.set === set) : questions, lastAnswered(responses)).map((q) => q.id))
@@ -130,7 +141,7 @@ function Practice({ set, questions, responses, onAgain }: { set?: string; questi
               <View style={{ gap: spacing.md }}>
                 {question.english || hints.length ? (
                   <View style={[styles.row, { justifyContent: 'center', gap: spacing.sm }]}>
-                    {question.english ? <Chip label="English" icon={<Languages size={14} strokeWidth={1.8} color={showEnglish ? colors.onPrimary : colors.ink2} />} selected={showEnglish} onPress={() => setShowEnglish(!showEnglish)} /> : null}
+                    {question.english ? <Chip label={meaning.name} icon={<Languages size={14} strokeWidth={1.8} color={showEnglish ? colors.onPrimary : colors.ink2} />} selected={showEnglish} onPress={() => setShowEnglish(!showEnglish)} /> : null}
                     {hints.length ? <Chip label="Words" icon={<Lightbulb size={14} strokeWidth={1.8} color={showWords ? colors.onPrimary : colors.ink2} />} selected={showWords} onPress={() => setShowWords(!showWords)} /> : null}
                   </View>
                 ) : null}
@@ -155,11 +166,13 @@ function Practice({ set, questions, responses, onAgain }: { set?: string; questi
                   cursorColor={colors.ink}
                   style={[type.body, styles.input, { color: colors.ink, backgroundColor: colors.raised, borderRadius: radius.row, padding: spacing.lg }]}
                 />
-                <View style={[styles.row, { justifyContent: 'center', gap: spacing.sm }]}>
-                  {['ä', 'ö', 'ü', 'ß'].map((ch) => (
-                    <Chip key={ch} label={ch} onPress={() => (setTyped((t) => t + ch), inputRef.current?.focus())} />
-                  ))}
-                </View>
+                {code === 'de' ? (
+                  <View style={[styles.row, { justifyContent: 'center', gap: spacing.sm }]}>
+                    {['ä', 'ö', 'ü', 'ß'].map((ch) => (
+                      <Chip key={ch} label={ch} onPress={() => (setTyped((t) => t + ch), inputRef.current?.focus())} />
+                    ))}
+                  </View>
+                ) : null}
               </View>
             ) : (
               <FadeInUp style={{ gap: spacing.lg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: spacing.lg }}>
@@ -185,7 +198,7 @@ function Practice({ set, questions, responses, onAgain }: { set?: string; questi
                   </Line>
                 ) : null}
                 {question.english ? (
-                  <Line label="English">
+                  <Line label={meaning.name}>
                     <Text style={[type.body, { color: colors.muted }]}>{question.english}</Text>
                   </Line>
                 ) : null}

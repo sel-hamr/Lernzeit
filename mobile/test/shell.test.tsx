@@ -35,7 +35,9 @@ function useServices({ hidden, engine, login }: Options = {}) {
 }
 
 const open = () => renderRouter(routes, { initialUrl: '/' })
-const tabNames = () => screen.queryAllByRole('tab').map((tab) => tab.props.accessibilityLabel)
+/** The bottom bar's tabs, without the Learning language tabs of the page above it. */
+const tabNames = () =>
+  screen.queryAllByRole('tab').flatMap(({ props }) => (/^(German|French|English)$/.test(props.accessibilityLabel) ? [] : [props.accessibilityLabel]))
 const openMenu = async () => {
   await fireEvent.press(screen.getByRole('button', { name: /^Menu/ }))
   return screen.findByTestId('menu-sheet')
@@ -115,7 +117,7 @@ describe('the menu', () => {
     await open()
     await screen.findByTestId('page-title')
     await fireEvent.press(within(await openMenu()).getByRole('link', { name: 'Grammar' }))
-    expect(await screen.findByText('No grammar topics yet')).toBeTruthy()
+    expect(await screen.findByText('No German grammar topics yet')).toBeTruthy()
     expect(screen.getAllByRole('header').map((h) => h.props.children)).toContain('Grammar')
     expect(screen.queryByTestId('menu-sheet')).toBeNull()
     await fireEvent.press(screen.getByRole('button', { name: 'Back' }))
@@ -356,7 +358,7 @@ describe('editors and empty states', () => {
   it('makes a deck from the empty Cards tab', async () => {
     const { library } = useServices()
     await renderRouter(routes, { initialUrl: '/flashcards' })
-    expect(await screen.findByText('No decks yet')).toBeTruthy()
+    expect(await screen.findByText('No German decks yet')).toBeTruthy()
     await fireEvent.press(screen.getByRole('button', { name: 'New deck' }))
     await fireEvent.changeText(await screen.findByLabelText('Name'), 'Food')
     await fireEvent.press(screen.getByRole('button', { name: 'Create deck' }))

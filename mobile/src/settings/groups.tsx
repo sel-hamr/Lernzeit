@@ -12,6 +12,9 @@ import { useEffect, useState } from 'react'
 import { Alert, StyleSheet, Text, View } from 'react-native'
 import { confirmDelete, notice } from '../notice'
 import { sayOptions, speak } from '../speech'
+import { useDecks } from '../cards/data'
+import { directionName } from '../cards/directions'
+import { useLanguage } from '../data/learningLanguage'
 import { useToday } from '../data/useToday'
 import { createPrivateTopic, createTopic, deletePrivateTopic, readTopics, TOPIC_TABLES, updateTopic } from '../data/topics'
 import { useSaveSettings, useSettings } from '../data/settings'
@@ -193,13 +196,14 @@ function TopicSheet({
 export function DecksGroup() {
   const library = useLocalLibrary()
   const { colors } = useTheme()
-  const decks = useLiveQuery(['decks'], (l) => l.list<Deck>('decks').sort((a, b) => a.order - b.order), [])
+  const { name } = useLanguage()
+  const decks = useDecks()
   const [editing, setEditing] = useState<Deck>()
   const canEdit = useCanEditLibrary()
   if (decks.length === 0) return null
   return (
     <>
-      <Section title="Decks" hint="Name, daily limits and which directions are practised.">
+      <Section title="Decks" hint={`Your ${name} decks. Switch the language in Cards. Name, daily limits and which directions are practised.`}>
         {decks.map((d) => (
           <Row
             key={d.id}
@@ -223,14 +227,17 @@ export function DecksGroup() {
 
 function DeckSheet({ deck, onClose, onSave }: { deck: Deck; onClose: () => void; onSave: (deck: Deck) => void }) {
   const { colors, spacing, radius } = useTheme()
+  const language = useLanguage()
+  const word = language.name
+  const meaning = language.meaning.name
   const [name, setName] = useState(deck.name)
   const [newPerDay, setNew] = useState(deck.newPerDay)
   const [reviews, setReviews] = useState(deck.reviewsPerDay)
   const [dirs, setDirs] = useState(deck.directions)
   const toggles: { key: keyof Deck['directions']; label: string; hint: string }[] = [
-    { key: 'imageToDe', label: 'Picture to German', hint: 'See the picture, say the word.' },
-    { key: 'enToDe', label: 'English to German', hint: 'See the English, recall the German.' },
-    { key: 'deToEn', label: 'German to English', hint: 'See the German, recall the English.' },
+    { key: 'imageToDe', label: directionName('imageToDe', language), hint: 'See the picture, say the word.' },
+    { key: 'enToDe', label: directionName('enToDe', language), hint: `See the ${meaning}, recall the ${word}.` },
+    { key: 'deToEn', label: directionName('deToEn', language), hint: `See the ${word}, recall the ${meaning}.` },
   ]
   return (
     <Sheet
