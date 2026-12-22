@@ -10,10 +10,12 @@ import { db } from '@/db/db'
 import { getLearningLanguage, setLearningLanguage } from '@/data/learningLanguage'
 import type { LanguageCode } from '@lernzeit/core/languages'
 import { newReview } from '@lernzeit/core/srs'
+import { dateKey } from '@lernzeit/core/time'
 import type { Card, Deck, PracticeRun, ReviewLog } from '@lernzeit/core/types'
 import { renderPage, type Screen, type Viewer } from '@/test/screen'
 import { SearchBox } from '@/app/layout/Search'
 import { useUI } from '@/app/ui'
+import HistoryPage from '@/features/history/HistoryPage'
 import { LibraryPage } from './LibraryPage'
 import PracticeDaysPage from './PracticeDaysPage'
 import ReviewPage from './ReviewPage'
@@ -199,6 +201,15 @@ describe('what follows the switch', () => {
     expect(text()).toContain('English → French')
     await switchElsewhere('en')
     await page.findText('No English practice yet')
+  })
+
+  it('is the ratings in History, by the card and not by the deck it was in then', async () => {
+    await db.reviewLogs.put({ ...log('deleted since', 'le chien'), day: dateKey() })
+    await setLearningLanguage('fr')
+    const page = await show(HistoryPage)
+    await page.findText('1 review today · 1 in the last 30 days')
+    await switchElsewhere('de')
+    await page.findText('0 reviews today · 0 in the last 30 days')
   })
 
   it('is the search for cards', async () => {

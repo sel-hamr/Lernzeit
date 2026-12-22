@@ -79,12 +79,10 @@ export function useAllDecks(): Deck[] | undefined {
   return useLiveQuery(() => db.decks.orderBy('order').toArray(), [])
 }
 
-/*
- * The hooks below give the material of the page's Learning language only. They read every row and
- * pick from them here, so a switch never shows the other language's rows while a new query runs.
+/**
+ * The Decks of the page's Learning language. Like the cards, reviews, ratings and practice runs below,
+ * they are picked here from every row, so a switch never shows the other language's while a query runs.
  */
-
-/** The Decks of the page's Learning language. */
 export function useDecks(): Deck[] {
   const decks = useAllDecks()
   const { code } = useLanguage()
@@ -116,9 +114,14 @@ export function useLogsForCard(cardId: string | undefined): ReviewLog[] {
   return useLiveQuery(() => (cardId ? db.reviewLogs.where('cardId').equals(cardId).toArray() : []), [cardId]) ?? EMPTY
 }
 
-/** The ratings of the page's Learning language's cards since a day. */
+/** The ratings of the page's Learning language's cards since a day. A rating keeps the deck its card was in then, so its card decides. */
 export function useLogsSince(day: string): ReviewLog[] {
-  return useInDecks(useLiveQuery(() => db.reviewLogs.where('day').aboveOrEqual(day).toArray(), [day])) ?? EMPTY
+  const logs = useLiveQuery(() => db.reviewLogs.where('day').aboveOrEqual(day).toArray(), [day])
+  const cards = useCards()
+  return useMemo(() => {
+    const ids = new Set(cards?.map((c) => c.id))
+    return (logs ?? EMPTY).filter((l) => ids.has(l.cardId))
+  }, [logs, cards])
 }
 
 /** Flashcard practice per day, newest first, from every review log: of every Learning language, so pair it with useCards. */
