@@ -126,7 +126,7 @@ describe('other languages', () => {
     const french = buildLexicon([card('chien', 'le chien', { partOfSpeech: 'noun' }), card('ecole', "l'école", { partOfSpeech: 'noun' })], 'fr')
     expect(found("Mon chien va à l'école avec un chien.", french)).toEqual([
       ['chien', ['chien']],
-      ["l'école", ['ecole']],
+      ['école', ['ecole']],
       ['chien', ['chien']],
     ])
     const lexicon = buildLexicon([card('perro', 'el perro', { partOfSpeech: 'noun' })])

@@ -1,4 +1,5 @@
-import { languageOf } from '../languages'
+import { languageOf, type LanguageCode } from '../languages'
+import { noteGenderProblem } from '../wordCards'
 import {
   BridgeError,
   MAX_STORIES_PER_LIST,
@@ -20,7 +21,7 @@ import { countWords, splitParagraphs } from '../reader'
 import { normalizeStory, parseLevel, pickStoryTopic } from '../stories'
 import { placementProblem } from '../storyWords'
 import { foldText } from '../text'
-import type { Gender, Story, StoryReading, StoryWord, Topic } from '../types'
+import type { Story, StoryReading, StoryWord, Topic } from '../types'
 import { AI_TAG, byId, byOrder, findTopic, invalid, key, localDateTime, page, sortedDecks, type ActionContext } from './shared'
 
 async function describeStory(ctx: ActionContext, story: Story): Promise<StorySummary> {
@@ -92,10 +93,9 @@ async function defaultStoryTopicId(ctx: ActionContext): Promise<string | undefin
   return pickStoryTopic(decks, topics.sort(byOrder))
 }
 
-const GENDERS: readonly Gender[] = ['der', 'die', 'das']
 
 /** A teaching note made tidy, or why it cannot be used. An AI app could send anything; the type only covers well-formed calls. */
-function cleanStoryWord(note: StoryWord, paragraphs: string[]): StoryWord | string {
+function cleanStoryWord(note: StoryWord, paragraphs: string[], language: LanguageCode): StoryWord | string {
   const text = (value: unknown, name: string): string => {
     if (typeof value !== 'string' || !value.trim()) throw new Error(`${name} is missing.`)
     if (value.length > MAX_STORY_WORD_TEXT) throw new Error(`Keep ${name} under ${MAX_STORY_WORD_TEXT} characters.`)
@@ -106,7 +106,8 @@ function cleanStoryWord(note: StoryWord, paragraphs: string[]): StoryWord | stri
     if (typeof note.sentence !== 'string' || note.sentence.length > MAX_STORY_SENTENCE) {
       throw new Error(`sentence must be one sentence of the story, under ${MAX_STORY_SENTENCE} characters.`)
     }
-    if (note.gender !== undefined && !GENDERS.includes(note.gender)) throw new Error('gender must be der, die or das.')
+    const gender = noteGenderProblem({ baseForm: typeof note.baseForm === 'string' ? note.baseForm : '', gender: note.gender, nounGender: note.nounGender }, language)
+    if (gender) throw new Error(gender)
     if (note.alsoTap !== undefined && !Array.isArray(note.alsoTap)) throw new Error('alsoTap must be a list of words.')
     const { grammar } = note
     const clean: StoryWord = {
@@ -115,6 +116,7 @@ function cleanStoryWord(note: StoryWord, paragraphs: string[]): StoryWord | stri
       alsoTap: note.alsoTap?.length ? note.alsoTap.map((word) => text(word, 'alsoTap')) : undefined,
       baseForm: text(note.baseForm, 'baseForm'),
       gender: note.gender,
+      nounGender: note.nounGender,
       partOfSpeech: text(note.partOfSpeech, 'partOfSpeech'),
       translation: text(note.translation, 'translation'),
       meaning: optional(note.meaning, 'meaning'),
@@ -128,20 +130,19 @@ function cleanStoryWord(note: StoryWord, paragraphs: string[]): StoryWord | stri
       },
       tip: optional(note.tip, 'tip'),
     }
-    // What Claude saves is German until its tools name a language (docs/languages.md, "Claude").
-    return placementProblem(paragraphs, clean, 'de') ?? clean
+    return placementProblem(paragraphs, clean, language) ?? clean
   } catch (e) {
     return (e as Error).message
   }
 }
 
 /** Sorts a call's teaching notes into the ones to save and the ones to report back. */
-function sortStoryWords(words: StoryWord[], text: string) {
+function sortStoryWords(words: StoryWord[], text: string, language: LanguageCode) {
   const paragraphs = splitParagraphs(text)
   const saved: StoryWord[] = []
   const skipped: NonNullable<CreateStoryResult['words']>['skipped'] = []
   for (const note of words) {
-    const clean = cleanStoryWord(note, paragraphs)
+    const clean = cleanStoryWord(note, paragraphs, language)
     if (typeof clean === 'string') skipped.push({ word: String(note.word ?? ''), sentence: String(note.sentence ?? ''), reason: clean })
     else saved.push(clean)
   }
@@ -159,11 +160,13 @@ export async function createStory({ title, text, translation, level, tags, topic
   if (words !== undefined && !Array.isArray(words)) throw invalid('words must be a list of notes.')
   if ((words?.length ?? 0) > MAX_STORY_WORDS) throw invalid(`Send at most ${MAX_STORY_WORDS} words. Keep the ones that help most.`)
 
-  const notes = words && sortStoryWords(words, text)
+  const existing = (await ctx.store.list<Story>('stories')).sort(byId).find((s) => s.text === text.trim())
+  // A new story is German until Claude's tools name a language (docs/languages.md, "Claude"); notes
+  // on a story already there follow its language.
+  const notes = words && sortStoryWords(words, text, existing ? languageOf(existing) : 'de')
   const report = notes && { words: { saved: notes.saved.length, skipped: notes.skipped } }
   // A story is a Library item: it counts toward a Library Topic, never a Private topic.
   const linked = topic ? await findTopic(ctx, topic, { library: true }) : undefined
-  const existing = (await ctx.store.list<Story>('stories')).sort(byId).find((s) => s.text === text.trim())
   if (existing) {
     // This is how a story gets better notes, so a call whose notes all failed leaves the old ones alone.
     if (notes?.saved.length) ctx.store.put('stories', { ...existing, words: notes.saved, updatedAt: ctx.now })

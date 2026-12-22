@@ -3,9 +3,8 @@ import clsx from 'clsx'
 import { Lightbulb, Volume2 } from 'lucide-react'
 import { useLanguage, useLearningText, useMeaningText } from '@/data/hooks'
 import { Inline } from '@/features/grammar/RuleText'
-import { GENDER_LABEL } from '@lernzeit/core/german'
-import { lookupKey } from '@lernzeit/core/reader'
-import { baseFormText, type StoryWordMatch } from '@lernzeit/core/storyWords'
+import type { StoryWordMatch } from '@lernzeit/core/storyWords'
+import { noteKindLine, shownBaseForm } from '@lernzeit/core/wordCards'
 
 function Speaker({ label, size, onClick }: { label: string; size: 'md' | 'sm'; onClick: () => void }) {
   return (
@@ -32,8 +31,8 @@ export function WordNote({ word, match, onSpeak, children }: { word: string; mat
   const { note, here } = match
   // A split verb reads and sounds as one: "steigt ... ein".
   const parts = here && note.alsoTap?.length ? [note.word, ...note.alsoTap] : [word]
-  const kind = [note.partOfSpeech, note.gender && GENDER_LABEL[note.gender]].filter(Boolean).join(', ')
-  const isBaseForm = lookupKey(note.baseForm) === lookupKey(word)
+  const kind = noteKindLine(note, language.code)
+  const baseForm = shownBaseForm(note, word, language.code)
   const grammar = here ? note.grammar : undefined
 
   return (
@@ -52,10 +51,10 @@ export function WordNote({ word, match, onSpeak, children }: { word: string; mat
           </p>
           <p className="text-chip text-muted">
             {kind}
-            {!isBaseForm && (
+            {baseForm && (
               <>
                 {' · '}
-                <span {...learning}>{baseFormText(note)}</span>
+                <span {...learning}>{baseForm}</span>
               </>
             )}
           </p>

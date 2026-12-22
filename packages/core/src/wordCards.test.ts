@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cardForms, cardProblems, meaningProblem, cardText, cardTitle, isPluralOnly, kindFields, kindLine, kindOf, normalizeWord, partOfSpeechFor, readWord, tensesOf } from './wordCards'
+import { cardForms, cardFromNote, cardProblems, colourOf, meaningProblem, noteGenderProblem, noteKindLine, shownBaseForm, cardText, cardTitle, isPluralOnly, kindFields, kindLine, kindOf, normalizeWord, partOfSpeechFor, readWord, tensesOf } from './wordCards'
 import type { Card } from './types'
 
 const word = (fields: Partial<Card>): Pick<Card, 'type' | 'german' | 'english'> & Partial<Card> => ({ type: 'word', german: 'x', english: 'x', ...fields })
@@ -203,5 +203,39 @@ describe('the details of a card', () => {
     expect(cardForms(word({ german: 'beau', feminine: 'belle' }), 'fr', { tenses: true })).toEqual([['Feminine', 'belle']])
     expect(cardForms(word({ german: 'Leute', plural: 'die Leute', partOfSpeech: 'noun' }), 'de', { tenses: true })).toEqual([])
     expect(cardForms(word({ german: 'child', plural: 'children', partOfSpeech: 'noun' }), 'en', { tenses: true })).toEqual([['Plural', 'children']])
+  })
+})
+
+describe('word notes', () => {
+  const note = (fields: Partial<Parameters<typeof noteKindLine>[0]> = {}) => ({ baseForm: 'x', partOfSpeech: 'noun', ...fields })
+
+  it('refuse what their language does not have, saying how to fix it', () => {
+    expect(noteGenderProblem({ baseForm: 'Apfel', gender: 'der' }, 'de')).toBeUndefined()
+    expect(noteGenderProblem({ baseForm: 'Apfel', nounGender: 'm' }, 'de')).toBe('German nouns use gender (der, die or das), not nounGender. Leave the article out of baseForm: Apfel.')
+    expect(noteGenderProblem({ baseForm: 'la pomme', gender: 'die' }, 'fr')).toBe('French nouns use nounGender (m or f), not gender. Write the article in baseForm: la pomme.')
+    expect(noteGenderProblem({ baseForm: 'pomme', nounGender: 'f' }, 'fr')).toBe('Write the article in baseForm: la pomme, l’école.')
+    expect(noteGenderProblem({ baseForm: "l'école", nounGender: 'f' }, 'fr')).toBeUndefined()
+    expect(noteGenderProblem({ baseForm: 'apple', nounGender: 'f' }, 'en')).toBe('English nouns have no gender: leave it out, and write baseForm without an article, like dog.')
+  })
+
+  it('write the gender out, and show a French noun’s base form always', () => {
+    expect(noteKindLine(note({ nounGender: 'f' }), 'fr')).toBe('noun, feminine')
+    expect(noteKindLine(note({ gender: 'der' }), 'de')).toBe('noun, masculine')
+    expect(shownBaseForm(note({ baseForm: 'la pomme', nounGender: 'f' }), 'pomme', 'fr')).toBe('la pomme')
+    expect(shownBaseForm(note({ baseForm: 'go', partOfSpeech: 'verb' }), 'went', 'en')).toBe('go')
+    expect(shownBaseForm(note({ baseForm: 'apple' }), 'Apple', 'en')).toBeUndefined()
+    expect(shownBaseForm(note({ baseForm: 'Apfel', gender: 'der' }), 'Apfel', 'de')).toBeUndefined()
+  })
+
+  it('fill a card from a note: the word, the gender of a French noun, and the Kind', () => {
+    expect(cardFromNote(note({ baseForm: 'la pomme', nounGender: 'f' }), 'la pomme')).toEqual({ german: 'la pomme', nounGender: 'f', partOfSpeech: 'noun' })
+    expect(cardFromNote(note({ baseForm: 'aller', partOfSpeech: 'verb (passé composé)' }), 'aller')).toEqual({ german: 'aller', nounGender: undefined, partOfSpeech: 'verb' })
+    expect(cardFromNote(note({ baseForm: 'souvent', partOfSpeech: 'adverb' }), 'souvent').partOfSpeech).toBe('adverb')
+  })
+
+  it('colour a French noun in a story by its card', () => {
+    expect(colourOf({ nounGender: 'f' }, 'fr')).toBe('die')
+    expect(colourOf({ gender: 'das' }, 'de')).toBe('das')
+    expect(colourOf({ nounGender: 'f' }, 'en')).toBeUndefined()
   })
 })

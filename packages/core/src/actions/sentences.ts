@@ -26,13 +26,13 @@ import {
   type UpdateSentenceParams,
 } from '../protocol'
 import { languageOf, type LanguageCode } from '../languages'
+import { noteGenderProblem } from '../wordCards'
 import { sentenceKey, sentenceWords, wordNotesProblem } from '../sentences'
 import { foldText } from '../text'
-import type { Gender, GrammarTopic, Sentence, SentenceStudy, SentenceWord } from '../types'
+import type { GrammarTopic, Sentence, SentenceStudy, SentenceWord } from '../types'
 import { grammarTopicFinder } from './grammar'
 import { byId, invalid, localDateTime, page, type ActionContext } from './shared'
 
-const GENDERS: readonly Gender[] = ['der', 'die', 'das']
 
 /**
  * Sentence `n` (from 1) of the call, trimmed and with only the fields a Sentence has, or an
@@ -70,7 +70,8 @@ function cleanSentence(input: NewSentence, n: number, language: LanguageCode): N
     words: list(input.words, 'words').map((note, i): NewSentenceWord => {
       const name = (field: string) => `note ${i + 1}'s ${field}`
       if (typeof note !== 'object' || note === null) return refuse(`note ${i + 1} must be an object.`)
-      if (note.gender !== undefined && !GENDERS.includes(note.gender)) refuse(`${name('gender')} must be der, die or das.`)
+      const gender = noteGenderProblem({ baseForm: typeof note.baseForm === 'string' ? note.baseForm : '', gender: note.gender, nounGender: note.nounGender }, language)
+      if (gender) refuse(`note ${i + 1} (${typeof note.word === 'string' ? note.word.trim() : '?'}): ${gender}`)
       const alsoTap = note.alsoTap === undefined ? [] : list(note.alsoTap, name('alsoTap'))
       const why = note.whyHere
       if (typeof why !== 'object' || why === null) return refuse(`${name('whyHere')} is missing.`)
@@ -80,6 +81,7 @@ function cleanSentence(input: NewSentence, n: number, language: LanguageCode): N
         baseForm: text(note.baseForm, name('baseForm')),
         partOfSpeech: text(note.partOfSpeech, name('partOfSpeech')),
         gender: note.gender,
+        nounGender: note.nounGender,
         translation: text(note.translation, name('translation')),
         meaning: text(note.meaning, name('meaning')),
         whyHere: {

@@ -7,7 +7,7 @@
  */
 import { languageOf } from '@lernzeit/core/languages'
 import { readingMinutes, sentenceAt, splitParagraphs, type Piece } from '@lernzeit/core/reader'
-import { indexStoryWords, storyWordAt } from '@lernzeit/core/storyWords'
+import { GENDER_KEY, HIGHLIGHT_SAMPLES, indexStoryWords, storyWordAt } from '@lernzeit/core/storyWords'
 import { count } from '@lernzeit/core/text'
 import type { StoryWithReading } from '@lernzeit/core/types'
 import { useLocalSearchParams, useRouter } from 'expo-router'
@@ -16,7 +16,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Pressable as RNPressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { KeepLanguage } from '../data/learningLanguage'
+import { KeepLanguage, useLanguage } from '../data/learningLanguage'
 import { useSettings } from '../data/settings'
 import { FadeInUp, haptics, listEnter, listExit, Pressable } from '../motion'
 import { notice } from '../notice'
@@ -411,11 +411,15 @@ function MiniPlayer({ player, total, minutes, bottom }: { player: ReturnType<typ
 function HighlightKey() {
   const theme = useTheme()
   const { colors, type, spacing } = theme
+  const { code } = useLanguage()
+  // New, learning, known, not in your decks, in the story's language.
+  const [fresh, learning, known, unknown] = HIGHLIGHT_SAMPLES[code]
+  const genders = GENDER_KEY[code]
   const rows = [
-    { sample: 'gehen', status: 'learning', text: 'Learning' },
-    { sample: 'Haus', status: 'new', text: 'In a deck, not studied yet' },
-    { sample: 'Nudeln', status: 'unknown', text: 'Not in your decks: tap it to add it' },
-    { sample: 'gut', status: 'known', text: 'Known: no mark' },
+    { sample: learning, status: 'learning', text: 'Learning' },
+    { sample: fresh, status: 'new', text: 'In a deck, not studied yet' },
+    { sample: unknown, status: 'unknown', text: 'Not in your decks: tap it to add it' },
+    { sample: known, status: 'known', text: 'Known: no mark' },
   ] as const
   return (
     <View style={{ gap: spacing.sm, paddingVertical: spacing.md }}>
@@ -434,13 +438,21 @@ function HighlightKey() {
           <Text style={[type.small, styles.grow, { color: colors.muted }]}>{row.text}</Text>
         </View>
       ))}
-      <View style={[styles.row, { gap: spacing.xs }]}>
-        <Languages size={14} strokeWidth={1.8} color={colors.muted} />
-        <Text style={[type.small, { color: colors.muted }]}>
-          {'Nouns take their article’s colour: '}
-          <Text style={{ color: colors.der }}>der</Text>, <Text style={{ color: colors.die }}>die</Text>, <Text style={{ color: colors.das }}>das</Text>.
-        </Text>
-      </View>
+      {genders.length ? (
+        <View style={[styles.row, { gap: spacing.xs }]}>
+          <Languages size={14} strokeWidth={1.8} color={colors.muted} />
+          <Text style={[type.small, { color: colors.muted }]}>
+            {'Nouns take their article’s colour: '}
+            {genders.map(({ article, colour }, i) => (
+              <Text key={article}>
+                {i ? ', ' : ''}
+                <Text style={{ color: colors[colour] }}>{article}</Text>
+              </Text>
+            ))}
+            .
+          </Text>
+        </View>
+      ) : null}
     </View>
   )
 }

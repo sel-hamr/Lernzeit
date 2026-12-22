@@ -37,15 +37,16 @@ There is no level, tag, group, Topic, stored audio or register note.
 
 ### Word notes
 
-One note per word, in sentence order, one per occurrence: in "Das ist das Buch." each *das* has its own note, because its position belongs to one place. Punctuation is skipped and a hyphenated word counts as one. A word already covered by an earlier note's `alsoTap` (the *ein* of "steigt … ein") needs no note of its own.
+One note per word, in sentence order, one per occurrence: in "Das ist das Buch." each *das* has its own note, because its position belongs to one place. Punctuation is skipped and a hyphenated word counts as one. Words are split as stories split them ([stories.md](stories.md#french-and-english)): French *l'* + *école* are two words, English *don't* is one, and the straight and the curly apostrophe are the same. A word already covered by an earlier note's `alsoTap` (the *ein* of "steigt … ein") needs no note of its own.
 
 | Field | Required | Holds |
 |---|---|---|
 | `word` | yes | As written in the Sentence |
-| `alsoTap` | no | Only for separable verbs ("steigt … ein") |
-| `baseForm` | yes | Dictionary form. Nouns leave the article to `gender` |
+| `alsoTap` | no | Separable verbs ("steigt … ein"), English phrasal verbs ("look … up"), French negation ("ne … pas") and *est-ce que* |
+| `baseForm` | yes | Dictionary form. German nouns leave the article to `gender`; French nouns write it (*la pomme*, *l'école*) |
 | `partOfSpeech` | yes | |
-| `gender` | no | Nouns |
+| `gender` | no | German nouns: der, die or das |
+| `nounGender` | no | French nouns: `m` or `f` |
 | `translation` | yes | Short English meaning |
 | `meaning` | yes | One simple line explaining the word |
 | `whyHere` | yes | `{ form, position, grammarTopicId? }`. **form**: why the word looks like this here (case, ending, conjugation). **position**: why it sits here and what comes before and after. Word order lives here, not in a block of its own |
@@ -55,6 +56,8 @@ One note per word, in sentence order, one per occurrence: in "Das ist das Buch."
 For example, **mir** in "Kannst du mir bitte das Salz geben?": form "Dativ of *ich*: the person who receives", position "middle, before *das Salz*: a pronoun comes before a noun", linked to the Dativ grammar topic.
 
 These notes have their own shape. They are not story notes (they have no `sentence` field).
+
+A note whose gender does not fit the Sentence's language is refused as [languages.md](languages.md#word-notes) says, and nothing in the call is saved: the error names the Sentence, the note and the fix, such as "French nouns use nounGender (m or f), not gender. Write the article in baseForm: la pomme." What Claude saves is German until its tools name a language; `update_sentence` follows the Sentence's own.
 
 ### Links
 

@@ -3,10 +3,8 @@
  * means, why it has this form, why it sits where it does, its forms, a tip and the grammar topic it
  * belongs to.
  */
-import { GENDER_LABEL } from '@lernzeit/core/german'
-import { lookupKey } from '@lernzeit/core/reader'
-import { baseFormText } from '@lernzeit/core/storyWords'
 import type { SentenceWord } from '@lernzeit/core/types'
+import { noteKindLine, shownBaseForm } from '@lernzeit/core/wordCards'
 import { useRouter } from 'expo-router'
 import { ArrowRight, Lightbulb, Volume2, X } from 'lucide-react-native'
 import type { ReactNode } from 'react'
@@ -51,11 +49,11 @@ export function SentenceNote({
   children?: ReactNode
 }) {
   const { colors, type, spacing, radius } = useTheme()
-  const { name } = useLanguage()
+  const { code, name } = useLanguage()
   // A split verb reads and sounds as one: "steigt … ein".
   const parts = note.alsoTap?.length ? [note.word, ...note.alsoTap] : [word]
-  const kind = [note.partOfSpeech, note.gender && GENDER_LABEL[note.gender]].filter(Boolean).join(', ')
-  const isBaseForm = lookupKey(note.baseForm) === lookupKey(note.word)
+  const kind = noteKindLine(note, code)
+  const baseForm = shownBaseForm(note, note.word, code)
   const rows: [string, string][] = [
     ['Form', note.whyHere.form],
     ['Position', note.whyHere.position],
@@ -69,7 +67,7 @@ export function SentenceNote({
           <View style={[styles.grow, { gap: 2 }]}>
             <Text style={[type.headline, { color: colors.ink }]}>{parts.join(' … ')}</Text>
             <Text style={[type.bodyMedium, { color: colors.accentInk }]}>{note.translation}</Text>
-            <Text style={[type.chip, { color: colors.muted }]}>{[kind, !isBaseForm && baseFormText(note)].filter(Boolean).join(' · ')}</Text>
+            <Text style={[type.chip, { color: colors.muted }]}>{[kind, baseForm].filter(Boolean).join(' · ')}</Text>
           </View>
           <IconButton icon={Volume2} label={`Play ${name} audio`} variant="ghost" size={36} onPress={() => onSpeak(parts.join(' '))} />
           <IconButton icon={X} label="Close the note" variant="ghost" size={36} onPress={onClose} />

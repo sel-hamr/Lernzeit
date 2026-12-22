@@ -4,7 +4,9 @@ import { Volume2 } from 'lucide-react'
 import type { Gender } from '@lernzeit/core/types'
 import type { Piece, WordStatus } from '@lernzeit/core/reader'
 import { statusOf, type AnnotatedStory, type Vocabulary } from './vocabulary'
-import { useLearningText, useMeaningText } from '@/data/hooks'
+import { useLanguage, useLearningText, useMeaningText } from '@/data/hooks'
+import { colourOf } from '@lernzeit/core/wordCards'
+import { GENDER_KEY, HIGHLIGHT_SAMPLES } from '@lernzeit/core/storyWords'
 
 /** A word in the story, by its paragraph and its offset in that paragraph. */
 export interface WordRef {
@@ -23,9 +25,15 @@ const STATUS_CLASS: Record<WordStatus, string> = {
 
 const GENDER_CLASS: Record<Gender, string> = { der: 'text-der', die: 'text-die', das: 'text-das' }
 
-/** The gender every noun card behind a word agrees on; none when the cards disagree or are not nouns. */
+/**
+ * The gender colour every noun card behind a word agrees on, from the cards and not the notes; none
+ * when the cards disagree or are not nouns. French masculine takes der's colour and feminine die's.
+ */
 function genderOf(piece: Piece, vocabulary: Vocabulary): Gender | undefined {
-  const genders = new Set(piece.cardIds.map((id) => vocabulary.cards.get(id)?.gender))
+  const genders = new Set(piece.cardIds.map((id) => {
+    const card = vocabulary.cards.get(id)
+    return card && colourOf(card, vocabulary.lexicon.language)
+  }))
   return genders.size === 1 ? [...genders][0] : undefined
 }
 
@@ -130,12 +138,12 @@ export function StoryText({
   )
 }
 
-const GERMAN_SAMPLES = ['Haus', 'gehen', 'gut', 'Nudeln']
-
-/** What the highlights mean, with a sample of each. */
+/** What the highlights mean, with a sample of each, and the gender colours of the language. */
 export function HighlightKey() {
   const learning = useLearningText()
-  const sample = (i: number) => GERMAN_SAMPLES[i % GERMAN_SAMPLES.length]
+  const { code } = useLanguage()
+  const sample = (i: number) => HIGHLIGHT_SAMPLES[code][i]
+  const genders = GENDER_KEY[code]
   const rows: { sample: string; status: WordStatus; text: string }[] = [
     { sample: sample(0), status: 'new', text: 'In a deck, not studied yet' },
     { sample: sample(1), status: 'learning', text: 'Learning' },
@@ -154,10 +162,20 @@ export function HighlightKey() {
           </li>
         ))}
       </ul>
-      <p className="text-muted">
-        Nouns take their gender colour: <span className="font-medium text-der">der</span>, <span className="font-medium text-die">die</span>,{' '}
-        <span className="font-medium text-das">das</span>.
-      </p>
+      {genders.length > 0 && (
+        <p className="text-muted">
+          Nouns take their gender colour:{' '}
+          {genders.map(({ article, colour }, i) => (
+            <span key={article}>
+              {i > 0 && ', '}
+              <span {...learning} className={clsx('font-medium', GENDER_CLASS[colour])}>
+                {article}
+              </span>
+            </span>
+          ))}
+          .
+        </p>
+      )}
     </div>
   )
 }

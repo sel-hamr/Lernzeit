@@ -112,9 +112,9 @@ export function frenchForms(card: FormCard, forms: FormSet) {
   const kind = kindOf(card)
   for (const alternative of alternatives(card.german)) {
     const words = wordsOf(alternative, 'fr')
-    forms.add(words, LISTED)
+    // A noun is found without its article, which a story does not colour: "le" + "chien".
     const head = withoutArticle(words)
-    if (head !== words) forms.add(head, LISTED)
+    forms.add(head, LISTED)
     // "se lever" is found in "lève"; "se" alone is not the verb.
     const verb = kind === 'verb' && words.length === 2 && REFLEXIVE.has(words[0]) ? words[1] : kind === 'verb' && head.length === 1 ? head[0] : undefined
     if (verb) {

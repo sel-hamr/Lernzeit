@@ -179,7 +179,7 @@ describe('English', () => {
     await db.cards.put({ id: 'dog', deckId: 'Words', type: 'word', german: 'dog', english: 'كلب', gender: 'der', tags: [], createdAt: 1, updatedAt: 1 })
     await open({ cardId: 'dog' })
     await screen!.click('Save changes')
-    await screen!.findText('English nouns have no gender: write the bare word, like dog.')
+    await screen!.findText('English nouns have no gender: leave it out, and write the word without an article, like dog.')
     await screen!.click('—')
     await screen!.click('Save changes')
     await expect.poll(async () => (await db.cards.get('dog'))?.gender).toBeUndefined()

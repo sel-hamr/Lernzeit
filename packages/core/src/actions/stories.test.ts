@@ -112,7 +112,7 @@ describe('create_story', () => {
         '"Reis" is not one word of that sentence. Copy one word exactly.',
         'baseForm is missing.',
         'Keep translation under 300 characters.',
-        'gender must be der, die or das.',
+        'German nouns take gender der, die or das.',
         'grammar.why is missing.',
       ])
       expect(words?.skipped[1]).toEqual({ word: 'Reis', sentence: 'Ich koche heute Nudeln.', reason: '"Reis" is not one word of that sentence. Copy one word exactly.' })
@@ -141,5 +141,57 @@ describe('create_story', () => {
       await expectCode(runAction(store, 'create_story', { title: 'x', text, words: 'lots' as unknown as [] }), 'invalid_input')
       expect(await store.count('stories')).toBe(before)
     })
+  })
+})
+
+describe('notes on a French or English story', () => {
+  const story = (id: string, language: 'fr' | 'en', storyText: string): Story => ({ id, language, title: id, text: storyText, tags: [], createdAt: 1, updatedAt: 1 })
+  const note = (word: string, sentence: string, extra: Record<string, unknown> = {}) => ({ word, sentence, baseForm: word, partOfSpeech: 'noun', translation: word, ...extra })
+
+  it('take nounGender in French, and skip only a note that does not fit, saying how to fix it', async () => {
+    const pomme = 'Je mange la pomme.'
+    store.put('stories', story('fr', 'fr', pomme))
+    const { words } = await runAction(store, 'create_story', {
+      title: 'fr',
+      text: pomme,
+      words: [
+        note('pomme', pomme, { baseForm: 'la pomme', nounGender: 'f' }),
+        note('pomme', pomme, { baseForm: 'la pomme', gender: 'die' }),
+        note('pomme', pomme, { baseForm: 'pomme', nounGender: 'f' }),
+        note('pomme', pomme, { baseForm: 'la pomme', nounGender: 'm' }),
+        note('mange', pomme, { baseForm: 'manger', partOfSpeech: 'verb' }),
+      ],
+    })
+    expect(words?.saved).toBe(2)
+    expect(words?.skipped.map((s) => s.reason)).toEqual([
+      'French nouns use nounGender (m or f), not gender. Write the article in baseForm: la pomme.',
+      'Write the article in baseForm: la pomme, l’école.',
+      '“la pomme” is feminine: its nounGender is f.',
+    ])
+    expect((await store.get<Story>('stories', 'fr'))!.words![0]).toMatchObject({ baseForm: 'la pomme', nounGender: 'f' })
+  })
+
+  it('refuse any gender in English, and join a phrasal verb or a French negation with alsoTap', async () => {
+    const up = 'She looked it up.'
+    store.put('stories', story('en', 'en', up))
+    const { words } = await runAction(store, 'create_story', {
+      title: 'en',
+      text: up,
+      words: [note('looked', up, { baseForm: 'look up', partOfSpeech: 'verb', alsoTap: ['up'] }), note('it', up, { nounGender: 'm' })],
+    })
+    expect(words?.saved).toBe(1)
+    expect(words?.skipped[0].reason).toBe('English nouns have no gender: leave it out, and write baseForm without an article, like dog.')
+
+    const pas = "Je n'aime pas ça. Est-ce que tu viens ?"
+    store.put('stories', story('neg', 'fr', pas))
+    const french = await runAction(store, 'create_story', {
+      title: 'neg',
+      text: pas,
+      words: [
+        note("n'", "Je n'aime pas ça.", { baseForm: 'ne … pas', partOfSpeech: 'negation', alsoTap: ['pas'] }),
+        note('Est-ce', 'Est-ce que tu viens ?', { baseForm: 'est-ce que', partOfSpeech: 'question', alsoTap: ['que'] }),
+      ],
+    })
+    expect(french.words).toEqual({ saved: 2, skipped: [] })
   })
 })

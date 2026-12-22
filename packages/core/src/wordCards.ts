@@ -5,6 +5,7 @@
  */
 import { GENDER_LABEL, splitArticle, stripCloze, wordKind } from './german'
 import { learningLanguage, type LanguageCode } from './languages'
+import { lookupKey } from './textWords'
 import type { Card, Conjugation, Gender, NounGender, Tense } from './types'
 
 /** What sort of word a word card teaches. Anything but a noun, verb or adjective is Other. */
@@ -193,31 +194,56 @@ export function meaningProblem(language: LanguageCode, meaningText: string): str
  * Claude, CSV import and the Starters share. An empty list means it fits.
  */
 export function cardProblems(card: CheckedCard, language: LanguageCode): CardProblem[] {
-  const problems: CardProblem[] = []
+  const problems: CardProblem[] = genderProblems(card.german, card, language, 'the word')
   const add = (field: CardProblem['field'], message: string) => problems.push({ field, message })
   if (language === 'de') {
-    if (card.gender && !GERMAN_GENDERS.has(card.gender)) add('gender', 'German nouns take gender der, die or das.')
-    if (card.nounGender) add('nounGender', 'German nouns use gender (der, die or das), not nounGender.')
     if (card.feminine) add('feminine', 'Only French adjectives have a feminine.')
     if (card.conjugation?.future?.trim()) add('conjugation', 'German verbs conjugate present, past and perfect, not future.')
   }
-  if (language === 'fr') {
-    if (card.gender) add('gender', 'French nouns use nounGender (m or f), not gender.')
-    if (card.nounGender) {
-      const article = frenchArticle(card.german.trim())
-      const shown = article && genderOfArticle(article.article)
-      if (card.nounGender !== 'm' && card.nounGender !== 'f') add('nounGender', 'nounGender is m (masculine) or f (feminine).')
-      else if (!article) add('nounGender', 'Write the article in the word: la pomme, l’école.')
-      else if (shown && shown !== card.nounGender) add('nounGender', `“${card.german.trim()}” is ${NOUN_GENDER_LABEL[shown]}: its nounGender is ${shown}.`)
-    }
-  }
   if (language === 'en') {
-    if (card.gender) add('gender', 'English nouns have no gender: write the bare word, like dog.')
-    if (card.nounGender) add('nounGender', 'English nouns have no gender: write the bare word, like dog.')
     if (card.feminine) add('feminine', 'Only French adjectives have a feminine.')
     if (hasTenses(card.conjugation)) add('conjugation', 'English verbs have verb forms only (go – went – gone), no conjugation.')
   }
   return problems
+}
+
+/**
+ * What is wrong with the gender of a noun written as `text` (a card's word, a note's baseForm), and
+ * how to fix it: German takes der/die/das in `gender`, French m/f in `nounGender` with the article in
+ * the text, English neither.
+ */
+function genderProblems(text: string, { gender, nounGender }: { gender?: string; nounGender?: string }, language: LanguageCode, where: string): CardProblem[] {
+  const problems: CardProblem[] = []
+  const add = (field: CardProblem['field'], message: string) => problems.push({ field, message })
+  if (language === 'de') {
+    if (gender && !GERMAN_GENDERS.has(gender)) add('gender', 'German nouns take gender der, die or das.')
+    if (nounGender) add('nounGender', `German nouns use gender (der, die or das), not nounGender. Leave the article out of ${where}: Apfel.`)
+  }
+  if (language === 'fr') {
+    // A card's article is in its word already; a note's goes in baseForm.
+    if (gender) add('gender', `French nouns use nounGender (m or f), not gender.${where === 'baseForm' ? ' Write the article in baseForm: la pomme.' : ''}`)
+    if (nounGender) {
+      const article = frenchArticle(text.trim())
+      const shown = article && genderOfArticle(article.article)
+      if (nounGender !== 'm' && nounGender !== 'f') add('nounGender', 'nounGender is m (masculine) or f (feminine).')
+      else if (!article) add('nounGender', `Write the article in ${where}: la pomme, l’école.`)
+      else if (shown && shown !== nounGender) add('nounGender', `“${text.trim()}” is ${NOUN_GENDER_LABEL[shown]}: its nounGender is ${shown}.`)
+    }
+  }
+  if (language === 'en') {
+    const message = `English nouns have no gender: leave it out, and write ${where} without an article, like dog.`
+    if (gender) add('gender', message)
+    if (nounGender) add('nounGender', message)
+  }
+  return problems
+}
+
+/**
+ * Why a word note's gender does not fit its Learning language, with the fix, or undefined: the
+ * rules of a card's gender, with the article in `baseForm` (docs/languages.md, "Word notes").
+ */
+export function noteGenderProblem(note: { baseForm: string; gender?: string; nounGender?: string }, language: LanguageCode): string | undefined {
+  return genderProblems(note.baseForm, note, language, 'baseForm')[0]?.message
 }
 
 type ShownCard = Pick<Card, 'type' | 'german'> & Partial<Pick<Card, 'gender' | 'nounGender' | 'plural' | 'partOfSpeech'>>
@@ -248,7 +274,7 @@ export function cardTitle(card: ShownCard, language: LanguageCode): CardTitle {
   }
   if (language === 'fr' && card.nounGender) {
     const split = frenchArticle(card.german)
-    const colour: Gender = card.nounGender === 'm' ? 'der' : 'die'
+    const colour = colourOf(card, language)!
     if (!split) return { word: card.german, colour }
     return genderOfArticle(split.article) ? { ...split, colour } : { ...split, colour, gender: card.nounGender }
   }
@@ -350,4 +376,55 @@ const EXAMPLES: Record<LanguageCode, CardExamples> = {
 
 export function cardExamples(language: LanguageCode): CardExamples {
   return EXAMPLES[language]
+}
+
+/* ---------------------------------------------------------- Word notes ---- */
+
+/** The gender colour of a card in a story: der/die/das in German, French masculine in der's and feminine in die's. */
+export function colourOf(card: Partial<Pick<Card, 'gender' | 'nounGender'>>, language: LanguageCode): Gender | undefined {
+  if (language === 'de') return card.gender
+  if (language === 'fr' && card.nounGender) return card.nounGender === 'm' ? 'der' : 'die'
+  return undefined
+}
+
+type NoteFields = { baseForm: string; partOfSpeech: string; gender?: Gender; nounGender?: NounGender }
+
+/** "noun, feminine": a word note's part of speech with its gender written out, never by colour alone. */
+export function noteKindLine(note: NoteFields, language: LanguageCode): string {
+  const gender = language === 'de' ? note.gender && GENDER_LABEL[note.gender] : language === 'fr' ? note.nounGender && NOUN_GENDER_LABEL[note.nounGender] : undefined
+  return [note.partOfSpeech, gender].filter(Boolean).join(', ')
+}
+
+/** The Kind a note's part of speech names, by its first word: "verb (passé composé)" is a Verb, "adverb" Other. */
+export function kindOfNote(partOfSpeech: string): Kind {
+  const first = partOfSpeech.trim().toLowerCase().split(/[^a-z]+/)[0]
+  return first === 'noun' || first === 'verb' || first === 'adjective' ? first : 'other'
+}
+
+/** A note's dictionary form as shown: with its article in German ("der Apfel"); French writes it in baseForm already. */
+export function noteBaseForm({ baseForm, gender }: Pick<NoteFields, 'baseForm' | 'gender'>): string {
+  return gender ? `${gender} ${baseForm}` : baseForm
+}
+
+/**
+ * The base form to show beside a note's word, or undefined when the word is it: "verb · go" on
+ * "went". A French noun always shows it, because it holds the article.
+ */
+export function shownBaseForm(note: NoteFields, word: string, language: LanguageCode): string | undefined {
+  const frenchNoun = language === 'fr' && (!!note.nounGender || kindOfNote(note.partOfSpeech) === 'noun')
+  return frenchNoun || lookupKey(note.baseForm) !== lookupKey(word) ? noteBaseForm(note) : undefined
+}
+
+/**
+ * What Add to a deck fills in from a note, once the word to save is `german` (the base form as shown,
+ * maybe edited): the gender of a French noun when the word is still its base form, and the Kind.
+ * German moves "der Apfel" to its gender when the card is saved.
+ */
+export function cardFromNote(note: NoteFields, german: string): Pick<Card, 'german'> & Partial<Pick<Card, 'nounGender' | 'partOfSpeech'>> {
+  const kind = kindOfNote(note.partOfSpeech)
+  return {
+    german,
+    nounGender: german.trim() === note.baseForm.trim() ? note.nounGender : undefined,
+    partOfSpeech: kind === 'other' ? note.partOfSpeech : kind,
+  }
 }

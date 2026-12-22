@@ -4,9 +4,7 @@ import { ArrowRight, Lightbulb, Volume2, X } from 'lucide-react'
 import { useLanguage, useLearningText, useMeaningText } from '@/data/hooks'
 import { Inline } from '@/features/grammar/RuleText'
 import type { SentenceWord } from '@lernzeit/core/types'
-import { GENDER_LABEL } from '@lernzeit/core/german'
-import { lookupKey } from '@lernzeit/core/reader'
-import { baseFormText } from '@lernzeit/core/storyWords'
+import { noteKindLine, shownBaseForm } from '@lernzeit/core/wordCards'
 
 /** The grammar topics a Sentence may link to, by id. A deleted topic is missing, and its link is not shown. */
 export type TopicTitles = Map<string, string>
@@ -44,8 +42,8 @@ export function SentenceNote({
   const language = useLanguage()
   // A split verb reads and sounds as one: "steigt … ein".
   const parts = note.alsoTap?.length ? [note.word, ...note.alsoTap] : [word]
-  const kind = [note.partOfSpeech, note.gender && GENDER_LABEL[note.gender]].filter(Boolean).join(', ')
-  const isBaseForm = lookupKey(note.baseForm) === lookupKey(note.word)
+  const kind = noteKindLine(note, language.code)
+  const baseForm = shownBaseForm(note, note.word, language.code)
   const rows: [string, string][] = [
     ['Form', note.whyHere.form],
     ['Position', note.whyHere.position],
@@ -75,10 +73,10 @@ export function SentenceNote({
           </p>
           <p className="text-chip text-muted">
             {kind}
-            {!isBaseForm && (
+            {baseForm && (
               <>
                 {' · '}
-                <span {...learning}>{baseFormText(note)}</span>
+                <span {...learning}>{baseForm}</span>
               </>
             )}
           </p>

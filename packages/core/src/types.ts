@@ -257,9 +257,12 @@ export interface StoryWord {
   sentence: string
   /** Words of the same sentence that open this note too, such as the "ein" of "steigt ... ein". */
   alsoTap?: string[]
-  /** Dictionary form. Nouns leave out the article and use `gender`. */
+  /** Dictionary form. A German noun leaves out the article and uses `gender`; a French one writes it ("la pomme"). */
   baseForm: string
+  /** German only. */
   gender?: Gender
+  /** French only: m or f, which the article in `baseForm` may hide (l', les). */
+  nounGender?: NounGender
   partOfSpeech: string
   /** Short meaning in your own language. */
   translation: string
@@ -331,10 +334,13 @@ export interface SentenceWord {
   word: string
   /** Only for separable verbs: the "ein" of "steigt … ein". Those words need no note of their own. */
   alsoTap?: string[]
-  /** Dictionary form. Nouns leave the article to `gender`. */
+  /** Dictionary form. A German noun leaves the article to `gender`; a French one writes it ("la pomme"). */
   baseForm: string
   partOfSpeech: string
+  /** German only. */
   gender?: Gender
+  /** French only: m or f, which the article in `baseForm` may hide (l', les). */
+  nounGender?: NounGender
   /** Short meaning. */
   translation: string
   /** One simple line explaining the word. */

@@ -3,8 +3,7 @@
  * (its meaning, and why it has this form in this sentence); then its card, or a form to add it. The
  * Sentences screen opens it for the card alone, since the word's note is in the Sentence's card.
  */
-import { GENDER_LABEL } from '@lernzeit/core/german'
-import { cardForms, cardText, kindLine } from '@lernzeit/core/wordCards'
+import { cardForms, cardFromNote, cardText, kindLine, noteKindLine, shownBaseForm } from '@lernzeit/core/wordCards'
 import { lookupKey, type Knowledge } from '@lernzeit/core/reader'
 import { baseFormText, type StoryWordMatch } from '@lernzeit/core/storyWords'
 import type { Card, StoryWord } from '@lernzeit/core/types'
@@ -32,7 +31,7 @@ const KNOWLEDGE: Record<Knowledge, { label: string; tone: 'accent' | 'lime' | 'n
 }
 
 /** The AI's note on a word where it stands: in its story sentence, or in the User's Sentence. */
-export type PanelNote = Pick<StoryWord, 'alsoTap' | 'baseForm' | 'gender' | 'partOfSpeech' | 'translation'>
+export type PanelNote = Pick<StoryWord, 'alsoTap' | 'baseForm' | 'gender' | 'nounGender' | 'partOfSpeech' | 'translation'>
 
 export interface TappedWord {
   word: string
@@ -90,12 +89,12 @@ function WordPanel({ tapped, vocabulary, onSay, onClose }: { tapped: TappedWord;
 
 function WordNote({ word, match, onSay }: { word: string; match: StoryWordMatch; onSay: (text: string) => void }) {
   const { colors, type, spacing, radius, fonts } = useTheme()
-  const { name } = useLanguage()
+  const { code, name } = useLanguage()
   const { note, here } = match
   // A split verb reads and sounds as one: "steigt ... ein".
   const parts = here && note.alsoTap?.length ? [note.word, ...note.alsoTap] : [word]
-  const kind = [note.partOfSpeech, note.gender && GENDER_LABEL[note.gender]].filter(Boolean).join(', ')
-  const isBaseForm = lookupKey(note.baseForm) === lookupKey(word)
+  const kind = noteKindLine(note, code)
+  const baseForm = shownBaseForm(note, word, code)
   const grammar = here ? note.grammar : undefined
   return (
     <View style={{ gap: spacing.md }}>
@@ -103,7 +102,7 @@ function WordNote({ word, match, onSay }: { word: string; match: StoryWordMatch;
         <View style={[styles.grow, { gap: 2 }]}>
           <Text style={[type.title, { color: colors.ink }]}>{parts.join(' … ')}</Text>
           <Text style={[type.section, { color: colors.accentInk }]}>{note.translation}</Text>
-          <Text style={[type.small, { color: colors.muted }]}>{[kind, !isBaseForm && baseFormText(note)].filter(Boolean).join(' · ')}</Text>
+          <Text style={[type.small, { color: colors.muted }]}>{[kind, baseForm].filter(Boolean).join(' · ')}</Text>
         </View>
         <IconButton icon={Volume2} label={`Play ${name} audio`} variant="raised" onPress={() => onSay(parts.join(' '))} />
       </View>
@@ -193,7 +192,8 @@ function UnknownWord({ word, sentence, note, from, showHeader, onSay, onAdded }:
   const ready = !!german.trim() && !!english.trim()
   const add = () => {
     if (!ready) return
-    const card = addStoryWord(library, { language: code, german, english, deckId, sentence, partOfSpeech: note?.partOfSpeech, from })
+    // The word, meaning, gender and Kind from the note; plural, feminine and conjugation stay empty.
+    const card = addStoryWord(library, { language: code, german, english, deckId, sentence, ...(note && cardFromNote(note, german)), from })
     haptics.success()
     notice(`Added “${cardText(card, code)}”`)
     onAdded(card.id)

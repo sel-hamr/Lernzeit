@@ -62,7 +62,7 @@ describe('a French text', () => {
     expect(opens('Les chiens dorment.', 'chiens', [chien], 'fr')).toEqual(['chien'])
     expect(opens('Un chien dort.', 'chien', [chien], 'fr')).toEqual(['chien'])
     expect(opens('Deux chevaux.', 'chevaux', [cheval], 'fr')).toEqual(['cheval'])
-    expect(opens("Je vais à l'école.", "l'école", [ecole], 'fr')).toEqual(['ecole'])
+    expect(opens("Je vais à l'école.", 'école', [ecole], 'fr')).toEqual(['ecole'])
     expect(opens('Une école.', 'école', [ecole], 'fr')).toEqual(['ecole'])
   })
 

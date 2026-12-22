@@ -125,3 +125,24 @@ describe('a card', () => {
     expect(screen.getByText('children')).toBeTruthy()
   })
 })
+
+describe('a note in a French story', () => {
+  it('writes the gender out, shows the base form with its article, and adds the word with its gender and Kind', async () => {
+    const { library } = phone('fr')
+    library.put('stories', {
+      id: 'pomme',
+      language: 'fr',
+      title: 'La pomme',
+      text: 'Je mange la pomme.',
+      tags: [],
+      words: [{ word: 'pomme', sentence: 'Je mange la pomme.', baseForm: 'la pomme', nounGender: 'f', partOfSpeech: 'noun', translation: 'apple' }],
+      createdAt: 1,
+      updatedAt: 1,
+    })
+    await open('/story/pomme')
+    await press('pomme')
+    expect(await screen.findByText('noun, feminine · la pomme')).toBeTruthy()
+    await press('Add card')
+    await waitFor(() => expect(cards(library)).toMatchObject([{ german: 'la pomme', english: 'apple', nounGender: 'f', partOfSpeech: 'noun' }]))
+  })
+})

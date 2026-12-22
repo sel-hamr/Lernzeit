@@ -7,7 +7,7 @@
 import { inLanguage, learningLanguage, type LanguageCode } from '@lernzeit/core/languages'
 import { storyReadingWith, withStoryReading, withStoryReadings } from '@lernzeit/core/personal'
 import { normalizeStory, pickStoryTopic, type StoryInput } from '@lernzeit/core/stories'
-import type { Card, Deck, Story, StoryReading, StoryWithReading, Topic } from '@lernzeit/core/types'
+import type { Card, Deck, NounGender, Story, StoryReading, StoryWithReading, Topic } from '@lernzeit/core/types'
 import { useMemo } from 'react'
 import { createDeck, INCOMPLETE_TAG, saveCard, useCards, useReviews } from '../cards/data'
 import { newId } from '../data/ids'
@@ -82,12 +82,12 @@ export const markStoryRead = (library: LocalLibrary, id: string) => patchReading
  * Adds a word from a story (or a Sentence) as a card, with its sentence as the example. With no deck
  * in its `language` yet, one is made. Only a story's words are tagged story.
  */
-export function addStoryWord(library: LocalLibrary, input: { language: LanguageCode; german: string; english: string; deckId?: string; sentence: string; partOfSpeech?: string; from?: WordSource }): Card {
+export function addStoryWord(library: LocalLibrary, input: { language: LanguageCode; german: string; english: string; deckId?: string; sentence: string; partOfSpeech?: string; nounGender?: NounGender; from?: WordSource }): Card {
   return library.write(() => {
     const { language } = input
     const decks = inLanguage(library.list<Deck>('decks'), language).sort((a, b) => a.order - b.order)
     const deckId =
       decks.find((d) => d.id === input.deckId)?.id ?? decks[0]?.id ?? createDeck(library, { name: `${learningLanguage(language).name} words`, language, topicId: library.list<Topic>('topics')[0]?.id }).id
-    return saveCard(library, { deckId, type: 'word', english: input.english, german: input.german, partOfSpeech: input.partOfSpeech, exampleDe: input.sentence, tags: input.from === 'sentence' ? [INCOMPLETE_TAG] : [INCOMPLETE_TAG, STORY_TAG] }, { kind: 'keep' })
+    return saveCard(library, { deckId, type: 'word', english: input.english, german: input.german, partOfSpeech: input.partOfSpeech, nounGender: input.nounGender, exampleDe: input.sentence, tags: input.from === 'sentence' ? [INCOMPLETE_TAG] : [INCOMPLETE_TAG, STORY_TAG] }, { kind: 'keep' })
   })
 }

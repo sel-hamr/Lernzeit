@@ -371,3 +371,32 @@ describe('delete_sentences', () => {
     expect(await saved()).toHaveLength(3)
   })
 })
+
+describe('notes on a French or English Sentence', () => {
+  const french = (words: NewSentenceWord[]): NewSentence => ({ german: 'Je mange la pomme.', translation: 'I eat the apple.', grammar: [{ rule: 'A rule.', why: 'Why.' }], words })
+  const words = (pomme: Partial<NewSentenceWord>) => [note('Je'), note('mange'), note('la'), note('pomme', { baseForm: 'la pomme', partOfSpeech: 'noun', ...pomme })]
+
+  beforeEach(() => store.put('sentences', stored('s-fr', 'Je mange une pomme.', 1, { language: 'fr' })))
+
+  it('take nounGender in French', async () => {
+    await runAction(store, 'update_sentence', { sentence: 's-fr', ...french(words({ nounGender: 'f' })) })
+    expect((await store.get<Sentence>('sentences', 's-fr'))!.words[3]).toMatchObject({ baseForm: 'la pomme', nounGender: 'f' })
+  })
+
+  it('refuse a German gender in French, naming the Sentence and the note, and save nothing', async () => {
+    const error = await expectCode(runAction(store, 'update_sentence', { sentence: 's-fr', ...french(words({ gender: 'die' })) }), 'invalid_input')
+    expect(error.message).toBe('Sentence 1 ("Je mange la pomme."): note 4 (pomme): French nouns use nounGender (m or f), not gender. Write the article in baseForm: la pomme.')
+    expect((await store.get<Sentence>('sentences', 's-fr'))!.german).toBe('Je mange une pomme.')
+  })
+
+  it('cover a French negation and est-ce que with alsoTap', async () => {
+    const neg: NewSentence = {
+      german: "Est-ce que tu n'aimes pas ça ?",
+      translation: "Don't you like that?",
+      grammar: [{ rule: 'A rule.', why: 'Why.' }],
+      words: [note('Est-ce', { alsoTap: ['que'] }), note('tu'), note("n'", { baseForm: 'ne … pas', alsoTap: ['pas'] }), note('aimes'), note('ça')],
+    }
+    await runAction(store, 'update_sentence', { sentence: 's-fr', ...neg })
+    expect((await store.get<Sentence>('sentences', 's-fr'))!.german).toBe(neg.german)
+  })
+})

@@ -1,6 +1,7 @@
-import type { StoryWord } from './types'
+import type { Gender, StoryWord } from './types'
 import type { LanguageCode } from './languages'
 import { lookupKey, tokenize, type Piece } from './reader'
+import { noteBaseForm } from './wordCards'
 
 /*
  * Links teaching notes to the words of a story. A note names its word and
@@ -69,10 +70,8 @@ export function indexStoryWords(paragraphs: string[], notes: StoryWord[] = [], l
   return { placed, byWord, language }
 }
 
-/** A note's dictionary form, with the article for a noun: what to show and what to save as a card. */
-export function baseFormText({ baseForm, gender }: Pick<StoryWord, 'baseForm' | 'gender'>): string {
-  return gender ? `${gender} ${baseForm}` : baseForm
-}
+/** A note's dictionary form, with the article for a German noun: what to show and what to save as a card. */
+export const baseFormText = noteBaseForm
 
 export interface StoryWordMatch {
   note: StoryWord
@@ -88,4 +87,25 @@ export function storyWordAt(index: StoryWordIndex, paragraph: number, piece: Pic
   }
   const note = index.byWord.get(lookupKey(piece.text))
   return note && { note, here: false }
+}
+
+/** A word for each highlight in the reader's key, in each Learning language: new, learning, known, not in your decks. */
+export const HIGHLIGHT_SAMPLES: Record<LanguageCode, string[]> = {
+  de: ['Haus', 'gehen', 'gut', 'Nudeln'],
+  fr: ['maison', 'aller', 'bon', 'fromage'],
+  en: ['house', 'go', 'good', 'cheese'],
+}
+
+/** The articles the reader's key names with their gender colour: der, die and das; le and la; none in English. */
+export const GENDER_KEY: Record<LanguageCode, { article: string; colour: Gender }[]> = {
+  de: [
+    { article: 'der', colour: 'der' },
+    { article: 'die', colour: 'die' },
+    { article: 'das', colour: 'das' },
+  ],
+  fr: [
+    { article: 'le', colour: 'der' },
+    { article: 'la', colour: 'die' },
+  ],
+  en: [],
 }

@@ -16,7 +16,7 @@ import { STORY_TAG } from '@/data/stories'
 import type { Card, StoryWord, TopicColor } from '@lernzeit/core/types'
 import { LAST_DECK_KEY } from '@/features/flashcards/QuickAdd'
 import { storage } from '@/lib/browser'
-import { cardForms, cardText, kindLine } from '@lernzeit/core/wordCards'
+import { cardForms, cardFromNote, cardText, kindLine } from '@lernzeit/core/wordCards'
 import { lookupKey, type Knowledge } from '@lernzeit/core/reader'
 import { baseFormText } from '@lernzeit/core/storyWords'
 import { speak, voiceOptions } from '@/data/voice'
@@ -30,7 +30,7 @@ const KNOWLEDGE_CHIP: Record<Knowledge, { label: string; color?: TopicColor }> =
 }
 
 /** The AI's note on a word where it stands: in its story sentence, or in the User's Sentence. */
-export type PanelNote = Pick<StoryWord, 'alsoTap' | 'baseForm' | 'gender' | 'partOfSpeech' | 'translation'>
+export type PanelNote = Pick<StoryWord, 'alsoTap' | 'baseForm' | 'gender' | 'nounGender' | 'partOfSpeech' | 'translation'>
 
 /** Where the tapped word is read, for the panel's wording. */
 export type WordSource = 'story' | 'sentence'
@@ -222,7 +222,8 @@ function AddWordForm({ word, sentence, note, from, onAdded }: { word: string; se
     try {
       const target = effectiveDeck || (await createDeck({ name: `${language.name} words`, language: language.code, topicId: topics[0]?.id })).id
       const card = await saveCard(
-        { deckId: target, type: 'word', english, german, partOfSpeech: note?.partOfSpeech, exampleDe: sentence, tags: from === 'story' ? [INCOMPLETE_TAG, STORY_TAG] : [INCOMPLETE_TAG] },
+        // The word, meaning, gender and Kind from the note; plural, feminine and conjugation stay empty.
+        { deckId: target, type: 'word', english, german, ...(note && cardFromNote(note, german)), exampleDe: sentence, tags: from === 'story' ? [INCOMPLETE_TAG, STORY_TAG] : [INCOMPLETE_TAG] },
         { kind: 'keep' },
       )
       storage.set(LAST_DECK_KEY, target)

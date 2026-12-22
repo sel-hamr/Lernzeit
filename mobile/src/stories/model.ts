@@ -6,6 +6,7 @@
 import { alignTranslation, annotate, buildLexicon, cardKnowledge, countWords, coverage, readingMinutes, splitParagraphs, wordStatus, type Coverage, type Knowledge, type Lexicon, type Piece, type WordStatus } from '@lernzeit/core/reader'
 import { languageOf, type LanguageCode } from '@lernzeit/core/languages'
 import { count } from '@lernzeit/core/text'
+import { colourOf } from '@lernzeit/core/wordCards'
 import type { Card, CardReview, Gender, Story, StoryWithReading } from '@lernzeit/core/types'
 
 /** The cards of one Learning language, to read its texts with. */
@@ -25,9 +26,12 @@ export function buildVocabulary(cards: Card[], reviews: Pick<CardReview, 'cardId
 
 export const statusOf = (piece: Piece, vocabulary: Vocabulary): WordStatus => wordStatus(piece.cardIds, (id) => vocabulary.knowledge.get(id))
 
-/** The gender every noun card behind a word agrees on; none when they disagree or are not nouns. */
+/** The gender colour every noun card behind a word agrees on, from the cards; none when they disagree or are not nouns. French masculine takes der's colour and feminine die's. */
 export function genderOf(piece: Piece, vocabulary: Vocabulary): Gender | undefined {
-  const genders = new Set(piece.cardIds.map((id) => vocabulary.cards.get(id)?.gender))
+  const genders = new Set(piece.cardIds.map((id) => {
+    const card = vocabulary.cards.get(id)
+    return card && colourOf(card, vocabulary.lexicon.language)
+  }))
   return genders.size === 1 ? [...genders][0] : undefined
 }
 
