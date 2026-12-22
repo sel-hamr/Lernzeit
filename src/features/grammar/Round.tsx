@@ -15,7 +15,7 @@ import { useActiveStudyTime, useStudyTopicId, type ActiveRun } from '@/data/stud
 import { recordGrammarTime } from '@/data/timer'
 import type { Card, Gender, GrammarTopic } from '@lernzeit/core/types'
 import { isTypingTarget } from '@/lib/browser'
-import { drillPlaceholder, drillTenseLabel, genderPrompt, personLabel, requeue, type DrillResult } from '@lernzeit/core/drills'
+import { asksWordForm, drillPlaceholder, drillTenseLabel, genderPrompt, personLabel, requeue, WORD_FORM_ASK, type DrillResult } from '@lernzeit/core/drills'
 import type { LanguageCode } from '@lernzeit/core/languages'
 import {
   askClaudePrompt,
@@ -533,13 +533,13 @@ function CardPrompt({ question, card, answered }: { question: Exclude<RoundQuest
       </h2>
     )
   }
-  if (question.kind === 'plural' || question.kind === 'feminine') {
+  if (asksWordForm(question)) {
     return (
       <div className="flex flex-col items-center gap-1">
         <h2 {...learning} className={BIG}>
           <CardGerman card={card} />
         </h2>
-        <p className="text-body text-muted">{question.kind === 'plural' ? 'Plural?' : 'Feminine?'}</p>
+        <p className="text-body text-muted">{WORD_FORM_ASK[question.kind]}</p>
       </div>
     )
   }
@@ -609,7 +609,7 @@ function Feedback({ question, result, given, typed }: { question: RoundQuestion;
           <span className="text-red-ink">{given}</span>
         </p>
       )}
-      {question.kind === 'plural' && (
+      {asksWordForm(question) && (
         <p {...learning} className="text-[22px] font-semibold">
           {question.answer}
         </p>
@@ -682,7 +682,7 @@ function MissedRow({ question, card }: { question: RoundQuestion; card?: Card })
   if (question.kind === 'exercise') return <>{filledSentence(question)}</>
   if (!card) return null
   if (question.kind === 'gender') return <CardGerman card={card} />
-  if (question.kind === 'plural' || question.kind === 'feminine') {
+  if (asksWordForm(question)) {
     return (
       <>
         <CardGerman card={card} /> <span className="text-muted">→</span> {question.answer}

@@ -123,3 +123,12 @@ describe('a French topic round', () => {
     expect(items.map((i) => i.question.kind === 'gender' && i.question.cardId).sort()).toEqual([chien.id, ecole.id].sort())
   })
 })
+
+describe('review fixes', () => {
+  it('takes a verb form that starts with its pronoun, typed whole', () => {
+    const laver = card({ german: 'se laver', partOfSpeech: 'verb', conjugation: { present: 'me lave, te laves, se lave, nous lavons, vous lavez, se lavent' } })
+    const nous = drillQuestions(laver, 'verbs', undefined, 'fr').find((q) => q.kind === 'verbs' && q.person === 'wir')!
+    expect(right(nous, 'nous lavons', 'fr')).toBe(true)
+    expect(right(nous, 'nous nous lavons', 'fr')).toBe(true)
+  })
+})

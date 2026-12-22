@@ -6,7 +6,7 @@
  * The end shows what to work on.
  */
 import { buildReviewRound, buildTopicRound, checkQuestion, claudeChatUrl, askClaudePrompt, filledSentence, questionKey, spokenQuestion, topicProgress, type ExerciseQuestion, type RoundItem, type RoundQuestion } from '@lernzeit/core/grammar'
-import { drillTenseLabel, genderPrompt, personLabel, requeue, type DrillResult } from '@lernzeit/core/drills'
+import { asksWordForm, drillTenseLabel, genderPrompt, personLabel, requeue, WORD_FORM_ASK, type DrillResult } from '@lernzeit/core/drills'
 import { cardText } from '@lernzeit/core/wordCards'
 import { languageOf } from '@lernzeit/core/languages'
 import type { Card, GrammarTopic } from '@lernzeit/core/types'
@@ -361,11 +361,11 @@ function CardPrompt({ question, card, answered }: { question: Exclude<RoundQuest
   const big = [type.title, BIG, { color: colors.ink }]
   // A French noun is shown without its article, which would give the answer away.
   if (question.kind === 'gender') return answered ? <GermanLine card={card} style={big} /> : <Text style={big}>{`___ ${genderPrompt(card, code)}`}</Text>
-  if (question.kind === 'plural' || question.kind === 'feminine') {
+  if (asksWordForm(question)) {
     return (
       <View style={{ gap: spacing.xs }}>
         <GermanLine card={card} style={big} />
-        <Text style={[type.body, styles.center, { color: colors.muted }]}>{question.kind === 'plural' ? 'Plural?' : 'Feminine?'}</Text>
+        <Text style={[type.body, styles.center, { color: colors.muted }]}>{WORD_FORM_ASK[question.kind]}</Text>
       </View>
     )
   }
@@ -402,7 +402,7 @@ function Feedback({ question, result, given, typed }: { question: RoundQuestion;
           <Text style={{ color: colors.dangerInk }}>{given}</Text>
         </Text>
       ) : null}
-      {question.kind === 'plural' || question.kind === 'feminine' ? <Text style={[type.title, { fontSize: 22, color: colors.ink }]}>{question.answer}</Text> : null}
+      {asksWordForm(question) ? <Text style={[type.title, { fontSize: 22, color: colors.ink }]}>{question.answer}</Text> : null}
       {others.length ? <Text style={[type.small, styles.center, { color: colors.muted }]}>{`Also right: ${others.join(' · ')}`}</Text> : null}
     </View>
   )
@@ -433,7 +433,7 @@ function MissedRow({ question, card }: { question: RoundQuestion; card?: Card })
   if (question.kind === 'exercise') return <Text style={style}>{filledSentence(question)}</Text>
   if (!card) return null
   if (question.kind === 'gender') return <GermanLine card={card} style={style} />
-  if (question.kind === 'plural' || question.kind === 'feminine') return <Text style={style}>{`${cardText(card, code)} → ${question.answer}`}</Text>
+  if (asksWordForm(question)) return <Text style={style}>{`${cardText(card, code)} → ${question.answer}`}</Text>
   const pronoun = personLabel(question, code)
   return (
     <Text style={style}>

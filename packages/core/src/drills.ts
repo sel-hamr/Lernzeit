@@ -236,6 +236,14 @@ export interface DrillResult {
   check?: CheckResult
 }
 
+/** A question asking a form of the word itself, its plural or its feminine, which the round shows after answering. */
+export function asksWordForm(question: DrillQuestion | { kind: 'exercise' }): question is Extract<DrillQuestion, { kind: 'plural' | 'feminine' }> {
+  return question.kind === 'plural' || question.kind === 'feminine'
+}
+
+/** "Plural?", "Feminine?": what a word-form question asks. */
+export const WORD_FORM_ASK = { plural: 'Plural?', feminine: 'Feminine?' } as const
+
 /** What may come before a French verb form: its pronoun, elided before a vowel. */
 const FRENCH_PRONOUNS: Record<Person, string[]> = {
   ich: ['je', "j'"],
@@ -261,7 +269,7 @@ export function checkDrill(question: DrillQuestion, answer: string, language: La
   if (question.kind === 'gender') return { correct: answer === question.answer }
 
   if (question.kind === 'feminine' || (question.kind === 'plural' && language !== 'de')) {
-    // "les" is optional before a French plural.
+    // "les" is optional before a French plural (and is never a feminine).
     const bare = (text: string) => (language === 'fr' ? text.trim().replace(/^les\s+/i, '') : text)
     const check = checkAnswer(bare(answer), bare(question.answer), { language, exercise: true })
     return { correct: check.verdict !== 'wrong', check }
@@ -277,8 +285,9 @@ export function checkDrill(question: DrillQuestion, answer: string, language: La
     return { correct: check.verdict !== 'wrong', check }
   }
 
-  const typed = withoutPronoun(answer, question.person, language)
-  const checks = question.answers.map((a) => checkAnswer(typed, a, { language, exercise: true }))
+  // As typed, and without the pronoun before it: "nous allons" and "allons" are both right.
+  const typed = [...new Set([answer, withoutPronoun(answer, question.person, language)])]
+  const checks = question.answers.map((a) => bestCheck(typed.map((t) => checkAnswer(t, a, { language, exercise: true }))))
   const best = bestCheck(checks)
   // A wrong answer is shown against the spelling the drill shows.
   const check = best.verdict === 'wrong' ? checks[0] : best

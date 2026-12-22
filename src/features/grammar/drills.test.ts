@@ -5,7 +5,7 @@
  * that have a nounGender, shown without their article.
  */
 import 'fake-indexeddb/auto'
-import { createElement } from 'react'
+import { act, createElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/db/db'
 import type { Card, Deck, GrammarTopic } from '@lernzeit/core/types'
@@ -61,5 +61,18 @@ describe('the French gender drill', () => {
     expect(screen.container.textContent).not.toContain('élève')
     await screen.click('la · feminine2')
     await screen.findText("l'école")
+  })
+})
+
+describe('the feminine drill', () => {
+  it('shows the right feminine after a wrong answer', async () => {
+    await db.grammarTopics.put({ ...genre, id: 'adj', title: 'Les adjectifs', drill: { kind: 'feminine' } })
+    await db.cards.put({ ...noun('beautiful', 'beau', { feminine: 'belle' }), partOfSpeech: 'adjective' })
+    screen = await renderPage(createElement(PracticePage), { viewer: 'admin', path: '/grammar/adj/practice', route: '/grammar/:topicId/practice' })
+    await screen.findText('Feminine?')
+    await screen.fill('input', 'bel')
+    await act(async () => screen!.container.querySelector('form')!.requestSubmit())
+    await screen.findText('Not quite')
+    expect([...screen.container.querySelectorAll('p')].map((p) => p.textContent)).toContain('belle')
   })
 })
