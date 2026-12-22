@@ -1,5 +1,5 @@
 import type { Card, DrillStat, ExerciseStat, GrammarExercise, GrammarTopic, StoryLevel } from './types'
-import { checkAnswer, type CheckResult } from './answer'
+import { bestCheck, checkAnswer } from './answer'
 import type { LanguageCode } from './languages'
 import { checkDrill, orderByNeed, pickQuestion, pickRound, scoreAfter, shuffle, spokenAnswer, type DrillQuestion, type DrillResult } from './drills'
 import { parseLevel } from './stories'
@@ -330,12 +330,10 @@ export function questionKey(question: RoundQuestion): string {
   return question.kind === 'exercise' ? `exercise:${question.exerciseId}` : `card:${question.cardId}`
 }
 
-const RANK: Record<CheckResult['verdict'], number> = { exact: 0, close: 1, wrong: 2 }
-
 /** The best check of a typed answer against each right one; a wrong answer is compared with the first. */
 function checkTyped(typed: string, answers: string[], language: LanguageCode): DrillResult {
   const checks = answers.map((a) => checkAnswer(typed, a, { language, exercise: true }))
-  const best = checks.reduce((a, b) => (RANK[b.verdict] < RANK[a.verdict] ? b : a))
+  const best = bestCheck(checks)
   const check = best.verdict === 'wrong' ? checks[0] : best
   return { correct: check.verdict !== 'wrong', check }
 }

@@ -14,12 +14,12 @@ export interface LearningLanguage {
   /** "de-DE", for the voice and the `lang` attribute. */
   speech: string
   /** Its Meaning language. "Arabic" is Modern Standard Arabic. */
-  meaning: { code: string; name: string }
+  meaning: { code: 'en' | 'ar'; name: string }
   /** The letters a keyboard may not have, offered as buttons where an answer is typed. */
   letters: readonly string[]
 }
 
-const ENGLISH = { code: 'en', name: 'English' }
+const ENGLISH = { code: 'en', name: 'English' } as const
 
 /** In the order of the tabs. */
 export const LEARNING_LANGUAGES: readonly LearningLanguage[] = [

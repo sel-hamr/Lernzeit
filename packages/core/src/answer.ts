@@ -113,7 +113,8 @@ function englishWord(word: string): string {
   const capital = word !== lower
   const fix = (text: string) => (capital ? text[0].toUpperCase() + text.slice(1) : text)
   if (CONTRACTIONS[lower]) return fix(CONTRACTIONS[lower])
-  const stem = BRITISH_STEMS.find(([british]) => lower.startsWith(british))
+  // "enroll" starts with "enrol" but is already American.
+  const stem = BRITISH_STEMS.find(([british, american]) => lower.startsWith(british) && !(american.startsWith(british) && lower.startsWith(american)))
   if (stem) return fix(stem[1] + lower.slice(stem[0].length))
   return word
 }
@@ -121,8 +122,14 @@ function englishWord(word: string): string {
 /** An English answer as one spelling: "It's my favourite colour" -> "It is my favorite color". */
 const englishForm = (s: string) => s.split(' ').map(englishWord).join(' ')
 
-/** What a card's English may start with and still be the same word: the dog, to go. */
+/** What may come before an English word and still be the same answer: the dog, to go. */
 const ENGLISH_LEAD = /^(?:the|an|a|to)\s+/i
+
+/** Drops "the", "a", "an" or "to" from what was typed, unless the answer starts with it too: "few" is not "a few". */
+function dropEnglishLead(typed: string, answer: string): string {
+  const lead = ENGLISH_LEAD.exec(typed)?.[0]
+  return lead && !answer.toLowerCase().startsWith(lead.toLowerCase()) ? typed.slice(lead.length) : typed
+}
 
 /* -------------------------------------------------------------- Arabic ---- */
 
@@ -166,8 +173,8 @@ export function checkAnswer(typed: string, expected: string, { language = 'de', 
   const [typedText, answerText] = [a.toLowerCase(), b.toLowerCase()]
   if (language === 'en') {
     // "do not" for "don't", "color" for "colour", and on a card "the dog" for "dog", are right.
-    a = englishForm(exercise ? a : a.replace(ENGLISH_LEAD, ''))
-    b = englishForm(exercise ? b : b.replace(ENGLISH_LEAD, ''))
+    a = englishForm(exercise ? a : dropEnglishLead(a, b))
+    b = englishForm(b)
     if (a === b) return { verdict: 'exact', notes: [], diff }
   }
   if (language === 'ar' && arabicForm(a) === arabicForm(b)) return { verdict: 'exact', notes: [], diff }
@@ -213,18 +220,24 @@ export function checkAnswer(typed: string, expected: string, { language = 'de', 
 
 const RANK: Record<Verdict, number> = { exact: 0, close: 1, wrong: 2 }
 
+/** The best of several checks of one answer against each right one. */
+export function bestCheck(checks: CheckResult[]): CheckResult {
+  return checks.reduce((x, y) => (RANK[y.verdict] < RANK[x.verdict] ? y : x))
+}
+
 /** What separates two meanings of one card: "to go, to walk", "دكان؛ متجر". */
 const MEANING_SEPARATOR = /[,;/،؛]/
 
 /**
  * A meaning typed for a card: any one of its meanings counts, by the rules of the Meaning language.
- * The letters are shown against the whole meaning.
+ * An English meaning may be typed with or without "to" or "the" ("go" for "to go"). The letters are
+ * shown against the whole meaning.
  */
 export function checkMeaning(typed: string, meaning: string, language: AnswerLanguage): CheckResult {
+  const bare = (s: string) => (language === 'en' ? s.trim().replace(ENGLISH_LEAD, '') : s)
   const options = meaning.split(MEANING_SEPARATOR).map((s) => s.trim()).filter(Boolean)
-  const results = [meaning, ...options].map((o) => checkAnswer(typed, o, { language }))
-  const best = results.reduce((x, y) => (RANK[y.verdict] < RANK[x.verdict] ? y : x))
-  return { ...best, diff: checkAnswer(typed, meaning, { language }).diff }
+  const best = bestCheck([meaning, ...options].map((o) => checkAnswer(bare(typed), bare(o), { language })))
+  return { ...best, diff: diffChars(tidy(typed), tidy(meaning)) }
 }
 
 /**
@@ -281,20 +294,20 @@ export function diffChars(typed: string, expected: string): DiffPart[] {
 /** What a flashcard asks to be typed, and whether it is in the Learning language or the meaning. */
 export interface CardAnswer {
   text: string
-  /** True for the Learning language; false for the Meaning language. */
-  german: boolean
+  /** False for the Meaning language. */
+  inLearningLanguage: boolean
 }
 
 /** The answer a card's review asks for: its word (listening and pictures too), its meaning, or its cloze gap. */
 export function expectedAnswer(card: Pick<Card, 'type' | 'german' | 'english' | 'gender' | 'nounGender' | 'plural' | 'partOfSpeech'>, direction: Direction, listening: boolean, language: LanguageCode): CardAnswer {
-  if (listening) return { text: cardText(card, language), german: true }
-  if (direction === 'deToEn') return { text: card.english, german: false }
-  if (direction === 'cloze') return { text: parseCloze(card.german)?.answer ?? stripCloze(card.german), german: true }
-  return { text: cardText(card, language), german: true }
+  if (listening) return { text: cardText(card, language), inLearningLanguage: true }
+  if (direction === 'deToEn') return { text: card.english, inLearningLanguage: false }
+  if (direction === 'cloze') return { text: parseCloze(card.german)?.answer ?? stripCloze(card.german), inLearningLanguage: true }
+  return { text: cardText(card, language), inLearningLanguage: true }
 }
 
 /** Checks what was typed on a flashcard, by the rules of the language it is in. */
 export function checkCardAnswer(typed: string, expected: CardAnswer, language: LanguageCode): CheckResult {
-  if (expected.german) return checkAnswer(typed, expected.text, { language })
-  return checkMeaning(typed, expected.text, learningLanguage(language).meaning.code as AnswerLanguage)
+  if (expected.inLearningLanguage) return checkAnswer(typed, expected.text, { language })
+  return checkMeaning(typed, expected.text, learningLanguage(language).meaning.code)
 }

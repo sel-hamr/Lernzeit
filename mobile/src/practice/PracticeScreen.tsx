@@ -294,7 +294,7 @@ function Round() {
 
   // A card's two faces. Only the top card's (`live`) has the answer field; the next one shows its shape.
   const faces = (c: Card, r: CardReview, live: boolean) => {
-    const german = expectedAnswer(c, r.direction, listening, language.code).german
+    const german = expectedAnswer(c, r.direction, listening, language.code).inLearningLanguage
     const placeholder = german ? `Type in ${language.name}${language.code === 'de' ? ', e.g. der Hund' : ''}` : `Type in ${language.meaning.name}`
     const field = { borderRadius: radius.row, backgroundColor: colors.raised }
     return {

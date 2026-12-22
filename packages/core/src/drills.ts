@@ -1,5 +1,5 @@
 import type { Card, DrillKind, DrillStat, Gender, Tense } from './types'
-import { checkAnswer, diffChars, type CheckResult } from './answer'
+import { bestCheck, checkAnswer, diffChars, type CheckResult } from './answer'
 import { formsOf, isImpersonal, PERSONS, TENSES, type Person } from './conjugation'
 import { splitArticle } from './german'
 import type { LanguageCode } from './languages'
@@ -156,8 +156,6 @@ export interface DrillResult {
   check?: CheckResult
 }
 
-const RANK: Record<CheckResult['verdict'], number> = { exact: 0, close: 1, wrong: 2 }
-
 /** Checks an answer. ue for ü and lowercase are fine; a missing umlaut is not, because that is what is drilled. */
 export function checkDrill(question: DrillQuestion, answer: string, language: LanguageCode): DrillResult {
   if (question.kind === 'gender') return { correct: answer === question.answer }
@@ -175,7 +173,7 @@ export function checkDrill(question: DrillQuestion, answer: string, language: La
   const words = answer.trim().split(/\s+/)
   const typed = words.length > 1 && PRONOUNS[question.person].includes(words[0].toLowerCase()) ? words.slice(1).join(' ') : answer
   const checks = question.answers.map((a) => checkAnswer(typed, a, { language, exercise: true }))
-  const best = checks.reduce((a, b) => (RANK[b.verdict] < RANK[a.verdict] ? b : a))
+  const best = bestCheck(checks)
   // A wrong answer is shown against the spelling the drill shows.
   const check = best.verdict === 'wrong' ? checks[0] : best
   return { correct: check.verdict !== 'wrong', check }

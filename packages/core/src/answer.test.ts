@@ -140,3 +140,18 @@ describe('English meanings', () => {
     expect(checkMeaning('walk', 'to go, to walk', 'en').diff.map((p) => p.text).join('')).not.toBe('walk')
   })
 })
+
+describe('review fixes', () => {
+  it('match a British spelling whose American one starts with it', () => {
+    expect(card('enroll', 'enrol', 'en')).toBe('right')
+    expect(card('enrolment', 'enrollment', 'en')).toBe('right')
+    expect(card('fulfil', 'fulfill', 'en')).toBe('right')
+    expect(card('travelling', 'traveling', 'en')).toBe('right')
+  })
+
+  it('drop an article only when the answer does not start with it', () => {
+    expect(card('few', 'a few', 'en')).toBe('wrong')
+    expect(card('same', 'the same', 'en')).toBe('wrong')
+    expect(card('a few', 'a few', 'en')).toBe('right')
+  })
+})

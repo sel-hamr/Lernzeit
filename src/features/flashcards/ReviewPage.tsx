@@ -818,13 +818,13 @@ function Round() {
                   value={typed}
                   readOnly={revealed}
                   onChange={(e) => setTyped(e.target.value)}
-                  placeholder={expectedAnswer(card, review.direction, listening, language.code).german ? `Type in ${language.name}${TYPING_EXAMPLE[language.code]}` : `Type in ${language.meaning.name}`}
+                  placeholder={expectedAnswer(card, review.direction, listening, language.code).inLearningLanguage ? `Type in ${language.name}${TYPING_EXAMPLE[language.code]}` : `Type in ${language.meaning.name}`}
                   aria-label="Your answer"
                   autoComplete="off"
                   autoCapitalize="off"
                   autoCorrect="off"
                   spellCheck={false}
-                  lang={expectedAnswer(card, review.direction, listening, language.code).german ? language.speech : language.meaning.code}
+                  lang={expectedAnswer(card, review.direction, listening, language.code).inLearningLanguage ? language.speech : language.meaning.code}
                   dir="auto"
                   className={clsx(
                     'h-12 rounded-row border bg-main px-4 text-center text-[17px] outline-none transition-colors',

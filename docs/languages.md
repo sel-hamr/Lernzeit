@@ -219,7 +219,7 @@ An answer is **right**, a **Slip** (counts as right, with a note) or **wrong**. 
 | `colour` / `color`, `organise` / `organize` | right | right |
 | `the`, `a`, `an` before an English noun, `to` before a verb | right, no note | an article too many or missing is wrong |
 
-- `ae/oe/ue` typed for an umlaut counts only in German. Today `blu` passes for `blue`.
+- `ae/oe/ue` typed for an umlaut counts only in German, so `blu` is not a Slip for `blue`.
 - **French article:** missing (`chien`) is a Slip; another one (`la chien`, `la école`, `un chien`) is wrong.
 - **British and American** spelling comes from a short list in the code. It covers spelling only: `flat` is wrong when the card says `apartment`.
 - **Arabic meanings** test the English, not Arabic spelling. Right with no note: `ال` added or missing, vowel marks missing, `ا` for `أ إ آ`, `ه` for `ة`, `ى` for `ي`. `يذهب` for `ذهب` stays wrong.
