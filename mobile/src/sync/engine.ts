@@ -67,7 +67,8 @@ export interface SyncEngine {
   /**
    * Pushes local changes and pulls the cloud's. While a sync runs, calling again queues one more
    * after it (shared by every caller meanwhile). Rejects with SignedOutError (also without an
-   * account, without asking the cloud), OfflineError, UpdateNeededError or another error; the sync status says the same.
+   * account, without asking the cloud), OfflineError, UpdateNeededError or another error; the sync
+   * status says the same.
    */
   syncNow(): Promise<SyncResult>
 }

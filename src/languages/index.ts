@@ -1,5 +1,5 @@
 /**
- * The German pack: everything Lernzeit installs.
+ * The German pack that Lernzeit was first made with. Its grammar and verb tables bring old installs up to date.
  *
  * - `de/info.ts` exports `info`, a PackInfo. It is small and always loaded.
  * - `de/content.ts` exports `content`, a PackContent. It is loaded only when

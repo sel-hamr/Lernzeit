@@ -5,10 +5,9 @@
  * meta, so it survives a restart). Without an account the state is always `signedOut`.
  */
 import { useSyncExternalStore } from 'react'
+import type { SyncState } from '@lernzeit/core/syncIndicator'
 import { ACCOUNT_KEY, type LocalLibrary } from '../store/library'
 import { useLiveQuery } from '../store/live'
-
-export type SyncState = 'idle' | 'syncing' | 'offline' | 'signedOut' | 'updateNeeded' | 'error'
 
 export interface SyncStatus {
   state: SyncState

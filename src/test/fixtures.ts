@@ -15,7 +15,7 @@ function svgImage(body: string): StoredImage {
  * Puts every level of the German pack into an empty database, as installs from before language
  * packs had it: its decks, cards, stories, questions and grammar, under a German topic.
  */
-async function installPack(database: LernzeitDB): Promise<void> {
+async function installStarter(database: LernzeitDB): Promise<void> {
   const pack = packLevels(await loadPack(), PACK.levels)
   const german = await createTopic({ name: PACK.name, color: 'sage', goals: uniformGoals(30) }, database)
   const images = new Map([...pack.art].map(([cardId, body]) => [cardId, svgImage(body)]))
@@ -33,9 +33,9 @@ async function installPack(database: LernzeitDB): Promise<void> {
   ])
 }
 
-/** The German pack (see `installPack`), and an AI topic with an empty deck, for tests about more than one topic. */
+/** The German pack (see `installStarter`), and an AI topic with an empty deck, for tests about more than one topic. */
 export async function seedGerman(database: LernzeitDB): Promise<void> {
-  await installPack(database)
+  await installStarter(database)
   const ai = await createTopic({ name: 'AI', color: 'blue', goals: uniformGoals(120) }, database)
   await database.decks.add({
     id: newId(), name: 'AI terms', topicId: ai.id, newPerDay: 15, reviewsPerDay: 150,

@@ -10,8 +10,8 @@ import { useSyncStatus } from './status'
 
 /**
  * Pull a list down to sync now, as in every cloud app: the spinner in the app's colours while it
- * runs, a light tap when the pull catches, and a short toast when there is no network, the app needs an update or it fails.
- * Nothing (no pull) while signed out or without a sync engine.
+ * runs, a light tap when the pull catches, and a short toast when there is
+ * no network, the app needs an update or it fails. Nothing (no pull) while signed out or without a sync engine.
  */
 export function usePullToSync(): ReactElement<typeof RefreshControl> | undefined {
   const engine = useSyncEngine()

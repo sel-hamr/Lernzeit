@@ -35,11 +35,7 @@ export function QuestionsScreen() {
     <Screen
       title="Questions"
       right={
-        canEdit ? (
-          <View style={[styles.row, { gap: spacing.sm }]}>
-            <IconButton icon={Plus} label="New question" onPress={() => setEditing({})} />
-          </View>
-        ) : undefined
+        canEdit ? <IconButton icon={Plus} label="New question" onPress={() => setEditing({})} /> : undefined
       }
     >
       {!questions.length ? (
@@ -49,11 +45,7 @@ export function QuestionsScreen() {
             title="No questions yet"
             body={canEdit ? 'Practise answering German questions, like in the speaking part of an exam. Write your own answer once, then answer from memory and compare.' : 'An Admin adds the questions. Then you practise answering them, like in the speaking part of an exam.'}
             action={
-              canEdit ? (
-                <View style={{ gap: spacing.sm, alignItems: 'center' }}>
-                  <Button label="Write a question" variant="soft" size="sm" onPress={() => setEditing({})} />
-                </View>
-              ) : undefined
+              canEdit ? <Button label="Write a question" variant="soft" size="sm" onPress={() => setEditing({})} /> : undefined
             }
           />
         </FadeInUp>

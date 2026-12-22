@@ -17,9 +17,11 @@ export interface SyncIndicator {
 
 const changes = (n: number) => count(n, 'change')
 
+export type SyncState = 'idle' | 'syncing' | 'offline' | 'signedOut' | 'updateNeeded' | 'error'
+
 /** What the indicator reads: the sync state, the outbox size and the changes the cloud refused. */
 export interface IndicatorStatus {
-  state: 'idle' | 'syncing' | 'offline' | 'signedOut' | 'updateNeeded' | 'error'
+  state: SyncState
   /** What went wrong, in the state error. */
   error?: string
   pending: number

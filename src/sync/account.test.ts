@@ -104,7 +104,7 @@ describe('a merge that cannot reach the cloud', () => {
     await database.meta.delete('merged')
     expect(await runMerge(database)).toBe(false)
     const account = await readAccount(database)
-    expect(getMergeProgress()).toMatchObject({ state: 'failed', offline: true })
+    expect(getMergeProgress()).toMatchObject({ state: 'failed', waitFor: 'online' })
     expect(opensApp(account, getMergeProgress())).toBe(false)
 
     continueOffline(database)
@@ -125,7 +125,31 @@ describe('a merge that cannot reach the cloud', () => {
     server.beforeRequest = (method, path) => (method === 'POST' && path === '/api/sync/push' ? Response.json({ error: 'D1 is down' }, { status: 500 }) : undefined)
     await database.cards.put(card('c1'))
     await signIn(server.email, server.password, database)
-    expect(getMergeProgress()).toMatchObject({ state: 'failed', offline: false })
+    expect(getMergeProgress().state).toBe('failed')
+    expect(getMergeProgress().waitFor).toBeUndefined()
+  })
+
+  it('a merge the cloud refuses because the app is too old can be put off until the update', async () => {
+    vi.stubGlobal('window', new EventTarget())
+    server.updateNeeded = true
+    await database.cards.put(card('c1'))
+    await signIn(server.email, server.password, database)
+    expect(getMergeProgress()).toMatchObject({ state: 'failed', waitFor: 'update' })
+
+    continueOffline(database)
+    expect(opensApp(await readAccount(database), getMergeProgress())).toBe(true)
+    expect(getSyncStatus().state).toBe('updateNeeded')
+    // Coming back online does not help an old app, so it does not close the app to try again.
+    window.dispatchEvent(new Event('online'))
+    expect(getMergeProgress().state).toBe('offline')
+
+    // The updated app merges on its start, with what was made meanwhile.
+    server.updateNeeded = false
+    await database.cards.put(card('c2'))
+    finishMerge()
+    expect(await runMerge(database)).toBe(true)
+    expect(server.record('cards', 'c1')?.deleted).toBe(false)
+    expect(server.record('cards', 'c2')?.deleted).toBe(false)
   })
 
   it('the app opens only when merged with no merge to show, or with the merge put off', () => {

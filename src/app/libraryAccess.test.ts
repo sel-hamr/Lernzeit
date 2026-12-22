@@ -26,7 +26,11 @@ import DocsRoutes from '@/features/docs/DocsRoutes'
 import SettingsPage from '@/features/settings/SettingsPage'
 import { TodayPage } from '@/features/today/TodayPage'
 import { LoginPage } from '@/features/login/LoginPage'
+import { MergeDialog } from '@/features/login/MergeDialog'
+import { finishMerge, getMergeProgress } from '@/sync/account'
+import { setFetch } from '@/sync/api'
 import { setSyncStatus } from '@/sync/status'
+import { createTestServer } from '@/test/syncServer'
 
 const topic: Topic = { id: 't1', name: 'Deutsch', color: 'blue', archived: false, order: 0, createdAt: 1 }
 const goal: TopicGoal = { id: 't1', goalMinutes: uniformGoals(30), goalHistory: [], updatedAt: 1 }
@@ -279,6 +283,23 @@ describe('the sign-in page', () => {
   it('invites you to carry on learning, whatever the language', async () => {
     const page = await show(LoginPage, 'local')
     await page.findText('Sign in to carry on learning.')
+  })
+
+  it('lets an app that is too old to join the cloud open on its own data', async () => {
+    const server = createTestServer()
+    server.updateNeeded = true
+    setFetch(server.fetch)
+    try {
+      const page = await show(MergeDialog, 'admin')
+      await page.findText('Update Lernzeit to keep syncing. Your changes are safe on this device.')
+      await page.findText('Update needed')
+      await page.click('Use offline for now')
+      expect(getMergeProgress().state).toBe('offline')
+    } finally {
+      finishMerge()
+      setSyncStatus({ state: 'idle' })
+      setFetch()
+    }
   })
 })
 

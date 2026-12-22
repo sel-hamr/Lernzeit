@@ -1,5 +1,5 @@
 /*
- * A short message after an action ("Marked as read", "Added 12 starter stories"): Android's own
+ * A short message after an action ("Marked as read"): Android's own
  * toast, an alert elsewhere. `confirmDelete` asks before something is deleted for good.
  */
 import { Alert, Platform, ToastAndroid } from 'react-native'

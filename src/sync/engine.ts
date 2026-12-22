@@ -434,7 +434,8 @@ function begin(database: LernzeitDB): Promise<SyncResult> {
 /**
  * Pushes local changes and pulls the server's. While a sync runs, calling again queues one more
  * after it (shared by every caller meanwhile), so a change made during a sync is not left waiting.
- * Rejects with SignedOutError, OfflineError, UpdateNeededError or another ApiError; the sync status says the same.
+ * Rejects with SignedOutError, OfflineError, UpdateNeededError or another ApiError; the sync status
+ * says the same.
  */
 export function syncNow(database: LernzeitDB = db): Promise<SyncResult> {
   const name = database.name

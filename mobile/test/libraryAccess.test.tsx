@@ -236,7 +236,7 @@ describe('Questions', () => {
 })
 
 describe('the starter', () => {
-  // The cloud Library has the starter from the start (`npm run cloud:owner`): a signed-in phone never offers it.
+  // The cloud Library has the starter from the start (`npm run cloud:owner`): the app never offers it.
   const PAGES = [
     { url: '/stories', empty: 'No stories yet', offer: 'Add starter stories', write: 'Write a story', item: ['stories', { id: 's1', title: 'Im Park', text: 'Die Katze spielt im Park.', tags: [], createdAt: 1, updatedAt: 1 }], shown: 'Im Park' },
     { url: '/more/questions', empty: 'No questions yet', offer: 'Add starter questions', write: 'Write a question', item: ['questions', { id: 'q1', set: 'Sich vorstellen', question: 'Wie heißt du?', tags: [], createdAt: 1, updatedAt: 1 }], shown: 'Sich vorstellen' },

@@ -97,7 +97,7 @@ They come with the German starter in the cloud Library ([cloud.md](cloud.md#crea
 
 | Set | Level | Questions |
 |---|---|---:|
-| Sich vorstellen | A1 | 12 |
+| Sich vorstellen | A1 | 11 |
 | Familie und Freunde | A1 | 6 |
 | Freizeit | A1 | 7 |
 | Arbeit und Schule | A2 | 7 |

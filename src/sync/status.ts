@@ -5,8 +5,7 @@
 import { useSyncExternalStore } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type LernzeitDB } from '@/db/db'
-
-export type SyncState = 'idle' | 'syncing' | 'offline' | 'signedOut' | 'updateNeeded' | 'error'
+import type { SyncState } from '@lernzeit/core/syncIndicator'
 
 export interface SyncStatus {
   state: SyncState

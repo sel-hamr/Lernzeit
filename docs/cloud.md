@@ -85,6 +85,7 @@ The apps send a sync version number (`X-Lernzeit-Sync`) with every request to `/
 
 - The app then shows **Update needed**, with "Update Lernzeit to keep syncing. Your changes are safe on this device." Apps from before the number existed show **Sync failed**.
 - The app keeps working on its own copy, and its changes wait in the outbox. After the update they go up, and sync carries on from its last position.
+- A browser that signs in for the first time with an app that is too old can choose **Use offline for now**. It joins the cloud when the updated app starts.
 - Signing in, signing out and Claude are not blocked. Signing out removes the data on the device as always, so the app first asks when changes are still waiting.
 - **To raise the number**, change `SYNC_VERSION` in [packages/core/src/sync.ts](../packages/core/src/sync.ts), only when an older app could damage data. The apps and the Worker read the same constant. Deploy the Worker and the web app together, then install the new Android build on every phone.
 

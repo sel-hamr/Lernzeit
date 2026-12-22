@@ -3,6 +3,7 @@ import { timeAgo } from '@lernzeit/core/syncIndicator'
 import { Cloud, CloudOff, LogOut, RefreshCw } from 'lucide-react-native'
 import { useState } from 'react'
 import { Alert, StyleSheet, Text, View } from 'react-native'
+import { UpdateNeededError } from '../src/api'
 import { failureMessage, useAccount, useAccountService } from '../src/account'
 import { Screen } from '../src/components/Screen'
 import { levelColor, useSyncIndicator } from '../src/components/syncIndicator'
@@ -75,7 +76,8 @@ function AccountGroup() {
       await engine.syncNow()
       setMessage({ text: 'Synced', error: false })
     } catch (error) {
-      setMessage({ text: failureMessage(error), error: true })
+      // An app that is too old has its message below the sync row already.
+      if (!(error instanceof UpdateNeededError)) setMessage({ text: failureMessage(error), error: true })
     }
     setBusy(undefined)
   }

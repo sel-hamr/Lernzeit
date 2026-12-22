@@ -31,11 +31,7 @@ export function GrammarScreen() {
   const groups = useMemo(() => (bySection ? groupTopics(topics) : levelGroups(topics)), [topics, bySection])
   const mastered = [...progress.values()].filter((p) => p.status === 'mastered').length
 
-  const right = canEdit ? (
-    <View style={[styles.row, { gap: spacing.sm }]}>
-      <IconButton icon={Plus} label="New topic" onPress={() => router.push('/grammar/edit')} />
-    </View>
-  ) : undefined
+  const right = canEdit ? <IconButton icon={Plus} label="New topic" onPress={() => router.push('/grammar/edit')} /> : undefined
 
   return (
     <Screen title="Grammar" right={right}>
@@ -46,11 +42,7 @@ export function GrammarScreen() {
             title="No grammar topics yet"
             body={canEdit ? 'Each topic has the rule, examples and exercises.' : 'An Admin adds the topics. Each has the rule, examples and exercises.'}
             action={
-              canEdit ? (
-                <View style={{ gap: spacing.sm, alignItems: 'center' }}>
-                  <Button label="Write a topic" variant="soft" size="sm" onPress={() => router.push('/grammar/edit')} />
-                </View>
-              ) : undefined
+              canEdit ? <Button label="Write a topic" variant="soft" size="sm" onPress={() => router.push('/grammar/edit')} /> : undefined
             }
           />
         </FadeInUp>
