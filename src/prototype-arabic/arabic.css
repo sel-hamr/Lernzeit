@@ -1,0 +1,10 @@
+/* PROTOTYPE for issue 81. English letters inside Arabic keep Geist: it comes first and has no Arabic. */
+[data-arabic-font='plex'] { --ar-font: 'IBM Plex Sans Arabic'; --ar-scale: 1.06; }
+[data-arabic-font='system'] { --ar-font: system-ui; --ar-scale: 1.08; }
+[data-arabic-font='naskh'] { --ar-font: 'Noto Naskh Arabic'; --ar-scale: 1.16; }
+.ar {
+  font-family: 'Geist', var(--ar-font), sans-serif;
+  font-size: calc(1em * var(--ar-scale));
+  line-height: 1.75;
+  letter-spacing: 0;
+}
