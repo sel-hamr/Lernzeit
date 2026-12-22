@@ -427,8 +427,8 @@ export interface QuestionResponse {
   at: number
 }
 
-/** gender: der / die / das; plural: type the plural; verbs: type a verb form. */
-export type DrillKind = 'gender' | 'plural' | 'verbs'
+/** gender: der / die / das (le / la); plural: type the plural; feminine: a French adjective's feminine; verbs: type a verb form. */
+export type DrillKind = 'gender' | 'plural' | 'feminine' | 'verbs'
 
 /** How a card does in one drill. Drills have no FSRS schedule, only this. */
 export interface DrillStat {

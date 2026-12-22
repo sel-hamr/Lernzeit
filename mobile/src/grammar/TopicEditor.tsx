@@ -22,7 +22,8 @@ import { useLocalLibrary } from '../store/live'
 import { useTheme } from '../theme'
 import { Button, Card, Chip, Field, SelectRow } from '../ui'
 import { deleteTopic, saveTopic, useGrammarTopic, useGrammarTopics } from './data'
-import { DRILLS, drillValue } from './model'
+import { drillValue } from './model'
+import { drillOptions } from '@lernzeit/core/drills'
 
 /** How an exercise marks its gap. */
 const GERMAN_GAPS = 'Ich helfe {{dem}} Mann. · {{dem|den}} offers choices · {{den>dem}} finds the mistake'
@@ -81,7 +82,7 @@ function TopicEditor({ topic }: { topic?: GrammarTopic }) {
           rule,
           examples: parseLines(examples),
           exercises: mergeExercises(topic?.exercises ?? [], parseLines(exercises), newId),
-          drill: DRILLS.find((d) => d.value === drill)?.drill,
+          drill: drillOptions(code).find((d) => d.value === drill)?.drill,
         },
         topic?.id,
       )
@@ -137,7 +138,7 @@ function TopicEditor({ topic }: { topic?: GrammarTopic }) {
           <Text style={[type.chip, { color: exerciseError ? colors.dangerInk : colors.muted, paddingHorizontal: 4 }]}>
             {exerciseError ?? `${code === 'de' ? GERMAN_GAPS : ANY_GAPS} · ~ puts words in order · Prompt => answer writes a sentence. Add = ${meaning.name} and // why.`}
           </Text>
-          <SelectRow label="Also practise with my cards" value={drill} options={DRILLS.map((d) => ({ value: d.value, label: d.label }))} onChange={setDrill} />
+          <SelectRow label="Also practise with my cards" value={drill} options={drillOptions(code).map((d) => ({ value: d.value, label: d.label }))} onChange={setDrill} />
         </Card>
       </FadeInUp>
     </Screen>

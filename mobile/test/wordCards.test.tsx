@@ -146,3 +146,17 @@ describe('a note in a French story', () => {
     await waitFor(() => expect(cards(library)).toMatchObject([{ german: 'la pomme', english: 'apple', nounGender: 'f', partOfSpeech: 'noun' }]))
   })
 })
+
+describe('the French gender drill', () => {
+  it('asks le or la of a noun with its gender, without its article', async () => {
+    const { library, deck } = phone('fr')
+    saveCard(library, { deckId: deck.id, type: 'word', german: "l'école", english: 'school', nounGender: 'f', partOfSpeech: 'noun', tags: [] }, { kind: 'keep' })
+    saveCard(library, { deckId: deck.id, type: 'word', german: "l'élève", english: 'pupil', partOfSpeech: 'noun', tags: [] }, { kind: 'keep' })
+    library.put('grammarTopics', { id: 'genre', language: 'fr', title: 'Le genre', group: 'Nouns', rule: 'Le or la.', examples: [], exercises: [], drill: { kind: 'gender' }, createdAt: 1, updatedAt: 1 })
+    await open('/grammar/practice?topic=genre')
+    expect(await screen.findByText('___ école')).toBeTruthy()
+    expect(screen.queryByText('___ élève')).toBeNull()
+    await press('la · feminine')
+    expect(await screen.findByText(/^Right/)).toBeTruthy()
+  })
+})

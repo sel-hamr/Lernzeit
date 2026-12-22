@@ -1,6 +1,6 @@
 import type { Card, DrillStat, ExerciseStat, GrammarExercise, GrammarTopic, StoryLevel } from './types'
 import { bestCheck, checkAnswer } from './answer'
-import type { LanguageCode } from './languages'
+import { languageOf, type LanguageCode } from './languages'
 import { checkDrill, orderByNeed, pickQuestion, pickRound, scoreAfter, shuffle, spokenAnswer, type DrillQuestion, type DrillResult } from './drills'
 import { parseLevel } from './stories'
 import { DAY, MINUTE } from './time'
@@ -360,8 +360,8 @@ export function filledSentence(question: ExerciseQuestion): string {
 }
 
 /** What to say aloud after answering. */
-export function spokenQuestion(question: RoundQuestion): string {
-  return question.kind === 'exercise' ? filledSentence(question) : spokenAnswer(question)
+export function spokenQuestion(question: RoundQuestion, language: LanguageCode = 'de'): string {
+  return question.kind === 'exercise' ? filledSentence(question) : spokenAnswer(question, language)
 }
 
 /** Spreads `extra` evenly through `main`: a few card questions among the exercises. */
@@ -412,8 +412,9 @@ export function buildTopicRound({
   if (drill) {
     const stats = new Map(drillStats.filter((s) => s.drill === drill.kind).map((s) => [s.cardId, s]))
     const size = exercises.length ? CARDS_PER_ROUND : undefined
-    fromCards = pickRound(cards, drill.kind, stats, random, size, drill.tense).flatMap((card) => {
-      const question = pickQuestion(card, drill.kind, random, drill.tense)
+    const language = languageOf(topic)
+    fromCards = pickRound(cards, drill.kind, stats, random, size, drill.tense, language).flatMap((card) => {
+      const question = pickQuestion(card, drill.kind, random, drill.tense, language)
       return question ? [question] : []
     })
   }

@@ -9,20 +9,13 @@ import { KeepLanguage } from '@/app/learningLanguage'
 import { useGrammarTopics, useLanguage, useLearningText } from '@/data/hooks'
 import { parseLevel, STORY_LEVELS } from '@/data/stories'
 import { newId } from '@/db/db'
-import { languageOf } from '@lernzeit/core/languages'
+import { languageOf, type LanguageCode } from '@lernzeit/core/languages'
+import { drillOptions } from '@lernzeit/core/drills'
 import type { GrammarTopic, TopicDrill } from '@lernzeit/core/types'
 import { exerciseProblem, formatLines, groupTopics, mergeExercises, parseLines } from '@lernzeit/core/grammar'
 
-/** The card drills a topic can add, as select values. */
-const DRILLS: { value: string; label: string; drill?: TopicDrill }[] = [
-  { value: '', label: 'No, only this topic’s exercises' },
-  { value: 'gender', label: 'der / die / das of my nouns', drill: { kind: 'gender' } },
-  { value: 'plural', label: 'Plurals of my nouns', drill: { kind: 'plural' } },
-  { value: 'verbs', label: 'My verbs, every tense', drill: { kind: 'verbs' } },
-  { value: 'verbs:present', label: 'My verbs, present', drill: { kind: 'verbs', tense: 'present' } },
-  { value: 'verbs:past', label: 'My verbs, past', drill: { kind: 'verbs', tense: 'past' } },
-  { value: 'verbs:perfect', label: 'My verbs, perfect', drill: { kind: 'verbs', tense: 'perfect' } },
-]
+/** The card drills a topic of a language can add, as select values (core's drillOptions). */
+const drillsOf = (language: LanguageCode) => drillOptions(language).map((d) => (d.value ? d : { ...d, label: 'No, only this topic’s exercises' }))
 
 function drillValue(drill?: TopicDrill): string {
   return drill ? [drill.kind, drill.tense].filter(Boolean).join(':') : ''
@@ -52,6 +45,8 @@ function TopicEditor({ open, topic, onClose, onCreated, onDeleted }: EditorProps
   const language = useLanguage()
   // The examples are German with English meanings.
   const examplesFit = language.code === 'de'
+  // Only the drills of the topic's language.
+  const drills = drillsOf(language.code)
   const topics = useGrammarTopics()
   const { toast, confirm } = useFeedback()
   const formId = useId()
@@ -90,7 +85,7 @@ function TopicEditor({ open, topic, onClose, onCreated, onDeleted }: EditorProps
           rule,
           examples: parseLines(examples),
           exercises: mergeExercises(topic?.exercises ?? [], parseLines(exercises), newId),
-          drill: DRILLS.find((d) => d.value === drill)?.drill,
+          drill: drills.find((d) => d.value === drill)?.drill,
         },
         topic?.id,
       )
@@ -226,7 +221,7 @@ function TopicEditor({ open, topic, onClose, onCreated, onDeleted }: EditorProps
         </Field>
         <Field label="Also practise with my cards" htmlFor="topic-drill" hint="Adds questions about your own words to this topic's practice.">
           <Select id="topic-drill" value={drill} onChange={(e) => setDrill(e.target.value)}>
-            {DRILLS.map((d) => (
+            {drills.map((d) => (
               <option key={d.value} value={d.value}>
                 {d.label}
               </option>

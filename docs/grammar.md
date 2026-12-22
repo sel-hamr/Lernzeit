@@ -123,7 +123,7 @@ Each exercise remembers when it is due again:
 | Rule | A blank line starts a new paragraph. `- ` lines make a list, `\| a \| b \|` lines a table (a `\|---\|---\|` line under the first row marks the header), `### ` a heading, `**bold**` and `*italic*` |
 | Examples | One per line: `German = English`, or the topic's Learning language = its Meaning language. The meaning is optional |
 | Exercises | One per line: `exercise = English // why`. The meaning and why are optional |
-| Also practise with my cards | None, der / die / das, plurals, or your verbs (every tense, or one) |
+| Also practise with my cards | Only the drills of the topic's language: None, der / die / das (le / la in French), plurals, French feminines, or your verbs (every tense, or one) |
 
 The four kinds of exercise:
 
@@ -166,6 +166,15 @@ Card questions come from the card's own fields, never from rules:
 - A tense is asked only when its line has exactly six forms. A verb without a conjugation is not asked.
 - All 139 starter verbs have one. For your own verbs, write it in the card editor (**Conjugation**: Present, Past, Perfect), a card pack, a CSV (`present`, `past`, `perfect` columns), or let Claude fill it (`create_cards` takes `conjugation`).
 - Starter verbs saved before conjugations existed get the pack's table once, unless you changed their verb forms or gave them a table yourself.
+
+**French and English** ([languages.md](languages.md#drills-on-your-own-cards)), from `packages/core/src/drills.ts`:
+
+| Drill | French | English |
+|---|---|---|
+| Gender | `nounGender`: *le · masculine* or *la · feminine*, the word shown without its article (*école*). A noun without `nounGender` is not asked | – |
+| Plural | The irregular `plural` a card holds, *les* optional | The irregular `plural` a card holds |
+| Feminine | `feminine` of an adjective: *beau* → *belle* | – |
+| Verbs | `conjugation` in four tenses (présent, passé composé, imparfait, futur simple), for *je* to *ils/elles*, the pronoun optional (*j'irai* or *irai*); *suis allé/suis allée* takes both | The past and the participle from `verbForms`: *go* → *went*, *gone* |
 
 Card scores are kept per card and drill, and shared between topics: a noun you got wrong in *Der, die, das* comes first in any topic that asks about genders. Grammar never changes the flashcard schedule.
 

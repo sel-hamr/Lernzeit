@@ -3,19 +3,23 @@
  * questions are picked from choices, which are typed, tapped or built from words, and the words
  * around them. The rules themselves (checking, scores, what is due) are core's.
  */
-import { PERSON_LABEL, TENSE_LABEL } from '@lernzeit/core/drills'
+import { drillPlaceholder, drillTenseLabel } from '@lernzeit/core/drills'
 import { EXERCISE_KIND, type RoundQuestion, type TopicProgress } from '@lernzeit/core/grammar'
+import type { LanguageCode } from '@lernzeit/core/languages'
 import { count } from '@lernzeit/core/text'
 import type { Card, Gender, GrammarTopic, TopicDrill } from '@lernzeit/core/types'
 
 export const GENDERS: Gender[] = ['der', 'die', 'das']
 
-/** The article a choice is, for its colour: "Die" is die. */
-export const articleOf = (choice: string): Gender | undefined => GENDERS.find((g) => g === choice.toLowerCase())
+/** The French articles of the gender drill, in der's and die's colours. */
+const FRENCH_COLOUR: Record<string, Gender> = { le: 'der', la: 'die' }
 
-/** A question's choices; articles always come as der, die, das. */
+/** The article a choice is, for its colour: "Die" is die, "la · feminine" takes die's. */
+export const articleOf = (choice: string): Gender | undefined => GENDERS.find((g) => g === choice.toLowerCase()) ?? FRENCH_COLOUR[choice.toLowerCase().split(' · ')[0]]
+
+/** A question's choices; articles always come as der, die, das, and French genders as le · masculine, la · feminine. */
 export function choicesOf(question: RoundQuestion): string[] | undefined {
-  if (question.kind === 'gender') return GENDERS
+  if (question.kind === 'gender') return question.choices ?? GENDERS
   if (question.kind !== 'exercise' || question.form.type !== 'gap' || !question.form.options) return undefined
   const { options } = question.form
   if (!options.every(articleOf)) return options
@@ -31,17 +35,15 @@ export function modeOf(question: RoundQuestion): AnswerMode {
   return 'type'
 }
 
-export function placeholderOf(question: RoundQuestion): string {
-  if (question.kind === 'plural') return 'die …'
-  if (question.kind === 'verbs') return 'Type the verb form…'
-  if (question.kind === 'exercise' && question.form.type === 'write') return 'Type the whole sentence…'
-  return 'Type the missing word…'
+export function placeholderOf(question: RoundQuestion, language: LanguageCode): string {
+  if (question.kind === 'exercise') return question.form.type === 'write' ? 'Type the whole sentence…' : 'Type the missing word…'
+  return drillPlaceholder(question, language)
 }
 
 /** The line over a question: what kind of exercise, or which of your words. */
-export function questionLabel(question: RoundQuestion, card: Card | undefined, topic: GrammarTopic | undefined, showTopic: boolean): string {
+export function questionLabel(question: RoundQuestion, card: Card | undefined, topic: GrammarTopic | undefined, showTopic: boolean, language: LanguageCode = 'de'): string {
   if (question.kind === 'exercise') return [EXERCISE_KIND[question.form.type], showTopic && topic?.title].filter(Boolean).join(' · ')
-  if (question.kind === 'verbs') return `Your verbs · ${TENSE_LABEL[question.tense]}`
+  if (question.kind === 'verbs') return `Your verbs · ${drillTenseLabel(language, question.tense)}`
   return `Your words · ${card?.english ?? ''}`
 }
 
@@ -60,8 +62,6 @@ export function otherAnswers(question: RoundQuestion): string[] {
   return []
 }
 
-/** The pronoun of a verb question: "es" for weather verbs. */
-export const pronounOf = (question: Extract<RoundQuestion, { kind: 'verbs' }>): string => (question.impersonal ? 'es' : PERSON_LABEL[question.person])
 
 /** The line under a topic's progress bar. */
 export function progressLine(progress: TopicProgress): string {
@@ -70,15 +70,5 @@ export function progressLine(progress: TopicProgress): string {
   return `${progress.known} of ${count(progress.total, 'exercise')} known${progress.weak ? ` · ${progress.weak} to work on` : ''}`
 }
 
-/** The card drills a topic can add, for the editor. */
-export const DRILLS: { value: string; label: string; drill?: TopicDrill }[] = [
-  { value: '', label: 'No' },
-  { value: 'gender', label: 'der / die / das of my nouns', drill: { kind: 'gender' } },
-  { value: 'plural', label: 'Plurals of my nouns', drill: { kind: 'plural' } },
-  { value: 'verbs', label: 'My verbs, every tense', drill: { kind: 'verbs' } },
-  { value: 'verbs:present', label: 'My verbs, present', drill: { kind: 'verbs', tense: 'present' } },
-  { value: 'verbs:past', label: 'My verbs, past', drill: { kind: 'verbs', tense: 'past' } },
-  { value: 'verbs:perfect', label: 'My verbs, perfect', drill: { kind: 'verbs', tense: 'perfect' } },
-]
 
 export const drillValue = (drill?: TopicDrill): string => (drill ? [drill.kind, drill.tense].filter(Boolean).join(':') : '')

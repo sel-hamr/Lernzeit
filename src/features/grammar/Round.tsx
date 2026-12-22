@@ -7,7 +7,7 @@ import { LetterButtons } from '@/components/LetterButtons'
 import { EmptyState, Kbd } from '@/components/ui/primitives'
 import { CardImage } from '@/components/CardImage'
 import { Diff } from '@/components/Diff'
-import { CardGerman, GermanWord } from '@/components/GermanWord'
+import { CardGerman } from '@/components/GermanWord'
 import { saveDrillAnswer } from '@/data/drills'
 import { saveExerciseAnswer } from '@/data/grammar'
 import { useLanguage, useLearningText, useSettings } from '@/data/hooks'
@@ -15,7 +15,8 @@ import { useActiveStudyTime, useStudyTopicId, type ActiveRun } from '@/data/stud
 import { recordGrammarTime } from '@/data/timer'
 import type { Card, Gender, GrammarTopic } from '@lernzeit/core/types'
 import { isTypingTarget } from '@/lib/browser'
-import { PERSON_LABEL, requeue, TENSE_LABEL, type DrillResult } from '@lernzeit/core/drills'
+import { drillPlaceholder, drillTenseLabel, genderPrompt, personLabel, requeue, type DrillResult } from '@lernzeit/core/drills'
+import type { LanguageCode } from '@lernzeit/core/languages'
 import {
   askClaudePrompt,
   checkQuestion,
@@ -44,15 +45,18 @@ const NO_TILES: string[] = []
 
 const BIG = 'text-[26px] leading-tight font-semibold tracking-[-0.01em] text-balance sm:text-[30px]'
 
-/** The article a choice is, for its colour: "Die" → die. */
+/** The French articles of the gender drill, in der's and die's colours. */
+const FRENCH_COLOUR: Record<string, Gender> = { le: 'der', la: 'die' }
+
+/** The article a choice is, for its colour: "Die" → die, "la · feminine" → die's. */
 function articleOf(choice: string): Gender | undefined {
   const lower = choice.toLowerCase()
-  return GENDERS.find((g) => g === lower)
+  return GENDERS.find((g) => g === lower) ?? FRENCH_COLOUR[lower.split(' · ')[0]]
 }
 
 /** The choices of a question, for the buttons and the 1–4 keys. Articles always come as der, die, das. */
 function choicesOf(question: RoundQuestion): string[] | undefined {
-  if (question.kind === 'gender') return GENDERS
+  if (question.kind === 'gender') return question.choices ?? GENDERS
   if (question.kind !== 'exercise' || question.form.type !== 'gap' || !question.form.options) return undefined
   const { options } = question.form
   if (!options.every(articleOf)) return options
@@ -134,7 +138,7 @@ export function Round({ title, exit, exitLabel, initial, topics, cards, showTopi
   )
   // Loads the offline voice now, so the first answer plays without waiting.
   useEffect(() => warmUpVoice({ engine: settings.voiceEngine }), [settings.voiceEngine])
-  const spoken = question ? (question.kind === 'gender' && card ? cardText(card, code) : spokenQuestion(question)) : ''
+  const spoken = question ? (question.kind === 'gender' && card ? cardText(card, code) : spokenQuestion(question, code)) : ''
   const choices = question ? choicesOf(question) : undefined
   const mode = question ? modeOf(question) : 'type'
   const tiles = question?.kind === 'exercise' && question.form.type === 'order' ? question.form.words : NO_TILES
@@ -232,7 +236,7 @@ export function Round({ title, exit, exitLabel, initial, topics, cards, showTopi
     question.kind === 'exercise'
       ? [EXERCISE_KIND[question.form.type], showTopic && topic?.title].filter(Boolean).join(' · ')
       : question.kind === 'verbs'
-        ? `Your verbs · ${TENSE_LABEL[question.tense]}`
+        ? `Your verbs · ${drillTenseLabel(code, question.tense)}`
         : `Your words · ${card?.english ?? ''}`
 
   return (
@@ -286,7 +290,7 @@ export function Round({ title, exit, exitLabel, initial, topics, cards, showTopi
               ref={inputRef}
               value={typed}
               onChange={(e) => setTyped(e.target.value)}
-              placeholder={placeholderOf(question)}
+              placeholder={placeholderOf(question, code)}
               aria-label="Your answer"
               autoComplete="off"
               autoCapitalize="none"
@@ -375,11 +379,9 @@ export function Round({ title, exit, exitLabel, initial, topics, cards, showTopi
   )
 }
 
-function placeholderOf(question: RoundQuestion): string {
-  if (question.kind === 'plural') return 'die …'
-  if (question.kind === 'verbs') return 'Type the verb form…'
-  if (question.kind === 'exercise' && question.form.type === 'write') return 'Type the whole sentence…'
-  return 'Type the missing word…'
+function placeholderOf(question: RoundQuestion, language: LanguageCode): string {
+  if (question.kind === 'exercise') return question.form.type === 'write' ? 'Type the whole sentence…' : 'Type the missing word…'
+  return drillPlaceholder(question, language)
 }
 
 /** An exercise: the gap, the words to tap or order, or the sentence to rewrite. Once answered, the right sentence. */
@@ -521,29 +523,32 @@ function WordBank({ tiles, used, onPick, onUndo, onClear }: { tiles: string[]; u
 /** A question about one of your cards. */
 function CardPrompt({ question, card, answered }: { question: Exclude<RoundQuestion, ExerciseQuestion>; card?: Card; answered: boolean }) {
   const learning = useLearningText()
+  const { code } = useLanguage()
   if (!card) return null
   if (question.kind === 'gender') {
+    // A French noun is shown without its article, which would give the answer away.
     return (
       <h2 {...learning} className={BIG}>
-        {answered ? <CardGerman card={card} /> : <>___ {card.german}</>}
+        {answered ? <CardGerman card={card} /> : <>___ {genderPrompt(card, code)}</>}
       </h2>
     )
   }
-  if (question.kind === 'plural') {
+  if (question.kind === 'plural' || question.kind === 'feminine') {
     return (
       <div className="flex flex-col items-center gap-1">
         <h2 {...learning} className={BIG}>
-          <GermanWord word={card.german} gender={card.gender} />
+          <CardGerman card={card} />
         </h2>
-        <p className="text-body text-muted">Plural?</p>
+        <p className="text-body text-muted">{question.kind === 'plural' ? 'Plural?' : 'Feminine?'}</p>
       </div>
     )
   }
-  const pronoun = question.impersonal ? 'es' : PERSON_LABEL[question.person]
+  const pronoun = personLabel(question, code)
   return (
     <div className="flex flex-col items-center gap-1.5 px-2 pt-4">
       <h2 {...learning} className={BIG}>
-        {pronoun} <span className={answered ? 'text-sage-ink' : 'text-muted'}>{answered ? question.answers[0] : '___'}</span>
+        {pronoun && `${pronoun} `}
+        <span className={answered ? 'text-sage-ink' : 'text-muted'}>{answered ? question.answers[0] : '___'}</span>
       </h2>
       <p className="text-body text-muted">
         <span {...learning} className="font-medium text-ink-2">
@@ -553,7 +558,7 @@ function CardPrompt({ question, card, answered }: { question: Exclude<RoundQuest
       </p>
       {answered && card.conjugation?.[question.tense] && (
         <p {...learning} className="text-small text-muted">
-          {TENSE_LABEL[question.tense]}: {card.conjugation[question.tense]}
+          {drillTenseLabel(code, question.tense)}: {card.conjugation[question.tense]}
         </p>
       )}
     </div>
@@ -673,22 +678,24 @@ function Shell({ title, exit, progress, position, children }: { title: string; e
 
 /** A missed question with its answer. */
 function MissedRow({ question, card }: { question: RoundQuestion; card?: Card }) {
+  const { code } = useLanguage()
   if (question.kind === 'exercise') return <>{filledSentence(question)}</>
   if (!card) return null
   if (question.kind === 'gender') return <CardGerman card={card} />
-  if (question.kind === 'plural') {
+  if (question.kind === 'plural' || question.kind === 'feminine') {
     return (
       <>
-        <GermanWord word={card.german} gender={card.gender} /> <span className="text-muted">→</span> {question.answer}
+        <CardGerman card={card} /> <span className="text-muted">→</span> {question.answer}
       </>
     )
   }
+  const pronoun = personLabel(question, code)
   return (
     <>
       <span className="text-muted">
-        {question.impersonal ? 'es' : PERSON_LABEL[question.person]} ___ ({question.infinitive}) →
+        {pronoun && `${pronoun} `}___ ({question.infinitive}) →
       </span>{' '}
-      {question.answers[0]} <span className="text-chip text-muted">{TENSE_LABEL[question.tense].toLowerCase()}</span>
+      {question.answers[0]} <span className="text-chip text-muted">{drillTenseLabel(code, question.tense).toLowerCase()}</span>
     </>
   )
 }

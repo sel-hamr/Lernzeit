@@ -2,7 +2,7 @@
  * A grammar topic, as the web's TopicPage: how well you know it, the rule, examples to hear, your
  * own words it practises too, and its exercises with their answers. It stays in its Learning language.
  */
-import { drillQuestions, TENSE_LABEL } from '@lernzeit/core/drills'
+import { drillAbout, drillQuestions, drillTenseLabel, drillTenses } from '@lernzeit/core/drills'
 import { EXERCISE_KIND, parseExercise, topicProgress, type ExerciseForm } from '@lernzeit/core/grammar'
 import { languageOf } from '@lernzeit/core/languages'
 import { count } from '@lernzeit/core/text'
@@ -14,7 +14,8 @@ import { StyleSheet, Text, View } from 'react-native'
 import { useCards } from '../cards/data'
 import { RuleText } from '../components/RuleText'
 import { Screen } from '../components/Screen'
-import { KeepLanguage } from '../data/learningLanguage'
+import { KeepLanguage, useLanguage } from '../data/learningLanguage'
+import { GermanLine } from '../cards/CardPicture'
 import { AnimatedBar, FadeInUp, Pressable } from '../motion'
 import { useCanEditLibrary } from '../libraryAccess'
 import { useSay } from '../speech'
@@ -22,12 +23,6 @@ import { numbers, useTheme } from '../theme'
 import { Badge, Button, Card, EmptyState, IconButton } from '../ui'
 import { useExerciseStats, useGrammarTopic } from './data'
 import { progressLine } from './model'
-
-const DRILL_ABOUT: Record<TopicDrill['kind'], { unit: string; none: string }> = {
-  gender: { unit: 'noun', none: 'None of your cards has a gender yet. Add nouns with der, die or das.' },
-  plural: { unit: 'noun', none: 'None of your nouns has a plural yet. Add it in the card editor, such as "die Hunde".' },
-  verbs: { unit: 'verb', none: 'None of your verbs has its conjugation yet. Add it in the card editor.' },
-}
 
 export function TopicPage() {
   const { id } = useLocalSearchParams<{ id: string }>()
@@ -55,7 +50,7 @@ function Topic({ topic }: { topic: GrammarTopic }) {
   const say = useSay()
   const canEdit = useCanEditLibrary()
   const [showExercises, setShowExercises] = useState(false)
-  const fitting = useMemo(() => (topic.drill ? cards.filter((c) => drillQuestions(c, topic.drill!.kind, topic.drill!.tense).length) : []), [cards, topic.drill])
+  const fitting = useMemo(() => (topic.drill ? cards.filter((c) => drillQuestions(c, topic.drill!.kind, topic.drill!.tense, languageOf(topic)).length) : []), [cards, topic])
   const progress = useMemo(() => topicProgress(topic, new Map(stats.map((s) => [s.id, s]))), [topic, stats])
   const canPractise = topic.exercises.length > 0 || fitting.length > 0
 
@@ -176,7 +171,8 @@ function Solved({ form }: { form: ExerciseForm }) {
 /** Your own words this topic practises too. */
 function FromYourCards({ drill, cards }: { drill: TopicDrill; cards: CardType[] }) {
   const { colors, type, spacing } = useTheme()
-  const about = DRILL_ABOUT[drill.kind]
+  const { code } = useLanguage()
+  const about = drillAbout(drill.kind, code)
   const shown = cards.slice(0, 12)
   return (
     <Card title="From your cards" right={cards.length ? <Text style={[type.small, numbers, { color: colors.muted }]}>{count(cards.length, about.unit)}</Text> : undefined}>
@@ -186,8 +182,12 @@ function FromYourCards({ drill, cards }: { drill: TopicDrill; cards: CardType[] 
         shown.slice(0, 5).map((card) => (
           <View key={card.id} style={{ gap: 2 }}>
             <Text style={[type.bodyMedium, { color: colors.ink }]}>{card.german}</Text>
-            {(drill.tense ? [drill.tense] : (['present', 'past', 'perfect'] as const)).map((tense) =>
-              card.conjugation?.[tense] ? <Text key={tense} style={[type.small, { color: colors.muted }]}>{`${TENSE_LABEL[tense]}: ${card.conjugation[tense]}`}</Text> : null,
+            {code === 'en' ? (
+              <Text style={[type.small, { color: colors.muted }]}>{card.verbForms}</Text>
+            ) : (
+              (drill.tense ? [drill.tense] : drillTenses(code)).map((tense) =>
+                card.conjugation?.[tense] ? <Text key={tense} style={[type.small, { color: colors.muted }]}>{`${drillTenseLabel(code, tense)}: ${card.conjugation[tense]}`}</Text> : null,
+              )
             )}
           </View>
         ))
@@ -195,9 +195,9 @@ function FromYourCards({ drill, cards }: { drill: TopicDrill; cards: CardType[] 
         <View style={[styles.row, { flexWrap: 'wrap', columnGap: spacing.lg, rowGap: spacing.xs }]}>
           {shown.map((card) => (
             <Text key={card.id} style={[type.body, { color: colors.ink }]}>
-              {card.gender ? <Text style={{ color: colors[card.gender] }}>{`${card.gender} `}</Text> : null}
-              {card.german}
+              <GermanLine card={card} style={[type.body, { color: colors.ink }]} />
               {drill.kind === 'plural' ? <Text style={{ color: colors.muted }}>{` → ${card.plural}`}</Text> : null}
+              {drill.kind === 'feminine' ? <Text style={{ color: colors.muted }}>{` → ${card.feminine}`}</Text> : null}
             </Text>
           ))}
         </View>
