@@ -1,3 +1,4 @@
+import { languageOf } from '@lernzeit/core/languages'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { BookOpen, Plus, WandSparkles } from 'lucide-react'
@@ -42,7 +43,7 @@ function StoryTile({ story, vocabulary }: { story: StoryWithReading; vocabulary:
         <div className="flex justify-between gap-3 text-chip text-muted tabular-nums">
           <span>{vocabulary.loaded ? `${percent(coverage.words - coverage.unknown, coverage.words)}% in your decks` : null}</span>
           <span>
-            {count(coverage.words, 'word')} · {readingMinutes(countWords(story.text))} min
+            {count(coverage.words, 'word')} · {readingMinutes(countWords(story.text, languageOf(story)))} min
           </span>
         </div>
       </div>

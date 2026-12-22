@@ -4,7 +4,7 @@
  * cards by that language's forms. German is in reader.test.ts.
  */
 import { describe, expect, it } from 'vitest'
-import { annotate, buildLexicon, lookupKey, tokenize, wordsOf, type LexCard, type Piece } from './reader'
+import { annotate, buildLexicon, countWords, lookupKey, tokenize, wordsOf, type LexCard, type Piece } from './reader'
 import { sentencePieces, sentenceWords } from './sentences'
 import type { LanguageCode } from './languages'
 
@@ -62,7 +62,8 @@ describe('a French text', () => {
     expect(opens('Les chiens dorment.', 'chiens', [chien], 'fr')).toEqual(['chien'])
     expect(opens('Un chien dort.', 'chien', [chien], 'fr')).toEqual(['chien'])
     expect(opens('Deux chevaux.', 'chevaux', [cheval], 'fr')).toEqual(['cheval'])
-    expect(opens("Je vais à l'école.", 'école', [ecole], 'fr')).toEqual(['ecole'])
+    expect(opens("Je vais à l'école.", "l'école", [ecole], 'fr')).toEqual(['ecole'])
+    expect(opens('Une école.', 'école', [ecole], 'fr')).toEqual(['ecole'])
   })
 
   it('finds regular verb endings and the forms on the card', () => {
@@ -138,5 +139,37 @@ describe('an English text', () => {
 
   it('shows every card of a word, whatever its capital letter', () => {
     expect(opens('Her work is good.', 'work', [workNoun, workVerb], 'en')).toEqual(['workN', 'workV'])
+  })
+})
+
+describe('review fixes', () => {
+  it('finds a French phrase with an elided word in it', () => {
+    const accord = card('accord', "d'accord", { partOfSpeech: 'other' })
+    expect(read("Je suis d'accord.", [accord], 'fr')).toContainEqual(["d'accord", ['accord']])
+    const pieces = annotate("Je suis d'accord.", buildLexicon([accord], 'fr')).filter((p) => p.words)
+    expect(pieces.map((p) => p.words)).toEqual([1, 1, 2])
+  })
+
+  it('makes only a participle agree, so vit is not vite', () => {
+    const vivre = card('vivre', 'vivre', { partOfSpeech: 'verb', conjugation: { present: 'vis, vis, vit, vivons, vivez, vivent', perfect: 'ai vécu, as vécu, a vécu, avons vécu, avez vécu, ont vécu' } })
+    expect(opens('Il court vite.', 'vite', [vivre], 'fr')).toEqual([])
+    expect(opens('Elle a vécue.', 'vécue', [vivre], 'fr')).toEqual(['vivre'])
+  })
+
+  it('knows a verb built on an irregular one', () => {
+    const comprendre = card('comprendre', 'comprendre', { partOfSpeech: 'verb' })
+    expect(opens('Nous comprenons.', 'comprenons', [comprendre], 'fr')).toEqual(['comprendre'])
+    expect(opens("J'ai compris.", 'compris', [comprendre], 'fr')).toEqual(['comprendre'])
+  })
+
+  it('makes English plurals and -ing forms that are words', () => {
+    expect(opens('Two photos.', 'photos', [card('photo', 'photo', { partOfSpeech: 'noun' })], 'en')).toEqual(['photo'])
+    expect(opens('The beginning.', 'beginning', [card('begin', 'begin', { partOfSpeech: 'verb' })], 'en')).toEqual(['begin'])
+    expect(opens('He is willing.', 'willing', [card('will', 'will', { partOfSpeech: 'verb' })], 'en')).toEqual([])
+  })
+
+  it('counts words by the rules of the language', () => {
+    expect(countWords("J'aime l'école.", 'fr')).toBe(4)
+    expect(countWords("Don't go.", 'en')).toBe(2)
   })
 })

@@ -59,10 +59,19 @@ const RE_ENDINGS = ['s', '', 'ons', 'ez', 'ent', 'ais', 'ait', 'ions', 'iez', 'a
 /** The -er endings that leave the last e of the stem silent, so it takes a grave accent: lever → lève, préférer → préfère. */
 const MUTE_ENDINGS = new Set(['e', 'es', 'ent', 'erai', 'eras', 'era', 'erons', 'erez', 'eront', 'erais', 'erait', 'erions', 'eriez', 'eraient'])
 
+/** The irregular verb a verb is built on, and its prefix: comprendre is com + prendre, devenir de + venir. */
+function irregularBase(infinitive: string): { prefix: string; forms: string[] } | undefined {
+  if (FRENCH_IRREGULAR[infinitive]) return { prefix: '', forms: FRENCH_IRREGULAR[infinitive].split(' ') }
+  const base = Object.keys(FRENCH_IRREGULAR)
+    .filter((verb) => infinitive.endsWith(verb) && infinitive.length - verb.length >= 2)
+    .sort((a, b) => b.length - a.length)[0]
+  return base ? { prefix: infinitive.slice(0, -base.length), forms: FRENCH_IRREGULAR[base].split(' ') } : undefined
+}
+
 function addFrenchVerb(forms: FormSet, infinitive: string) {
-  const irregular = FRENCH_IRREGULAR[infinitive]
+  const irregular = irregularBase(infinitive)
   if (irregular) {
-    for (const form of irregular.split(' ')) forms.addWord(form, INFLECTED)
+    for (const form of irregular.forms) forms.addWord(irregular.prefix + form, INFLECTED)
     return
   }
   const stem = infinitive.slice(0, -2)
@@ -83,17 +92,17 @@ function addFrenchVerb(forms: FormSet, infinitive: string) {
   }
 }
 
-/** A French noun or adjective in the plural: -s, -x, and -al → -aux. */
+/** A French noun or adjective in the plural: -s, -x after -eau, -eu and -au, and -al → -aux. */
 function addFrenchPlural(forms: FormSet, word: string) {
-  forms.addWord(`${word}s`, INFLECTED)
-  forms.addWord(`${word}x`, INFLECTED)
+  if (/(?:eau|eu|au)$/.test(word)) forms.addWord(`${word}x`, INFLECTED)
+  else if (!/[sxz]$/.test(word)) forms.addWord(`${word}s`, INFLECTED)
   if (word.endsWith('al')) forms.addWord(`${word.slice(0, -2)}aux`, INFLECTED)
 }
 
-/** A verb form as written, a past participle agreeing: "allé" also stands for allée, allés, allées. */
-function addFrenchVerbForm(forms: FormSet, word: string) {
+/** A past participle and its agreement: "allé" also stands for allée, allés, allées. */
+function addParticiple(forms: FormSet, word: string) {
   forms.addWord(word, LISTED)
-  if (/[éiut]$/.test(word)) for (const ending of ['e', 's', 'es']) forms.addWord(word + ending, INFLECTED)
+  for (const ending of ['e', 's', 'es']) forms.addWord(word + ending, INFLECTED)
 }
 
 /** The pronoun of a pronominal verb: "se lever", "s'appeler". */
@@ -123,8 +132,13 @@ export function frenchForms(card: FormCard, forms: FormSet) {
     forms.addWord(`${words[0]}s`, INFLECTED)
   }
   // "aller – va – est allé" and the tense lines: the last word of each form, without être or avoir.
-  const written = [card.verbForms, ...Object.values(card.conjugation ?? {})].flatMap((text) => parts(text, 'fr'))
-  for (const words of written) addFrenchVerbForm(forms, words[words.length - 1])
+  // Only a participle agrees: the one at the end of the verb forms, and those of the passé composé.
+  const last = (words: string[]) => words[words.length - 1]
+  const verbForms = parts(card.verbForms, 'fr')
+  verbForms.forEach((words, i) => (i >= 2 ? addParticiple(forms, last(words)) : forms.addWord(last(words), LISTED)))
+  const { perfect, ...tenses } = card.conjugation ?? {}
+  for (const words of parts(perfect, 'fr')) addParticiple(forms, last(words))
+  for (const words of Object.values(tenses).flatMap((line) => parts(line, 'fr'))) forms.addWord(last(words), LISTED)
 }
 
 /* ------------------------------------------------------------- English ---- */
@@ -198,27 +212,33 @@ const ENGLISH_IRREGULAR: Record<string, string> = {
   will: 'would',
 }
 
-/** The last consonant doubled before an ending: stop → stopped, big → bigger. */
+/** The last consonant doubled before an ending: stop → stopped, big → bigger. Longer words may too: begin → beginning. */
 const doubles = (word: string) => /^[^aeiou]*[aeiou][^aeiouwxy]$/.test(word)
+const mayDouble = (word: string) => /[^aeiou][aeiou][^aeiouwxy]$/.test(word)
 
-/** -s/-es and y → -ies, for nouns and verbs. */
+/** -s/-es and y → -ies, for nouns and verbs; -o takes either: photos, potatoes. */
 function addEnglishS(forms: FormSet, word: string) {
   if (/[^aeiou]y$/.test(word)) forms.addWord(`${word.slice(0, -1)}ies`, INFLECTED)
-  else if (/(?:s|x|z|ch|sh|o)$/.test(word)) forms.addWord(`${word}es`, INFLECTED)
+  else if (/(?:s|x|z|ch|sh)$/.test(word)) forms.addWord(`${word}es`, INFLECTED)
   else forms.addWord(`${word}s`, INFLECTED)
+  if (word.endsWith('o')) forms.addWord(`${word}es`, INFLECTED)
 }
+
+/** Modal verbs take no -s or -ing: "will" is not "willing". */
+const MODALS = new Set(['can', 'could', 'will', 'would', 'shall', 'should', 'may', 'might', 'must'])
 
 /** The forms of an English verb: listed past and participle of an irregular one, or -ed; -s and -ing. */
 function englishVerbForms(verb: string): string[] {
   const set = new FormSet()
   const irregular = ENGLISH_IRREGULAR[verb]
   if (irregular) for (const form of irregular.split(' ')) set.addWord(form, INFLECTED)
-  if (verb === 'be' || verb === 'have') return set.list().map((f) => f.words[0])
+  if (verb === 'be' || verb === 'have' || MODALS.has(verb)) return set.list().map((f) => f.words[0])
   addEnglishS(set, verb)
-  const stem = doubles(verb) ? verb + verb.slice(-1) : verb
-  const ing = verb.endsWith('ie') ? `${verb.slice(0, -2)}ying` : /[^e]e$/.test(verb) ? `${verb.slice(0, -1)}ing` : `${stem}ing`
-  set.addWord(ing, INFLECTED)
-  if (!irregular) {
+  const stems = [doubles(verb) ? verb + verb.slice(-1) : verb, ...(mayDouble(verb) && !doubles(verb) ? [verb + verb.slice(-1)] : [])]
+  for (const stem of stems) {
+    const ing = verb.endsWith('ie') ? `${verb.slice(0, -2)}ying` : /[^e]e$/.test(verb) ? `${verb.slice(0, -1)}ing` : `${stem}ing`
+    set.addWord(ing, INFLECTED)
+    if (irregular) continue
     const ed = verb.endsWith('e') ? `${verb}d` : /[^aeiou]y$/.test(verb) ? `${verb.slice(0, -1)}ied` : `${stem}ed`
     set.addWord(ed, INFLECTED)
   }
@@ -272,6 +292,6 @@ const ENGLISH_JOINED: Record<string, string[]> = { "can't": ['can'], "won't": ['
 export function joinedWords(key: string, language: LanguageCode): string[] {
   if (language === 'fr') return FRENCH_JOINED[key] ?? []
   if (language === 'en' && ENGLISH_JOINED[key]) return ENGLISH_JOINED[key]
-  const main = key.replace(/n't$/, '').replace(/'(?:s|re|ve|ll|d|m)$/, '')
+  const main = language === 'en' ? key.replace(/n't$/, '').replace(/'(?:s|re|ve|ll|d|m)$/, '') : key.replace(/'s$/, '')
   return main !== key && main ? [main] : []
 }

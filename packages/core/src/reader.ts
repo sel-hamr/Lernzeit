@@ -2,7 +2,7 @@ import type { Card, CardReview } from './types'
 import type { LanguageCode } from './languages'
 import { State } from './srs'
 import { englishForms, frenchForms, joinedWords } from './readerForms'
-import { alternatives, FormSet, INFLECTED, LISTED, lookupKey, WORD_RE, withoutArticle, wordMatches, wordsOf, type Form } from './textWords'
+import { alternatives, FormSet, INFLECTED, LISTED, lookupKey, withoutArticle, wordMatches, wordsOf, type Form } from './textWords'
 
 export { lookupKey, wordMatches, wordsOf, type Form }
 
@@ -39,8 +39,9 @@ export function alignTranslation(text: string, translation: string | undefined):
   return de.length === en.length ? en : null
 }
 
-export function countWords(text: string): number {
-  return text.match(WORD_RE)?.length ?? 0
+/** Running words, split by the rules of the text's language: "l'école" is two words in French. */
+export function countWords(text: string, language: LanguageCode = 'de'): number {
+  return wordMatches(text, language).length
 }
 
 /** Minutes to read at a learner's pace of about 100 words a minute. */
@@ -363,11 +364,14 @@ export interface Piece {
 function longestMatch(segments: Segment[], i: number, lexicon: Lexicon): { end: number; entries: LexEntry[] } | undefined {
   const candidates = lexicon.byFirst.get(segments[i].key!)
   if (!candidates) return undefined
-  // Words and gaps alternate, so the next word is two segments on.
+  // The next word follows a space, or comes straight after an elided one: "d'" + "accord".
   const run = [i]
-  for (let j = i + 1; j + 1 < segments.length && run.length < lexicon.maxWords; j += 2) {
-    if (!SPACES_RE.test(segments[j].text)) break
-    run.push(j + 1)
+  for (let at = i; run.length < lexicon.maxWords; ) {
+    const next = segments[at + 1]
+    if (next?.key && segments[at].key!.endsWith("'")) at += 1
+    else if (next && SPACES_RE.test(next.text) && segments[at + 2]?.key) at += 2
+    else break
+    run.push(at)
   }
   for (let n = run.length; n >= 1; n--) {
     const keys = run.slice(0, n).map((index) => segments[index].key)
@@ -422,7 +426,7 @@ export function annotate(paragraph: string, lexicon: Lexicon): Piece[] {
       pieces.push({
         text: paragraph.slice(segment.start, last.start + last.text.length),
         start: segment.start,
-        words: (match.end - i) / 2 + 1,
+        words: segments.slice(i, match.end + 1).filter((s) => s.key).length,
         cardIds: rankEntries(match.entries, segment.text, sentenceStart, lexicon.language),
       })
       i = match.end

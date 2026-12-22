@@ -1,3 +1,4 @@
+import { languageOf } from '../languages'
 import {
   BridgeError,
   MAX_STORIES_PER_LIST,
@@ -28,7 +29,7 @@ async function describeStory(ctx: ActionContext, story: Story): Promise<StorySum
     id: story.id,
     title: story.title,
     level: story.level,
-    words: countWords(story.text),
+    words: countWords(story.text, languageOf(story)),
     paragraphs: splitParagraphs(story.text).length,
     topic: topic?.name,
   }
@@ -39,7 +40,7 @@ function listItem(ctx: ActionContext, story: Story, topics: Map<string, string>,
     id: story.id,
     title: story.title,
     level: story.level,
-    words: countWords(story.text),
+    words: countWords(story.text, languageOf(story)),
     paragraphs: splitParagraphs(story.text).length,
     topic: story.topicId ? topics.get(story.topicId) : undefined,
     tags: story.tags,

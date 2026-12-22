@@ -119,7 +119,7 @@ function StoryForm({ story, onClose, onSaved, onDeleted }: { story?: Story; onCl
       <Field
         label={`${language.name} text`}
         htmlFor="story-text"
-        hint={text.trim() ? `${count(paragraphs, 'paragraph')} · ${count(countWords(text), 'word')}. Leave an empty line between paragraphs.` : 'Leave an empty line between paragraphs.'}
+        hint={text.trim() ? `${count(paragraphs, 'paragraph')} · ${count(countWords(text, language.code), 'word')}. Leave an empty line between paragraphs.` : 'Leave an empty line between paragraphs.'}
       >
         <Textarea id="story-text" rows={10} value={text} onChange={(e) => setText(e.target.value)} {...learning} placeholder={examplesFit ? 'Anna wohnt in Berlin. Sie hat einen Hund.' : undefined} />
       </Field>

@@ -4,7 +4,7 @@
  * decks, how hard it reads now, and the lines on its tile.
  */
 import { alignTranslation, annotate, buildLexicon, cardKnowledge, countWords, coverage, readingMinutes, splitParagraphs, wordStatus, type Coverage, type Knowledge, type Lexicon, type Piece, type WordStatus } from '@lernzeit/core/reader'
-import type { LanguageCode } from '@lernzeit/core/languages'
+import { languageOf, type LanguageCode } from '@lernzeit/core/languages'
 import { count } from '@lernzeit/core/text'
 import type { Card, CardReview, Gender, Story, StoryWithReading } from '@lernzeit/core/types'
 
@@ -73,7 +73,7 @@ export function storyTile(story: StoryWithReading, vocabulary: Vocabulary) {
   return {
     coverage: c,
     preview: paragraphs[0]?.text ?? '',
-    meta: `${count(c.words, 'word')} · ${readingMinutes(countWords(story.text))} min`,
+    meta: `${count(c.words, 'word')} · ${readingMinutes(countWords(story.text, languageOf(story)))} min`,
     inDecks: `${percent(c.words - c.unknown, c.words)}% in your decks`,
     difficulty: difficulty(c),
     read: readLabel(story.readCount),

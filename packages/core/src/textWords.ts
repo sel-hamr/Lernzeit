@@ -8,7 +8,7 @@ import type { LanguageCode } from './languages'
  * Letters with their marks (Arabic vowel signs), joined by a hyphen or an apostrophe: "Hund",
  * "E-Mail", "Straße", "geht's", "don't". French splits an elided word off (see `wordMatches`).
  */
-export const WORD_RE = /[\p{L}\p{M}]+(?:[-'’][\p{L}\p{M}]+)*/gu
+const WORD_RE = /[\p{L}\p{M}]+(?:[-'’][\p{L}\p{M}]+)*/gu
 /** The French words that drop their vowel before another: l'école, j'aime, qu'il. Not aujourd'hui or quelqu'un. */
 const FRENCH_ELISION_RE = /^((?:lorsqu|puisqu|quoiqu|jusqu|qu|[cdjlmnst])['’])(?=[\p{L}\p{M}])/iu
 /**

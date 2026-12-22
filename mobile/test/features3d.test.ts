@@ -50,7 +50,7 @@ describe('stories', () => {
     quickAddCard(library, { english: 'school', german: "l'école", deckId: deck.id })
     const vocabulary = buildVocabulary(library.list<Card>('cards'), [], 'fr')
     const { paragraphs, coverage } = annotateStory({ text: "Les chiens vont à l’école." }, vocabulary)
-    expect(paragraphs[0].pieces.filter((p) => p.cardIds.length).map((p) => p.text)).toEqual(['chiens', 'école'])
+    expect(paragraphs[0].pieces.filter((p) => p.cardIds.length).map((p) => p.text)).toEqual(['chiens', 'l’école'])
     // l’ is a word of its own: les, chiens, vont, à, l’, école.
     expect(coverage.words).toBe(6)
   })
