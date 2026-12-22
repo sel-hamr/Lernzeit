@@ -6,10 +6,10 @@
 import { CARD_PROGRESS_TABLES, reviewChanges } from '@lernzeit/core/cardPack'
 import { cleanConjugation } from '@lernzeit/core/conjugation'
 import { unusedImages } from '@lernzeit/core/docs'
-import { splitArticle } from '@lernzeit/core/german'
-import { crossLanguageMove, type LanguageCode } from '@lernzeit/core/languages'
+import { crossLanguageMove, languageOf, type LanguageCode } from '@lernzeit/core/languages'
 import { splitAtMidnight } from '@lernzeit/core/sessions'
 import { applyGrade } from '@lernzeit/core/srs'
+import { cardProblems, normalizeWord } from '@lernzeit/core/wordCards'
 import { dayKeyAt } from '@lernzeit/core/today'
 import type { Card, CardReview, Deck, Doc, Grade, PracticeRun, ReviewLog, Session } from '@lernzeit/core/types'
 import { useMemo } from 'react'
@@ -60,20 +60,16 @@ function deleteImageIfUnused(library: LocalLibrary, imageId: string | undefined,
   if (unusedImages([imageId], cards, docs).length) library.remove('images', imageId)
 }
 
-export function normalizeInput(input: CardInput): CardInput {
-  let { german, gender } = input
-  if (input.type === 'word' && !gender) {
-    const split = splitArticle(german)
-    german = split.word
-    gender = split.gender
-  }
+/** A card as saved in its Learning language (core's wordCards.ts), or the reason it does not fit, thrown. */
+export function normalizeInput(input: CardInput, language: LanguageCode): CardInput {
   const clean = (s?: string) => (s?.trim() ? s.trim() : undefined)
+  const card = normalizeWord({ ...input, english: input.english.trim(), partOfSpeech: clean(input.partOfSpeech) }, language)
+  const [problem] = cardProblems(card, language)
+  if (problem) throw new Error(problem.message)
   return {
-    ...input,
-    english: input.english.trim(),
-    german: german.trim(),
-    gender: input.type === 'word' ? gender : undefined,
+    ...card,
     plural: clean(input.plural),
+    feminine: clean(input.feminine),
     verbForms: clean(input.verbForms),
     conjugation: cleanConjugation(input.conjugation),
     exampleDe: clean(input.exampleDe),
@@ -90,13 +86,15 @@ export function saveCard(library: LocalLibrary, input: CardInput, image: ImageCh
     if (!deck) throw new Error('Deck not found')
     const previous = existingId ? library.get<Card>('cards', existingId) : undefined
     if (previous) checkMove(library, previous, deck)
+    // A caller that sends no part of speech keeps the one the card has. A card that does not fit is refused before anything is written.
+    const data = normalizeInput({ partOfSpeech: previous?.partOfSpeech, ...input }, languageOf(deck))
     let imageId = previous?.imageId
     if (image.kind === 'set') {
       imageId = image.file.id
       library.putImageFile(image.file)
       library.put('images', { id: image.file.id, width: image.file.width, height: image.file.height, fit: image.file.fit, type: image.file.type })
     } else if (image.kind === 'remove') imageId = undefined
-    const card: Card = { ...previous, ...normalizeInput(input), id: previous?.id ?? newId(), imageId, createdAt: previous?.createdAt ?? now, updatedAt: now }
+    const card: Card = { ...previous, ...data, id: previous?.id ?? newId(), imageId, createdAt: previous?.createdAt ?? now, updatedAt: now }
     library.put('cards', card)
     if (previous?.imageId && previous.imageId !== imageId) deleteImageIfUnused(library, previous.imageId, card.id)
     syncReviews(library, card, deck)

@@ -8,7 +8,7 @@ import { Field, Segmented, Select, Textarea } from '@/components/ui/form'
 import { useFeedback } from '@/components/ui/feedback'
 import { AI_TAG } from '@lernzeit/core/actions'
 import { KeepLanguage } from '@/app/learningLanguage'
-import { useDecks, useLearningText, useSettings, useStories } from '@/data/hooks'
+import { useDecks, useLanguage, useLearningText, useSettings, useStories } from '@/data/hooks'
 import { STORY_LEVELS } from '@/data/stories'
 import type { StoryLevel } from '@lernzeit/core/types'
 import { CLAUDE_ID } from '@/features/settings/ClaudeGroup'
@@ -190,6 +190,7 @@ function AiStoryForm({ onClose }: { onClose: () => void }) {
   const learning = useLearningText()
   const settings = useSettings()
   const decks = useDecks()
+  const { code } = useLanguage()
   const vocabulary = useVocabulary()
   const stories = useStories()
   const navigate = useNavigate()
@@ -209,8 +210,8 @@ function AiStoryForm({ onClose }: { onClose: () => void }) {
   const all = useMemo(() => {
     const ids = new Set(chosen.map((d) => d.id))
     const cards = [...vocabulary.cards.values()].filter((c) => !ids.size || ids.has(c.deckId))
-    return pickPromptWords(cards, (id) => vocabulary.knowledge.get(id))
-  }, [vocabulary, chosen])
+    return pickPromptWords(cards, (id) => vocabulary.knowledge.get(id), code)
+  }, [vocabulary, chosen, code])
   // Decks you picked: the story uses every word of them. All decks: a mix of practice words.
   const useAll = chosen.length > 0
   const words = useMemo(() => (useAll ? chooseDeckWords(all) : chooseStoryWords(all, level, seed)), [useAll, all, level, seed])

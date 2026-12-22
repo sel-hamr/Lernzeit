@@ -142,7 +142,7 @@ it('adds a quick card and a deck from the open sheet to the language it opened i
   await open('/flashcards')
   await press('More')
   await press('Quick add a card')
-  await fireEvent.changeText(await field('French'), 'chat')
+  await fireEvent.changeText(await field('French (with article if a noun)'), 'chat')
   await switchElsewhere('de')
   expect(screen.getByText(/^Goes into Animaux/)).toBeTruthy()
   await fireEvent.changeText(await field('English'), 'cat')

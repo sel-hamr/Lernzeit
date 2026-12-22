@@ -7,7 +7,7 @@
  */
 import { buildReviewRound, buildTopicRound, checkQuestion, claudeChatUrl, askClaudePrompt, filledSentence, questionKey, spokenQuestion, topicProgress, type ExerciseQuestion, type RoundItem, type RoundQuestion } from '@lernzeit/core/grammar'
 import { requeue, TENSE_LABEL, type DrillResult } from '@lernzeit/core/drills'
-import { germanText } from '@lernzeit/core/german'
+import { cardText } from '@lernzeit/core/wordCards'
 import { languageOf } from '@lernzeit/core/languages'
 import type { Card, GrammarTopic } from '@lernzeit/core/types'
 import { useLocalSearchParams, useRouter } from 'expo-router'
@@ -88,7 +88,7 @@ function Round({ topic, review, topics, onAgain }: { topic?: GrammarTopic; revie
   const choices = question ? choicesOf(question) : undefined
   const mode = question ? modeOf(question) : 'type'
   const tiles = question?.kind === 'exercise' && question.form.type === 'order' ? question.form.words : NO_TILES
-  const spoken = question ? (question.kind === 'gender' && card ? germanText(card) : spokenQuestion(question)) : ''
+  const spoken = question ? (question.kind === 'gender' && card ? cardText(card, code) : spokenQuestion(question)) : ''
   const leave = () => (router.canGoBack() ? router.back() : router.replace('/more/grammar'))
 
   const answer = (value: string) => {
@@ -425,11 +425,12 @@ function Explain({ question, topic, given, correct }: { question: ExerciseQuesti
 
 function MissedRow({ question, card }: { question: RoundQuestion; card?: Card }) {
   const { colors, type } = useTheme()
+  const { code } = useLanguage()
   const style = [type.body, { color: colors.ink }]
   if (question.kind === 'exercise') return <Text style={style}>{filledSentence(question)}</Text>
   if (!card) return null
   if (question.kind === 'gender') return <GermanLine card={card} style={style} />
-  if (question.kind === 'plural') return <Text style={style}>{`${germanText(card)} → ${question.answer}`}</Text>
+  if (question.kind === 'plural') return <Text style={style}>{`${cardText(card, code)} → ${question.answer}`}</Text>
   return (
     <Text style={style}>
       <Text style={{ color: colors.muted }}>{`${pronounOf(question)} ___ (${question.infinitive}) → `}</Text>

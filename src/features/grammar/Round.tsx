@@ -10,7 +10,7 @@ import { Diff } from '@/components/Diff'
 import { CardGerman, GermanWord } from '@/components/GermanWord'
 import { saveDrillAnswer } from '@/data/drills'
 import { saveExerciseAnswer } from '@/data/grammar'
-import { useLearningText, useSettings } from '@/data/hooks'
+import { useLanguage, useLearningText, useSettings } from '@/data/hooks'
 import { useActiveStudyTime, useStudyTopicId, type ActiveRun } from '@/data/studyTime'
 import { recordGrammarTime } from '@/data/timer'
 import type { Card, Gender, GrammarTopic } from '@lernzeit/core/types'
@@ -28,7 +28,7 @@ import {
   type RoundItem,
   type RoundQuestion,
 } from '@lernzeit/core/grammar'
-import { germanText } from '@lernzeit/core/german'
+import { cardText } from '@lernzeit/core/wordCards'
 import { speak, stopSpeaking, voiceOptions, warmUpVoice } from '@/data/voice'
 
 const GENDERS: Gender[] = ['der', 'die', 'das']
@@ -93,6 +93,7 @@ export interface RoundProps {
 /** A practice or review round: one question at a time, wrong answers come back, a summary at the end. */
 export function Round({ title, exit, exitLabel, initial, topics, cards, showTopic, timeId, timeTitle, empty, summary, onAgain }: RoundProps) {
   const learning = useLearningText()
+  const { code } = useLanguage()
   const navigate = useNavigate()
   const settings = useSettings()
   const [items, setItems] = useState<RoundItem[]>(initial)
@@ -133,7 +134,7 @@ export function Round({ title, exit, exitLabel, initial, topics, cards, showTopi
   )
   // Loads the offline voice now, so the first answer plays without waiting.
   useEffect(() => warmUpVoice({ engine: settings.voiceEngine }), [settings.voiceEngine])
-  const spoken = question ? (question.kind === 'gender' && card ? germanText(card) : spokenQuestion(question)) : ''
+  const spoken = question ? (question.kind === 'gender' && card ? cardText(card, code) : spokenQuestion(question)) : ''
   const choices = question ? choicesOf(question) : undefined
   const mode = question ? modeOf(question) : 'type'
   const tiles = question?.kind === 'exercise' && question.form.type === 'order' ? question.form.words : NO_TILES

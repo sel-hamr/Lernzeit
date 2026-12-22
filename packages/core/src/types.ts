@@ -106,16 +106,23 @@ export interface Deck {
 }
 
 export type CardType = 'word' | 'sentence' | 'cloze'
-export type Tense = 'present' | 'past' | 'perfect'
+/**
+ * German: present, past (Präteritum), perfect. French: présent in `present`, imparfait in `past`,
+ * passé composé in `perfect`, futur simple in `future`. English has none.
+ */
+export type Tense = 'present' | 'past' | 'perfect' | 'future'
 
 /**
  * A verb's forms per tense, each a line of six forms for ich, du, er/sie/es,
- * wir, ihr, sie: "fahre, fährst, fährt, fahren, fahrt, fahren". A dash marks
- * a form that is not asked; a slash gives two right spellings. Grammar practice
- * asks these.
+ * wir, ihr, sie (je, tu, il/elle/on, nous, vous, ils/elles in French):
+ * "fahre, fährst, fährt, fahren, fahrt, fahren". A dash marks a form that is
+ * not asked; a slash gives two right spellings. Grammar practice asks these.
  */
 export type Conjugation = Partial<Record<Tense, string>>
+/** A German noun's article. */
 export type Gender = 'der' | 'die' | 'das'
+/** A French noun's gender, masculine or feminine. */
+export type NounGender = 'm' | 'f'
 
 export interface Card {
   id: string
@@ -125,11 +132,16 @@ export interface Card {
   english: string
   /**
    * The word or sentence in the language you learn. A German noun leaves its
-   * article to `gender`; other languages write it here. Cloze cards use
-   * {{word}} markers.
+   * article to `gender`; French writes it here ("le chien") and English has
+   * none. Cloze cards use {{word}} markers.
    */
   german: string
+  /** German only: der, die or das. */
   gender?: Gender
+  /** French only: the noun's gender, which `l'` and `les` hide. May stay empty. */
+  nounGender?: NounGender
+  /** French only: an adjective's feminine, when it differs ("belle" for "beau"). */
+  feminine?: string
   plural?: string
   verbForms?: string
   conjugation?: Conjugation
@@ -138,7 +150,7 @@ export interface Card {
   imageId?: string
   /** Shown as the picture when there is no uploaded image. */
   emoji?: string
-  /** noun, verb, adjective… (from imported packs) */
+  /** The Kind: noun, verb, adjective, or anything else (adverb, pronoun…), which is Other. */
   partOfSpeech?: string
   /** Search words for finding a real photo later. */
   imageQuery?: string

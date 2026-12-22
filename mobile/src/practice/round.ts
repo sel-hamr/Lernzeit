@@ -3,7 +3,9 @@
  * reviews a round holds, what a typed answer is compared with, how a rating moves the round on.
  */
 import { checkAnswer, type CheckResult } from '@lernzeit/core/answer'
-import { germanText, parseCloze, stripCloze } from '@lernzeit/core/german'
+import { parseCloze, stripCloze } from '@lernzeit/core/german'
+import type { LanguageCode } from '@lernzeit/core/languages'
+import { cardText } from '@lernzeit/core/wordCards'
 import { inPlan, type ReviewPlan } from '@lernzeit/core/practice'
 import { buildPickedQueue, buildPracticeQueue, buildQueue, usageToday, type DeckUsage } from '@lernzeit/core/queue'
 import { directionsFor } from '@lernzeit/core/srs'
@@ -76,11 +78,11 @@ export function pickedRound(cardIds: string[], data: Pick<RoundData, 'cards' | '
 }
 
 /** Expected typed answer for a review, and whether it is German. */
-export function expectedAnswer(card: Card, direction: Direction, listening: boolean): { text: string; german: boolean } {
-  if (listening) return { text: germanText(card), german: true }
+export function expectedAnswer(card: Card, direction: Direction, listening: boolean, language: LanguageCode): { text: string; german: boolean } {
+  if (listening) return { text: cardText(card, language), german: true }
   if (direction === 'deToEn') return { text: card.english, german: false }
   if (direction === 'cloze') return { text: parseCloze(card.german)?.answer ?? stripCloze(card.german), german: true }
-  return { text: germanText(card), german: true }
+  return { text: cardText(card, language), german: true }
 }
 
 export function checkTyped(typed: string, expected: { text: string; german: boolean }): CheckResult {

@@ -1,8 +1,8 @@
 import { db, newId, type LernzeitDB } from '@/db/db'
 import type { Card, CardReview, Deck, DeckDirections, Grade, ReviewLog } from '@lernzeit/core/types'
 import { cleanConjugation } from '@lernzeit/core/conjugation'
-import { splitArticle } from '@lernzeit/core/german'
-import { crossLanguageMove, type LanguageCode } from '@lernzeit/core/languages'
+import { crossLanguageMove, languageOf, type LanguageCode } from '@lernzeit/core/languages'
+import { cardProblems, normalizeWord } from '@lernzeit/core/wordCards'
 import { prepareImage } from '@/lib/image'
 import { applyGrade } from '@lernzeit/core/srs'
 import { CARD_PROGRESS_TABLES, reviewChanges } from '@lernzeit/core/cardPack'
@@ -41,21 +41,17 @@ async function deleteImageIfUnused(database: LernzeitDB, imageId: string | undef
   if (unusedImages([imageId], cards, docs).length) await database.images.delete(imageId)
 }
 
-function normalizeInput(input: CardInput): CardInput {
-  let { german, gender } = input
-  if (input.type === 'word' && !gender) {
-    const split = splitArticle(german)
-    german = split.word
-    gender = split.gender
-  }
+/** A card as saved in its Learning language (core's wordCards.ts), or the reason it does not fit. */
+function normalizeInput(input: CardInput, language: LanguageCode): CardInput {
   const tags = [...new Set(input.tags.map((t) => t.trim()).filter(Boolean))]
   const clean = (s?: string) => (s?.trim() ? s.trim() : undefined)
+  const card = normalizeWord({ ...input, english: input.english.trim(), partOfSpeech: clean(input.partOfSpeech) }, language)
+  const [problem] = cardProblems(card, language)
+  if (problem) throw new Error(problem.message)
   return {
-    ...input,
-    english: input.english.trim(),
-    german: german.trim(),
-    gender: input.type === 'word' ? gender : undefined,
+    ...card,
     plural: clean(input.plural),
+    feminine: clean(input.feminine),
     verbForms: clean(input.verbForms),
     conjugation: cleanConjugation(input.conjugation),
     exampleDe: clean(input.exampleDe),
@@ -88,7 +84,8 @@ export async function saveCard(
       imageId = undefined
     }
 
-    const data = normalizeInput(input)
+    // A caller that sends no part of speech keeps the one the card has.
+    const data = normalizeInput({ partOfSpeech: previous?.partOfSpeech, ...input }, languageOf(deck))
     const card: Card = {
       // Fields the editor does not show (part of speech, photo search words) are kept.
       ...previous,

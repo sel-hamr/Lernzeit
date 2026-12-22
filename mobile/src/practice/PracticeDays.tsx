@@ -1,5 +1,6 @@
 import { formatPracticeDay, monthOf, wordCount } from '@lernzeit/core/practiceDays'
-import { germanText, stripCloze } from '@lernzeit/core/german'
+import { stripCloze } from '@lernzeit/core/german'
+import { cardText } from '@lernzeit/core/wordCards'
 import { parseDateKey, weekdayOf, WEEKDAY_SHORT } from '@lernzeit/core/time'
 import { useRouter } from 'expo-router'
 import { CalendarDays, Play } from 'lucide-react-native'
@@ -88,11 +89,12 @@ function MonthHeader({ label, days }: { label: string; days: DayWords[] }) {
 /** A date badge, the day's name, a line of its words and how many. */
 function DayRow({ entry, today, onPress }: { entry: DayWords; today: string; onPress: () => void }) {
   const { colors, type, fonts } = useTheme()
+  const { code } = useLanguage()
   const isToday = entry.day === today
   const label = formatPracticeDay(entry.day, today)
   const preview = entry.words
     .slice(0, 6)
-    .map((c) => stripCloze(germanText(c)))
+    .map((c) => stripCloze(cardText(c, code)))
     .join(', ')
   return (
     <Row

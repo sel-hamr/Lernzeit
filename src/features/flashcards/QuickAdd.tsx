@@ -7,6 +7,11 @@ import { createDeck, quickAddCard } from '@/data/cards'
 import { useDecks, useLanguage, useLearningText, useLibraryTopics } from '@/data/hooks'
 import { KeepLanguage } from '@/app/learningLanguage'
 import { storage } from '@/lib/browser'
+import type { LanguageCode } from '@lernzeit/core/languages'
+import { cardExamples } from '@lernzeit/core/wordCards'
+
+const QUICK_HINT: Record<LanguageCode, string> = { de: 'Include the article: der Hund', fr: 'Include the article: le chien', en: 'Without the article: dog' }
+const QUICK_PLACEHOLDER: Record<LanguageCode, string> = { de: 'der Hund', fr: 'le chien', en: 'dog' }
 
 /** The deck the last quick-added card went to; the story reader adds words there too. */
 export const LAST_DECK_KEY = 'lernzeit-quick-deck'
@@ -27,8 +32,7 @@ export function QuickAddDialog({ open, onClose, onMore }: { open: boolean; onClo
 function QuickAddForm({ onClose, onMore }: { onClose: () => void; onMore: (deckId?: string) => void }) {
   const learning = useLearningText()
   const language = useLanguage()
-  // The examples are German with English meanings.
-  const examples = language.code === 'de'
+  const examples = cardExamples(language.code)
   const decks = useDecks()
   const topics = useLibraryTopics()
   const { toast } = useFeedback()
@@ -44,7 +48,13 @@ function QuickAddForm({ onClose, onMore }: { onClose: () => void; onMore: (deckI
     if (!english.trim() || !german.trim()) return
     let target = effectiveDeck
     if (!target) target = (await createDeck({ name: `${language.name} words`, language: language.code, topicId: topics[0]?.id })).id
-    await quickAddCard({ english, german, deckId: target })
+    try {
+      await quickAddCard({ english, german, deckId: target })
+    } catch (err) {
+      // A card that does not fit its language, such as an English one without its Arabic meaning.
+      toast(err instanceof Error ? err.message : 'Could not add the card', { tone: 'error' })
+      return
+    }
     storage.set(LAST_DECK_KEY, target)
     setEnglish('')
     setGerman('')
@@ -62,13 +72,13 @@ function QuickAddForm({ onClose, onMore }: { onClose: () => void; onMore: (deckI
           autoFocus
           value={english}
           onChange={(e) => setEnglish(e.target.value)}
-          placeholder={examples ? 'dog' : undefined}
+          placeholder={examples.meaning}
           autoComplete="off"
           dir="auto"
         />
       </Field>
-      <Field label={language.name} htmlFor="quick-de" hint={examples ? 'Include the article: der Hund' : undefined}>
-        <Input id="quick-de" value={german} onChange={(e) => setGerman(e.target.value)} placeholder={examples ? 'der Hund' : undefined} autoComplete="off" {...learning} />
+      <Field label={language.name} htmlFor="quick-de" hint={QUICK_HINT[language.code]}>
+        <Input id="quick-de" value={german} onChange={(e) => setGerman(e.target.value)} placeholder={QUICK_PLACEHOLDER[language.code]} autoComplete="off" {...learning} />
       </Field>
       {decks.length > 1 && (
         <Field label="Deck" htmlFor="quick-deck">

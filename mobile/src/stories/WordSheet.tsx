@@ -3,7 +3,8 @@
  * (its meaning, and why it has this form in this sentence); then its card, or a form to add it. The
  * Sentences screen opens it for the card alone, since the word's note is in the Sentence's card.
  */
-import { GENDER_LABEL, germanText, wordKind } from '@lernzeit/core/german'
+import { GENDER_LABEL } from '@lernzeit/core/german'
+import { cardForms, cardText, kindLine } from '@lernzeit/core/wordCards'
 import { lookupKey, type Knowledge } from '@lernzeit/core/reader'
 import { baseFormText, type StoryWordMatch } from '@lernzeit/core/storyWords'
 import type { Card, StoryWord } from '@lernzeit/core/types'
@@ -55,6 +56,7 @@ export function WordSheet({ tapped, vocabulary, onClose, onSay }: { tapped: Tapp
 
 function WordPanel({ tapped, vocabulary, onSay, onClose }: { tapped: TappedWord; vocabulary: Vocabulary; onSay: (text: string) => void; onClose: () => void }) {
   const { spacing } = useTheme()
+  const { code } = useLanguage()
   const { word, sentence, cardIds, match, from = 'story' } = tapped
   // Only a note about this very sentence: one from elsewhere may mean something else here.
   const note = tapped.note ?? (match?.here ? match.note : undefined)
@@ -74,7 +76,7 @@ function WordPanel({ tapped, vocabulary, onSay, onClose }: { tapped: TappedWord;
       {cards.length ? (
         cards.map((card, i) => (
           <FadeInUp key={card.id} index={i + 1}>
-            <CardBlock card={card} knowledge={vocabulary.knowledge.get(card.id) ?? 'new'} isForm={cards.every((c) => ![c.german, germanText(c)].some((t) => lookupKey(t) === lookupKey(word)))} word={word} from={from} onSay={onSay} onClose={onClose} />
+            <CardBlock card={card} knowledge={vocabulary.knowledge.get(card.id) ?? 'new'} isForm={cards.every((c) => ![c.german, cardText(c, code)].some((t) => lookupKey(t) === lookupKey(word)))} word={word} from={from} onSay={onSay} onClose={onClose} />
           </FadeInUp>
         ))
       ) : addedId ? null : (
@@ -136,10 +138,8 @@ function CardBlock({ card, knowledge, isForm, word, from, onSay, onClose }: { ca
   const { code, name } = useLanguage()
   const library = useLocalLibrary()
   const router = useRouter()
-  const kind = [wordKind(card), card.gender && GENDER_LABEL[card.gender]].filter(Boolean).join(', ')
-  const rows: [string, string][] = []
-  if (card.plural) rows.push(['Plural', card.plural])
-  if (card.verbForms) rows.push(['Verb forms', card.verbForms])
+  const kind = kindLine(card, code)
+  const rows = cardForms(card, code, { tenses: false })
   if (card.exampleDe) rows.push(['Example', card.exampleDe])
   const chip = KNOWLEDGE[knowledge]
   return (
@@ -151,7 +151,7 @@ function CardBlock({ card, knowledge, isForm, word, from, onSay, onClose }: { ca
           <GermanLine card={card} style={[type.title, { fontSize: 24, lineHeight: 30, color: colors.ink }]} />
           <Text style={[type.small, { color: colors.muted }]}>{`${card.english} · ${kind}`}</Text>
         </View>
-        <IconButton icon={Volume2} label={`Play ${name} audio`} variant="raised" onPress={() => onSay(germanText(card))} />
+        <IconButton icon={Volume2} label={`Play ${name} audio`} variant="raised" onPress={() => onSay(cardText(card, code))} />
       </View>
       <View style={[styles.row, { gap: spacing.xs }]}>
         <Badge label={chip.label} tone={chip.tone} />
@@ -195,7 +195,7 @@ function UnknownWord({ word, sentence, note, from, showHeader, onSay, onAdded }:
     if (!ready) return
     const card = addStoryWord(library, { language: code, german, english, deckId, sentence, partOfSpeech: note?.partOfSpeech, from })
     haptics.success()
-    notice(`Added “${germanText(card)}”`)
+    notice(`Added “${cardText(card, code)}”`)
     onAdded(card.id)
   }
   return (

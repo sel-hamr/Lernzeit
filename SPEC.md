@@ -45,9 +45,12 @@ Requirements:
 |---|---|---|
 | English | yes | dog |
 | German | yes | Hund |
-| Gender (for nouns) | no | der / die / das |
-| Plural (for nouns) | no | die Hunde |
+| Kind | no | Noun, Verb, Adjective or Other |
+| Gender (for nouns) | no | der / die / das; French `m` or `f` |
+| Plural (for nouns) | no | die Hunde; French and English only irregular ones |
+| Feminine (French adjectives) | no | belle |
 | Verb forms (for verbs) | no | gehen – ging – gegangen |
+| Conjugation (German and French verbs) | no | six forms per tense |
 | Image | recommended | photo of a dog |
 | Example sentence (German) | no | Der Hund spielt im Garten. |
 | Example sentence (English) | no | The dog is playing in the garden. |
@@ -91,6 +94,8 @@ Show the German word in color everywhere, by gender:
 - **der** = blue
 - **die** = red
 - **das** = green
+
+A French noun takes der's colour when masculine and die's when feminine. English has none. What each Learning language's cards hold is in [docs/languages.md](docs/languages.md#cards).
 
 ### 3.6 Adding images
 
@@ -236,9 +241,13 @@ type Card = {
   type: "word" | "sentence" | "cloze";
   english: string;
   german: string;              // cloze uses {{word}} markers
-  gender?: "der" | "die" | "das";
+  gender?: "der" | "die" | "das";  // German only
+  nounGender?: "m" | "f";          // French only
   plural?: string;
+  feminine?: string;               // French adjectives
   verbForms?: string;
+  conjugation?: { present?: string; past?: string; perfect?: string; future?: string };
+  partOfSpeech?: string;           // the Kind
   exampleDe?: string;
   exampleEn?: string;
   imageId?: string;            // points to Image table

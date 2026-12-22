@@ -14,7 +14,8 @@ import type { Conjugation, Tense } from './types'
 export type Person = 'ich' | 'du' | 'er' | 'wir' | 'ihr' | 'sie'
 
 export const PERSONS: Person[] = ['ich', 'du', 'er', 'wir', 'ihr', 'sie']
-export const TENSES: Tense[] = ['present', 'past', 'perfect']
+/** Every tense a card may hold. Which ones a language uses is `tensesOf` in wordCards.ts. */
+export const TENSES: Tense[] = ['present', 'past', 'perfect', 'future']
 
 const DASH = /^[-–—]?$/
 

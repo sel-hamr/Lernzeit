@@ -162,10 +162,10 @@ describe('adding to a Learning language', () => {
     // The decks come a moment after the card.
     await vi.waitFor(() => expect(offered()).toEqual(['Mots', 'Animaux', 'New deck…']))
 
-    await page.fill('#card-plural', 'les chiens')
+    await page.fill('#card-ex-de', 'Le chien dort.')
     await switchElsewhere('en')
     expect(offered()).toEqual(['Mots', 'Animaux', 'New deck…'])
-    expect(page.container.querySelector<HTMLInputElement>('#card-plural')?.value).toBe('les chiens')
+    expect(page.container.querySelector<HTMLInputElement>('#card-ex-de')?.value).toBe('Le chien dort.')
   })
 })
 

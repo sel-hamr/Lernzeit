@@ -1,4 +1,3 @@
-import { germanText } from '@lernzeit/core/german'
 import { count } from '@lernzeit/core/text'
 import { elapsedMs, isPaused, remainingMs } from '@lernzeit/core/timer'
 import { formatHM, formatTimer } from '@lernzeit/core/time'
@@ -9,7 +8,7 @@ import { BookOpen, Check, Clock3, Flame, Layers, Play, Plus, Target } from 'luci
 import { useEffect, useMemo, useRef } from 'react'
 import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import Animated, { interpolate, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated'
-import { CardPicture, germanWrap } from '../cards/CardPicture'
+import { CardPicture, GermanLine } from '../cards/CardPicture'
 import { useCards, useDecks } from '../cards/data'
 import { useLanguage } from '../data/learningLanguage'
 import { useHiddenFeatures } from '../features'
@@ -413,15 +412,7 @@ function WordOfTheDay({ card }: { card: Card | undefined }) {
       <CardPicture card={card} height={168} style={{ borderRadius: radius.block }} />
       <View style={{ paddingHorizontal: spacing.sm, paddingBottom: spacing.sm, gap: spacing.xs }}>
         <Text style={[type.small, { color: colors.muted }]}>Word of the day</Text>
-        {card.type === 'word' && card.gender ? (
-          <Text style={title} {...germanWrap}>
-            <Text style={{ color: colors[card.gender] }}>{card.gender}</Text> <Text>{card.german}</Text>
-          </Text>
-        ) : (
-          <Text style={title} {...germanWrap}>
-            {germanText(card)}
-          </Text>
-        )}
+        <GermanLine card={card} style={title} />
         <Text style={[type.body, { color: colors.muted }]}>
           {card.gender ? 'the ' : ''}
           {card.english}

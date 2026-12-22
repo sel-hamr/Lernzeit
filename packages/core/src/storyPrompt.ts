@@ -1,6 +1,7 @@
 import { MAX_STORY_WORDS } from './protocol'
 import type { Card, StoryLevel } from './types'
-import { germanText } from './german'
+import type { LanguageCode } from './languages'
+import { cardText } from './wordCards'
 import type { Knowledge } from './reader'
 import { parseLevel, STORY_LEVELS } from './stories'
 
@@ -52,16 +53,16 @@ export const isPromptWord = (card: Card): boolean => card.type === 'word' && !ca
  * order. Only word cards count; sentences, cloze cards and article lists such as "der / die / das"
  * are left out.
  */
-export function pickPromptWords(cards: Card[], knowledgeOf: (cardId: string) => Knowledge | undefined): PromptWords {
+export function pickPromptWords(cards: Card[], knowledgeOf: (cardId: string) => Knowledge | undefined, language: LanguageCode): PromptWords {
   const sorted = cards.filter(isPromptWord).sort((a, b) => a.createdAt - b.createdAt)
-  const words = sorted.map((card) => ({ text: germanText(card), knowledge: knowledgeOf(card.id) ?? 'new' }))
+  const words = sorted.map((card) => ({ text: cardText(card, language), knowledge: knowledgeOf(card.id) ?? 'new' }))
   const of = (knowledge: Knowledge) => [...new Set(words.filter((w) => w.knowledge === knowledge).map((w) => w.text))]
   const learning = of('learning')
   const known = of('known').filter((w) => !learning.includes(w))
   const upcoming = of('new').filter((w) => !learning.includes(w) && !known.includes(w))
   // One word from each deck in turn, each deck in its own order.
   const byDeck = new Map<string, string[]>()
-  for (const card of sorted) byDeck.set(card.deckId, [...(byDeck.get(card.deckId) ?? []), germanText(card)])
+  for (const card of sorted) byDeck.set(card.deckId, [...(byDeck.get(card.deckId) ?? []), cardText(card, language)])
   const lists = [...byDeck.values()]
   const mixed: string[] = []
   for (let i = 0; lists.some((l) => i < l.length); i++) for (const l of lists) if (i < l.length) mixed.push(l[i])

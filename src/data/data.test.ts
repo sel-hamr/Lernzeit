@@ -25,7 +25,8 @@ import { DOC_ROOT } from '@lernzeit/core/docs'
 import { uniformGoals } from '@lernzeit/core/goals'
 import { recordGrammarTime, recordQuestionTime, recordReadingTime } from './timer'
 import { DEFAULT_SET, deleteQuestion, parseWords, readQuestions, saveMyAnswer, saveQuestion, saveResponse } from './questions'
-import { formsOf, TENSES } from '@lernzeit/core/conjugation'
+import { formsOf } from '@lernzeit/core/conjugation'
+import { tensesOf } from '@lernzeit/core/wordCards'
 import { drillQuestions, pickRound } from '@lernzeit/core/drills'
 import { buildTopicRound, exerciseProblem, parseExercise, parseInline, parseRule, wordsOf } from '@lernzeit/core/grammar'
 import { groupBySet } from '@lernzeit/core/questions'
@@ -663,7 +664,7 @@ describe('drills', () => {
 
   it('has a full conjugation for every starter verb', async () => {
     for (const card of (await database.cards.toArray()).filter((c) => c.verbForms)) {
-      for (const tense of TENSES) expect(formsOf(card.conjugation?.[tense]), `${card.german} ${tense}`).toHaveLength(6)
+      for (const tense of tensesOf('de')) expect(formsOf(card.conjugation?.[tense]), `${card.german} ${tense}`).toHaveLength(6)
     }
   })
 

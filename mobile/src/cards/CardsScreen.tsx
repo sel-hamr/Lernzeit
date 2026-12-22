@@ -1,4 +1,4 @@
-import { germanText } from '@lernzeit/core/german'
+import { cardText } from '@lernzeit/core/wordCards'
 import type { LearningLanguage } from '@lernzeit/core/languages'
 import { directionsFor } from '@lernzeit/core/srs'
 import { ALL_DIRECTIONS } from '@lernzeit/core/practice'
@@ -93,7 +93,7 @@ export function CardsScreen() {
       if (deck && c.deckId !== deck.id) return false
       if (filter === 'incomplete' && !c.tags.includes(INCOMPLETE_TAG)) return false
       if (filter === 'nopicture' && (c.imageId || c.emoji)) return false
-      return cardMatches(c, q)
+      return cardMatches(c, q, language.code)
     })
     const by: Record<Sort, (a: Card, b: Card) => number> = {
       newest: (a, b) => b.createdAt - a.createdAt,
@@ -402,6 +402,7 @@ const cardKey = (c: Card) => c.id
 /** One row of the card list, which reads as one white grouped list: the picture, the word with a coloured article, its meaning. */
 const CardRow = memo(function CardRow({ card, first, last, onOpen }: { card: Card; first: boolean; last: boolean; onOpen: (id: string) => void }) {
   const { colors, type, spacing, radius, topics, fonts } = useTheme()
+  const { code } = useLanguage()
   const incomplete = card.tags.includes(INCOMPLETE_TAG)
   const r = radius.block + 4
   return (
@@ -410,7 +411,7 @@ const CardRow = memo(function CardRow({ card, first, last, onOpen }: { card: Car
       scaleTo={1}
       android_ripple={{ color: colors.line }}
       accessibilityRole="button"
-      accessibilityLabel={`${germanText(card)}, ${card.english}`}
+      accessibilityLabel={`${cardText(card, code)}, ${card.english}`}
       style={[
         styles.row,
         styles.clip,
@@ -451,12 +452,20 @@ function QuickAddSheet({ open, onClose, deckId, deckName, onAdd, onFull }: { ope
   const [german, setGerman] = useState('')
   // The last card added, so you see it went in while the fields clear for the next.
   const [added, setAdded] = useState<string>()
+  const [error, setError] = useState<string>()
   if (!open && added) setAdded(undefined)
   const englishRef = useRef<ComponentRef<typeof TextInput>>(null)
   const germanRef = useRef<ComponentRef<typeof TextInput>>(null)
   const submit = () => {
     if (!deckId || !english.trim() || !german.trim()) return
-    onAdd({ english, german, deckId })
+    try {
+      onAdd({ english, german, deckId })
+    } catch (e) {
+      // A card that does not fit its language, such as an English one without its Arabic meaning.
+      setError(e instanceof Error ? e.message : 'Could not add the card.')
+      return
+    }
+    setError(undefined)
     haptics.success()
     setAdded(german.trim())
     setEnglish('')
@@ -484,8 +493,13 @@ function QuickAddSheet({ open, onClose, deckId, deckName, onAdd, onFull }: { ope
             <Text style={[type.small, { color: colors.ink2, flexShrink: 1 }]} numberOfLines={1} accessibilityLiveRegion="polite">{`Added «${added}»`}</Text>
           </Animated.View>
         ) : null}
+        {error ? (
+          <Text style={[type.small, { color: colors.dangerInk }]} accessibilityRole="alert">
+            {error}
+          </Text>
+        ) : null}
         <Field ref={englishRef} label={meaning.name} value={english} onChangeText={setEnglish} autoCapitalize="none" autoFocus returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => germanRef.current?.focus()} />
-        <Field ref={germanRef} label={code === 'de' ? 'German (with article if a noun)' : name} value={german} onChangeText={setGerman} autoCapitalize="none" returnKeyType="done" submitBehavior="submit" onSubmitEditing={submit} />
+        <Field ref={germanRef} label={code === 'de' ? 'German (with article if a noun)' : code === 'fr' ? 'French (with article if a noun)' : name} value={german} onChangeText={setGerman} autoCapitalize="none" returnKeyType="done" submitBehavior="submit" onSubmitEditing={submit} />
         {onFull ? (
           <Pressable onPress={onFull} scaleTo={0.97} accessibilityRole="button" accessibilityLabel="Open the full editor" hitSlop={8} style={{ alignSelf: 'flex-start' }}>
             <Text style={[type.small, { color: colors.ink2, textDecorationLine: 'underline' }]}>Need a picture or forms? Open the full editor</Text>

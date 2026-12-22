@@ -1,7 +1,8 @@
 /* eslint-disable react-hooks/purity, react-hooks/set-state-in-effect, react-hooks/preserve-manual-memoization --
    a practice round reads the clock when a card is shown or rated and resets its per-card state when the card changes, as the web ReviewPage does */
 import type { CheckResult } from '@lernzeit/core/answer'
-import { germanText, isPluralOnly, parseCloze, stripCloze, wordKind } from '@lernzeit/core/german'
+import { parseCloze, stripCloze, wordKind } from '@lernzeit/core/german'
+import { cardText, isPluralOnly } from '@lernzeit/core/wordCards'
 import { addDeckTime, addRating, readPlan, type ReviewPlan } from '@lernzeit/core/practice'
 import { comesBackSoon, deckReturn, pickNextReview, requeueAfterRating, returnLabel, studiesAhead, type RoundReturn } from '@lernzeit/core/queue'
 import { GRADE_LABEL, GRADES, previewGrades } from '@lernzeit/core/srs'
@@ -149,7 +150,7 @@ function Round() {
     },
     [settings],
   )
-  const play = useCallback(() => card && speak(germanText(card)), [card, speak])
+  const play = useCallback(() => card && speak(cardText(card, language.code)), [card, speak, language.code])
 
   // A new card (or the same card back again): its turn in the round. The answer state resets while
   // rendering, so the new card is never drawn turned over for a frame with the old card's state.
@@ -168,7 +169,7 @@ function Round() {
     rating.current = false
     shownAt.current = Date.now()
     // The Thorsten clip is made while the card is read, so it plays at once on reveal.
-    if (card) prepareSpeech(germanText(card), sayOptions(settings))
+    if (card) prepareSpeech(cardText(card, language.code), sayOptions(settings))
     const listen = turnKey && listening ? setTimeout(play, 250) : undefined
     return () => {
       clearTimeout(listen)
@@ -180,7 +181,7 @@ function Round() {
   const reveal = () => {
     if (!card || !review || revealed) return
     if (typing) {
-      const result = checkTyped(typed, expectedAnswer(card, review.direction, listening))
+      const result = checkTyped(typed, expectedAnswer(card, review.direction, listening, language.code))
       setCheck(result)
       if (result.verdict === 'wrong') haptics.warning()
       else haptics.success()
@@ -293,12 +294,12 @@ function Round() {
 
   // A card's two faces. Only the top card's (`live`) has the answer field; the next one shows its shape.
   const faces = (c: Card, r: CardReview, live: boolean) => {
-    const german = expectedAnswer(c, r.direction, listening).german
+    const german = expectedAnswer(c, r.direction, listening, language.code).german
     const placeholder = german ? `Type in ${language.name}${language.code === 'de' ? ', e.g. der Hund' : ''}` : `Type in ${language.meaning.name}`
     const field = { borderRadius: radius.row, backgroundColor: colors.raised }
     return {
       front: (
-        <Front card={c} review={r} listening={listening} typing={typing} onFlip={flipToReveal} onPlay={() => speak(germanText(c))}>
+        <Front card={c} review={r} listening={listening} typing={typing} onFlip={flipToReveal} onPlay={() => speak(cardText(c, language.code))}>
           {typing ? (
             <View style={{ gap: spacing.sm }}>
               {live ? (
@@ -337,7 +338,7 @@ function Round() {
           ) : null}
         </Front>
       ),
-      back: <Back card={c} review={r} listening={listening} onSpeak={speak} onPlay={() => speak(germanText(c))} />,
+      back: <Back card={c} review={r} listening={listening} onSpeak={speak} onPlay={() => speak(cardText(c, language.code))} />,
     }
   }
 
@@ -434,7 +435,7 @@ function Round() {
             <Feedback
               check={check}
               typed={typed}
-              answer={expectedAnswer(card, review.direction, listening).text}
+              answer={expectedAnswer(card, review.direction, listening, language.code).text}
               onContinue={() => suggested && rateWith(suggested)}
               onRateSelf={() => setRateSelf(true)}
             />
@@ -466,7 +467,7 @@ function Round() {
                 selected={SPEEDS.reduce((best, x) => (Math.abs(x - settings.speechRate) < Math.abs(best - settings.speechRate) ? x : best)) === s}
                 onPress={() => {
                   saveSettings({ speechRate: s })
-                  if (card && (revealed || listening || review?.direction === 'deToEn')) speak(germanText(card), s)
+                  if (card && (revealed || listening || review?.direction === 'deToEn')) speak(cardText(card, language.code), s)
                 }}
               />
             ))}
@@ -713,7 +714,7 @@ function ClozeSentence({ text, reveal, style }: { text: string; reveal: boolean;
 /** The back: the word big with its article in colour, the plural, the meaning and the example with the word marked; audio in the corner. */
 function Back({ card, review, listening, onSpeak, onPlay }: { card: Card; review: CardReview; listening: boolean; onSpeak: (text: string) => void; onPlay: () => void }) {
   const { colors, type, spacing, radius, fonts } = useTheme()
-  const { name } = useLanguage()
+  const { name, code } = useLanguage()
   const big = { ...type.title, ...bigFor(card), textAlign: 'center' as const, color: colors.ink }
   const line = [type.body, { color: colors.muted, textAlign: 'center' as const }]
   const english = review.direction === 'deToEn' && !listening
@@ -734,10 +735,16 @@ function Back({ card, review, listening, onSpeak, onPlay }: { card: Card; review
         ) : (
           <>
             {card.type === 'cloze' ? <ClozeSentence text={card.german} reveal style={big} /> : <GermanLine card={card} style={big} />}
-            {card.type === 'word' && card.plural && !isPluralOnly(card) ? (
+            {card.type === 'word' && card.plural && !isPluralOnly(card, code) ? (
               <Text style={line}>
                 {'Plural '}
                 <Text style={{ color: colors.ink2, fontFamily: fonts.medium }}>{card.plural}</Text>
+              </Text>
+            ) : null}
+            {card.type === 'word' && card.feminine ? (
+              <Text style={line}>
+                {'Feminine '}
+                <Text style={{ color: colors.ink2, fontFamily: fonts.medium }}>{card.feminine}</Text>
               </Text>
             ) : null}
             {card.english ? <Text style={[type.section, { color: colors.ink2, textAlign: 'center', fontFamily: fonts.medium }]}>{card.english}</Text> : null}

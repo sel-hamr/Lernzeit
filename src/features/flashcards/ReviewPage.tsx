@@ -19,7 +19,9 @@ import { useActiveTimer, useReviews, useCards, useDecks, useLanguage, useMeaning
 import { recordReviewTime } from '@/data/timer'
 import { checkAnswer, type CheckResult } from '@lernzeit/core/answer'
 import { isTypingTarget } from '@/lib/browser'
-import { germanText, isPluralOnly, parseCloze, splitArticle, stripCloze, wordKind } from '@lernzeit/core/german'
+import { parseCloze, stripCloze, wordKind } from '@lernzeit/core/german'
+import { cardText, cardTitle, isPluralOnly } from '@lernzeit/core/wordCards'
+import type { LanguageCode } from '@lernzeit/core/languages'
 import { readPicked } from '@lernzeit/core/picked'
 import { addDeckTime, addRating, countRatings, inPlan, readPlan, type RoundRatings } from '@lernzeit/core/practice'
 import { buildPickedQueue, buildPracticeQueue, comesBackSoon, deckReturn, pickNextReview, requeueAfterRating, returnLabel, studiesAhead } from '@lernzeit/core/queue'
@@ -63,11 +65,11 @@ interface HistoryEntry {
 }
 
 /** Expected typed answer for a review, and whether it is German. */
-function expectedAnswer(card: Card, direction: CardReview['direction'], listening: boolean): { text: string; german: boolean } {
-  if (listening) return { text: germanText(card), german: true }
+function expectedAnswer(card: Card, direction: CardReview['direction'], listening: boolean, language: LanguageCode): { text: string; german: boolean } {
+  if (listening) return { text: cardText(card, language), german: true }
   if (direction === 'deToEn') return { text: card.english, german: false }
   if (direction === 'cloze') return { text: parseCloze(card.german)?.answer ?? stripCloze(card.german), german: true }
-  return { text: germanText(card), german: true }
+  return { text: cardText(card, language), german: true }
 }
 
 function checkTyped(typed: string, expected: { text: string; german: boolean }): CheckResult {
@@ -334,7 +336,7 @@ function Example({ card, onSpeak }: { card: Card; onSpeak: (text: string) => voi
   const meaningText = useMeaningText()
   const de = card.exampleDe?.trim()
   const en = card.exampleEn?.trim()
-  const repeats = (text?: string) => !!text && [card.german, card.english, germanText(card)].some((t) => sameText(text, t))
+  const repeats = (text?: string) => !!text && [card.german, card.english, cardText(card, language.code)].some((t) => sameText(text, t))
   if (!de || repeats(de)) return null
   return (
     <figure className="mt-1 flex w-full flex-col gap-1.5 rounded-row border border-line bg-soft px-4 py-3.5 text-start">
@@ -342,7 +344,7 @@ function Example({ card, onSpeak }: { card: Card; onSpeak: (text: string) => voi
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <figcaption className="text-chip font-medium text-muted">Example</figcaption>
           <p lang={language.speech} dir="auto" className="text-[18px] leading-snug text-pretty">
-            <Highlighted sentence={de} word={splitArticle(card.german).word} />
+            <Highlighted sentence={de} word={cardTitle(card, language.code).word} />
           </p>
           {en && !repeats(en) && (
             <p {...meaningText} className="text-[15px] leading-snug text-pretty text-muted">
@@ -385,10 +387,16 @@ function Answer({ card, review, listening, onSpeak }: { card: Card; review: Card
         {card.type === 'word' && (
           <span>
             {card.english}
-            {card.plural && !isPluralOnly(card) && (
+            {card.plural && !isPluralOnly(card, language.code) && (
               <>
                 {' · plural '}
                 {card.plural}
+              </>
+            )}
+            {card.feminine && (
+              <>
+                {' · feminine '}
+                <span lang={language.speech}>{card.feminine}</span>
               </>
             )}
           </span>
@@ -555,15 +563,15 @@ function Round() {
   }, [progress, review, card, allReviews, cards, pickNext])
 
   const play = useCallback(() => {
-    if (card) speak(germanText(card), voiceOptions(settings))
-  }, [card, settings])
+    if (card) speak(cardText(card, language.code), voiceOptions(settings))
+  }, [card, settings, language.code])
 
   // Saves the speed (the same setting as in Settings) and replays the word so the change is heard,
   // but only when the German is already on screen or is the question, so it never gives the answer away.
   const changeRate = (rate: number) => {
     void updateSettings({ speechRate: rate })
     const germanShown = revealed || listening || review?.direction === 'deToEn'
-    if (card && germanShown) speak(germanText(card), { ...voiceOptions(settings), rate })
+    if (card && germanShown) speak(cardText(card, language.code), { ...voiceOptions(settings), rate })
   }
 
   // New card on screen: reset, and in listening mode play it.
@@ -585,10 +593,10 @@ function Round() {
   }, [currentId])
 
   // The offline voice makes this card's audio, and the next one's, while you think, so it plays at once.
-  const currentText = card ? germanText(card) : ''
+  const currentText = card ? cardText(card, language.code) : ''
   const nextReview = progress?.main[0] ? reviewById.get(progress.main[0]) : undefined
   const nextCard = nextReview ? cardById.get(nextReview.cardId) : undefined
-  const nextText = nextCard ? germanText(nextCard) : ''
+  const nextText = nextCard ? cardText(nextCard, language.code) : ''
   useEffect(() => {
     prepareSpeech(currentText, { engine: settings.voiceEngine })
     prepareSpeech(nextText, { engine: settings.voiceEngine })
@@ -597,13 +605,13 @@ function Round() {
   const reveal = useCallback(() => {
     if (!card || !review || revealed) return
     if (typing) {
-      const result = checkTyped(typed, expectedAnswer(card, review.direction, listening))
+      const result = checkTyped(typed, expectedAnswer(card, review.direction, listening, language.code))
       setCheck(result)
     }
     setRevealed(true)
     if (settings.autoPlayAudio && !listening) play()
     inputRef.current?.blur()
-  }, [card, review, revealed, typing, typed, listening, settings.autoPlayAudio, play])
+  }, [card, review, revealed, typing, typed, listening, settings.autoPlayAudio, play, language.code])
 
   // A practice round caps every rating; a round of picked or all cards caps only the cards it studies ahead of schedule.
   const capped = useCallback(
@@ -828,13 +836,13 @@ function Round() {
                   value={typed}
                   readOnly={revealed}
                   onChange={(e) => setTyped(e.target.value)}
-                  placeholder={expectedAnswer(card, review.direction, listening).german ? `Type in ${language.name}${language.code === 'de' ? ', e.g. der Hund' : ''}` : `Type in ${language.meaning.name}`}
+                  placeholder={expectedAnswer(card, review.direction, listening, language.code).german ? `Type in ${language.name}${language.code === 'de' ? ', e.g. der Hund' : ''}` : `Type in ${language.meaning.name}`}
                   aria-label="Your answer"
                   autoComplete="off"
                   autoCapitalize="off"
                   autoCorrect="off"
                   spellCheck={false}
-                  lang={expectedAnswer(card, review.direction, listening).german ? language.speech : language.meaning.code}
+                  lang={expectedAnswer(card, review.direction, listening, language.code).german ? language.speech : language.meaning.code}
                   dir="auto"
                   className={clsx(
                     'h-12 rounded-row border bg-main px-4 text-center text-[17px] outline-none transition-colors',

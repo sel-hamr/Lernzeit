@@ -44,31 +44,18 @@ export function stripCloze(text: string): string {
   return text.replace(/\{\{(.+?)\}\}/g, '$1')
 }
 
-type GermanFields = Pick<Card, 'type' | 'german' | 'gender' | 'plural' | 'partOfSpeech'>
-
-/** Plural-only nouns such as "die Leute" have no gender of their own. */
-export function isPluralOnly(card: GermanFields): boolean {
-  return card.type === 'word' && !card.gender && card.partOfSpeech === 'noun' && !!card.plural
-}
-
-/** German text to speak or show for a card's main answer. */
-export function germanText(card: GermanFields): string {
-  if (card.type === 'cloze') return stripCloze(card.german)
-  if (isPluralOnly(card)) return card.plural!
-  return card.gender ? `${card.gender} ${card.german}` : card.german
-}
-
 /** Part-of-speech hint shown under a word: "noun", "verb", "adjective"… */
-export function wordKind(card: Pick<Card, 'type' | 'gender' | 'verbForms' | 'german' | 'partOfSpeech'>): string {
+export function wordKind(card: Pick<Card, 'type' | 'gender' | 'verbForms' | 'german' | 'partOfSpeech'> & Partial<Pick<Card, 'nounGender'>>): string {
   if (card.type === 'sentence') return 'sentence'
   if (card.type === 'cloze') return 'cloze'
-  if (card.partOfSpeech) return card.partOfSpeech
-  if (card.gender) return 'noun'
+  // Other, picked in the editor for a word with no part of speech of its own.
+  if (card.partOfSpeech && card.partOfSpeech !== 'other') return card.partOfSpeech
+  if (card.gender || card.nounGender) return 'noun'
   if (card.verbForms) return 'verb'
   return card.german.trim().includes(' ') ? 'phrase' : 'word'
 }
 
 /** Nouns are concrete enough for "what is this picture?"; a verb emoji is too ambiguous. */
-export function isNoun(card: Pick<Card, 'gender' | 'partOfSpeech'>): boolean {
-  return !!card.gender || card.partOfSpeech === 'noun'
+export function isNoun(card: Pick<Card, 'gender' | 'partOfSpeech'> & Partial<Pick<Card, 'nounGender'>>): boolean {
+  return !!card.gender || !!card.nounGender || card.partOfSpeech === 'noun'
 }

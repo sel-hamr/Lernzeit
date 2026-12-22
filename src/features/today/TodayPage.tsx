@@ -15,7 +15,7 @@ import { useStreaks, useWordOfTheDay } from '@/data/stats'
 import { isDueToday, isOverdue, toggleTaskDone } from '@/data/tasks'
 import { useStartTimer } from '@/features/timer/useStartTimer'
 import { PRIORITY_ORDER } from '@/lib/colors'
-import { germanText } from '@lernzeit/core/german'
+import { cardText } from '@lernzeit/core/wordCards'
 import { formatPracticeTime, practiceTotals } from '@lernzeit/core/practice'
 import { count } from '@lernzeit/core/text'
 import { speak, voiceOptions } from '@/data/voice'
@@ -187,7 +187,7 @@ function WordOfTheDay() {
           variant="outline"
           iconOnly
           aria-label={`Play ${language.name} audio`}
-          onClick={() => speak(germanText(card), voiceOptions(settings))}
+          onClick={() => speak(cardText(card, language.code), voiceOptions(settings))}
         >
           <Volume2 size={18} strokeWidth={1.8} />
         </Button>

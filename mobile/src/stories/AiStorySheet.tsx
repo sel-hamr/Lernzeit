@@ -28,6 +28,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Linking, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native'
 import { useCards, useDecks } from '../cards/data'
 import { claudeUrl, ConnectClaude, useClaudeConnection, type ClaudeConnection, type Connector } from '../claude/connection'
+import { useLanguage } from '../data/learningLanguage'
 import { useSettings } from '../data/settings'
 import { haptics } from '../motion'
 import { useLocalLibrary } from '../store/live'
@@ -80,6 +81,7 @@ function AiStorySession({ open, onClose, onRead, connector }: { open: boolean; o
   const decks = useDecks()
   const cards = useCards()
   const vocabulary = useVocabulary()
+  const { code } = useLanguage()
   const stories = useStories()
   const [openedAt] = useState(() => Date.now())
   const [deckIds, setDeckIds] = useState<string[]>(() => savedDecks(library.getMeta(DECKS_KEY)))
@@ -108,8 +110,9 @@ function AiStorySession({ open, onClose, onRead, connector }: { open: boolean; o
     return pickPromptWords(
       cards.filter((c) => !ids.size || ids.has(c.deckId)),
       (id) => vocabulary.knowledge.get(id),
+      code,
     )
-  }, [cards, chosen, vocabulary, open])
+  }, [cards, chosen, vocabulary, open, code])
   // Decks you picked: the story uses every word of them. All decks: a mix of practice words.
   const useAll = chosen.length > 0
   const words = useMemo(() => (useAll ? chooseDeckWords(all) : chooseStoryWords(all, level, seed)), [useAll, all, level, seed])

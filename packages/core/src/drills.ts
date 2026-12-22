@@ -29,6 +29,7 @@ export const TENSE_LABEL: Record<Tense, string> = {
   present: 'Present',
   past: 'Past',
   perfect: 'Perfect',
+  future: 'Future',
 }
 
 /** Pronouns you may type before a verb form: "du fährst" is as right as "fährst". */

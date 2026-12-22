@@ -23,7 +23,7 @@ describe('pickPromptWords', () => {
 
   it('splits the words into learning, known and new, in deck order', () => {
     const knowledge: Record<string, Knowledge> = { gehen: 'known', Katze: 'learning' }
-    expect(pickPromptWords(cards, (id) => knowledge[id])).toEqual({
+    expect(pickPromptWords(cards, (id) => knowledge[id], 'de')).toEqual({
       learning: ['die Katze'],
       known: ['gehen'],
       upcoming: ['der Hund', 'schön'],
@@ -32,14 +32,14 @@ describe('pickPromptWords', () => {
   })
 
   it('skips sentences and article lists', () => {
-    expect(pickPromptWords(cards, () => undefined).upcoming).toEqual(['der Hund', 'gehen', 'die Katze', 'schön'])
+    expect(pickPromptWords(cards, () => undefined, 'de').upcoming).toEqual(['der Hund', 'gehen', 'die Katze', 'schön'])
   })
 })
 
 describe('pickPromptWords with several decks', () => {
   it('mixes the decks in turn in the list of every word', () => {
     const two = [card('fahren', { deckId: 'a' }), card('laufen', { deckId: 'a' }), card('bringen', { deckId: 'a' }), card('kochen', { deckId: 'b' }), card('essen', { deckId: 'b' })]
-    expect(pickPromptWords(two, () => undefined).all).toEqual(['fahren', 'kochen', 'laufen', 'essen', 'bringen'])
+    expect(pickPromptWords(two, () => undefined, 'de').all).toEqual(['fahren', 'kochen', 'laufen', 'essen', 'bringen'])
   })
 })
 

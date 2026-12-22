@@ -1,4 +1,5 @@
-import { germanText } from '@lernzeit/core/german'
+import { wordKind } from '@lernzeit/core/german'
+import { cardForms, cardText, kindLine } from '@lernzeit/core/wordCards'
 import type { Card } from '@lernzeit/core/types'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { Pencil, Play, SearchX, Volume2 } from 'lucide-react-native'
@@ -27,7 +28,7 @@ export function CardDetail() {
 }
 
 function Detail() {
-  const { meaning } = useLanguage()
+  const { code, meaning } = useLanguage()
   const { id } = useLocalSearchParams<{ id: string }>()
   const card = useLiveQuery(['cards'], (l) => l.get<Card>('cards', String(id)), [id])
   const decks = useDecks()
@@ -45,11 +46,8 @@ function Detail() {
   const speak = (text: string) => speakText(text, sayOptions(settings))
   const lines = (
     [
-      ['Plural', card.plural],
-      ['Verb forms', card.verbForms],
-      ['Present', card.conjugation?.present],
-      ['Past', card.conjugation?.past],
-      ['Perfect', card.conjugation?.perfect],
+      ['Kind', card.type === 'word' ? kindLine(card, code) : wordKind(card)],
+      ...cardForms(card, code, { tenses: true }),
       ['Example', card.exampleDe],
       [`Example, ${meaning.name}`, card.exampleEn],
       ['Tags', card.tags.join(', ')],
@@ -62,7 +60,7 @@ function Detail() {
       right={canEdit ? <IconButton icon={Pencil} label="Edit" iconSize={18} onPress={() => router.push({ pathname: '/card/edit', params: { id: card.id } })} /> : undefined}
       footer={
         <View style={[styles.row, { gap: spacing.sm }]}>
-          <Button label="Listen" variant="soft" icon={<Volume2 size={17} color={colors.ink} />} onPress={() => speak(germanText(card))} style={styles.grow} />
+          <Button label="Listen" variant="soft" icon={<Volume2 size={17} color={colors.ink} />} onPress={() => speak(cardText(card, code))} style={styles.grow} />
           <Button label="Practise" icon={<Play size={14} color={colors.onPrimary} fill={colors.onPrimary} />} onPress={() => router.push({ pathname: '/practice', params: { card: card.id } })} style={styles.grow} />
         </View>
       }

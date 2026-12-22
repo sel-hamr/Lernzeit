@@ -16,7 +16,7 @@ import { STORY_TAG } from '@/data/stories'
 import type { Card, StoryWord, TopicColor } from '@lernzeit/core/types'
 import { LAST_DECK_KEY } from '@/features/flashcards/QuickAdd'
 import { storage } from '@/lib/browser'
-import { GENDER_LABEL, germanText, wordKind } from '@lernzeit/core/german'
+import { cardForms, cardText, kindLine } from '@lernzeit/core/wordCards'
 import { lookupKey, type Knowledge } from '@lernzeit/core/reader'
 import { baseFormText } from '@lernzeit/core/storyWords'
 import { speak, voiceOptions } from '@/data/voice'
@@ -73,7 +73,8 @@ export function WordPanel({
 
 function WordCards({ word, cards, vocabulary, from, onSpeak }: { word: string; cards: Card[]; vocabulary: Vocabulary; from: WordSource; onSpeak: (text: string) => void }) {
   const learning = useLearningText()
-  const isForm = cards.every((c) => ![c.german, germanText(c)].some((text) => lookupKey(text) === lookupKey(word)))
+  const { code } = useLanguage()
+  const isForm = cards.every((c) => ![c.german, cardText(c, code)].some((text) => lookupKey(text) === lookupKey(word)))
   return (
     <div className="flex flex-col gap-5">
       {isForm && (
@@ -96,15 +97,13 @@ function CardBlock({ card, knowledge, compact, onSpeak }: { card: Card; knowledg
   const language = useLanguage()
   const navigate = useNavigate()
   const chip = KNOWLEDGE_CHIP[knowledge]
-  const kind = [wordKind(card), card.gender && GENDER_LABEL[card.gender]].filter(Boolean).join(', ')
+  const kind = kindLine(card, language.code)
   // Flashcards shows the current language, which another device may have switched since this text was opened.
   const openCard = async () => {
     await setLearningLanguage(language.code)
     navigate(`/flashcards?card=${card.id}`)
   }
-  const rows: [string, string][] = []
-  if (card.plural) rows.push(['Plural', card.plural])
-  if (card.verbForms) rows.push(['Verb forms', card.verbForms])
+  const rows = cardForms(card, language.code, { tenses: false })
   if (card.exampleDe) rows.push(['Example', card.exampleDe])
 
   return (
@@ -119,7 +118,7 @@ function CardBlock({ card, knowledge, compact, onSpeak }: { card: Card; knowledg
             {card.english} · {kind}
           </div>
         </div>
-        <Button variant="outline" iconOnly aria-label={`Play ${language.name} audio`} onClick={() => onSpeak(germanText(card))}>
+        <Button variant="outline" iconOnly aria-label={`Play ${language.name} audio`} onClick={() => onSpeak(cardText(card, language.code))}>
           <Volume2 size={18} strokeWidth={1.8} />
         </Button>
       </div>
@@ -227,7 +226,7 @@ function AddWordForm({ word, sentence, note, from, onAdded }: { word: string; se
         { kind: 'keep' },
       )
       storage.set(LAST_DECK_KEY, target)
-      toast(`Added “${germanText(card)}”`, { action: { label: 'Edit', onClick: () => openCardEditor({ cardId: card.id }) } })
+      toast(`Added “${cardText(card, language.code)}”`, { action: { label: 'Edit', onClick: () => openCardEditor({ cardId: card.id }) } })
       onAdded(card.id)
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Could not add the word', { tone: 'error' })

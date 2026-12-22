@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { ActiveTimer, CardReview, Deck, ReviewLog, TopicWithGoal } from './types'
 import { checkAnswer, diffChars } from './answer'
-import { germanText, parseCloze, splitArticle, wordKind } from './german'
+import { parseCloze, splitArticle, wordKind } from './german'
+import { cardText } from './wordCards'
 import { computeStreak, goalFor, indexMinutes, isGoalHit, topicStreak, uniformGoals, withGoalChange } from './goals'
 import { heatLevel, topicWeek, weekSummary } from './history'
 import { buildPickedQueue, buildPracticeQueue, buildQueue, comesBackSoon, deckReturn, pickNextReview, requeueAfterRating, returnLabel, studiesAhead, usageToday } from './queue'
@@ -219,8 +220,8 @@ describe('German helpers', () => {
 
   it('shows plural-only nouns with their article', () => {
     const leute = { type: 'word' as const, german: 'Leute', plural: 'die Leute', partOfSpeech: 'noun' }
-    expect(germanText(leute)).toBe('die Leute')
-    expect(germanText({ type: 'word', german: 'Hund', gender: 'der' })).toBe('der Hund')
+    expect(cardText(leute, 'de')).toBe('die Leute')
+    expect(cardText({ type: 'word', german: 'Hund', gender: 'der' }, 'de')).toBe('der Hund')
     expect(wordKind({ type: 'word', german: 'gehen', partOfSpeech: 'verb' })).toBe('verb')
   })
 

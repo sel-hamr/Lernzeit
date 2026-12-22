@@ -1,4 +1,4 @@
-import { germanText } from '@lernzeit/core/german'
+import { cardText } from '@lernzeit/core/wordCards'
 import { count } from '@lernzeit/core/text'
 import type { Card, Doc, Story } from '@lernzeit/core/types'
 import { useRouter } from 'expo-router'
@@ -63,7 +63,7 @@ function SearchScreen() {
   const { items, total } = useMemo(() => {
     if (!q) return { items: [] as Item[], total: 0 }
     const lower = q.toLowerCase()
-    const foundCards = hidden.includes('flashcards') ? [] : cards.filter((c) => cardMatches(c, q)).sort((a, b) => a.german.localeCompare(b.german, code))
+    const foundCards = hidden.includes('flashcards') ? [] : cards.filter((c) => cardMatches(c, q, code)).sort((a, b) => a.german.localeCompare(b.german, code))
     const foundStories = hidden.includes('stories') ? [] : stories.filter((s) => has(lower, s.title, s.text, s.translation, s.tags.join(' ')))
     const foundDocs = hidden.includes('docs') ? [] : docs.filter((d) => has(lower, d.title, d.body, d.tags.join(' ')))
     const list: Item[] = []
@@ -129,7 +129,7 @@ function SearchScreen() {
       case 'card':
         return row(
           () => router.push(`/card/${item.card.id}`),
-          `Card: ${germanText(item.card)}, ${item.card.english}`,
+          `Card: ${cardText(item.card, code)}, ${item.card.english}`,
           <CardPicture card={item.card} height={56} emojiSize={28} style={{ width: 56, borderRadius: 14 }} />,
           <GermanLine card={item.card} numberOfLines={2} style={[type.bodyMedium, { color: colors.ink }]} />,
           [item.card.english, deckNames.get(item.card.deckId)].filter(Boolean).join(' · '),

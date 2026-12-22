@@ -17,7 +17,8 @@ import { useAllDecks, useCard, useCards, useDecks, useLanguage, useLogsForCard, 
 import { languageOf } from '@lernzeit/core/languages'
 import type { Card, Deck, Topic } from '@lernzeit/core/types'
 import { useMediaQuery } from '@/lib/browser'
-import { GENDER_LABEL, germanText, stripCloze, wordKind } from '@lernzeit/core/german'
+import { stripCloze, wordKind } from '@lernzeit/core/german'
+import { cardForms, cardText, kindLine } from '@lernzeit/core/wordCards'
 import { speak, voiceOptions } from '@/data/voice'
 import { directionLabel, directionsFor } from '@lernzeit/core/srs'
 import { pickedState } from '@lernzeit/core/picked'
@@ -95,13 +96,12 @@ function CardDetail({ card, deck }: { card: Card; deck?: Deck }) {
   const canEdit = useCanEditLibrary()
   const directions = deck ? directionsFor(card, deck) : []
   const allDirections = card.type === 'cloze' ? (['cloze'] as const) : (['imageToDe', 'enToDe', 'deToEn'] as const)
-  const say = () => speak(germanText(card), voiceOptions(settings))
+  const say = () => speak(cardText(card, language.code), voiceOptions(settings))
 
   const rows: [string, React.ReactNode][] = []
   if (card.type === 'word') {
     rows.push([language.meaning.name, card.english])
-    if (card.plural) rows.push(['Plural', card.plural])
-    if (card.verbForms) rows.push(['Verb forms', card.verbForms])
+    rows.push(...cardForms(card, language.code, { tenses: true }))
     if (card.exampleDe) rows.push(['Example', card.exampleDe])
     if (card.exampleEn) rows.push(['Translation', card.exampleEn])
   } else {
@@ -110,7 +110,7 @@ function CardDetail({ card, deck }: { card: Card; deck?: Deck }) {
   if (card.tags.length) rows.push(['Tags', card.tags.join(', ')])
   rows.push(['Reviews', reviewScore(logs)])
 
-  const kind = card.type === 'word' ? [card.english, wordKind(card) + (card.gender ? `, ${GENDER_LABEL[card.gender]}` : '')].join(' · ') : wordKind(card)
+  const kind = card.type === 'word' ? [card.english, kindLine(card, language.code)].join(' · ') : wordKind(card)
 
   return (
     <div className="flex flex-col gap-4">
