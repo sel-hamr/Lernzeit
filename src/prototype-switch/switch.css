@@ -1,0 +1,12 @@
+/* PROTOTYPE for issue 68. The Android app's Lime palette, over the web tokens. */
+.lime {
+  --color-sidebar: #f2f2f4; --color-main: #fff; --color-soft: #f6f6f8; --color-field: #f6f6f8; --color-track: #ededf0;
+  --color-ink: #16181a; --color-ink-2: #3b3f44; --color-muted: #686d75; --color-line: #e7e7eb; --color-line-strong: #d6d6dc;
+  --color-button-dark: #16181a; --color-on-dark: #fff; --color-sage: #eef8c8; --color-sage-ink: #4e6110; --color-sage-dot: #a9c73a; --color-sage-border: #d4f24a;
+}
+[data-theme='dark'] .lime {
+  --color-sidebar: #0e0f11; --color-main: #1a1c1f; --color-soft: #232529; --color-field: #232529; --color-track: #2a2d31;
+  --color-ink: #f2f3f5; --color-ink-2: #c9ccd1; --color-muted: #8d9299; --color-line: #2a2d31; --color-line-strong: #3a3d42;
+  --color-button-dark: #d4f24a; --color-on-dark: #16181a; --color-sage: #2a3112; --color-sage-ink: #ddf57a; --color-sage-dot: #d4f24a; --color-sage-border: #56691e;
+}
+.ar { font-family: 'Geist', 'Noto Naskh Arabic', sans-serif; font-size: 1.16em; line-height: 1.75; }
