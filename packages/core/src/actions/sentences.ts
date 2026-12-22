@@ -70,7 +70,7 @@ function cleanSentence(input: NewSentence, n: number, language: LanguageCode): N
     words: list(input.words, 'words').map((note, i): NewSentenceWord => {
       const name = (field: string) => `note ${i + 1}'s ${field}`
       if (typeof note !== 'object' || note === null) return refuse(`note ${i + 1} must be an object.`)
-      const gender = noteGenderProblem({ baseForm: typeof note.baseForm === 'string' ? note.baseForm : '', gender: note.gender, nounGender: note.nounGender }, language)
+      const gender = noteGenderProblem(note, language)
       if (gender) refuse(`note ${i + 1} (${typeof note.word === 'string' ? note.word.trim() : '?'}): ${gender}`)
       const alsoTap = note.alsoTap === undefined ? [] : list(note.alsoTap, name('alsoTap'))
       const why = note.whyHere

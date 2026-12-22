@@ -1,7 +1,6 @@
 import type { Gender, StoryWord } from './types'
 import type { LanguageCode } from './languages'
 import { lookupKey, tokenize, type Piece } from './reader'
-import { noteBaseForm } from './wordCards'
 
 /*
  * Links teaching notes to the words of a story. A note names its word and
@@ -69,9 +68,6 @@ export function indexStoryWords(paragraphs: string[], notes: StoryWord[] = [], l
   }
   return { placed, byWord, language }
 }
-
-/** A note's dictionary form, with the article for a German noun: what to show and what to save as a card. */
-export const baseFormText = noteBaseForm
 
 export interface StoryWordMatch {
   note: StoryWord

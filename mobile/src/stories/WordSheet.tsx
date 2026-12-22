@@ -3,9 +3,9 @@
  * (its meaning, and why it has this form in this sentence); then its card, or a form to add it. The
  * Sentences screen opens it for the card alone, since the word's note is in the Sentence's card.
  */
-import { cardForms, cardFromNote, cardText, kindLine, noteKindLine, shownBaseForm } from '@lernzeit/core/wordCards'
+import { cardForms, cardFromNote, cardText, kindLine, noteBaseForm, noteKindLine, shownBaseForm } from '@lernzeit/core/wordCards'
 import { lookupKey, type Knowledge } from '@lernzeit/core/reader'
-import { baseFormText, type StoryWordMatch } from '@lernzeit/core/storyWords'
+import type { StoryWordMatch } from '@lernzeit/core/storyWords'
 import type { Card, StoryWord } from '@lernzeit/core/types'
 import { useRouter } from 'expo-router'
 import { ExternalLink, Lightbulb, Plus, Volume2 } from 'lucide-react-native'
@@ -186,7 +186,7 @@ function UnknownWord({ word, sentence, note, from, showHeader, onSay, onAdded }:
   const library = useLocalLibrary()
   const decks = useDecks()
   const canEdit = useCanEditLibrary()
-  const [german, setGerman] = useState(note ? baseFormText(note) : word)
+  const [german, setGerman] = useState(note ? noteBaseForm(note) : word)
   const [english, setEnglish] = useState(note?.translation ?? '')
   const [deckId, setDeckId] = useState(decks[0]?.id)
   const ready = !!german.trim() && !!english.trim()

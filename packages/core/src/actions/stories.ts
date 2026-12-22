@@ -106,7 +106,8 @@ function cleanStoryWord(note: StoryWord, paragraphs: string[], language: Languag
     if (typeof note.sentence !== 'string' || note.sentence.length > MAX_STORY_SENTENCE) {
       throw new Error(`sentence must be one sentence of the story, under ${MAX_STORY_SENTENCE} characters.`)
     }
-    const gender = noteGenderProblem({ baseForm: typeof note.baseForm === 'string' ? note.baseForm : '', gender: note.gender, nounGender: note.nounGender }, language)
+    text(note.baseForm, 'baseForm')
+    const gender = noteGenderProblem(note, language)
     if (gender) throw new Error(gender)
     if (note.alsoTap !== undefined && !Array.isArray(note.alsoTap)) throw new Error('alsoTap must be a list of words.')
     const { grammar } = note

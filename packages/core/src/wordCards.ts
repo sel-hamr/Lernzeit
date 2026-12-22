@@ -194,7 +194,7 @@ export function meaningProblem(language: LanguageCode, meaningText: string): str
  * Claude, CSV import and the Starters share. An empty list means it fits.
  */
 export function cardProblems(card: CheckedCard, language: LanguageCode): CardProblem[] {
-  const problems: CardProblem[] = genderProblems(card.german, card, language, 'the word')
+  const problems: CardProblem[] = genderProblems(card.german, card, language, { note: false })
   const add = (field: CardProblem['field'], message: string) => problems.push({ field, message })
   if (language === 'de') {
     if (card.feminine) add('feminine', 'Only French adjectives have a feminine.')
@@ -212,7 +212,8 @@ export function cardProblems(card: CheckedCard, language: LanguageCode): CardPro
  * how to fix it: German takes der/die/das in `gender`, French m/f in `nounGender` with the article in
  * the text, English neither.
  */
-function genderProblems(text: string, { gender, nounGender }: { gender?: string; nounGender?: string }, language: LanguageCode, where: string): CardProblem[] {
+function genderProblems(text: string, { gender, nounGender }: { gender?: string; nounGender?: string }, language: LanguageCode, { note }: { note: boolean }): CardProblem[] {
+  const where = note ? 'baseForm' : 'the word'
   const problems: CardProblem[] = []
   const add = (field: CardProblem['field'], message: string) => problems.push({ field, message })
   if (language === 'de') {
@@ -221,7 +222,7 @@ function genderProblems(text: string, { gender, nounGender }: { gender?: string;
   }
   if (language === 'fr') {
     // A card's article is in its word already; a note's goes in baseForm.
-    if (gender) add('gender', `French nouns use nounGender (m or f), not gender.${where === 'baseForm' ? ' Write the article in baseForm: la pomme.' : ''}`)
+    if (gender) add('gender', `French nouns use nounGender (m or f), not gender.${note ? ' Write the article in baseForm: la pomme.' : ''}`)
     if (nounGender) {
       const article = frenchArticle(text.trim())
       const shown = article && genderOfArticle(article.article)
@@ -242,8 +243,10 @@ function genderProblems(text: string, { gender, nounGender }: { gender?: string;
  * Why a word note's gender does not fit its Learning language, with the fix, or undefined: the
  * rules of a card's gender, with the article in `baseForm` (docs/languages.md, "Word notes").
  */
-export function noteGenderProblem(note: { baseForm: string; gender?: string; nounGender?: string }, language: LanguageCode): string | undefined {
-  return genderProblems(note.baseForm, note, language, 'baseForm')[0]?.message
+export function noteGenderProblem(note: { baseForm?: unknown; gender?: unknown; nounGender?: unknown }, language: LanguageCode): string | undefined {
+  // Claude could send anything; what is not text is no gender here.
+  const text = (value: unknown) => (typeof value === 'string' && value ? value : undefined)
+  return genderProblems(text(note.baseForm) ?? '', { gender: text(note.gender), nounGender: text(note.nounGender) }, language, { note: true })[0]?.message
 }
 
 type ShownCard = Pick<Card, 'type' | 'german'> & Partial<Pick<Card, 'gender' | 'nounGender' | 'plural' | 'partOfSpeech'>>
@@ -385,6 +388,18 @@ export function colourOf(card: Partial<Pick<Card, 'gender' | 'nounGender'>>, lan
   if (language === 'de') return card.gender
   if (language === 'fr' && card.nounGender) return card.nounGender === 'm' ? 'der' : 'die'
   return undefined
+}
+
+/**
+ * The colour of a word in a story: the one every card behind it agrees on, from the cards and not
+ * the notes; none when they disagree or are not nouns.
+ */
+export function wordColour(cardIds: string[], cardOf: (id: string) => Partial<Pick<Card, 'gender' | 'nounGender'>> | undefined, language: LanguageCode): Gender | undefined {
+  const colours = new Set(cardIds.map((id) => {
+    const card = cardOf(id)
+    return card && colourOf(card, language)
+  }))
+  return colours.size === 1 ? [...colours][0] : undefined
 }
 
 type NoteFields = { baseForm: string; partOfSpeech: string; gender?: Gender; nounGender?: NounGender }

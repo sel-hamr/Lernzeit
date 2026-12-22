@@ -5,7 +5,7 @@ import type { Gender } from '@lernzeit/core/types'
 import type { Piece, WordStatus } from '@lernzeit/core/reader'
 import { statusOf, type AnnotatedStory, type Vocabulary } from './vocabulary'
 import { useLanguage, useLearningText, useMeaningText } from '@/data/hooks'
-import { colourOf } from '@lernzeit/core/wordCards'
+import { wordColour } from '@lernzeit/core/wordCards'
 import { GENDER_KEY, HIGHLIGHT_SAMPLES } from '@lernzeit/core/storyWords'
 
 /** A word in the story, by its paragraph and its offset in that paragraph. */
@@ -25,17 +25,8 @@ const STATUS_CLASS: Record<WordStatus, string> = {
 
 const GENDER_CLASS: Record<Gender, string> = { der: 'text-der', die: 'text-die', das: 'text-das' }
 
-/**
- * The gender colour every noun card behind a word agrees on, from the cards and not the notes; none
- * when the cards disagree or are not nouns. French masculine takes der's colour and feminine die's.
- */
-function genderOf(piece: Piece, vocabulary: Vocabulary): Gender | undefined {
-  const genders = new Set(piece.cardIds.map((id) => {
-    const card = vocabulary.cards.get(id)
-    return card && colourOf(card, vocabulary.lexicon.language)
-  }))
-  return genders.size === 1 ? [...genders][0] : undefined
-}
+/** The gender colour of a word, from its cards (core's wordColour). */
+const genderOf = (piece: Piece, vocabulary: Vocabulary): Gender | undefined => wordColour(piece.cardIds, (id) => vocabulary.cards.get(id), vocabulary.lexicon.language)
 
 /** Arrow keys move between words, so the whole text is a single stop for Tab. */
 function moveBetweenWords(e: KeyboardEvent<HTMLElement>) {

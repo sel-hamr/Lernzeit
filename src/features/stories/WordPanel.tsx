@@ -16,9 +16,8 @@ import { STORY_TAG } from '@/data/stories'
 import type { Card, StoryWord, TopicColor } from '@lernzeit/core/types'
 import { LAST_DECK_KEY } from '@/features/flashcards/QuickAdd'
 import { storage } from '@/lib/browser'
-import { cardForms, cardFromNote, cardText, kindLine } from '@lernzeit/core/wordCards'
+import { cardForms, cardFromNote, cardText, kindLine, noteBaseForm } from '@lernzeit/core/wordCards'
 import { lookupKey, type Knowledge } from '@lernzeit/core/reader'
-import { baseFormText } from '@lernzeit/core/storyWords'
 import { speak, voiceOptions } from '@/data/voice'
 import type { Vocabulary } from './vocabulary'
 
@@ -208,7 +207,7 @@ function AddWordForm({ word, sentence, note, from, onAdded }: { word: string; se
   const { toast } = useFeedback()
   const { openCardEditor } = useUI()
   const id = useId()
-  const [german, setGerman] = useState(note ? baseFormText(note) : word)
+  const [german, setGerman] = useState(note ? noteBaseForm(note) : word)
   const [english, setEnglish] = useState(note?.translation ?? '')
   const [deckId, setDeckId] = useState(() => storage.get(LAST_DECK_KEY) ?? '')
   const [saving, setSaving] = useState(false)
