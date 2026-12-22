@@ -18,9 +18,11 @@ import { stackAnimation } from '../src/motion'
 import { createServices } from '../src/services'
 import { followRoleOnSync } from '../src/role'
 import { useCanEditLibrary } from '../src/libraryAccess'
+import { OpeningProvider, useOpening } from '../src/data/firstLanguage'
 import { LearningLanguageProvider } from '../src/data/learningLanguage'
 import { LocalLibraryProvider } from '../src/store/live'
 import { SyncEngineProvider } from '../src/sync/engineContext'
+import { LAST_SYNCED_KEY } from '../src/sync/status'
 import { startSyncTriggers } from '../src/sync/triggers'
 import { useLiveQuery } from '../src/store/live'
 import { ThemeProvider, useTheme, type ThemePreference } from '../src/theme'
@@ -50,6 +52,7 @@ export default function RootLayout() {
   const [loaded, error] = useFonts({ Geist_400Regular, Geist_500Medium, Geist_600SemiBold })
   // Opened once, on the first render: the library, the cloud client and the account.
   const [services] = useState(createServices)
+  const [syncedBefore] = useState(() => services.library.getMeta<number>(LAST_SYNCED_KEY))
   const ready = loaded || error !== null
 
   useEffect(() => {
@@ -81,7 +84,9 @@ export default function RootLayout() {
             <SyncEngineProvider engine={services.engine}>
               <LearningLanguageProvider>
                 <SettingsTheme>
-                  <Screens />
+                  <OpeningProvider syncedBefore={syncedBefore}>
+                    <Screens />
+                  </OpeningProvider>
                 </SettingsTheme>
               </LearningLanguageProvider>
             </SyncEngineProvider>
@@ -96,6 +101,8 @@ function Screens() {
   const { scheme, colors } = useTheme()
   // An account in the store means signed in, even offline; only its absence shows the sign-in screen.
   const signedIn = useAccount() !== null
+  // A new User first says what they want to learn (app/learn.tsx).
+  const opens = useOpening() === 'app'
   const canEditLibrary = useCanEditLibrary()
 
   // The window behind the screens (seen during transitions and the keyboard) matches the theme.
@@ -112,7 +119,7 @@ function Screens() {
       <NavigationBar style={scheme === 'dark' ? 'light' : 'dark'} />
       {/* Pages slide in from the right, practice and editors rise from the bottom, search fades (motion/transitions.ts). */}
       <Stack screenOptions={({ route }) => ({ headerShown: false, contentStyle: { backgroundColor: colors.canvas }, animation: stackAnimation(route.name, reduced) })}>
-        <Stack.Protected guard={signedIn}>
+        <Stack.Protected guard={signedIn && opens}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="more/[id]" />
           <Stack.Screen name="search" />
@@ -136,6 +143,9 @@ function Screens() {
             <Stack.Screen name="grammar/edit" />
             <Stack.Screen name="doc/edit" />
           </Stack.Protected>
+        </Stack.Protected>
+        <Stack.Protected guard={signedIn && !opens}>
+          <Stack.Screen name="learn" />
         </Stack.Protected>
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="sign-in" />

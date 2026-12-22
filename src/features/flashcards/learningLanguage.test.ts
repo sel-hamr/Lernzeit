@@ -159,7 +159,8 @@ describe('adding to a Learning language', () => {
     await page.click('Edit the dog')
     await page.findText('Example sentence (French)')
     const offered = () => [...page.container.querySelectorAll('select[aria-label="Deck"] option')].map((o) => o.textContent)
-    expect(offered()).toEqual(['Mots', 'Animaux', 'New deck…'])
+    // The decks come a moment after the card.
+    await vi.waitFor(() => expect(offered()).toEqual(['Mots', 'Animaux', 'New deck…']))
 
     await page.fill('#card-plural', 'les chiens')
     await switchElsewhere('en')

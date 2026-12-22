@@ -65,6 +65,19 @@ describe('makeStarter', () => {
     for (const secret of ['private', 'Google Deutsch', 'goalMinutes', 'fsrs', 'readCount', 'topicId']) expect(text).not.toContain(secret)
   })
 
+  it('takes only what is German', () => {
+    const french = { language: 'fr', createdAt: 3 }
+    const mixed = makeStarter({
+      ...backup,
+      decks: [...backup.decks, { id: 'd3', name: 'Mots', order: 9, ...french }],
+      cards: [...backup.cards, { id: 'c3', deckId: 'd3', type: 'word', english: 'house', german: 'maison', createdAt: 3 }],
+      stories: [...backup.stories, { id: 'st3', title: 'Au parc', text: 'c', ...french }],
+      questions: [...backup.questions, { id: 'q2', set: 'Moi', question: 'Qui ?', ...french }],
+      grammarTopics: [...backup.grammarTopics, { id: 'g2', title: 'Articles', ...french }],
+    })
+    expect(mixed).toEqual(starter)
+  })
+
   it('refuses a file that is not a backup', () => {
     expect(() => makeStarter({ ...backup, app: 'other' })).toThrow('not a Lernzeit backup')
   })

@@ -65,7 +65,11 @@ export function startSyncTriggers({ engine, library, appState = AppState, netInf
   let wasSignedIn = signedIn()
   const stopAccount = library.subscribe(['meta'], () => {
     const now = signedIn()
-    if (now && !wasSignedIn) sync()
+    if (now && !wasSignedIn) {
+      // How the sync before this sign-in ended says nothing about the one that starts now.
+      setSyncStatus({ state: 'syncing' })
+      sync()
+    }
     wasSignedIn = now
     updateInterval()
   })

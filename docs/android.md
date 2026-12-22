@@ -111,3 +111,6 @@ The app shows one Learning language at a time, as the web does ([languages.md](l
   Questions, and Today above "Your decks" and the word of the day.
 - A screen that must not change while it is open (a round, a card, a story, an editor) sits in a
   `KeepLanguage`. An open `Sheet` keeps the language by itself until it closes.
+- `mobile/app/learn.tsx` asks a new User what they want to learn, and shows the wait for the first sync
+  before it. `mobile/src/data/firstLanguage.tsx` decides whether it or the app is open. The
+  walkthrough shows after it, once per phone, and names the language.

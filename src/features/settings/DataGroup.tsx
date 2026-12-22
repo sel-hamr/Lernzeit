@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Download, HardDriveDownload, RotateCcw, Smartphone, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { useFeedback } from '@/components/ui/feedback'
-import { downloadFile, exportBackup, resetAllData, resetMyProgress, restoreBackup } from '@/data/io'
+import { downloadFile, exportBackup, resetAllData, resetMyProgress, restoreBackup, restoreWarningFor } from '@/data/io'
 import { isStandalone, useInstallPrompt } from '@/lib/install'
 import { dateKey } from '@lernzeit/core/time'
 import { count } from '@lernzeit/core/text'
@@ -74,17 +74,23 @@ export function DataGroup() {
       toast('That file is not valid JSON', { tone: 'error' })
       return
     }
-    const ok = await confirm({
-      title: 'Restore this backup?',
-      body: signedIn
-        ? 'This replaces the Library with the backup on every User’s devices, and your own Progress with the one in it. Everyone keeps their Progress on the cards the backup has.'
-        : 'This replaces your library on every device with the backup.',
-      confirmLabel: 'Replace my data',
-      danger: true,
-    })
-    if (!ok) return
     setBusy('restore')
     try {
+      const warning = await restoreWarningFor(parsed)
+      const ok = await confirm({
+        title: 'Restore this backup?',
+        body: (
+          <>
+            {warning && <strong className="mb-3 block font-semibold text-red-ink">{warning}</strong>}
+            {signedIn
+              ? 'This replaces the Library with the backup on every User’s devices, and your own Progress with the one in it. Everyone keeps their Progress on the cards the backup has.'
+              : 'This replaces your library on every device with the backup.'}
+          </>
+        ),
+        confirmLabel: 'Replace my data',
+        danger: true,
+      })
+      if (!ok) return
       const result = await restoreBackup(parsed)
       toast(`Restored ${count(result.cards, 'card')}, ${count(result.sessions, 'session')} and ${count(result.tasks, 'task')}. Uploading to your other devices…`)
     } catch (err) {

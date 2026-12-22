@@ -59,6 +59,9 @@ export function isLibraryTable(tbl: SyncTable): boolean {
  */
 export const SYNCED_KV_KEYS = ['settings', 'activeTimer', 'seeded', 'starterConjugations', 'starterGrammar', 'starterOffer', 'timeZone', 'learningLanguage'] as const
 
+/** The kv key of the User's current Learning language. Reset my Progress and Delete all data keep it; every other synced key goes. */
+export const LEARNING_LANGUAGE_KEY = 'learningLanguage' satisfies (typeof SYNCED_KV_KEYS)[number]
+
 /** Settings that belong to one device: its voices, its look and its reminders. */
 export const DEVICE_SETTING_KEYS = [
   'voiceEngine',

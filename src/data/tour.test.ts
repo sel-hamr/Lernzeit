@@ -39,7 +39,7 @@ describe('tour state', () => {
   })
 
   it('knows when there is nothing to practise or read', async () => {
-    expect(await getTourFacts(database)).toEqual({ cards: false, story: undefined, recall: true })
+    expect(await getTourFacts(database)).toEqual({ language: 'de', cards: false, story: undefined, recall: true })
   })
 
   it('opens the story highest in the list that has word notes', async () => {
@@ -68,7 +68,7 @@ describe('tour state', () => {
     await database.stories.bulkAdd([{ ...base, id: 'german', title: 'Ein Tag' }, { ...base, id: 'french', title: 'Un jour', language: 'fr' }] as never)
     expect(await getTourFacts(database)).toMatchObject({ cards: true, story: 'german' })
     await setLearningLanguage('fr', database)
-    expect(await getTourFacts(database)).toMatchObject({ cards: false, story: 'french' })
+    expect(await getTourFacts(database)).toMatchObject({ language: 'fr', cards: false, story: 'french' })
   })
 
   it('knows when practice asks you to type', async () => {

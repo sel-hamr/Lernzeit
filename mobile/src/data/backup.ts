@@ -4,18 +4,20 @@
  * then this phone's library, as one change that is not recorded for upload, and the new rows wait in
  * the outbox, stamped after the cloud's reset. If the cloud cannot be reset nothing changes here.
  * Reset my Progress does the same for the User's own Progress only and leaves the Library alone.
+ * Both resets keep the User's current Learning language; a restore takes the backup's.
  */
-import { assertBackup, assertUniqueIds, type Backup } from '@lernzeit/core/backup'
+import { readBackup, restoreWarning, type Backup } from '@lernzeit/core/backup'
 import { splitPersonalState, withPersonalState } from '@lernzeit/core/personal'
-import { isLibraryTable, isSynced, SYNC_TABLES, splitSettings } from '@lernzeit/core/sync'
+import { isLibraryTable, isSynced, LEARNING_LANGUAGE_KEY, SYNC_TABLES, splitSettings } from '@lernzeit/core/sync'
 import type { StoredImage } from '@lernzeit/core/types'
 import { OfflineError, SignedOutError, type Api } from '../api'
 import { ACCOUNT_KEY, type LocalLibrary, type OutboxEntry } from '../store/library'
-import { REVIEWS_CURSOR_KEY } from '../sync/engine'
+import { REVIEWS_CURSOR_KEY, type SyncEngine } from '../sync/engine'
 import { MISSING_IMAGES_KEY } from '../sync/shared'
 import type { ImageFiles } from '../sync/imageFiles'
 import { withSyncLock } from '../sync/lock'
 import { deviceTimeZone, recordTimeZone } from '../timeZone'
+import { getLearningLanguage } from './learningLanguage'
 import { readSettings } from './settings'
 
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
@@ -65,8 +67,9 @@ export async function exportBackup(library: LocalLibrary, files: ImageFiles): Pr
   }
   return {
     app: 'lernzeit',
-    version: 1,
+    version: 2,
     exportedAt: Date.now(),
+    learningLanguage: getLearningLanguage(library),
     sessions: all('sessions'),
     decks: all('decks'),
     cards: all('cards'),
@@ -106,11 +109,24 @@ function queueAll(library: LocalLibrary, at: number) {
   library.putOutboxEntries(entries)
 }
 
+const isLearningLanguage = (tbl: string, id: string) => tbl === 'kv' && id === LEARNING_LANGUAGE_KEY
+
+/**
+ * After a reset, which kept the current Learning language: a User who never picked one has been in
+ * German, and that is saved, so the app does not ask them what they want to learn once their
+ * Progress is gone. It is stamped 0, so a choice made on another device wins over it.
+ */
+function saveLearningLanguage(library: LocalLibrary) {
+  if (library.get('kv', LEARNING_LANGUAGE_KEY) !== undefined) return
+  library.put('kv', { key: LEARNING_LANGUAGE_KEY, value: getLearningLanguage(library) })
+  library.putOutboxEntries([{ tbl: 'kv', id: LEARNING_LANGUAGE_KEY, at: 0 }])
+}
+
 /**
  * Empties the cloud, then this phone, under the sync lock (so no sync pushes the old library back in
  * between); `write` adds the new library in the same local transaction. Kept: the device id, the
- * account, and every kv key that does not sync (this phone's settings, its walkthrough). A restore
- * names the backup's cards in `keepCards`, so every User's Progress on them stays in the cloud.
+ * account, and every kv key that does not sync (this phone's settings, its walkthrough); without
+ * `write`, the current Learning language too. A restore names the backup's cards in `keepCards`, so every User's Progress on them stays in the cloud.
  */
 async function replaceLibrary(library: LocalLibrary, api: Api, task: string, failed: string, write?: () => void, keepCards?: string[]): Promise<void> {
   if (library.getMeta(ACCOUNT_KEY) === undefined) throw new Error(`Sign in to ${task}.`)
@@ -129,13 +145,13 @@ async function replaceLibrary(library: LocalLibrary, api: Api, task: string, fai
         library.applyRemote((remote) => {
           for (const tbl of SYNC_TABLES) {
             for (const id of library.listIds(tbl)) {
-              if (tbl === 'kv' && !isSynced(tbl, id)) continue
+              if ((tbl === 'kv' && !isSynced(tbl, id)) || (!write && isLearningLanguage(tbl, id))) continue
               remote.apply({ tbl, id, data: null, updatedAt: resetAt, deleted: true })
             }
           }
-          for (const entry of library.outbox()) library.removeOutboxEntry(entry.tbl, entry.id)
+          for (const entry of library.outbox()) if (write || !isLearningLanguage(entry.tbl, entry.id)) library.removeOutboxEntry(entry.tbl, entry.id)
           library.removeMeta(MISSING_IMAGES_KEY)
-          if (!write) return
+          if (!write) return saveLearningLanguage(library)
           write()
           queueAll(library, at)
         })
@@ -157,11 +173,30 @@ async function replaceLibrary(library: LocalLibrary, api: Api, task: string, fai
   recordTimeZone(library, deviceTimeZone())
 }
 
+/**
+ * What a restore of this file would delete because the backup has nothing in its Learning language,
+ * to say before it runs, or undefined for nothing. Syncs first where it can, so that it counts what
+ * the cloud has. Throws a readable error for a file that cannot be restored.
+ */
+export async function restoreWarningFor(library: LocalLibrary, raw: unknown, engine?: Pick<SyncEngine, 'syncNow'>): Promise<string | undefined> {
+  const backup = readBackup(raw)
+  await engine?.syncNow().catch(() => {})
+  return restoreWarning(
+    {
+      decks: library.list('decks'),
+      cards: library.list('cards'),
+      stories: library.list('stories'),
+      questions: library.list('questions'),
+      grammarTopics: library.list('grammarTopics'),
+      sentences: library.list('sentences'),
+    },
+    backup,
+  )
+}
+
 /** Replaces the library on every device with the backup. Resolves once it is stored on this phone; the upload goes on in the background. */
 export async function restoreBackup(library: LocalLibrary, api: Api, files: ImageFiles, raw: unknown): Promise<{ cards: number; sessions: number; tasks: number }> {
-  assertBackup(raw)
-  const backup = raw
-  assertUniqueIds(backup)
+  const backup = readBackup(raw)
   // The pictures first: files are written outside the transaction.
   const pictures = backup.images.map((img) => ({ img, ...parseDataUrl(img.dataUrl) }))
   for (const p of pictures) await files.write(files.pathFor(p.img.id), p.bytes)
@@ -196,6 +231,7 @@ export async function restoreBackup(library: LocalLibrary, api: Api, files: Imag
       library.put('images', { id: img.id, width: img.width, height: img.height, fit: img.fit, type })
     }
     library.put('kv', { key: 'seeded', value: Date.now() })
+    library.put('kv', { key: LEARNING_LANGUAGE_KEY, value: backup.learningLanguage })
     if (backup.settings) {
       const { shared, device } = splitSettings(backup.settings)
       library.put('kv', { key: 'settings', value: shared })
@@ -208,18 +244,17 @@ export async function restoreBackup(library: LocalLibrary, api: Api, files: Imag
   return { cards: backup.cards.length, sessions: backup.sessions.length, tasks: backup.tasks.length }
 }
 
-/** Deletes the library on every device; the app starts empty again. Needs a sign-in and the cloud. */
+/** Deletes the library on every device; the app starts empty again, in the same Learning language. Needs a sign-in and the cloud. */
 export async function resetAllData(library: LocalLibrary, api: Api): Promise<void> {
   await replaceLibrary(library, api, 'reset your library', 'Reset failed.')
 }
 
-
 /**
  * Resets the signed-in User's Progress on every device and leaves the Library alone: the cloud
  * empties their Progress first, then this phone deletes its copy, as one change that is not recorded
- * for upload (their other devices pull the deletes). Library edits still waiting to go up stay. The
- * next sync makes fresh review records for the Library's cards. If the cloud cannot be reset nothing
- * changes here.
+ * for upload (their other devices pull the deletes). Library edits still waiting to go up stay, and
+ * so does the current Learning language. The next sync makes fresh review records for the Library's
+ * cards. If the cloud cannot be reset nothing changes here.
  */
 export async function resetMyProgress(library: LocalLibrary, api: Api): Promise<void> {
   const task = 'reset your Progress'
@@ -238,11 +273,12 @@ export async function resetMyProgress(library: LocalLibrary, api: Api): Promise<
       library.applyRemote((remote) => {
         for (const tbl of progress) {
           for (const id of library.listIds(tbl)) {
-            if (isSynced(tbl, id)) remote.apply({ tbl, id, data: null, updatedAt: resetAt, deleted: true })
+            if (isSynced(tbl, id) && !isLearningLanguage(tbl, id)) remote.apply({ tbl, id, data: null, updatedAt: resetAt, deleted: true })
           }
         }
-        for (const entry of library.outbox()) if (!isLibraryTable(entry.tbl)) library.removeOutboxEntry(entry.tbl, entry.id)
+        for (const entry of library.outbox()) if (!isLibraryTable(entry.tbl) && !isLearningLanguage(entry.tbl, entry.id)) library.removeOutboxEntry(entry.tbl, entry.id)
         library.removeMeta(REVIEWS_CURSOR_KEY)
+        saveLearningLanguage(library)
       })
     })
   } finally {

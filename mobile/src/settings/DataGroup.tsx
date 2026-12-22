@@ -6,7 +6,7 @@ import * as Sharing from 'expo-sharing'
 import { Compass, Download, RotateCcw, Trash2, Upload } from 'lucide-react-native'
 import { useState } from 'react'
 import { Alert, Text, View } from 'react-native'
-import { exportBackup, resetAllData, resetMyProgress, restoreBackup } from '../data/backup'
+import { exportBackup, resetAllData, resetMyProgress, restoreBackup, restoreWarningFor } from '../data/backup'
 import { useAccount } from '../account'
 import { useCanEditLibrary } from '../libraryAccess'
 import { createServices } from '../services'
@@ -75,7 +75,9 @@ export function DataGroup() {
       } catch {
         throw new Error('That file is not a Lernzeit backup.')
       }
-      const ok = await confirm('Restore this backup?', 'It replaces the Library with the backup on every User’s devices, and your own Progress with the one in it. Everyone keeps their Progress on the cards the backup has.', 'Restore')
+      const warning = await restoreWarningFor(library, raw, createServices().engine)
+      const replaces = 'It replaces the Library with the backup on every User’s devices, and your own Progress with the one in it. Everyone keeps their Progress on the cards the backup has.'
+      const ok = await confirm('Restore this backup?', warning ? `${warning}\n\n${replaces}` : replaces, 'Restore')
       if (!ok) return undefined
       const { api } = createServices()
       if (!api) throw new Error('Sign in to restore a backup.')

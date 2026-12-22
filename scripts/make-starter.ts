@@ -3,7 +3,8 @@
  * `npm run cloud:owner` puts into an empty Library: decks, cards (with their
  * pictures), stories, speaking questions and grammar topics. Everything
  * personal is dropped: study sessions, review progress and logs, practice
- * history, answers, scores, tasks, topics, settings and read counts.
+ * history, answers, scores, tasks, topics, settings and read counts. So is
+ * everything in another Learning language.
  *
  *   node scripts/make-starter.ts <backup.json> [public/starter/german.json]
  */
@@ -33,10 +34,14 @@ function pick(row: Row, fields: string[]): Row {
 
 const TOPIC = 'German'
 
+/** A deck, story, question or grammar topic without a language is German. */
+const isGerman = (row: Row) => (row.language ?? 'de') === 'de'
+
 export function makeStarter(backup: Backup) {
   if (backup.app !== 'lernzeit') throw new Error('This is not a Lernzeit backup file')
   const images = new Map(backup.images.map((img) => [img.id, img.dataUrl]))
-  const decks = [...backup.decks].sort((a, b) => Number(a.order) - Number(b.order))
+  const decks = backup.decks.filter(isGerman).sort((a, b) => Number(a.order) - Number(b.order))
+  const deckIds = new Set(decks.map((d) => d.id))
   return {
     format: 'lernzeit-starter',
     version: 1,
@@ -45,7 +50,8 @@ export function makeStarter(backup: Backup) {
       format: 'lernzeit-cards',
       version: 1,
       decks: decks.map((d) => ({ ...pick(d, ['id', 'name', 'directions', 'newPerDay', 'reviewsPerDay']), topic: TOPIC })),
-      cards: [...backup.cards]
+      cards: backup.cards
+        .filter((c) => deckIds.has(c.deckId))
         .sort((a, b) => Number(a.createdAt) - Number(b.createdAt))
         .map((c) => {
           const image = typeof c.imageId === 'string' ? images.get(c.imageId) : undefined
@@ -56,13 +62,16 @@ export function makeStarter(backup: Backup) {
         }),
     },
     // Newest first, as the Stories page lists them; installing keeps this order.
-    stories: [...(backup.stories ?? [])]
+    stories: (backup.stories ?? [])
+      .filter(isGerman)
       .sort((a, b) => Number(b.createdAt) - Number(a.createdAt))
       .map((s) => ({ ...pick(s, ['id', 'title', 'text', 'translation', 'level', 'tags', 'words']), topic: TOPIC })),
-    questions: [...(backup.questions ?? [])]
+    questions: (backup.questions ?? [])
+      .filter(isGerman)
       .sort((a, b) => Number(a.createdAt) - Number(b.createdAt))
       .map((q) => pick(q, ['id', 'set', 'question', 'english', 'suggested', 'words', 'level', 'tags'])),
-    grammarTopics: [...(backup.grammarTopics ?? [])]
+    grammarTopics: (backup.grammarTopics ?? [])
+      .filter(isGerman)
       .sort((a, b) => Number(a.createdAt) - Number(b.createdAt))
       .map((t) => pick(t, ['id', 'title', 'english', 'group', 'level', 'summary', 'drill', 'rule', 'examples', 'exercises'])),
   }

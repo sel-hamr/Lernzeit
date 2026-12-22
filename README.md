@@ -186,7 +186,7 @@ The first sign-in on a device that already has data merges it into the cloud. Fo
 
 **Signing out** syncs first and then clears that device's copy of the Library and Progress. If some changes could not be uploaded, the app asks **Sign out anyway?**, because they would be lost. On the phone, a sign-out that comes from the cloud (the device was removed in Settings, or the password changed) keeps the local data and outbox until you sign in again or remove them.
 
-**Restore backup** and **Delete all data** replace or empty the Library for every User, so only Admins have them. Every User has **Reset my Progress**, which deletes only their own Progress ([docs/cloud.md](docs/cloud.md#restore-and-reset)). D1 Time Travel can put the cloud back to an earlier minute; [docs/cloud.md](docs/cloud.md#undo-a-bad-restore-or-reset-with-time-travel) shows the commands.
+**Restore backup** and **Delete all data** replace or empty the Library for every User, so only Admins have them. Every User has **Reset my Progress**, which deletes only their own Progress ([docs/cloud.md](docs/cloud.md#restore-and-reset)). Both resets keep the User's current Learning language, and a restore first says which languages the backup would delete. D1 Time Travel can put the cloud back to an earlier minute; [docs/cloud.md](docs/cloud.md#undo-a-bad-restore-or-reset-with-time-travel) shows the commands.
 
 ## Claude and MCP
 
@@ -654,7 +654,7 @@ The starter is in the cloud Library from the start: `npm run cloud:owner` puts i
 
 To bring your own cards (as an Admin), ask Claude, import a CSV (`english, german, gender, plural, example_de, example_en, tags, deck`, plus optional `emoji`, `verb_forms`, `present`, `past` and `perfect`), import a card pack (JSON with `"format": "lernzeit-cards"`), or type them in the editor. Both file kinds import in **Settings → Decks → Import**.
 
-To refresh the starter from a newer backup, run the command below, then update the counts above and in [scripts/make-starter.test.ts](scripts/make-starter.test.ts), which checks them:
+To refresh the starter from a newer backup, run the command below (it takes only what is German), then update the counts above and in [scripts/make-starter.test.ts](scripts/make-starter.test.ts), which checks them:
 
 ```bash
 node scripts/make-starter.ts path/to/lernzeit-backup.json

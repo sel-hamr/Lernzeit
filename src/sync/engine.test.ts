@@ -608,8 +608,9 @@ describe('startSync', () => {
 describe('restore and reset across devices', () => {
   const backupOf = async (cards: Card[], speechRate = 0.5): Promise<Backup> => ({
     app: 'lernzeit',
-    version: 1,
+    version: 2,
     exportedAt: 1,
+    learningLanguage: 'de',
     topics: [],
     sessions: [],
     decks: [],
@@ -665,7 +666,7 @@ describe('restore and reset across devices', () => {
     expect((await a.meta.get('merged'))?.value).toBe(true)
     expect((await cursorOf(a)) ?? '').not.toBe('')
     expect(cursor).toBeTruthy()
-    expect((await a.kv.toArray()).map((row) => row.key).sort()).toEqual(['deviceSettings', 'remindersFired', 'timeZone'])
+    expect((await a.kv.toArray()).map((row) => row.key).sort()).toEqual(['deviceSettings', 'learningLanguage', 'remindersFired', 'timeZone'])
     expect((await a.kv.get('deviceSettings'))?.value).toEqual({ speechRate: 0.7 })
   })
 

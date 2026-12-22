@@ -11,6 +11,7 @@
  * keeps on a Library record is left out of it (worker/src/changes.ts).
  */
 import {
+  LEARNING_LANGUAGE_KEY,
   MAX_IMAGE_BYTES,
   MAX_PULL_CHANGES,
   MAX_PUSH_BYTES,
@@ -90,6 +91,7 @@ export interface TestServer {
   /**
    * As an Admin's `POST /api/sync/reset`: tombstones the Library with its image bytes and the Admin's
    * own Progress, and every other User's Progress on the deleted cards except those in `keepCards`.
+   * Both resets keep the current Learning language.
    */
   reset(keepCards?: readonly string[]): number
   /** The body of each `POST /api/sync/reset`, in order. */
@@ -149,6 +151,7 @@ function byPosition(a: ServerRecord, b: ServerRecord): number {
 export function createTestServer(): TestServer {
   let seq = 0
   let signedIn = true
+  const isOwnReset = (record: ServerRecord) => record.owner === server.user && !(record.tbl === 'kv' && record.id === LEARNING_LANGUAGE_KEY)
 
   const server: TestServer = {
     records: new Map(),
@@ -173,12 +176,12 @@ export function createTestServer(): TestServer {
       const kept = new Set(keepCards)
       const onDeletedCard = (record: ServerRecord) =>
         CARD_PROGRESS.has(record.tbl) && !kept.has(String((record.data as { cardId?: unknown } | null)?.cardId))
-      const at = tombstone((record) => record.owner === LIBRARY || record.owner === server.user || onDeletedCard(record))
+      const at = tombstone((record) => record.owner === LIBRARY || isOwnReset(record) || onDeletedCard(record))
       server.blobs.clear()
       return at
     },
     resetProgress() {
-      return tombstone((record) => record.owner === server.user)
+      return tombstone(isOwnReset)
     },
     snapshot() {
       return { records: structuredClone(server.records), blobs: new Map(server.blobs), seq }

@@ -20,9 +20,9 @@ export function getSyncStatus(): SyncStatus {
   return status
 }
 
-/** Replaces the state; `lastSyncedAt` carries over unless given. */
+/** Replaces the state; `lastSyncedAt` carries over unless given, or signed out: the next User's sync has not run yet. */
 export function setSyncStatus(next: SyncStatus): void {
-  status = { lastSyncedAt: status.lastSyncedAt, ...next }
+  status = { lastSyncedAt: next.state === 'signedOut' ? undefined : status.lastSyncedAt, ...next }
   for (const listener of listeners) listener()
 }
 

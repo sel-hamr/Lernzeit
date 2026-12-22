@@ -24,6 +24,8 @@ interface Options {
 function useServices({ hidden, engine, login }: Options = {}) {
   const library = createLocalLibrary(nodeSqliteAdapter())
   library.setMeta('account', ACCOUNT)
+  // A User who has picked what they learn: these phones open on the app before any sync ends.
+  library.put('kv', { key: 'learningLanguage', value: 'de' })
   if (hidden) library.put('kv', { key: 'settings', value: { hiddenFeatures: hidden } })
   // Settings that came from the cloud, not changes waiting to go up.
   library.acknowledge(library.outbox())

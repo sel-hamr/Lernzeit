@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { crossLanguageMove, inDecksOf, inLanguage, languageOf, LEARNING_LANGUAGES, learningLanguage, readLanguageCode } from './languages'
+import { crossLanguageMove, inDecksOf, inLanguage, languageOf, LEARNING_LANGUAGES, learningLanguage, materialLine, readLanguageCode, type LibraryMaterial } from './languages'
 import { directionLabel } from './srs'
 import type { Deck } from './types'
 
@@ -64,5 +64,24 @@ describe('the current Learning language', () => {
     expect(readLanguageCode(undefined)).toBe('de')
     expect(readLanguageCode('es')).toBe('de')
     expect(readLanguageCode({ code: 'fr' })).toBe('de')
+  })
+})
+
+describe('what the Library has in a language', () => {
+  const library: LibraryMaterial = {
+    decks: [{ id: 'old' }, { id: 'mots', language: 'fr' }],
+    cards: [{ deckId: 'old' }, { deckId: 'old' }, { deckId: 'mots' }],
+    stories: [{}, { language: 'fr' }, { language: 'fr' }],
+    questions: [{ language: 'de' }],
+  }
+
+  it('is its cards and stories, or that there is nothing yet', () => {
+    expect(materialLine(library, 'de')).toBe('2 cards, 1 story')
+    expect(materialLine(library, 'fr')).toBe('1 card, 2 stories')
+    expect(materialLine(library, 'en')).toBe('No material yet')
+  })
+
+  it('is what else there is when it has no cards or stories', () => {
+    expect(materialLine({ decks: [], cards: [], questions: [{ language: 'en' }], grammarTopics: [{ language: 'en' }] }, 'en')).toBe('1 question, 1 grammar topic')
   })
 })

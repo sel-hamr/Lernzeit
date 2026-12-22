@@ -2,6 +2,7 @@
  * The three Learning languages (docs/languages.md), and which records belong to which. The web app,
  * the phone app and the Worker all read them from here.
  */
+import { count } from './text'
 
 export type LanguageCode = 'de' | 'fr' | 'en'
 
@@ -58,4 +59,41 @@ export function crossLanguageMove(from: { language?: LanguageCode } | undefined,
   const [card, deck] = [languageOf(from), languageOf(to)]
   if (card === deck) return undefined
   return `Cards move only between decks of the same language: "${to.name}" is ${learningLanguage(deck).name}, and the card is ${learningLanguage(card).name}.`
+}
+
+type InLanguage = { language?: LanguageCode }
+
+/** The Library's records of each kind that is in a Learning language. */
+export interface LibraryMaterial {
+  decks: (InLanguage & { id: string })[]
+  cards: { deckId: string }[]
+  stories?: InLanguage[]
+  questions?: InLanguage[]
+  grammarTopics?: InLanguage[]
+}
+
+/** How much of each kind the Library has in one language, and whether it has any at all. */
+export function countMaterial({ decks, cards, stories = [], questions = [], grammarTopics = [] }: LibraryMaterial, code: LanguageCode) {
+  const counts = {
+    decks: inLanguage(decks, code).length,
+    cards: inDecksOf(cards, decks, code).length,
+    stories: inLanguage(stories, code).length,
+    questions: inLanguage(questions, code).length,
+    grammarTopics: inLanguage(grammarTopics, code).length,
+  }
+  return { ...counts, any: Object.values(counts).some((n) => n > 0) }
+}
+
+/**
+ * What the Library has in one language, for choosing it: "898 cards, 107 stories". Without either
+ * it names what else there is, and "No material yet" for an empty language.
+ */
+export function materialLine(library: LibraryMaterial, code: LanguageCode): string {
+  const { cards, stories, questions, grammarTopics } = countMaterial(library, code)
+  const parts = [...(cards ? [count(cards, 'card')] : []), ...(stories ? [count(stories, 'story', 'stories')] : [])]
+  if (!parts.length) {
+    if (questions) parts.push(count(questions, 'question'))
+    if (grammarTopics) parts.push(count(grammarTopics, 'grammar topic'))
+  }
+  return parts.join(', ') || 'No material yet'
 }

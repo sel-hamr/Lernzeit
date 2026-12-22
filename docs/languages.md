@@ -1,6 +1,6 @@
 # Learning languages
 
-> Status: being built, in the stages of [the ticket](https://github.com/sel-hamr/Lernzeit/issues/83). Done: the starter offers are gone, apps that are not updated stop syncing, and the web and Android switch: Decks, practice runs, stories, Questions, grammar topics and Sentences store their language, and Flashcards, Grammar, Stories, Sentences, Questions, Today and the web's History have the tabs. The rest is planned. Until then what Claude adds is German.
+> Status: the web and Android switch between the three languages ([issue 83](https://github.com/sel-hamr/Lernzeit/issues/83)). That covers how material knows its language, the switch and the pages that follow it, the first sign-in, backups, and apps that are not updated. Still planned, in issues [84](https://github.com/sel-hamr/Lernzeit/issues/84) to [87](https://github.com/sel-hamr/Lernzeit/issues/87): the card fields and grammar labels of French and English, their voices, Claude's tools and prompts naming a language, CSV import, and the French and English Starters. Until then what Claude adds is German.
 
 Learn German, French and English in one Lernzeit, with one login and one shared Library. You see one **Learning language** at a time and switch between them with tabs. Switching changes the material you see and keeps your **Progress** in every language.
 
@@ -85,14 +85,15 @@ The app does not open without signing in, on the web or Android. A new User is a
 - There is no Skip and no close. Leaving the app without picking asks again next time.
 - The counts are what the Library holds now. An empty language can still be picked.
 - It does not ask for a Goal: a Goal belongs to a Topic, and a Topic has no language.
-- **Who sees it:** a User with no current Learning language saved and no Progress from studying (ratings, answers, study time), checked after the first sync. The choice syncs, so another device does not ask again.
+- **Who sees it:** a User with no current Learning language saved and no Progress from studying (ratings, answers, study time), checked after the first sync. The choice syncs, so another device does not ask again. Nothing in the Library counts, nor do Sentences and Tasks, so Claude can add material before the pick. Study time that Claude logs for the User does count.
+- **When the cloud cannot say** (offline, an error, an app that needs an update, or a first merge that was put off), the app opens in German and the next start asks. It never takes away an app that is already open. A User who has picked or studied on the device never waits for the sync.
 - The app then opens on Today. On the web the tour starts by itself, once. Android's walkthrough shows once per phone, as today. Where the tour names German, it names the chosen language.
 
 **Users who exist today** stay in German and are not asked. One who has never studied anything sees the screen once.
 
 **A device with data from before its first sign-in:** the account's current Learning language wins. If the account has none, the device's is used, and data with no language is German. Decks, stories, Questions and grammar topics fold only inside one language, and cards follow their Deck. Topics fold by name and Sentences never fold, as today.
 
-**Resets:** Reset my Progress and Delete all data keep the current Learning language, and the screen does not come back.
+**Resets:** Reset my Progress and Delete all data keep the current Learning language, and the screen does not come back. For a User who never picked one, the reset saves German.
 
 **The sign-in page** says "Sign in to carry on learning." Its German photos and proverbs stay.
 
@@ -386,8 +387,8 @@ Each text is one shared template in English, filled in per Learning language.
 
 - One file always holds every language, and the User's current Learning language.
 - The file becomes **version 2**, so an app that is not updated refuses it. New apps read versions 1 and 2.
-- In a version 1 backup everything is German. Its old `learning` setting, from the time of the language packs, is ignored.
-- **Restore backup** still replaces the whole Library for every User, and says first what goes: "This backup has no French or English. 145 French cards and 145 English cards will be deleted for everyone."
+- In a version 1 backup everything is German. Its old `learning` setting, from the time of the language packs, is ignored. Restoring one makes German the current Learning language.
+- **Restore backup** still replaces the whole Library for every User, and says first what goes: "This backup has no French or English. 145 French cards and 145 English cards will be deleted for everyone." It counts cards, stories, Questions and grammar topics (Decks only for a language without cards), and names the Admin's own Sentences in such a language too. The app syncs before it counts.
 
 **CSV import**
 

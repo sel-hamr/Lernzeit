@@ -181,7 +181,7 @@ The fold keeps both tables from the device. Every `grammarTopicId` in a Sentence
 
 ### Backups
 
-Backups get two optional arrays, `sentences` and `sentenceStudy`, and stay at version 1. Both are checked for unique ids and included in export and restore on the web and the phone. Without them, a restore would delete an Admin's Sentences, because a restore replaces the Admin's own Progress. The starter backup has none, and Sentences don't count when the app checks whether the library is empty before offering the starter.
+Backups have two optional arrays, `sentences` and `sentenceStudy`. Both are checked for unique ids and included in export and restore on the web and the phone. Without them, a restore would delete an Admin's Sentences, because a restore replaces the Admin's own Progress. The starter backup has none, and Sentences don't count when the app checks whether the library is empty before offering the starter.
 
 ### Older builds and rollout
 

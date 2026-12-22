@@ -40,7 +40,7 @@ describe('backup, restore and reset', () => {
     library.put('cards', { ...library.get<Card>('cards', card.id)!, imageId: 'pic' })
 
     const backup = await exportBackup(library, files)
-    expect(backup).toMatchObject({ app: 'lernzeit', version: 1 })
+    expect(backup).toMatchObject({ app: 'lernzeit', version: 2, learningLanguage: 'de' })
     expect(backup.images[0].dataUrl).toBe('data:image/jpeg;base64,CQgH')
     expect(backup.cards).toHaveLength(1)
 
@@ -140,13 +140,13 @@ describe('backup, restore and reset', () => {
     expect(library.get('topics', 't')).toBeDefined()
   })
 
-  it('reset empties every synced table but keeps this phone’s own settings', async () => {
+  it('reset empties every synced table but keeps this phone’s own settings and the current Learning language', async () => {
     const library = signedIn()
     createDeck(library, { name: 'Words', language: 'de' })
     library.put('kv', { key: 'deviceSettings', value: { theme: 'dark' } })
     await resetAllData(library, api())
     expect(library.count('decks')).toBe(0)
-    expect(library.outbox().map((o) => o.id)).toEqual(['timeZone'])
+    expect(library.outbox().map((o) => o.id)).toEqual(['learningLanguage', 'timeZone'])
     expect(library.get('kv', 'deviceSettings')).toBeDefined()
   })
 })

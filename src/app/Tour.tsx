@@ -25,8 +25,8 @@ interface TourContext {
 }
 
 /**
- * Runs the tour of the app while it is pending: when Settings asks for it. It
- * walks from page to page, and finishing or closing it marks it seen.
+ * Runs the tour of the app while it is pending: once a new User has picked what
+ * they learn, or when Settings asks for it. It walks from page to page, and finishing or closing it marks it seen.
  */
 export function TourEngine() {
   const state = useLiveQuery(() => getTourState(), [], undefined)

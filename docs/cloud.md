@@ -95,13 +95,15 @@ The first time a browser signs in, it merges what it already has into the cloud,
 
 - Records that are only here are uploaded. Records that are only in the cloud are downloaded.
 - **The starter is shared.** Its decks, cards, stories, questions and grammar topics carry the same ids in every browser, so both sides hold the same records. Only the German topic (and images) get new ids in each browser.
-- **Duplicates are folded.** The same thing under different ids (the German topic, or a deck or card you added in both browsers) is folded into the cloud's copy: topics match by name, decks by name inside the topic, and cards by their words inside the deck. Stories, questions, grammar topics and docs with the same content fold too. The extra items that only this browser has stay.
+- **Duplicates are folded.** The same thing under different ids (the German topic, or a deck or card you added in both browsers) is folded into the cloud's copy: topics match by name, decks by name inside the topic, and cards by their words inside the deck. Stories, questions, grammar topics and docs with the same content fold too. Decks, stories, questions and grammar topics fold only inside one [Learning language](languages.md#the-first-sign-in). The extra items that only this browser has stay.
 - **Practice progress keeps the more-practised side.** For each card's review state (also for drill and grammar-exercise scores) the side with more reviews or answers is kept, the later one on a tie, whichever browser changed it last. Every review log from both sides is kept.
 - A question you answered yourself folds only into a copy with the same answer.
 - **It only adds.** An Admin's first sign-in never deletes this browser's data: a record the cloud deleted (after **Delete all data**, or a delete on another device) comes back if this browser still has it.
 - **A Normal user sends up only Progress.** They cannot change the Library, so their browser's Library items are not uploaded. Its Progress still folds onto the cloud's copies (reviews of starter cards, for example), and the browser ends up with the cloud's Library: decks, cards, stories and the like that only this browser had are gone from it.
 
 If the cloud can't be reached, the merge says so, and **Use offline for now** opens the app on this browser's data with sync off. The merge runs again when the browser is back online, or the next time the app starts.
+
+A User who has no current Learning language and has not studied is then asked what they want to learn ([languages.md](languages.md#the-first-sign-in)).
 
 Do this once per browser. After that, the normal rule applies (newest change wins).
 
@@ -110,7 +112,7 @@ Do this once per browser. After that, the normal rule applies (newest change win
 When both browsers were used before signing in, the merge decides record by record:
 
 - **Practice progress** (reviews, review logs, drill and exercise scores) keeps the more-practised side, as above.
-- **Topic goals and settings keep the cloud's version.**
+- **Topic goals, settings and the current Learning language keep the cloud's version.** This browser's are used where the cloud has none.
 - **A card, deck, story or grammar topic changed on both sides** (the same id) keeps one version whole, not a mix: the cloud's, unless this browser's edit is the later one. Edit it again afterwards if you wanted the other.
 
 ## What syncs and what stays on the device
@@ -145,6 +147,10 @@ Settings → Your data has three ways to start over. Each needs a sign-in and th
 
 - **Restore backup** and **Delete all data** act on the shared Library, so only Admins have them, and the cloud refuses them from a Normal user (`POST /api/sync/reset` answers 403). Delete all data needs you to type `reset`. Deleting a card deletes every User's Progress on it (its reviews, review logs and drill scores), as it does when an Admin deletes one card. A restore tells the cloud which cards its backup has, so everyone keeps their Progress on those cards; it goes only for cards the backup does not have. The rest of the other Users' Progress (Study sessions, Goals, Private topics, Tasks, answers, scores, settings) is theirs and is never touched.
 - **Reset my Progress** (`POST /api/sync/reset-progress`) deletes only your own Progress: card ratings, practice history, answers, scores, doc and story reading state, Study sessions, Goals, Private topics, Tasks and settings. The Library and everyone else stay as they are. Your devices make fresh reviews for the Library's cards at their next sync, so every card starts new.
+
+**Your current Learning language** stays after Delete all data and Reset my Progress. A restore replaces it with the backup's.
+
+**Restore backup** first says which Learning languages the backup has nothing in, and how much of each will be deleted for everyone. Backups are version 2 and hold every language; version 1 files still restore, as German ([languages.md](languages.md#backups-and-csv-import)).
 
 Local-only use (never signed in) is as before: it shows Restore backup and Delete all data, which ask you to sign in first, and no Reset my Progress.
 

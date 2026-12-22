@@ -11,7 +11,7 @@
 import type { SyncChange, SyncTable } from '@lernzeit/core/sync'
 import { SYNC_HEADERS, createTestServer, type TestServer } from '../../../src/test/syncServer'
 import { ACCOUNT_KEY, createAccountService } from '../../src/account'
-import { createApi } from '../../src/api'
+import { createApi, type Api } from '../../src/api'
 import type { SqlAdapter } from '../../src/store/adapter'
 import { createLocalLibrary, type LocalLibrary } from '../../src/store/library'
 import { createSyncEngine } from '../../src/sync/engine'
@@ -122,6 +122,7 @@ export interface Phone {
   sql: SqlAdapter
   files: MemoryFiles
   library: LocalLibrary
+  api: Api
   account: ReturnType<typeof createAccountService>
   engine: ReturnType<typeof createSyncEngine>
   token(): string | null
@@ -144,6 +145,7 @@ export function createPhone(cloud: Cloud, options: PhoneOptions = {}): Phone {
     sql,
     files,
     library,
+    api,
     account,
     engine,
     token: () => token,

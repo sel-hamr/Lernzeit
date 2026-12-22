@@ -26,6 +26,7 @@ beforeEach(async () => {
 })
 
 const card = (id: string, updatedAt = 1): SyncChange => ({ tbl: 'cards', id, data: { id, deckId: 'd1', german: id }, updatedAt, deleted: false })
+const learning = (value: string, updatedAt = 1): SyncChange => ({ tbl: 'kv', id: 'learningLanguage', data: { key: 'learningLanguage', value }, updatedAt, deleted: false })
 const task = (id: string, updatedAt = 1): SyncChange => ({ tbl: 'tasks', id, data: { id, title: id }, updatedAt, deleted: false })
 
 function push(changes: SyncChange[], as: string): Promise<Response> {
@@ -313,6 +314,17 @@ describe('Delete all data and restore (POST /api/sync/reset)', () => {
     expect(await live(sam)).toEqual(['cards/c1', ...progressIds('c1')])
   })
 
+  it("keeps the Admin's current Learning language, which a restore then replaces with the backup's", async () => {
+    await push([card('c1'), learning('fr')], admin)
+    await push([learning('en')], sam)
+    const { at } = await (await reset(admin)).json<{ at: number }>()
+    expect(await live(admin)).toEqual(['kv/learningLanguage'])
+    expect(await live(sam)).toEqual(['kv/learningLanguage'])
+
+    await push([learning('de', at + 1)], admin)
+    expect((await changesAfter('', admin)).changes.find((change) => change.tbl === 'kv')).toMatchObject({ data: { value: 'de' } })
+  })
+
   it('refuses keepCards that is not a list of card ids', async () => {
     for (const body of [{ keepCards: 'c1' }, { keepCards: [1] }, { keepCards: [''] }]) {
       expect((await reset(admin, body)).status, JSON.stringify(body)).toBe(400)
@@ -347,6 +359,13 @@ describe('Reset my Progress (POST /api/sync/reset-progress)', () => {
     expect(await live(sam)).toEqual(['cards/c1'])
     expect(await live(lea)).toEqual(['cards/c1', ...progressIds('c1'), 'tasks/lea-task'].sort())
     expect(await live(admin)).toEqual(['cards/c1', ...progressIds('c1'), 'tasks/admin-task'].sort())
+  })
+
+  it("keeps the User's current Learning language, and none of their other settings", async () => {
+    const settings: SyncChange = { tbl: 'kv', id: 'settings', data: { key: 'settings', value: {} }, updatedAt: 1, deleted: false }
+    await push([learning('fr'), settings], sam)
+    expect((await resetProgress(sam)).status).toBe(200)
+    expect(await live(sam)).toEqual(['cards/c1', 'kv/learningLanguage'])
   })
 
   it("clears an Admin's own Progress and keeps the Library", async () => {

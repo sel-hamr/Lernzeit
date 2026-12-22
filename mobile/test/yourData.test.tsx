@@ -77,6 +77,20 @@ describe('Settings → Your data', () => {
 })
 
 describe('Restore from a backup', () => {
+  it('says which languages it would delete, with counts, before it does, and Cancel deletes nothing', async () => {
+    const { library, api } = phoneAs('admin')
+    mockPickedText = JSON.stringify(await exportBackup(library, createMemoryFiles()))
+    const french = createDeck(library, { name: 'Mots', language: 'fr' })
+    quickAddCard(library, { english: 'house', german: 'maison', deckId: french.id })
+    jest.mocked(DocumentPicker.getDocumentAsync).mockResolvedValue({ canceled: false, assets: [{ uri: 'file:///backup.json', name: 'backup.json', lastModified: 1 }] } as DocumentPicker.DocumentPickerResult)
+    const asked = answerAlert('Cancel')
+    await renderRouter(routes, { initialUrl: '/settings' })
+    await fireEvent.press(await screen.findByRole('button', { name: 'Restore from a backup' }))
+    await waitFor(() => expect(asked).toHaveBeenCalledWith('Restore this backup?', expect.stringMatching(/^This backup has no French\. 1 French card will be deleted for everyone\.\n\n/), expect.any(Array), expect.anything()))
+    expect(api.reset).not.toHaveBeenCalled()
+    expect(library.count('cards')).toBe(2)
+  })
+
   it("as an Admin names the backup's cards to the cloud, so every User's Progress on them stays", async () => {
     const { library, api, cardId } = phoneAs('admin')
     mockPickedText = JSON.stringify(await exportBackup(library, createMemoryFiles()))

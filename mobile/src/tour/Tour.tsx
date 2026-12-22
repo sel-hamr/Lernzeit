@@ -1,14 +1,15 @@
 import { CalendarCheck, Clock3, Layers, Menu, type LucideIcon } from 'lucide-react-native'
 import { useState } from 'react'
 import { Modal, StyleSheet, Text, View } from 'react-native'
+import { useLanguage } from '../data/learningLanguage'
 import { FadeInUp } from '../motion'
 import { useLiveQuery, useLocalLibrary } from '../store/live'
 import { useTheme } from '../theme'
 import { Button, Tile } from '../ui'
 
-export const TOUR_STEPS = [
+const tourSteps = (language: string) => [
   { title: 'Today', text: 'Your daily goals and the time you studied. Each topic has a goal per weekday, and a bar fills as you study.' },
-  { title: 'Cards', text: 'Your flashcards by deck. Tap Practise to go through a deck: show the answer, then rate it Again, Hard, Good or Easy. Add cards from the ⋯ menu.' },
+  { title: 'Cards', text: `Your ${language} flashcards by deck. Tap Practise to go through a deck: show the answer, then rate it Again, Hard, Good or Easy. Add cards from the ⋯ menu.` },
   { title: 'Timer', text: 'Pick a topic and start a countdown, pomodoro or free timer. It keeps running when the app is closed and rings when the time is up.' },
   { title: 'Menu', text: 'The Menu button at the right end of the bottom bar holds Grammar, Questions, Docs and Settings. Settings has topics, goals, reminders, backup and this walkthrough.' },
 ]
@@ -34,9 +35,10 @@ export function Tour() {
     library.put('kv', { key: 'tour', value: 'seen' })
     setStep(0)
   }
-  const s = TOUR_STEPS[step]
+  const steps = tourSteps(useLanguage().name)
+  const s = steps[step]
   const Icon = STEP_ICON[step] ?? Menu
-  const lastStep = step === TOUR_STEPS.length - 1
+  const lastStep = step === steps.length - 1
   return (
     <Modal visible={pending} transparent animationType="fade" onRequestClose={done} statusBarTranslucent navigationBarTranslucent>
       <View style={[styles.backdrop, { backgroundColor: colors.scrim, padding: spacing.xl }]}>
@@ -46,8 +48,8 @@ export function Tour() {
               <Tile bg={colors.accent} size={48}>
                 <Icon size={22} strokeWidth={1.8} color={colors.onAccent} />
               </Tile>
-              <View style={[styles.dots, { gap: 6 }]} accessible accessibilityLabel={`${step + 1} of ${TOUR_STEPS.length}`}>
-                {TOUR_STEPS.map((t, i) => (
+              <View style={[styles.dots, { gap: 6 }]} accessible accessibilityLabel={`${step + 1} of ${steps.length}`}>
+                {steps.map((t, i) => (
                   <View key={t.title} style={[styles.dot, { width: i === step ? 22 : 8, backgroundColor: i === step ? colors.ink : colors.lineStrong }]} />
                 ))}
               </View>

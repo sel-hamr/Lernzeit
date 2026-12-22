@@ -1,0 +1,270 @@
+{
+ "app": "lernzeit",
+ "version": 1,
+ "exportedAt": 1797952814477,
+ "sessions": [
+  {
+   "id": "s-1",
+   "topicId": "t-german",
+   "start": 1000,
+   "end": 61000,
+   "minutes": 1,
+   "date": "2026-10-14",
+   "source": "timer"
+  }
+ ],
+ "decks": [
+  {
+   "id": "de-a1",
+   "name": "German A1",
+   "topicId": "t-german",
+   "newPerDay": 15,
+   "reviewsPerDay": 150,
+   "directions": {
+    "imageToDe": true,
+    "enToDe": true,
+    "deToEn": false
+   },
+   "order": 0,
+   "createdAt": 1000
+  }
+ ],
+ "cards": [
+  {
+   "deckId": "de-a1",
+   "type": "word",
+   "english": "dog",
+   "german": "Hund",
+   "tags": [
+    "incomplete"
+   ],
+   "gender": "der",
+   "plural": "die Hunde",
+   "id": "4148d2aa-2afa-4f20-9ace-c66408c6a5d4",
+   "imageId": "img-dog",
+   "createdAt": 1797952814460,
+   "updatedAt": 1797952814460
+  },
+  {
+   "deckId": "de-a1",
+   "type": "word",
+   "english": "cat",
+   "german": "Katze",
+   "tags": [
+    "incomplete"
+   ],
+   "gender": "die",
+   "id": "d6fdb08c-b6ed-456d-9da3-3a0bdfd0ad52",
+   "createdAt": 1797952814463,
+   "updatedAt": 1797952814463
+  }
+ ],
+ "reviews": [
+  {
+   "id": "4148d2aa-2afa-4f20-9ace-c66408c6a5d4:enToDe",
+   "cardId": "4148d2aa-2afa-4f20-9ace-c66408c6a5d4",
+   "deckId": "de-a1",
+   "direction": "enToDe",
+   "fsrs": {
+    "due": 1797953414467,
+    "stability": 2.3065,
+    "difficulty": 2.11810397,
+    "elapsed_days": 0,
+    "scheduled_days": 0,
+    "learning_steps": 1,
+    "reps": 1,
+    "lapses": 0,
+    "state": 1,
+    "last_review": 1797952814467
+   },
+   "due": 1797953414467,
+   "state": 1
+  },
+  {
+   "id": "d6fdb08c-b6ed-456d-9da3-3a0bdfd0ad52:enToDe",
+   "cardId": "d6fdb08c-b6ed-456d-9da3-3a0bdfd0ad52",
+   "deckId": "de-a1",
+   "direction": "enToDe",
+   "fsrs": {
+    "due": 1797952814464,
+    "stability": 0,
+    "difficulty": 0,
+    "elapsed_days": 0,
+    "scheduled_days": 0,
+    "learning_steps": 0,
+    "reps": 0,
+    "lapses": 0,
+    "state": 0
+   },
+   "due": 1797952814464,
+   "state": 0
+  }
+ ],
+ "reviewLogs": [
+  {
+   "id": "a7ec3cf3-8985-49e1-b59c-7ae31d1de77b",
+   "reviewId": "4148d2aa-2afa-4f20-9ace-c66408c6a5d4:enToDe",
+   "cardId": "4148d2aa-2afa-4f20-9ace-c66408c6a5d4",
+   "deckId": "de-a1",
+   "direction": "enToDe",
+   "rating": 3,
+   "prevState": 0,
+   "reviewedAt": 1797952814467,
+   "durationMs": 2000,
+   "day": "2026-12-22"
+  }
+ ],
+ "tasks": [
+  {
+   "id": "task-1",
+   "title": "Vokabeln",
+   "priority": "medium",
+   "status": "todo",
+   "order": 0,
+   "createdAt": 1000
+  }
+ ],
+ "responses": [
+  {
+   "id": "f9b60351-f359-4c13-b1fa-344c6479cb32",
+   "questionId": "q-name",
+   "text": "Ich heiße Sam.",
+   "at": 1797952814472
+  }
+ ],
+ "drillStats": [],
+ "grammarTopics": [
+  {
+   "id": "g-dativ",
+   "title": "Der Dativ",
+   "group": "Cases",
+   "rule": "Dative after mit.",
+   "examples": [],
+   "exercises": [
+    {
+     "id": "g-dativ-1",
+     "text": "mit {{dem}} Mann"
+    }
+   ],
+   "createdAt": 1000,
+   "updatedAt": 1000
+  }
+ ],
+ "exerciseStats": [
+  {
+   "id": "g-dativ-1",
+   "topicId": "g-dativ",
+   "right": 1,
+   "wrong": 0,
+   "score": 0,
+   "streak": 1,
+   "lastAt": 2000,
+   "due": 3000
+  }
+ ],
+ "practiceRuns": [
+  {
+   "id": "run-1",
+   "kind": "due",
+   "start": 1000,
+   "end": 61000,
+   "activeMs": 60000,
+   "reviewed": 1,
+   "correct": 1,
+   "directions": [
+    "enToDe"
+   ],
+   "decks": {
+    "de-a1": {
+     "ms": 60000,
+     "reviewed": 1,
+     "correct": 1
+    }
+   },
+   "day": "2026-10-14"
+  }
+ ],
+ "docFolders": [],
+ "topics": [
+  {
+   "id": "t-german",
+   "name": "German",
+   "color": "sage",
+   "archived": false,
+   "order": 0,
+   "createdAt": 1000,
+   "goalMinutes": {
+    "mon": 30,
+    "tue": 30,
+    "wed": 30,
+    "thu": 30,
+    "fri": 30,
+    "sat": 0,
+    "sun": 0
+   },
+   "goalHistory": []
+  }
+ ],
+ "privateTopics": [],
+ "stories": [
+  {
+   "id": "st-park",
+   "title": "Im Park",
+   "text": "Der Hund spielt im Park.",
+   "translation": "The dog plays in the park.",
+   "level": "A1",
+   "tags": [],
+   "createdAt": 1000,
+   "updatedAt": 1000,
+   "readCount": 1
+  }
+ ],
+ "questions": [
+  {
+   "id": "q-name",
+   "set": "Sich vorstellen",
+   "question": "Wie heißt du?",
+   "tags": [],
+   "createdAt": 1000,
+   "updatedAt": 1000,
+   "myAnswer": "Ich heiße Sam."
+  }
+ ],
+ "docs": [],
+ "images": [
+  {
+   "id": "img-dog",
+   "width": 1,
+   "height": 1,
+   "fit": "cover",
+   "dataUrl": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+  }
+ ],
+ "settings": {
+  "defaultTimerMode": "countdown",
+  "pomodoroFocus": 25,
+  "pomodoroBreak": 5,
+  "endSound": "bell",
+  "voiceEngine": "browser",
+  "speechRate": 0.95,
+  "autoPlayAudio": true,
+  "countReviewTime": true,
+  "countReadingTime": true,
+  "countQuestionTime": true,
+  "countGrammarTime": true,
+  "countSentenceTime": true,
+  "typingMode": false,
+  "listeningMode": false,
+  "theme": "light",
+  "remindersEnabled": false,
+  "reminderTimes": [
+   "18:00"
+  ],
+  "levels": [
+   "A1"
+  ],
+  "hiddenFeatures": [],
+  "learning": "fr",
+  "native": "en"
+ }
+}
