@@ -1,9 +1,9 @@
 /*
  * A grammar round, as the web's Round: one topic's exercises with questions about your own cards,
  * or the review of what is due from every topic of the current Learning language. It runs to its end
- * in that language. One question at a time: pick a choice, type, tap
- * the wrong word or build the sentence from words. A wrong answer comes back later in the round;
- * every answer updates its score. The end shows what to work on.
+ * in that language. One question at a time: pick a choice, type, tap the wrong word or build the
+ * sentence from words. A wrong answer comes back later in the round; every answer updates its score.
+ * The end shows what to work on.
  */
 import { buildReviewRound, buildTopicRound, checkQuestion, claudeChatUrl, askClaudePrompt, filledSentence, questionKey, spokenQuestion, topicProgress, type ExerciseQuestion, type RoundItem, type RoundQuestion } from '@lernzeit/core/grammar'
 import { requeue, TENSE_LABEL, type DrillResult } from '@lernzeit/core/drills'

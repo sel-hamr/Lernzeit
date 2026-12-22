@@ -1,3 +1,4 @@
+import { readLanguageCode } from '@lernzeit/core/languages'
 import { formatPracticeDay, wordCount } from '@lernzeit/core/practiceDays'
 import type { Card } from '@lernzeit/core/types'
 import { useLocalSearchParams, useRouter } from 'expo-router'
@@ -17,10 +18,11 @@ import { useDayWords } from './days'
 /** Words listed before "Show more", so a day of hundreds of words opens quickly. */
 const PAGE = 80
 
-/** One practice day in one Learning language: all its words, and Practise all to go over them again together. */
+/** One practice day in the Learning language of the list it was opened from: all its words, and Practise all to go over them again together. */
 export function PracticeDay() {
+  const { language } = useLocalSearchParams<{ language?: string }>()
   return (
-    <KeepLanguage>
+    <KeepLanguage language={language ? readLanguageCode(language) : undefined}>
       <Day />
     </KeepLanguage>
   )

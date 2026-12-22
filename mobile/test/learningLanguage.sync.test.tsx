@@ -199,3 +199,16 @@ it('opens a card of the other language in its own, from wherever it was linked',
   await press('Practise')
   expect(await screen.findByText(/ · in German$/)).toBeTruthy()
 })
+
+it('opens a day from Practice days in the language of its list', async () => {
+  const log = { reviewId: 'r', direction: 'enToDe', rating: 3, prevState: 0, durationMs: 1000, day: '2026-12-01', reviewedAt: Date.parse('2026-12-01T10:00:00Z') }
+  phone.library.put('reviewLogs', { ...log, id: 'l1', cardId: hund.id, deckId: hund.deckId })
+  phone.library.put('reviewLogs', { ...log, id: 'l2', cardId: chien.id, deckId: chien.deckId })
+  await open('/practice-days')
+  await screen.findByRole('button', { name: /1 word$/ })
+  await switchElsewhere('de')
+  await press(/1 word$/)
+  expect(await screen.findByRole('button', { name: 'Practise all 1' })).toBeTruthy()
+  expect(button('chien, hound')).toBeTruthy()
+  expect(button('der Hund, dog')).toBeNull()
+})

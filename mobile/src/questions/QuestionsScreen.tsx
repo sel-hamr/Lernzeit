@@ -1,6 +1,7 @@
 /*
- * The Questions page, as the web's: the Learning language tabs, then its questions in sets, like the speaking part of an exam. Write
- * your own answer once, then answer from memory and compare. Practise one set or all of them.
+ * The Questions page, as the web's: the Learning language tabs, then its questions in sets, like the
+ * speaking part of an exam. Write your own answer once, then answer from memory and compare. Practise
+ * one set or all of them.
  */
 import { count } from '@lernzeit/core/text'
 import type { QuestionWithAnswer } from '@lernzeit/core/types'

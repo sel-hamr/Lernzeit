@@ -62,7 +62,7 @@ export function PracticeDays() {
               <MonthHeader label={monthLabel(group.days[0].day)} days={group.days} />
               <GroupedList>
                 {group.days.map((d) => (
-                  <DayRow key={d.day} entry={d} today={today} onPress={() => router.push({ pathname: '/practice-day', params: { day: d.day } })} />
+                  <DayRow key={d.day} entry={d} today={today} onPress={() => router.push({ pathname: '/practice-day', params: { day: d.day, language: code } })} />
                 ))}
               </GroupedList>
             </FadeInUp>
