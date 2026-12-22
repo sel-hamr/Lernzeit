@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cardForms, cardProblems, cardText, cardTitle, isPluralOnly, kindFields, kindLine, kindOf, normalizeWord, partOfSpeechFor, readWord, tensesOf } from './wordCards'
+import { cardForms, cardProblems, meaningProblem, cardText, cardTitle, isPluralOnly, kindFields, kindLine, kindOf, normalizeWord, partOfSpeechFor, readWord, tensesOf } from './wordCards'
 import type { Card } from './types'
 
 const word = (fields: Partial<Card>): Pick<Card, 'type' | 'german' | 'english'> & Partial<Card> => ({ type: 'word', german: 'x', english: 'x', ...fields })
@@ -144,8 +144,10 @@ describe('whether a card fits its Learning language', () => {
   })
 
   it('wants Arabic letters in the meaning of English material, and none in German or French', () => {
-    expect(cardProblems(word({ english: 'dog' }), 'en')).toEqual([{ field: 'english', message: 'The meaning of an English card is in Arabic.' }])
-    expect(cardProblems(word({ english: 'كلب' }), 'fr')).toEqual([{ field: 'english', message: 'The meaning of a French card is in English, with no Arabic letters.' }])
+    expect(meaningProblem('en', 'dog')).toBe('English material has its meaning in Arabic.')
+    expect(meaningProblem('en', 'كلب')).toBeUndefined()
+    expect(meaningProblem('fr', 'كلب')).toBe('French material has its meaning in English, with no Arabic letters.')
+    expect(meaningProblem('de', 'dog')).toBeUndefined()
   })
 })
 

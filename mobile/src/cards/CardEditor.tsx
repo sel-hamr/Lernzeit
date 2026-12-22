@@ -110,7 +110,7 @@ function Editor() {
     if (!form.deckId) return setError('Add a deck first.')
     if (!form.english.trim() || !form.german.trim()) return setError(`${meaning.name} and ${name} are both needed.`)
     if (form.type === 'cloze' && !/\{\{.+?\}\}/.test(form.german)) return setError(`Mark the gap with {{ }}, like: ${examples.cloze}`)
-    const fields = normalizeWord(
+    const card = normalizeWord(
       {
         type: form.type,
         english: form.english.trim(),
@@ -118,18 +118,18 @@ function Editor() {
         gender: word && form.gender ? form.gender : undefined,
         nounGender: word && form.nounGender ? form.nounGender : undefined,
         partOfSpeech: partOfSpeechFor(word ? form.kind || undefined : undefined, existing?.partOfSpeech),
-        feminine: form.feminine,
+        feminine: form.feminine.trim() || undefined,
         conjugation: { present: form.present, past: form.past, perfect: form.perfect, future: form.future },
       },
       code,
     )
-    const [problem] = cardProblems(fields, code)
+    const [problem] = cardProblems(card, code)
     if (problem) return setError(problem.message)
     try {
       saveCard(
         library,
         {
-          ...fields,
+          ...card,
           deckId: form.deckId,
           plural: form.plural,
           verbForms: form.verbForms,

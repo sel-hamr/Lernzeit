@@ -175,12 +175,13 @@ describe('English', () => {
     await expect.poll(saved).toMatchObject([{ german: 'to the end' }])
   })
 
-  it('wants the meaning in Arabic', async () => {
-    await open({ deckId: 'Words' })
-    await screen!.fill('#card-english', 'dog')
-    await screen!.fill('#card-german', 'dog')
-    await screen!.click('Add card')
-    await screen!.findText('The meaning of an English card is in Arabic.')
-    expect(await saved()).toEqual([])
+  it('refuses a gender, which only an older card can hold', async () => {
+    await db.cards.put({ id: 'dog', deckId: 'Words', type: 'word', german: 'dog', english: 'كلب', gender: 'der', tags: [], createdAt: 1, updatedAt: 1 })
+    await open({ cardId: 'dog' })
+    await screen!.click('Save changes')
+    await screen!.findText('English nouns have no gender: write the bare word, like dog.')
+    await screen!.click('—')
+    await screen!.click('Save changes')
+    await expect.poll(async () => (await db.cards.get('dog'))?.gender).toBeUndefined()
   })
 })

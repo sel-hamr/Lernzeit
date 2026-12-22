@@ -80,16 +80,13 @@ describe('the card editor', () => {
     expect(cards(library)).toEqual([])
   })
 
-  it('in English gives a Verb its forms only, drops to, and wants an Arabic meaning', async () => {
+  it('in English gives a Verb its forms only, and drops to', async () => {
     const { library, deck } = phone('en')
     await open(`/card/edit?deckId=${deck.id}`)
     await press('Verb')
     expect(await screen.findByLabelText('Verb forms')).toBeTruthy()
     expect(screen.queryByLabelText('Present')).toBeNull()
-    await type('Arabic', 'go')
     await type('English', 'to go')
-    await press('Save card')
-    expect(await screen.findByText('The meaning of an English card is in Arabic.')).toBeTruthy()
     await type('Arabic', 'ذهب')
     await press('Save card')
     await waitFor(() => expect(cards(library)).toMatchObject([{ german: 'go', english: 'ذهب', partOfSpeech: 'verb' }]))

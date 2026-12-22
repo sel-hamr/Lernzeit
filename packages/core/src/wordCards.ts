@@ -65,8 +65,8 @@ type KindSource = Pick<Card, 'type'> & Partial<Pick<Card, 'partOfSpeech' | 'gend
 const hasTenses = (conjugation: Conjugation | undefined) => !!conjugation && Object.values(conjugation).some((line) => !!line?.trim())
 
 /**
- * A word card's Kind: its part of speech, or what an older card holds. A sentence or cloze has
- * none, and so does a word card that holds nothing to tell it by.
+ * A word card's Kind, stored in `partOfSpeech`, or else told by what an older card holds. A sentence
+ * or cloze has none, and so does a word card that holds nothing to tell it by.
  */
 export function kindOf(card: KindSource): Kind | undefined {
   if (card.type !== 'word') return undefined
@@ -142,8 +142,9 @@ export function readWord(language: LanguageCode, text: string, kind?: Kind): Rea
 type WordCard = Pick<Card, 'type' | 'german'> & Partial<Pick<Card, 'english' | 'gender' | 'nounGender' | 'partOfSpeech' | 'plural' | 'verbForms' | 'conjugation' | 'feminine'>>
 
 /**
- * A word card as saved: the typed word read for its language (see `readWord`), a gender that was
- * picked kept, and the gender fields of other languages and of non-word cards dropped.
+ * A word card as saved: the typed word read for its language (see `readWord`) and a gender that was
+ * picked kept. A sentence or cloze loses its gender fields; a word card keeps a gender field its
+ * language does not have, for `cardProblems` to refuse with the fix.
  */
 export function normalizeWord<T extends WordCard>(card: T, language: LanguageCode): T {
   if (card.type !== 'word') return { ...card, gender: undefined, nounGender: undefined }
@@ -161,11 +162,11 @@ export function normalizeWord<T extends WordCard>(card: T, language: LanguageCod
 
 /** Why a card does not fit its Learning language, field by field. */
 export interface CardProblem {
-  field: 'english' | 'gender' | 'nounGender' | 'feminine' | 'conjugation'
+  field: 'gender' | 'nounGender' | 'feminine' | 'conjugation'
   message: string
 }
 
-type CheckedCard = Pick<Card, 'type' | 'german' | 'english'> &
+type CheckedCard = Pick<Card, 'german'> &
   Partial<Pick<Card, 'feminine' | 'conjugation'>> & {
     /** Any text, as Claude or a file may send it. */
     gender?: string
@@ -175,23 +176,25 @@ type CheckedCard = Pick<Card, 'type' | 'german' | 'english'> &
 const ARABIC_LETTER = /[\u0621-\u064a\u0671-\u06d3\u06fa-\u06ff]/
 const GERMAN_GENDERS = new Set(['der', 'die', 'das'])
 
-/** The problems of the script of a meaning: Arabic for English material, none in German or French. */
-export function meaningProblem(language: LanguageCode, meaning: string): string | undefined {
-  const arabic = ARABIC_LETTER.test(meaning)
-  if (language === 'en') return arabic ? undefined : 'The meaning of an English card is in Arabic.'
-  const { name } = learningLanguage(language)
-  return arabic ? `The meaning of a ${name} card is in English, with no Arabic letters.` : undefined
+/**
+ * What is wrong with the script of a meaning of material Claude, a CSV file or a Starter brings:
+ * Arabic letters for an Arabic Meaning language, none for English. The app's own editors leave it
+ * to the Admin.
+ */
+export function meaningProblem(language: LanguageCode, meaningText: string): string | undefined {
+  const { name, meaning } = learningLanguage(language)
+  const arabic = ARABIC_LETTER.test(meaningText)
+  if (meaning.code === 'ar') return arabic ? undefined : `${name} material has its meaning in Arabic.`
+  return arabic ? `${name} material has its meaning in ${meaning.name}, with no Arabic letters.` : undefined
 }
 
 /**
- * Whether a card fits its Learning language, and why not: the one set of rules the editors, Claude,
- * CSV import and the Starters share. An empty list means it fits.
+ * Whether a card's fields fit its Learning language, and why not: the one set of rules the editors,
+ * Claude, CSV import and the Starters share. An empty list means it fits.
  */
 export function cardProblems(card: CheckedCard, language: LanguageCode): CardProblem[] {
   const problems: CardProblem[] = []
   const add = (field: CardProblem['field'], message: string) => problems.push({ field, message })
-  const meaning = meaningProblem(language, card.english)
-  if (meaning) add('english', meaning)
   if (language === 'de') {
     if (card.gender && !GERMAN_GENDERS.has(card.gender)) add('gender', 'German nouns take gender der, die or das.')
     if (card.nounGender) add('nounGender', 'German nouns use gender (der, die or das), not nounGender.')
