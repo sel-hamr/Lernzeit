@@ -6,7 +6,7 @@ describe('what syncs', () => {
     expect(SYNC_TABLES).toHaveLength(25)
     expect(SYNC_TABLES[SYNC_TABLES.length - 1]).toBe('kv')
     expect(SYNCED_KV_KEYS).toHaveLength(8)
-    expect(DEVICE_SETTING_KEYS).toHaveLength(6)
+    expect(DEVICE_SETTING_KEYS).toHaveLength(7)
   })
 
   it("keeps Sentences and how often they were seen in the User's own Progress", () => {
@@ -46,9 +46,9 @@ describe('wins', () => {
 describe('splitSettings', () => {
   it('keeps voice, theme and reminders on the device', () => {
     expect(splitSettings({ theme: 'dark', pomodoroFocus: 30 })).toEqual({ shared: { pomodoroFocus: 30 }, device: { theme: 'dark' } })
-    expect(splitSettings({ voiceEngine: 'thorsten', speechRate: 0.9, reminderTimes: ['09:00'], typingMode: true })).toEqual({
+    expect(splitSettings({ voices: { de: 'anna' }, speechRate: 0.9, reminderTimes: ['09:00'], typingMode: true })).toEqual({
       shared: { typingMode: true },
-      device: { voiceEngine: 'thorsten', speechRate: 0.9, reminderTimes: ['09:00'] },
+      device: { voices: { de: 'anna' }, speechRate: 0.9, reminderTimes: ['09:00'] },
     })
   })
 })

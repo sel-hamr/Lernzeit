@@ -25,7 +25,7 @@ import { FeaturesGroup } from './FeaturesGroup'
 import { Group } from './Group'
 import { TopicDialog } from './TopicDialog'
 import { UsersGroup } from './UsersGroup'
-import { VoiceField } from './VoiceField'
+import { VoiceFields } from './VoiceField'
 
 /* A list row that opens a dialog: an inset hover surface that leaves the dividers aligned, and a chevron. */
 const rowClass =
@@ -292,7 +292,7 @@ export default function SettingsPage() {
 
         <div className="flex min-w-0 flex-col gap-5">
           <Group id="flashcards-audio" title="Flashcards and audio">
-            <VoiceField />
+            <VoiceFields />
             <Field label={`Speaking speed · ${settings.speechRate.toFixed(2)}×`} htmlFor="rate">
               <input
                 id="rate"

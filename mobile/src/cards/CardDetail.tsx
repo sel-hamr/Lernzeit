@@ -7,9 +7,8 @@ import { StyleSheet, Text, View } from 'react-native'
 import { Meaning } from '../components/Meaning'
 import { Screen } from '../components/Screen'
 import { useLanguage } from '../data/learningLanguage'
-import { useSettings } from '../data/settings'
 import { FadeInUp } from '../motion'
-import { sayOptions, speak as speakText } from '../speech'
+import { useSay } from '../speech'
 import { useLiveQuery } from '../store/live'
 import { useTheme } from '../theme'
 import { Badge, Button, EmptyState, IconButton } from '../ui'
@@ -33,7 +32,7 @@ function Detail() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const card = useLiveQuery(['cards'], (l) => l.get<Card>('cards', String(id)), [id])
   const decks = useDecks()
-  const settings = useSettings()
+  const speak = useSay()
   const router = useRouter()
   const canEdit = useCanEditLibrary()
   const { colors, type, spacing, radius, shadow, fonts } = useTheme()
@@ -44,7 +43,6 @@ function Detail() {
       </Screen>
     )
   }
-  const speak = (text: string) => speakText(text, sayOptions(settings))
   const exampleMeaning = `Example, ${meaning.name}`
   const lines = (
     [

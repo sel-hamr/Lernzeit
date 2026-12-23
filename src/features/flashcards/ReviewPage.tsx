@@ -27,7 +27,8 @@ import type { LanguageCode } from '@lernzeit/core/languages'
 import { readPicked } from '@lernzeit/core/picked'
 import { addDeckTime, addRating, countRatings, inPlan, readPlan, type RoundRatings } from '@lernzeit/core/practice'
 import { buildPickedQueue, buildPracticeQueue, comesBackSoon, deckReturn, pickNextReview, requeueAfterRating, returnLabel, studiesAhead } from '@lernzeit/core/queue'
-import { prepareSpeech, speak, stopSpeaking, voiceOptions } from '@/data/voice'
+import { speak, stopSpeaking, voiceOptions } from '@/data/voice'
+import { useSay } from '@/components/useSay'
 import { directionLabel, directionsFor, GRADE_LABEL, GRADES } from '@lernzeit/core/srs'
 import { dateKey, MINUTE } from '@lernzeit/core/time'
 import { roundProgress } from './labels'
@@ -558,8 +559,13 @@ function Round() {
     }
   }, [progress, review, card, allReviews, cards, pickNext])
 
+  const say = useSay()
   const play = useCallback(() => {
-    if (card) speak(cardText(card, language.code), voiceOptions(settings))
+    if (card) say(cardText(card, language.code))
+  }, [card, say, language.code])
+  // Audio that plays by itself stays silent when the device has no voice for the language.
+  const autoPlay = useCallback(() => {
+    if (card) void speak(cardText(card, language.code), voiceOptions(settings, language.code))
   }, [card, settings, language.code])
 
   // Saves the speed (the same setting as in Settings) and replays the word so the change is heard,
@@ -567,7 +573,7 @@ function Round() {
   const changeRate = (rate: number) => {
     void updateSettings({ speechRate: rate })
     const germanShown = revealed || listening || review?.direction === 'deToEn'
-    if (card && germanShown) speak(cardText(card, language.code), { ...voiceOptions(settings), rate })
+    if (card && germanShown) say(cardText(card, language.code), rate)
   }
 
   // New card on screen: reset, and in listening mode play it.
@@ -579,7 +585,7 @@ function Round() {
     setRevealed(false)
     setTyped('')
     setCheck(null)
-    const listen = currentId && listening ? setTimeout(play, 250) : undefined
+    const listen = currentId && listening ? setTimeout(autoPlay, 250) : undefined
     if (currentId && typing) setTimeout(() => inputRef.current?.focus(), 30)
     return () => {
       clearTimeout(listen)
@@ -588,16 +594,6 @@ function Round() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentId])
 
-  // The offline voice makes this card's audio, and the next one's, while you think, so it plays at once.
-  const currentText = card ? cardText(card, language.code) : ''
-  const nextReview = progress?.main[0] ? reviewById.get(progress.main[0]) : undefined
-  const nextCard = nextReview ? cardById.get(nextReview.cardId) : undefined
-  const nextText = nextCard ? cardText(nextCard, language.code) : ''
-  useEffect(() => {
-    prepareSpeech(currentText, { engine: settings.voiceEngine })
-    prepareSpeech(nextText, { engine: settings.voiceEngine })
-  }, [currentText, nextText, settings.voiceEngine])
-
   const reveal = useCallback(() => {
     if (!card || !review || revealed) return
     if (typing) {
@@ -605,9 +601,9 @@ function Round() {
       setCheck(result)
     }
     setRevealed(true)
-    if (settings.autoPlayAudio && !listening) play()
+    if (settings.autoPlayAudio && !listening) autoPlay()
     inputRef.current?.blur()
-  }, [card, review, revealed, typing, typed, listening, settings.autoPlayAudio, play, language.code])
+  }, [card, review, revealed, typing, typed, listening, settings.autoPlayAudio, autoPlay, language.code])
 
   // A practice round caps every rating; a round of picked or all cards caps only the cards it studies ahead of schedule.
   const capped = useCallback(
@@ -864,7 +860,7 @@ function Round() {
             {revealed && (
               <div className="flex animate-fade-in flex-col gap-3 border-t border-line pt-3 md:gap-4 md:pt-5">
                 {check && <Verdict check={check} typed={typed} inMeaning={answerInMeaning} />}
-                <Answer card={card} review={review} listening={listening} onSpeak={(text) => speak(text, voiceOptions(settings))} />
+                <Answer card={card} review={review} listening={listening} onSpeak={say} />
               </div>
             )}
           </article>

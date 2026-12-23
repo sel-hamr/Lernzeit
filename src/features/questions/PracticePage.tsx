@@ -18,7 +18,8 @@ import { recordQuestionTime } from '@/data/timer'
 import type { QuestionResponse, QuestionWithAnswer } from '@lernzeit/core/types'
 import { isTypingTarget, useStoredToggle } from '@/lib/browser'
 import { compareWithAnswer, hintWords, lastAnswered, practiceOrder, type Comparison } from '@lernzeit/core/questions'
-import { speak, stopSpeaking, voiceOptions, warmUpVoice } from '@/data/voice'
+import { stopSpeaking } from '@/data/voice'
+import { useSay } from '@/components/useSay'
 import { count } from '@lernzeit/core/text'
 import { dateKey, formatDayMonthShort } from '@lernzeit/core/time'
 import { QuestionEditorDialog } from './QuestionEditor'
@@ -101,9 +102,7 @@ function Practice({ set, questions, responses, onAgain }: { set?: string; questi
     else nextRef.current?.focus()
   }, [phase, at])
 
-  const say = (text: string) => speak(text, voiceOptions(settings))
-  // Loads the offline voice now, so the first word you tap plays without waiting.
-  useEffect(() => warmUpVoice({ engine: settings.voiceEngine }), [settings.voiceEngine])
+  const say = useSay()
 
   const reset = useCallback(() => {
     setPhase('ask')

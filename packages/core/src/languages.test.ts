@@ -16,6 +16,10 @@ describe('the Learning languages', () => {
     expect(LEARNING_LANGUAGES.map((l) => l.letters.join(' '))).toEqual(['ä ö ü ß', 'é è ê ë à â ç î ï ô ù û œ', ''])
   })
 
+  it('have a sentence to try their voice with', () => {
+    expect(LEARNING_LANGUAGES.map((l) => l.sample)).toEqual(['Der Hund spielt im Garten.', 'Le chien joue dans le jardin.', 'The dog is playing in the garden.'])
+  })
+
   it('name the two languages of a card in its practice directions', () => {
     const labels = (code: 'de' | 'fr' | 'en') => (['imageToDe', 'enToDe', 'deToEn', 'cloze'] as const).map((d) => directionLabel(d, learningLanguage(code)))
     expect(labels('de')).toEqual(['Image → German', 'English → German', 'German → English', 'Cloze'])

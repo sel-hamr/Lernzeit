@@ -21,7 +21,7 @@ import { KeepLanguage, useLanguage } from '../data/learningLanguage'
 import { useSettings } from '../data/settings'
 import { FadeInUp, haptics, listEnter, listExit, Pressable } from '../motion'
 import { notice } from '../notice'
-import { prepareSpeech, sayOptions, speak, stopSpeaking, useSay } from '../speech'
+import { explainNoVoice, sayOptions, speak, stopSpeaking, useSay } from '../speech'
 import { useCanEditLibrary } from '../libraryAccess'
 import { useLocalLibrary } from '../store/live'
 import { useActiveStudyTime } from '../study/studyTime'
@@ -63,6 +63,7 @@ export function StoryReaderPage() {
  */
 function useStoryPlayer(paragraphs: string[]) {
   const settings = useSettings()
+  const language = useLanguage()
   const [playing, setPlaying] = useState(false)
   const [current, setCurrent] = useState<number | null>(null)
   const [speed, setSpeed] = useState<(typeof SPEEDS)[number]>(1)
@@ -72,7 +73,7 @@ function useStoryPlayer(paragraphs: string[]) {
     (start: number, at: number = speed) => {
       const token = ++run.current
       stopSpeaking()
-      const voice = sayOptions(settings)
+      const voice = sayOptions(settings, language.code)
       const rate = voice.rate * at
       const go = (k: number) => {
         if (token !== run.current) return
@@ -82,21 +83,23 @@ function useStoryPlayer(paragraphs: string[]) {
           return
         }
         setCurrent(k)
-        speak(paragraphs[k]!, {
+        void speak(paragraphs[k]!, {
           ...voice,
           rate,
           onDone: () => go(k + 1),
           onError: () => {
             if (token === run.current) setPlaying(false)
           },
+        }).then((spoken) => {
+          if (spoken || token !== run.current) return
+          setPlaying(false)
+          explainNoVoice(language.code)
         })
-        // The next paragraph is made while this one plays, so there is no gap between them.
-        if (k + 1 < paragraphs.length) prepareSpeech(paragraphs[k + 1]!, { ...voice, rate })
       }
       setPlaying(true)
       go(Math.max(0, Math.min(start, paragraphs.length - 1)))
     },
-    [paragraphs, settings, speed],
+    [paragraphs, settings, speed, language.code],
   )
   const pause = useCallback(() => {
     run.current++

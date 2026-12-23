@@ -25,7 +25,7 @@ import { ARABIC_LINE_HEIGHT, ARABIC_SCALE, RLM, Inline } from '../components/Rul
 import { useLanguage } from '../data/learningLanguage'
 import { useSaveSettings, useSettings } from '../data/settings'
 import { newId } from '../data/ids'
-import { prepareSpeech, sayOptions, speak as speakText, stopSpeaking } from '../speech'
+import { sayOptions, speak as speakText, stopSpeaking, useSay } from '../speech'
 import { useCanEditLibrary } from '../libraryAccess'
 import { useLocalLibrary } from '../store/live'
 import { useActiveTimer } from '../timer/hooks'
@@ -148,13 +148,9 @@ function Round() {
     if (progress?.current && (!review || !card)) setProgress((p) => (p ? pickNext(p, Date.now(), p.current) : p))
   }, [progress, review, card, pickNext])
 
-  const speak = useCallback(
-    (text: string, rate = settings.speechRate) => {
-      speakText(text, { ...sayOptions(settings), rate })
-    },
-    [settings],
-  )
-  const play = useCallback(() => card && speak(cardText(card, language.code)), [card, speak, language.code])
+  const speak = useSay()
+  // Audio that plays by itself stays silent when the phone has no voice for the language.
+  const autoPlay = useCallback(() => card && void speakText(cardText(card, language.code), sayOptions(settings, language.code)), [card, settings, language.code])
 
   // A new card (or the same card back again): its turn in the round. The answer state resets while
   // rendering, so the new card is never drawn turned over for a frame with the old card's state.
@@ -172,9 +168,7 @@ function Round() {
   useEffect(() => {
     rating.current = false
     shownAt.current = Date.now()
-    // The Thorsten clip is made while the card is read, so it plays at once on reveal.
-    if (card) prepareSpeech(cardText(card, language.code), sayOptions(settings))
-    const listen = turnKey && listening ? setTimeout(play, 250) : undefined
+    const listen = turnKey && listening ? setTimeout(autoPlay, 250) : undefined
     return () => {
       clearTimeout(listen)
       stopSpeaking()
@@ -191,7 +185,7 @@ function Round() {
       else haptics.success()
     } else haptics.select()
     setRevealed(true)
-    if (settings.autoPlayAudio && !listening) play()
+    if (settings.autoPlayAudio && !listening) autoPlay()
     inputRef.current?.blur()
   }
 

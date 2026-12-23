@@ -166,7 +166,7 @@ The Android app uses the Lime design: a light grey canvas, a lime accent (`#D4F2
 | History: week calendar, heatmap, streaks, stats | Yes | No |
 | Board: Backlog, To do, Doing, Done | Yes | No |
 | Settings → Claude: connector address, connected apps | Yes | No |
-| German voice | The offline Thorsten voice or a browser voice | Android's German voices |
+| A voice per language | A browser voice | A phone voice |
 
 On the phone, the bottom bar holds Today, Cards, Stories and Timer. Grammar, Sentences, Questions and Docs open from the menu, and Practice and Settings open as their own screens. Anything you turn off in **Settings → Features** leaves the bars on both platforms, and nothing saved in it is deleted.
 
@@ -508,7 +508,7 @@ The Android `versionCode` is derived from `version` in `mobile/package.json`, so
 │   ├── features/       One folder per page: today, timer, flashcards, grammar, stories,
 │   │                   questions, docs, history, board, settings, login
 │   ├── languages/      The German pack (A1, A2, B1)
-│   ├── lib/            Pure logic: speech, the Thorsten voice worker, image resizing
+│   ├── lib/            Pure logic: speech, image resizing
 │   └── sync/           Outbox, sync engine, account, first-sign-in merge
 ├── packages/core/      Shared by all three: types, FSRS, practice, grammar, stories,
 │                       sync rules, the merge, and the MCP tool actions
@@ -581,7 +581,7 @@ Press <kbd>/</kbd> anywhere to search cards, tasks and docs.
 - **Select** lets you tick cards across decks and practise only those.
 - After a card, the next one is always a different word. A word repeats only when it is the last one left.
 - Typing mode accepts small slips (`ue` for `ü`, a missing umlaut, lowercase, a missing article), then shows the exact spelling with the wrong letters marked. French and English have rules of their own, such as *oe* for *œ* and British or American spelling ([docs/languages.md](docs/languages.md#checking-answers)). Listening mode plays the German and you type what you hear, at 0.6×, 0.8×, 1× or 1.2×.
-- The Thorsten voice is a natural German voice that runs on your device. It downloads once (63 MB) and then needs no internet, key or account. Voice by Thorsten Müller ([Thorsten-Voice](https://github.com/thorstenMueller/Thorsten-Voice), public domain). [docs/voice.md](docs/voice.md) explains it.
+- German, French and English are each read by a voice of the browser or phone, chosen per language in Settings. A language the device has no voice for is never read with another one's: the speaker button says "No French voice on this device". [docs/voice.md](docs/voice.md) explains it.
 - Images can be uploaded, pasted with <kbd>Ctrl</kbd>+<kbd>V</kbd> or dropped, and are resized to 600 px wide WebP. A card can use an emoji instead.
 - The **+** button quick-adds an English and German pair, tagged `incomplete`.
 
@@ -671,7 +671,6 @@ node scripts/make-starter.ts path/to/lernzeit-backup.json
 | Cloud | Cloudflare Workers, Hono, D1, KV |
 | AI connection | `@modelcontextprotocol/server`, zod, `@cloudflare/workers-oauth-provider` |
 | Learning | ts-fsrs |
-| Voice (web) | Piper through @mintplex-labs/piper-tts-web and onnxruntime-web, the Thorsten voice |
 | Docs | react-markdown, remark-gfm, rehype-highlight |
 | Interaction | dnd-kit, Recharts, driver.js |
 | Quality | Vitest, `@cloudflare/vitest-plugin`, Jest with jest-expo, ESLint, fake-indexeddb |

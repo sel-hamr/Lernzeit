@@ -3,6 +3,7 @@
  * Worker, the web app and the phone app. Newest `updatedAt` wins per record.
  */
 import type { ImageFit, Settings, StoredImage } from './types'
+import { THORSTEN_SETTING_KEYS } from './voices'
 
 /** The synced tables. kv comes last: only some of its keys sync. */
 export const SYNC_TABLES = [
@@ -67,15 +68,18 @@ export function keptByReset(tbl: string, id: string): boolean {
   return tbl === 'kv' && id === LEARNING_LANGUAGE_KEY
 }
 
-/** Settings that belong to one device: its voices, its look and its reminders. */
+/**
+ * Settings that belong to one device: its voices, its look and its reminders. The Thorsten voice's
+ * old keys stay listed, so a backup or an old install that still has them never syncs them.
+ */
 export const DEVICE_SETTING_KEYS = [
-  'voiceEngine',
-  'voiceURI',
+  'voices',
   'speechRate',
   'theme',
   'remindersEnabled',
   'reminderTimes',
-] as const satisfies readonly (keyof Settings)[]
+  ...THORSTEN_SETTING_KEYS,
+] as const satisfies readonly (keyof Settings | (typeof THORSTEN_SETTING_KEYS)[number])[]
 
 /** One record's change. A delete has `data` null and `deleted` true. */
 export interface SyncChange {

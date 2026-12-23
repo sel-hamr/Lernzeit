@@ -20,6 +20,7 @@ import { CrashScreen } from '../src/components/CrashScreen'
 import { stackAnimation } from '../src/motion'
 import { createServices } from '../src/services'
 import { followRoleOnSync } from '../src/role'
+import { removeThorsten } from '../src/removeThorsten'
 import { useCanEditLibrary } from '../src/libraryAccess'
 import { OpeningProvider, useOpening } from '../src/data/firstLanguage'
 import { LearningLanguageProvider } from '../src/data/learningLanguage'
@@ -64,6 +65,8 @@ export default function RootLayout() {
 
   // Phones that signed in before the other-account guard learn who they belong to.
   useEffect(() => backfillLastAccount(services.library), [services])
+  // The offline Thorsten voice is gone; delete what it left on this phone.
+  useEffect(() => removeThorsten(services.library), [services])
 
   // Sync from the start, on local data: the screens never wait for the cloud. Each sync asks for the role again.
   useEffect(() => {

@@ -15,7 +15,8 @@ import type { StoryWithReading } from '@lernzeit/core/types'
 import { isTypingTarget, useMediaQuery, useStoredToggle } from '@/lib/browser'
 import { readingMinutes, sentenceAt, splitParagraphs } from '@lernzeit/core/reader'
 import { indexStoryWords, storyWordAt } from '@lernzeit/core/storyWords'
-import { speak, stopSpeaking, voiceOptions, warmUpVoice } from '@/data/voice'
+import { stopSpeaking } from '@/data/voice'
+import { useSay } from '@/components/useSay'
 import { count } from '@lernzeit/core/text'
 import { CoverageBar, CoverageLegend, DifficultyChip } from './Coverage'
 import { percent } from './difficulty'
@@ -80,9 +81,7 @@ function Reader({ story }: { story: StoryWithReading }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [piece])
 
-  const say = (text: string) => speak(text, voiceOptions(settings))
-  // Loads the offline voice now, so the first word you tap plays without waiting.
-  useEffect(() => warmUpVoice({ engine: settings.voiceEngine }), [settings.voiceEngine])
+  const say = useSay()
 
   const finish = async () => {
     await markStoryRead(story.id)

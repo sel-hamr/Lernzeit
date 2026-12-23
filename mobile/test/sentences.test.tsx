@@ -13,6 +13,7 @@ import { createAccountService } from '../src/account'
 import type { Api } from '../src/api'
 import { createDeck, quickAddCard } from '../src/cards/data'
 import { createTopic } from '../src/data/topics'
+import { phoneVoices } from '../src/speech'
 import type { Services } from '../src/services'
 import { createLocalLibrary, type LocalLibrary } from '../src/store/library'
 import { setSyncStatus } from '../src/sync/status'
@@ -174,7 +175,25 @@ describe('studying', () => {
     await open()
     await screen.findByText('Are you getting on here?')
     await fireEvent.press(screen.getByRole('button', { name: 'Play the German sentence' }))
-    expect(Speech.speak).toHaveBeenLastCalledWith('Steigst du hier ein?', expect.objectContaining({ language: 'de-DE' }))
+    await waitFor(() => expect(Speech.speak).toHaveBeenLastCalledWith('Steigst du hier ein?', expect.objectContaining({ language: 'de', voice: 'de-de-x-local' })))
+  })
+
+  it('says when the phone has no German voice, with a way to Settings, and reads nothing', async () => {
+    withSentences()
+    await open()
+    await screen.findByText('Are you getting on here?')
+    const voices = Speech.getAvailableVoicesAsync as jest.Mock
+    const before = voices.getMockImplementation()!
+    voices.mockResolvedValue([{ identifier: 'fr-fr-x-local', name: 'fr-fr-x-local', language: 'fr-FR', quality: 'Default' }])
+    await phoneVoices(true)
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
+    ;(Speech.speak as jest.Mock).mockClear()
+    await fireEvent.press(screen.getByRole('button', { name: 'Play the German sentence' }))
+    await waitFor(() => expect(alert).toHaveBeenCalledWith('No German voice on this device', expect.any(String), expect.arrayContaining([expect.objectContaining({ text: 'Settings' })])))
+    expect(Speech.speak).not.toHaveBeenCalled()
+    voices.mockImplementation(before)
+    await phoneVoices(true)
+    alert.mockRestore()
   })
 })
 

@@ -401,7 +401,7 @@
   "pomodoroFocus": 25,
   "pomodoroBreak": 5,
   "endSound": "bell",
-  "voiceEngine": "browser",
+  "voices": {},
   "speechRate": 0.95,
   "autoPlayAudio": true,
   "countReviewTime": true,

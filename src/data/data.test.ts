@@ -32,6 +32,7 @@ import { buildTopicRound, exerciseProblem, parseExercise, parseInline, parseRule
 import { groupBySet } from '@lernzeit/core/questions'
 import { alignTranslation, annotate, buildLexicon, coverage, splitParagraphs } from '@lernzeit/core/reader'
 import { clearClips, clipKey, readClip, saveClip } from './clips'
+import { removeThorsten } from './voice'
 
 let database: LernzeitDB
 let counter = 0
@@ -959,6 +960,21 @@ describe('speech clips', () => {
     await database.images.clear() // images go through FileReader, which Node does not have
     await saveClip('v:a', wav(1), database)
     expect(Object.keys(await exportBackup(database))).not.toContain('clips')
+  })
+})
+
+describe('removing the Thorsten voice', () => {
+  it('deletes its clips and settings, and its browser voice becomes the German one', async () => {
+    await saveClip(clipKey('de_DE-thorsten-medium', 'der Hund'), new Blob(['wav']), database)
+    await saveClip(clipKey('other-voice', 'der Hund'), new Blob(['wav']), database)
+    await database.kv.put({ key: KV_KEYS.deviceSettings, value: { voiceEngine: 'thorsten', voiceURI: 'Google Deutsch', theme: 'dark' } })
+    await removeThorsten(database)
+    expect((await database.clips.toArray()).map((c) => c.key)).toEqual(['other-voice:der Hund'])
+    expect((await database.kv.get(KV_KEYS.deviceSettings))?.value).toEqual({ voices: { de: 'Google Deutsch' }, theme: 'dark' })
+    expect((await getSettings(database)).voices).toEqual({ de: 'Google Deutsch' })
+    // Running it again changes nothing.
+    await removeThorsten(database)
+    expect((await database.kv.get(KV_KEYS.deviceSettings))?.value).toEqual({ voices: { de: 'Google Deutsch' }, theme: 'dark' })
   })
 })
 

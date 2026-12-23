@@ -24,7 +24,7 @@ import { DiffText, RoundDone, RoundEmpty, RoundTop } from '../components/RoundPa
 import { KeepLanguage, useLanguage } from '../data/learningLanguage'
 import { useSettings } from '../data/settings'
 import { AnimatedBar, FadeInUp, haptics, Pressable } from '../motion'
-import { useSay } from '../speech'
+import { sayOptions, speak, useSay } from '../speech'
 import { defaultStoryTopicId } from '../stories/data'
 import { useLocalLibrary } from '../store/live'
 import { useActiveStudyTime } from '../study/studyTime'
@@ -105,7 +105,8 @@ function Round({ topic, review, topics, onAgain }: { topic?: GrammarTopic; revie
     if (!checked.correct) setItems((list) => requeue(list, at))
     if (question.kind === 'exercise') saveExerciseAnswer(library, question.topicId, question.exerciseId, checked.correct)
     else saveDrillAnswer(library, question.cardId, question.kind, checked.correct)
-    if (settings.autoPlayAudio) say(spoken)
+    // Audio that plays by itself stays silent when the phone has no voice for the language.
+    if (settings.autoPlayAudio) void speak(spoken, sayOptions(settings, code))
   }
   const next = () => {
     setIndex(at + 1)

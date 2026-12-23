@@ -11,7 +11,7 @@ import { CardGerman } from '@/components/GermanWord'
 import { useUI } from '@/app/ui'
 import { useCanEditLibrary } from '@/app/libraryAccess'
 import { createDeck, INCOMPLETE_TAG, saveCard } from '@/data/cards'
-import { useDecks, useLanguage, useLearningText, useMeaningField, useSettings, useLibraryTopics } from '@/data/hooks'
+import { useDecks, useLanguage, useLearningText, useMeaningField, useLibraryTopics } from '@/data/hooks'
 import { setLearningLanguage } from '@/data/learningLanguage'
 import { STORY_TAG } from '@/data/stories'
 import type { Card, StoryWord, TopicColor } from '@lernzeit/core/types'
@@ -19,7 +19,7 @@ import { LAST_DECK_KEY } from '@/features/flashcards/QuickAdd'
 import { storage } from '@/lib/browser'
 import { cardForms, cardFromNote, cardText, kindLine, noteBaseForm } from '@lernzeit/core/wordCards'
 import { lookupKey, type Knowledge } from '@lernzeit/core/reader'
-import { speak, voiceOptions } from '@/data/voice'
+import { useSay } from '@/components/useSay'
 import type { Vocabulary } from './vocabulary'
 
 /** The chip matches the word's highlight in the text. */
@@ -55,10 +55,9 @@ export function WordPanel({
   note?: PanelNote
   from?: WordSource
 }) {
-  const settings = useSettings()
   // A word added here has no form that matches the text when it was saved in its base form.
   const [addedId, setAddedId] = useState<string>()
-  const say = (text: string) => speak(text, voiceOptions(settings))
+  const say = useSay()
   // The "ein" of "steigt ... ein" is part of the verb, whatever cards share its spelling.
   const partOfVerb = note?.alsoTap?.some((part) => lookupKey(part) === lookupKey(word))
   const matched = partOfVerb ? [] : cardIds

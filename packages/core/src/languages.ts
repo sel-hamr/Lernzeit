@@ -17,15 +17,17 @@ export interface LearningLanguage {
   meaning: { code: 'en' | 'ar'; name: string }
   /** The letters a keyboard may not have, offered as buttons where an answer is typed. */
   letters: readonly string[]
+  /** A sentence to try its voice with in Settings. */
+  sample: string
 }
 
 const ENGLISH = { code: 'en', name: 'English' } as const
 
 /** In the order of the tabs. */
 export const LEARNING_LANGUAGES: readonly LearningLanguage[] = [
-  { code: 'de', name: 'German', speech: 'de-DE', meaning: ENGLISH, letters: ['ä', 'ö', 'ü', 'ß'] },
-  { code: 'fr', name: 'French', speech: 'fr-FR', meaning: ENGLISH, letters: ['é', 'è', 'ê', 'ë', 'à', 'â', 'ç', 'î', 'ï', 'ô', 'ù', 'û', 'œ'] },
-  { code: 'en', name: 'English', speech: 'en-US', meaning: { code: 'ar', name: 'Arabic' }, letters: [] },
+  { code: 'de', name: 'German', speech: 'de-DE', meaning: ENGLISH, letters: ['ä', 'ö', 'ü', 'ß'], sample: 'Der Hund spielt im Garten.' },
+  { code: 'fr', name: 'French', speech: 'fr-FR', meaning: ENGLISH, letters: ['é', 'è', 'ê', 'ë', 'à', 'â', 'ç', 'î', 'ï', 'ô', 'ù', 'û', 'œ'], sample: 'Le chien joue dans le jardin.' },
+  { code: 'en', name: 'English', speech: 'en-US', meaning: { code: 'ar', name: 'Arabic' }, letters: [], sample: 'The dog is playing in the garden.' },
 ]
 
 /** What records from before there were several languages are, and what a User learns until they switch. */

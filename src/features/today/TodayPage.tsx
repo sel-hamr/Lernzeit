@@ -9,7 +9,7 @@ import { CardImage } from '@/components/CardImage'
 import { CardGerman } from '@/components/GermanWord'
 import { useUI } from '@/app/ui'
 import { useCanEditLibrary } from '@/app/libraryAccess'
-import { useLanguage, usePracticeRuns, useSettings, useTasks, useToday, useTopics } from '@/data/hooks'
+import { useLanguage, usePracticeRuns, useTasks, useToday, useTopics } from '@/data/hooks'
 import { useTodayProgress, type TopicProgress } from '@/data/progress'
 import { todaySubtitle } from '@lernzeit/core/today'
 import { useStreaks, useWordOfTheDay } from '@/data/stats'
@@ -19,7 +19,7 @@ import { PRIORITY_ORDER } from '@/lib/colors'
 import { cardText } from '@lernzeit/core/wordCards'
 import { formatPracticeTime, practiceTotals } from '@lernzeit/core/practice'
 import { count } from '@lernzeit/core/text'
-import { speak, voiceOptions } from '@/data/voice'
+import { useSay } from '@/components/useSay'
 import { dateKey, formatClock, formatDayMonthShort, formatHM } from '@lernzeit/core/time'
 import { isPaused } from '@lernzeit/core/timer'
 
@@ -143,7 +143,7 @@ function TodaysSessions() {
 
 function WordOfTheDay() {
   const { card, loaded } = useWordOfTheDay()
-  const settings = useSettings()
+  const say = useSay()
   const language = useLanguage()
   const { openCardEditor } = useUI()
   const canEdit = useCanEditLibrary()
@@ -188,7 +188,7 @@ function WordOfTheDay() {
           variant="outline"
           iconOnly
           aria-label={`Play ${language.name} audio`}
-          onClick={() => speak(cardText(card, language.code), voiceOptions(settings))}
+          onClick={() => say(cardText(card, language.code))}
         >
           <Volume2 size={18} strokeWidth={1.8} />
         </Button>

@@ -1,4 +1,5 @@
 import type { LanguageCode } from './languages'
+import type { VoiceChoices } from './voices'
 
 export type WeekdayKey = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun'
 export type WeekGoals = Record<WeekdayKey, number>
@@ -525,7 +526,7 @@ export interface StoredImage {
 }
 
 /**
- * Audio made by an offline voice, kept so the same text is only made once.
+ * Audio of a voice saved on the device, kept so the same text is only made once.
  * Not part of backups: clips can always be made again.
  */
 export interface SpeechClip {
@@ -554,8 +555,6 @@ export interface Task {
 }
 
 export type EndSound = 'bell' | 'chime' | 'none'
-/** Where audio comes from: the browser's voices or the offline Thorsten voice (German only). */
-export type VoiceEngine = 'browser' | 'thorsten'
 export type ThemePref = 'light' | 'dark' | 'system'
 
 export interface Settings {
@@ -564,8 +563,8 @@ export interface Settings {
   pomodoroFocus: number
   pomodoroBreak: number
   endSound: EndSound
-  voiceEngine: VoiceEngine
-  voiceURI?: string
+  /** The device voice for each Learning language (voices.ts). One speed for all of them. */
+  voices: VoiceChoices
   speechRate: number
   autoPlayAudio: boolean
   countReviewTime: boolean

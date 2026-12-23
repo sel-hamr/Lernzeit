@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/Button'
 import { Field, Input, Segmented, Select, Textarea } from '@/components/ui/form'
 import { useFeedback } from '@/components/ui/feedback'
 import { createDeck, deleteCard, INCOMPLETE_TAG, saveCard, type ImageChange } from '@/data/cards'
-import { useAllDecks, useCard, useDecks, useLanguage, useLearningText, useMeaningField, useSettings, useLibraryTopics } from '@/data/hooks'
+import { useAllDecks, useCard, useDecks, useLanguage, useLearningText, useMeaningField, useLibraryTopics } from '@/data/hooks'
 import type { Card, CardType, Gender, NounGender, Tense } from '@lernzeit/core/types'
 import type { CardEditorRequest } from '@/app/ui'
 import { KeepLanguage } from '@/app/learningLanguage'
@@ -14,7 +14,7 @@ import { tenseProblem, TENSES } from '@lernzeit/core/conjugation'
 import { parseCloze, stripCloze } from '@lernzeit/core/german'
 import { languageOf } from '@lernzeit/core/languages'
 import { cardExamples, cardProblems, cardText, kindFields, kindOf, normalizeWord, partOfSpeechFor, personNames, readWord, tenseName, tensesOf, type Kind, type KindField } from '@lernzeit/core/wordCards'
-import { speak, voiceOptions } from '@/data/voice'
+import { useSay } from '@/components/useSay'
 import { ImagePicker } from './ImagePicker'
 
 const TYPE_OPTIONS: { value: CardType; label: string }[] = [
@@ -118,7 +118,7 @@ function CardForm({ card, request, onDone }: { card?: Card; request: CardEditorR
   const examples = cardExamples(language.code)
   const decks = useDecks()
   const topics = useLibraryTopics()
-  const settings = useSettings()
+  const say = useSay()
   const { toast, confirm } = useFeedback()
   const formRef = useRef<HTMLFormElement>(null)
   const germanRef = useRef<HTMLTextAreaElement>(null)
@@ -380,7 +380,7 @@ function CardForm({ card, request, onDone }: { card?: Card; request: CardEditorR
                 variant="outline"
                 iconOnly
                 aria-label="Listen"
-                onClick={() => speak(cardText(cardFields(), language.code), voiceOptions(settings))}
+                onClick={() => say(cardText(cardFields(), language.code))}
               >
                 <Volume2 size={17} strokeWidth={1.8} />
               </Button>

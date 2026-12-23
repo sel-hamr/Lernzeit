@@ -4,7 +4,7 @@ import { db, KV_KEYS, mergeSettings } from '@/db/db'
 import type { ActiveTimer, Card, CardReview, Deck, DocFolder, DocWithReading, DrillStat, ExerciseStat, GrammarTopic, ImageFit, PracticeRun, QuestionResponse, QuestionWithAnswer, ReviewLog, Sentence, SentenceStudy, Session, Settings, StoryWithReading, Task, TopicWithGoal } from '@lernzeit/core/types'
 import { buildQueue, usageToday } from '@lernzeit/core/queue'
 import { practiceDays, type PracticeDay } from '@lernzeit/core/practiceDays'
-import { onVoicesChanged, voicesFor } from '@/lib/speech'
+import { browserVoices, onVoicesChanged } from '@/lib/speech'
 import { dateKey, nextMidnightMs } from '@lernzeit/core/time'
 import { inDecksOf, inLanguage, learningLanguage, type LanguageCode, type LearningLanguage } from '@lernzeit/core/languages'
 import type { PendingNote } from './timer'
@@ -314,9 +314,9 @@ export function useStudyQueue(deckId?: string, refreshMs = 60_000): StudyQueue {
   }, [reviews, cards, decks, logs, today, now, deckId])
 }
 
-/** The browser's voices for a language. They load asynchronously, so a change renders again. */
-export function useVoices(lang: string) {
+/** The browser's voices of a Learning language. They load asynchronously, so a change renders again. */
+export function useVoices(code: LanguageCode) {
   const [, setLoads] = useState(0)
   useEffect(() => onVoicesChanged(() => setLoads((n) => n + 1)), [])
-  return voicesFor(lang)
+  return browserVoices(code)
 }

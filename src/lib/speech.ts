@@ -1,7 +1,9 @@
 /**
- * Text-to-speech with the browser's built-in voices (no API needed).
- * The app speaks through `speak` in data/voice, which can use the offline Thorsten voice for German instead.
+ * Text-to-speech with the browser's built-in voices (no API needed). The app speaks through `speak`
+ * in data/voice, which picks the voice of the text's Learning language.
  */
+import type { LanguageCode } from '@lernzeit/core/languages'
+import { pickVoice, voicesFor } from '@lernzeit/core/voices'
 
 const supported = typeof window !== 'undefined' && 'speechSynthesis' in window
 
@@ -9,14 +11,17 @@ export function speechSupported(): boolean {
   return supported
 }
 
-/** The browser's voices for a language ("de-DE" or "de"), voices on this device first. */
-export function voicesFor(lang: string): SpeechSynthesisVoice[] {
+/** A browser voice in the shape the shared choice reads (core/voices.ts). */
+const listed = (voice: SpeechSynthesisVoice) => ({ id: voice.voiceURI, lang: voice.lang, voice })
+
+/** The browser's voices of a Learning language: its own variant first, then voices on this device before remote ones. */
+export function browserVoices(code: LanguageCode): SpeechSynthesisVoice[] {
   if (!supported) return []
-  const base = lang.split('-')[0].toLowerCase()
-  return speechSynthesis
+  const all = speechSynthesis
     .getVoices()
-    .filter((v) => v.lang.toLowerCase().replace('_', '-').split('-')[0] === base)
+    .slice()
     .sort((a, b) => Number(b.localService) - Number(a.localService) || a.name.localeCompare(b.name))
+  return voicesFor(all.map(listed), code).map((v) => v.voice)
 }
 
 /** Voices load asynchronously in most browsers. */
@@ -26,17 +31,40 @@ export function onVoicesChanged(callback: () => void): () => void {
   return () => speechSynthesis.removeEventListener('voiceschanged', callback)
 }
 
-export function browserSpeak(text: string, opts: { voiceURI?: string; rate?: number } = {}) {
-  if (!supported || !text.trim()) return
+/** Waits up to a second for the browser's voices, which Chrome lists only after the page asked once. */
+async function voicesLoaded(): Promise<void> {
+  if (speechSynthesis.getVoices().length) return
+  await new Promise<void>((resolve) => {
+    const stop = onVoicesChanged(() => {
+      stop()
+      resolve()
+    })
+    setTimeout(() => {
+      stop()
+      resolve()
+    }, 1000)
+  })
+}
+
+/**
+ * Reads text with the browser's voice for its Learning language: the chosen one, or the first of
+ * that language. Resolves false, having said nothing, when the browser has none, so text is never
+ * read with another language's voice. `current` tells whether a newer speak or stop came meanwhile.
+ */
+export async function browserSpeak(text: string, opts: { language: LanguageCode; voiceURI?: string; rate?: number }, current: () => boolean = () => true): Promise<boolean> {
+  if (!text.trim()) return true
+  if (!supported) return false
+  await voicesLoaded()
+  const voice = pickVoice(speechSynthesis.getVoices().map(listed), opts.language, opts.voiceURI)?.voice
+  if (!voice) return false
+  if (!current()) return true
   speechSynthesis.cancel()
   const utterance = new SpeechSynthesisUtterance(text)
-  const lang = 'de-DE'
-  utterance.lang = lang
+  utterance.lang = voice.lang
+  utterance.voice = voice
   utterance.rate = opts.rate ?? 0.95
-  const voices = voicesFor(lang)
-  const voice = voices.find((v) => v.voiceURI === opts.voiceURI) ?? voices.find((v) => v.lang === lang) ?? voices[0]
-  if (voice) utterance.voice = voice
   speechSynthesis.speak(utterance)
+  return true
 }
 
 export function browserStop() {

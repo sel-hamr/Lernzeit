@@ -14,13 +14,13 @@ import { useUI } from '@/app/ui'
 import { useCanEditLibrary } from '@/app/libraryAccess'
 import { KeepLanguage } from '@/app/learningLanguage'
 import { INCOMPLETE_TAG } from '@/data/cards'
-import { useAllDecks, useCard, useCards, useDecks, useLanguage, useLogsForCard, usePracticeRuns, useSettings, useTopics } from '@/data/hooks'
+import { useAllDecks, useCard, useCards, useDecks, useLanguage, useLogsForCard, usePracticeRuns, useTopics } from '@/data/hooks'
 import { languageOf } from '@lernzeit/core/languages'
 import type { Card, Deck, Topic } from '@lernzeit/core/types'
 import { useMediaQuery } from '@/lib/browser'
 import { stripCloze, wordKind } from '@lernzeit/core/german'
 import { cardForms, cardText, kindLine } from '@lernzeit/core/wordCards'
-import { speak, voiceOptions } from '@/data/voice'
+import { useSay } from '@/components/useSay'
 import { directionLabel, directionsFor } from '@lernzeit/core/srs'
 import { pickedState } from '@lernzeit/core/picked'
 import { formatLastPractised, formatPracticeTime, practiceTotals, type PracticeTotals } from '@lernzeit/core/practice'
@@ -89,7 +89,6 @@ function CardTile({ card, deck, topic, selected, picking, onSelect }: { card: Ca
 }
 
 function CardDetail({ card, deck }: { card: Card; deck?: Deck }) {
-  const settings = useSettings()
   const language = useLanguage()
   const logs = useLogsForCard(card.id)
   const navigate = useNavigate()
@@ -97,7 +96,8 @@ function CardDetail({ card, deck }: { card: Card; deck?: Deck }) {
   const canEdit = useCanEditLibrary()
   const directions = deck ? directionsFor(card, deck) : []
   const allDirections = card.type === 'cloze' ? (['cloze'] as const) : (['imageToDe', 'enToDe', 'deToEn'] as const)
-  const say = () => speak(cardText(card, language.code), voiceOptions(settings))
+  const speak = useSay()
+  const say = () => speak(cardText(card, language.code))
 
   const rows: [string, React.ReactNode][] = []
   if (card.type === 'word') {

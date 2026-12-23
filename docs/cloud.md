@@ -119,8 +119,8 @@ When both browsers were used before signing in, the merge decides record by reco
 
 | Syncs to every User's devices (the Library) | Syncs to the User's own devices (Progress) | Stays on each device |
 |---|---|---|
-| Topics, decks and cards | Reviews, review logs, drill scores and practice history | The Thorsten voice and its speech-clip cache |
-| Stories, questions and grammar topics | Story reading, answers and grammar exercise scores | Voice engine and voice choice, speaking speed |
+| Topics, decks and cards | Reviews, review logs, drill scores and practice history | Saved speech clips |
+| Stories, questions and grammar topics | Story reading, answers and grammar exercise scores | The voice of each Learning language, speaking speed |
 | Doc folders, docs and their images | Doc reading state (read, pinned, position) | Theme |
 | | Goals, Private topics, Tasks and Study sessions | Reminders and their times |
 | | The current Learning language, and the other settings (features on and off, timer lengths) | The tour state |

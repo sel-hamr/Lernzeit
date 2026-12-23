@@ -12,7 +12,8 @@ import { useGrammarTopics, useLanguage, useLearningText, useMeaningText, useNow,
 import { deleteSentence, markSentenceSeen } from '@/data/sentences'
 import { useActiveStudyTime, useStudyTopicId } from '@/data/studyTime'
 import { recordSentenceTime } from '@/data/timer'
-import { speak, stopSpeaking, voiceOptions, warmUpVoice } from '@/data/voice'
+import { stopSpeaking } from '@/data/voice'
+import { useSay } from '@/components/useSay'
 import { WordPanel } from '@/features/stories/WordPanel'
 import { useVocabulary, type Vocabulary } from '@/features/stories/vocabulary'
 import { isTypingTarget, useMediaQuery } from '@/lib/browser'
@@ -107,7 +108,6 @@ function Study({ sentences, studies }: { sentences: Sentence[]; studies: Sentenc
 
   // Speech started here stops when you leave the page.
   useEffect(() => stopSpeaking, [])
-  useEffect(() => warmUpVoice({ engine: settings.voiceEngine }), [settings.voiceEngine])
 
   const step = (by: number) => {
     if (list.length < 2) return
@@ -205,7 +205,6 @@ function SentenceCard({
   const learning = useLearningText()
   const meaningText = useMeaningText()
   const language = useLanguage()
-  const settings = useSettings()
   const vocabulary = useVocabulary()
   const grammarTopics = useGrammarTopics()
   const features = useFeatures()
@@ -224,7 +223,7 @@ function SentenceCard({
     () => new Map(features.some((f) => f.id === 'grammar') ? (grammarTopics ?? []).map((t) => [t.id, t.title]) : []),
     [features, grammarTopics],
   )
-  const say = (text: string) => speak(text, voiceOptions(settings))
+  const say = useSay()
   // A separable verb's parts light up together: "steigt … ein".
   const isOn = (w: ShownWord) => w.start === selected || (note !== undefined && w.note === word?.note)
 

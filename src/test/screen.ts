@@ -71,12 +71,14 @@ export async function renderPage(page: ReactElement, { viewer, path = '/', route
   stubBrowser()
   const container = document.createElement('div')
   document.body.append(container)
-  const router = createMemoryRouter([{ path: route, element: page }], { initialEntries: [path] })
-  const tree = createElement(
+  // Inside the router, as in the app, so the editors UIProvider opens can link to pages too.
+  const element = createElement(
     LibraryAccessProvider,
     { account: accountOf(viewer) },
-    createElement(LearningLanguageProvider, null, createElement(FeedbackProvider, null, createElement(UIProvider, null, createElement(RouterProvider, { router })))),
+    createElement(LearningLanguageProvider, null, createElement(FeedbackProvider, null, createElement(UIProvider, null, page))),
   )
+  const router = createMemoryRouter([{ path: route, element }], { initialEntries: [path] })
+  const tree = createElement(RouterProvider, { router })
   let root: Root | undefined
   await act(async () => {
     root = createRoot(container)

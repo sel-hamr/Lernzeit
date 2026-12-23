@@ -32,7 +32,8 @@ import {
 } from '@lernzeit/core/grammar'
 import { cardText } from '@lernzeit/core/wordCards'
 import { Inline } from './RuleText'
-import { speak, stopSpeaking, voiceOptions, warmUpVoice } from '@/data/voice'
+import { speak, stopSpeaking, voiceOptions } from '@/data/voice'
+import { useSay } from '@/components/useSay'
 
 const GENDERS: Gender[] = ['der', 'die', 'das']
 
@@ -133,13 +134,13 @@ export function Round({ title, exit, exitLabel, initial, topics, cards, showTopi
     else inputRef.current?.focus()
   }, [result, at])
 
-  const say = useCallback(
-    (text: string) => speak(text, voiceOptions(settings)),
+  const say = useSay()
+  // Audio that plays by itself stays silent when the device has no voice for the language.
+  const autoSay = useCallback(
+    (text: string) => void speak(text, voiceOptions(settings, code)),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only the voice settings matter
-    [settings.voiceEngine, settings.voiceURI, settings.speechRate],
+    [settings.voices, settings.speechRate, code],
   )
-  // Loads the offline voice now, so the first answer plays without waiting.
-  useEffect(() => warmUpVoice({ engine: settings.voiceEngine }), [settings.voiceEngine])
   const spoken = question ? (question.kind === 'gender' && card ? cardText(card, code) : spokenQuestion(question, code)) : ''
   const choices = question ? choicesOf(question) : undefined
   const mode = question ? modeOf(question) : 'type'
@@ -155,9 +156,9 @@ export function Round({ title, exit, exitLabel, initial, topics, cards, showTopi
       if (!checked.correct) setItems((list) => requeue(list, at))
       if (question.kind === 'exercise') void saveExerciseAnswer(question.topicId, question.exerciseId, checked.correct)
       else void saveDrillAnswer(question.cardId, question.kind, checked.correct)
-      if (settings.autoPlayAudio) say(spoken)
+      if (settings.autoPlayAudio) autoSay(spoken)
     },
-    [question, item, result, at, settings.autoPlayAudio, say, spoken, code],
+    [question, item, result, at, settings.autoPlayAudio, autoSay, spoken, code],
   )
 
   const checkOrder = useCallback(() => answer(built.map((i) => tiles[i]).join(' ')), [answer, built, tiles])

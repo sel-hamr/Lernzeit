@@ -8,12 +8,12 @@ import { CardGerman } from '@/components/GermanWord'
 import { Meaning } from '@/components/Meaning'
 import { useCanEditLibrary } from '@/app/libraryAccess'
 import { KeepLanguage } from '@/app/learningLanguage'
-import { useCards, useExerciseStats, useGrammarTopic, useLanguage, useLearningText, useMeaningText, useSettings } from '@/data/hooks'
+import { useCards, useExerciseStats, useGrammarTopic, useLanguage, useLearningText, useMeaningText } from '@/data/hooks'
 import { languageOf } from '@lernzeit/core/languages'
 import type { Card, GrammarTopic, TopicDrill } from '@lernzeit/core/types'
 import { drillAbout, drillQuestions, drillTenseLabel, drillTenses } from '@lernzeit/core/drills'
 import { EXERCISE_KIND, parseExercise, topicProgress, type ExerciseForm } from '@lernzeit/core/grammar'
-import { speak, voiceOptions } from '@/data/voice'
+import { useSay } from '@/components/useSay'
 import { count } from '@lernzeit/core/text'
 import { practicePath } from './paths'
 import { Inline, RuleText } from './RuleText'
@@ -52,14 +52,13 @@ function Topic({ topic }: { topic: GrammarTopic }) {
   const learning = useLearningText()
   const meaningText = useMeaningText()
   const navigate = useNavigate()
-  const settings = useSettings()
   const cards = useCards()
   const stats = useExerciseStats()
   const [editing, setEditing] = useState(false)
   const canEdit = useCanEditLibrary()
   const [showExercises, setShowExercises] = useState(false)
 
-  const say = (text: string) => speak(text, voiceOptions(settings))
+  const say = useSay()
   const fitting = useMemo(() => {
     const drill = topic.drill
     return drill ? (cards ?? []).filter((c) => drillQuestions(c, drill.kind, drill.tense, languageOf(topic)).length) : []
