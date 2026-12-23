@@ -8,7 +8,7 @@ import { FlatList, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, 
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { CardPicture, GermanLine } from '../src/cards/CardPicture'
 import { useCards, useDecks } from '../src/cards/data'
-import { MeaningRun } from '../src/components/Meaning'
+import { MeaningRun, useMeaningString } from '../src/components/Meaning'
 import { cardMatches } from '../src/cards/search'
 import { KeepLanguage, useLanguage } from '../src/data/learningLanguage'
 import { useDocs } from '../src/docs/data'
@@ -27,18 +27,20 @@ type Item =
   | { kind: 'story'; key: string; story: Story; line: string }
   | { kind: 'doc'; key: string; doc: Doc; line: string }
 
-/** The words around the first hit in a long text, on one line: "…am Meer und der Hund…". */
-/** A found card's meaning, isolated so an Arabic one keeps its direction, and its deck. */
-function CardLine({ english, deck }: { english: string; deck?: string }) {
+/** A found card's meaning, isolated so an Arabic one keeps its direction, and its deck. Nothing when it has neither. */
+function CardLine({ meaning, deck }: { meaning: string; deck?: string }) {
   const { type } = useTheme()
+  if (!meaning && !deck) return null
   return (
     <>
-      {english ? <MeaningRun text={english} style={type.small} /> : null}
-      {english && deck ? ' · ' : ''}
+      {meaning ? <MeaningRun text={meaning} style={type.small} /> : null}
+      {meaning && deck ? ' · ' : ''}
       {deck}
     </>
   )
 }
+
+/** The words around the first hit in a long text, on one line: "…am Meer und der Hund…". */
 
 function snippet(text: string, q: string, around = 40): string {
   const flat = text.replace(/[#*_>`[\]()!]/g, '').replace(/\s+/g, ' ').trim()
@@ -96,6 +98,7 @@ function SearchScreen() {
     return { items: list, total: foundCards.length + foundStories.length + foundDocs.length }
   }, [q, cards, stories, docs, hidden, code])
 
+  const meaningString = useMeaningString()
   const what = [!hidden.includes('flashcards') && 'cards', !hidden.includes('stories') && 'stories', !hidden.includes('docs') && 'docs'].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' and $1')
 
   const row = (onPress: () => void, label: string, left: ReactNode, title: ReactNode, line: ReactNode) => (
@@ -142,10 +145,10 @@ function SearchScreen() {
       case 'card':
         return row(
           () => router.push(`/card/${item.card.id}`),
-          `Card: ${cardText(item.card, code)}, ${item.card.english}`,
+          `Card: ${cardText(item.card, code)}, ${meaningString(item.card.english)}`,
           <CardPicture card={item.card} height={56} emojiSize={28} style={{ width: 56, borderRadius: 14 }} />,
           <GermanLine card={item.card} numberOfLines={2} style={[type.bodyMedium, { color: colors.ink }]} />,
-          <CardLine english={item.card.english} deck={deckNames.get(item.card.deckId)} />,
+          item.card.english || deckNames.get(item.card.deckId) ? <CardLine meaning={item.card.english} deck={deckNames.get(item.card.deckId)} /> : null,
         )
       case 'story':
         return row(() => router.push(`/story/${item.story.id}`), `Story: ${item.story.title}`, tile(BookOpen), plainTitle(item.story.title), item.line)

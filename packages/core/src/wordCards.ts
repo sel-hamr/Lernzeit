@@ -146,7 +146,8 @@ type WordCard = Pick<Card, 'type' | 'german'> & Partial<Pick<Card, 'english' | '
 /**
  * A word card as saved: the typed word read for its language (see `readWord`) and a gender that was
  * picked kept. A sentence or cloze loses its gender fields; a word card keeps a gender field its
- * language does not have, for `cardProblems` to refuse with the fix.
+ * language does not have, for `cardProblems` to refuse with the fix. A word's Arabic meanings are
+ * stored with "; " (see `storeMeaning`); a sentence's meaning is a sentence, and keeps its punctuation.
  */
 export function normalizeWord<T extends WordCard>(card: T, language: LanguageCode): T {
   if (card.type !== 'word') return { ...card, gender: undefined, nounGender: undefined }

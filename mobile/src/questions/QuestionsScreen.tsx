@@ -111,7 +111,7 @@ export function QuestionsScreen() {
                               {q.question}
                             </Text>
                           }
-                          subtitle={<QuestionLine english={q.english} answers={answers.get(q.id)} />}
+                          subtitle={<QuestionLine meaning={q.english} answers={answers.get(q.id)} />}
                           right={<Badge label={q.myAnswer ? 'Your answer' : 'No answer yet'} tone={q.myAnswer ? 'accent' : 'neutral'} />}
                         />
                       ))}
@@ -129,21 +129,21 @@ export function QuestionsScreen() {
   )
 }
 
-/** A chevron that turns over on a spring when its section opens. */
 /** Under a question in the list: its meaning, isolated so an Arabic one keeps its direction, and how often it was answered. */
-function QuestionLine({ english, answers }: { english?: string; answers?: number }) {
+function QuestionLine({ meaning, answers }: { meaning?: string; answers?: number }) {
   const { colors, type } = useTheme()
   const answered = answers ? count(answers, 'answer') : ''
-  if (!english && !answered) return null
+  if (!meaning && !answered) return null
   return (
     <Text style={[type.small, { color: colors.muted }]} numberOfLines={2}>
-      {english ? <MeaningRun text={english} style={type.small} /> : null}
-      {english && answered ? ' · ' : ''}
+      {meaning ? <MeaningRun text={meaning} style={type.small} /> : null}
+      {meaning && answered ? ' · ' : ''}
       {answered}
     </Text>
   )
 }
 
+/** A chevron that turns over on a spring when its section opens. */
 function Turn({ open, children }: { open: boolean; children: ReactNode }) {
   const reduced = useReducedMotion()
   const turn = useSharedValue(open ? 1 : 0)
