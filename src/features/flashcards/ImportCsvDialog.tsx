@@ -8,7 +8,8 @@ import { CardGerman } from '@/components/GermanWord'
 import { useAllDecks, useDecks, useLanguage } from '@/data/hooks'
 import { KeepLanguage } from '@/app/learningLanguage'
 import {
-  CSV_TEMPLATE,
+  csvColumns,
+  csvTemplate,
   deckOfPack,
   downloadFile,
   importCsvRows,
@@ -19,9 +20,9 @@ import {
   type CardPack,
   type CsvPreview,
 } from '@/data/io'
-import { learningLanguage } from '@lernzeit/core/languages'
+import { languageOf, learningLanguage } from '@lernzeit/core/languages'
 import { count } from '@lernzeit/core/text'
-import type { CardType, Gender } from '@lernzeit/core/types'
+import type { CardType, Gender, NounGender } from '@lernzeit/core/types'
 
 type Loaded = { kind: 'csv'; preview: CsvPreview } | { kind: 'pack'; pack: CardPack }
 
@@ -29,6 +30,7 @@ interface PreviewRow {
   type: CardType
   german: string
   gender?: Gender
+  nounGender?: NounGender
   english: string
   plural?: string
   emoji?: string
@@ -36,10 +38,17 @@ interface PreviewRow {
   deck: string
 }
 
-/** Import a CSV file into the current Learning language, or a Lernzeit card pack (.json), which is German. */
+/** Import a CSV file into the current Learning language, or a Lernzeit card pack (.json), whose Decks name their own. */
 export function ImportCsvDialog({ open, onClose, defaultDeckId }: { open: boolean; onClose: () => void; defaultDeckId?: string }) {
+  const language = useLanguage()
   return (
-    <Dialog open={open} onClose={onClose} title="Import cards" description="A CSV file (english, german, gender, plural, example_de, example_en, tags, deck, emoji) or a Lernzeit card pack (.json)." size="lg">
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={`Import ${language.name} cards`}
+      description={`A CSV file of ${language.name} cards (${csvColumns(language.code).join(', ')}) or a Lernzeit card pack (.json).`}
+      size="lg"
+    >
       {open && (
         <KeepLanguage>
           <ImportForm onDone={onClose} defaultDeckId={defaultDeckId} />
@@ -59,7 +68,10 @@ function ImportForm({ onDone, defaultDeckId }: { onDone: () => void; defaultDeck
   const [fileName, setFileName] = useState('')
   const [deckId, setDeckId] = useState(defaultDeckId ?? '')
   const [busy, setBusy] = useState(false)
-  const language = loaded?.kind === 'pack' ? learningLanguage('de') : current
+  const packLanguages = loaded?.kind === 'pack' ? [...new Set(loaded.pack.decks.map(languageOf))] : []
+  // A pack shows its cards in its Decks' language; one of several languages shows none by name.
+  const language = packLanguages.length ? learningLanguage(packLanguages[0]) : current
+  const named = packLanguages.length < 2
   const fallback = decks.some((d) => d.id === deckId) ? deckId : (decks[0]?.id ?? '')
 
   const load = async (file: File) => {
@@ -71,7 +83,9 @@ function ImportForm({ onDone, defaultDeckId }: { onDone: () => void; defaultDeck
       if (file.name.toLowerCase().endsWith('.json') || text.trimStart().startsWith('{')) {
         setLoaded({ kind: 'pack', pack: parseCardPack(JSON.parse(text)) })
       } else {
-        setLoaded({ kind: 'csv', preview: parseCardsCsv(text) })
+        const preview = parseCardsCsv(text, current.code)
+        if (preview.otherLanguage) setError(preview.otherLanguage.message)
+        else setLoaded({ kind: 'csv', preview })
       }
     } catch (err) {
       setError(err instanceof SyntaxError ? 'That JSON file could not be read' : err instanceof Error ? err.message : 'That file could not be read')
@@ -102,7 +116,7 @@ function ImportForm({ onDone, defaultDeckId }: { onDone: () => void; defaultDeck
 
   const rows: PreviewRow[] =
     loaded?.kind === 'csv'
-      ? loaded.preview.rows.map((r) => ({ type: r.type, german: r.german, gender: r.gender, english: r.english, plural: r.plural, emoji: r.emoji, deck: r.deck ?? '—' }))
+      ? loaded.preview.rows.map((r) => ({ type: r.type, german: r.german, gender: r.gender, nounGender: r.nounGender, partOfSpeech: r.partOfSpeech, english: r.english, plural: r.plural, emoji: r.emoji, deck: r.deck ?? '—' }))
       : loaded?.kind === 'pack'
         ? loaded.pack.cards.map((c) => ({
             type: c.type ?? 'word',
@@ -159,7 +173,7 @@ function ImportForm({ onDone, defaultDeckId }: { onDone: () => void; defaultDeck
               ))}
             </Select>
           </Field>
-          <Button variant="ghost" size="sm" icon={<Download size={15} strokeWidth={1.8} />} onClick={() => downloadFile('lernzeit-template.csv', CSV_TEMPLATE, 'text/csv')}>
+          <Button variant="ghost" size="sm" icon={<Download size={15} strokeWidth={1.8} />} onClick={() => downloadFile(`lernzeit-${current.name.toLowerCase()}-template.csv`, csvTemplate(current.code), 'text/csv')}>
             CSV template
           </Button>
         </div>
@@ -174,30 +188,32 @@ function ImportForm({ onDone, defaultDeckId }: { onDone: () => void; defaultDeck
             {unknownDecks.length > 0 && <span> · new decks: {unknownDecks.join(', ')}</span>}
           </div>
           {rows.length > 0 && (
-            <div className="max-h-55 overflow-auto rounded-img border border-line">
-              <table className="w-full text-left text-small">
-                <thead className="sticky top-0 bg-soft text-chip text-muted">
-                  <tr>
-                    <th className="w-10 px-3 py-2 font-medium" aria-label="Picture" />
-                    <th className="px-3 py-2 font-medium">{language.name}</th>
-                    <th className="px-3 py-2 font-medium">{language.meaning.name}</th>
-                    <th className="hidden px-3 py-2 font-medium sm:table-cell">Deck</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.slice(0, 60).map((r, i) => (
-                    <tr key={i} className="border-t border-line">
-                      <td className="px-3 py-1.5 text-center font-emoji text-[18px]">{r.emoji}</td>
-                      <td className="px-3 py-1.5 font-medium">
-                        <CardGerman card={r} />
-                      </td>
-                      <td className="px-3 py-1.5">{r.english}</td>
-                      <td className="hidden px-3 py-1.5 text-muted sm:table-cell">{r.deck}</td>
+            <KeepLanguage key={language.code} language={language.code}>
+              <div className="max-h-55 overflow-auto rounded-img border border-line">
+                <table className="w-full text-left text-small">
+                  <thead className="sticky top-0 bg-soft text-chip text-muted">
+                    <tr>
+                      <th className="w-10 px-3 py-2 font-medium" aria-label="Picture" />
+                      <th className="px-3 py-2 font-medium">{named ? language.name : 'Word'}</th>
+                      <th className="px-3 py-2 font-medium">{named ? language.meaning.name : 'Meaning'}</th>
+                      <th className="hidden px-3 py-2 font-medium sm:table-cell">Deck</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {rows.slice(0, 60).map((r, i) => (
+                      <tr key={i} className="border-t border-line">
+                        <td className="px-3 py-1.5 text-center font-emoji text-[18px]">{r.emoji}</td>
+                        <td className="px-3 py-1.5 font-medium">
+                          <CardGerman card={r} />
+                        </td>
+                        <td className="px-3 py-1.5">{r.english}</td>
+                        <td className="hidden px-3 py-1.5 text-muted sm:table-cell">{r.deck}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </KeepLanguage>
           )}
           {loaded.kind === 'csv' && loaded.preview.skipped.length > 0 && (
             <ul className="text-chip text-muted">

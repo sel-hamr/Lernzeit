@@ -4,6 +4,7 @@
  * share these rules.
  */
 import { cleanConjugation } from './conjugation'
+import type { LanguageCode } from './languages'
 import { directionsFor, newReview } from './srs'
 import type { Card, CardReview, CardType, Conjugation, Deck, DeckDirections, Gender, NounGender } from './types'
 
@@ -15,6 +16,8 @@ import type { Card, CardReview, CardType, Conjugation, Deck, DeckDirections, Gen
 export interface CardPackDeck {
   id: string
   name: string
+  /** The Deck's Learning language. A pack Deck that names none is German. */
+  language?: LanguageCode
   /** Topic name, e.g. "German". */
   topic?: string
   directions?: Partial<DeckDirections>

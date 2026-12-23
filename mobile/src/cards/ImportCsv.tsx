@@ -1,9 +1,10 @@
-import { parseCardsCsv, type CsvPreview } from '@lernzeit/core/csv'
+import { csvColumns, csvTemplate, parseCardsCsv, type CsvPreview } from '@lernzeit/core/csv'
 import { count } from '@lernzeit/core/text'
 import * as DocumentPicker from 'expo-document-picker'
-import { File } from 'expo-file-system'
+import { File, Paths } from 'expo-file-system'
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { Check, FileSpreadsheet, FileUp } from 'lucide-react-native'
+import * as Sharing from 'expo-sharing'
+import { Check, Download, FileSpreadsheet, FileUp } from 'lucide-react-native'
 import { useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { Screen } from '../components/Screen'
@@ -16,7 +17,6 @@ import { importCsvRows } from './csvImport'
 import { useDecks } from './data'
 import { KeepCardLanguage } from './KeepCardLanguage'
 
-const COLUMNS = 'english, german, gender, plural, example_de, example_en, tags, deck, emoji (also type, verb_forms, present, past, perfect). Only english and german are needed.'
 
 /** Import cards from a CSV file in one Learning language: pick it, see what it holds, choose the deck for rows without one. */
 export function ImportCsv() {
@@ -46,8 +46,10 @@ function Import() {
       const result = await DocumentPicker.getDocumentAsync({ type: ['text/csv', 'text/comma-separated-values', 'text/plain', '*/*'], copyToCacheDirectory: true })
       const asset = result.canceled ? undefined : result.assets[0]
       if (!asset) return
-      setPreview(parseCardsCsv(await new File(asset.uri).text()))
+      const read = parseCardsCsv(await new File(asset.uri).text(), language.code)
+      setPreview(read.otherLanguage ? undefined : read)
       setName(asset.name)
+      if (read.otherLanguage) setMessage(read.otherLanguage.message)
     } catch {
       setMessage('Could not read that file.')
     }
@@ -63,10 +65,25 @@ function Import() {
       setMessage(e instanceof Error ? e.message : 'The import failed.')
     }
   }
+  const shareTemplate = async () => {
+    setMessage(undefined)
+    try {
+      const file = new File(Paths.cache, `lernzeit-${language.name.toLowerCase()}-template.csv`)
+      if (file.exists) file.delete()
+      file.create()
+      file.write(csvTemplate(language.code))
+      if (!(await Sharing.isAvailableAsync())) return setMessage(`Template saved to ${file.uri}.`)
+      await Sharing.shareAsync(file.uri, { mimeType: 'text/csv', dialogTitle: `${language.name} CSV template` })
+    } catch {
+      setMessage('Could not make the template.')
+    }
+  }
+  const [word, meaning] = csvColumns(language.code)
+  const columns = `${csvColumns(language.code).join(', ')} (also type, verb_forms, present, past, perfect${language.code === 'fr' ? ', future' : ''}). Only ${word} and ${meaning} are needed.`
   const imported = message?.startsWith('Imported')
   return (
     <Screen
-      title="Import cards"
+      title={`Import ${language.name} cards`}
       footer={
         preview ? (
           <Button label={`Import ${count(preview.rows.length, 'card')}`} size="lg" disabled={preview.rows.length === 0 || (!deck && decks.length === 0 && preview.rows.some((r) => !r.deck))} onPress={run} />
@@ -82,12 +99,13 @@ function Import() {
               <FileSpreadsheet size={22} strokeWidth={1.8} color={colors.accentInk} />
             </Tile>
             <View style={[styles.grow, { gap: 2 }]}>
-              <Text style={[type.section, { color: colors.ink }]}>A CSV file of cards</Text>
+              <Text style={[type.section, { color: colors.ink }]}>{`A CSV file of ${language.name} cards`}</Text>
               <Text style={[type.small, { color: colors.muted }]}>One card per row, a header row first</Text>
             </View>
           </View>
-          <Text style={[type.body, { color: colors.ink2 }]}>{`Columns: ${COLUMNS}`}</Text>
+          <Text style={[type.body, { color: colors.ink2 }]}>{`Columns: ${columns}`}</Text>
           <Button label={preview ? 'Choose another file' : 'Choose a CSV file'} variant={preview ? 'soft' : 'primary'} icon={<FileUp size={16} color={preview ? colors.ink : colors.onPrimary} />} onPress={() => void pick()} />
+          <Button label="Share the template" variant="ghost" icon={<Download size={16} color={colors.ink} />} onPress={() => void shareTemplate()} />
         </Card>
       </FadeInUp>
       {preview ? (

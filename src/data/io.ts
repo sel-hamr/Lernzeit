@@ -11,11 +11,11 @@ import type { Card, Deck, KV, StoredImage, CardReview } from '@lernzeit/core/typ
 import { blobToDataUrl, dataUrlToBlob } from '@/lib/image'
 import { directionsFor, newReview } from '@lernzeit/core/srs'
 import { packCardRows, type CardPack, type CardPackDeck } from '@lernzeit/core/cardPack'
-import { inLanguage, type LanguageCode } from '@lernzeit/core/languages'
+import { inLanguage, languageOf, LEARNING_LANGUAGES, type LanguageCode } from '@lernzeit/core/languages'
 
 /* ---------------------------------------------------------------- CSV ---- */
 
-export { parseCardsCsv, type CsvPreview, type CsvRow } from '@lernzeit/core/csv'
+export { csvColumns, csvTemplate, parseCardsCsv, type CsvPreview, type CsvRow } from '@lernzeit/core/csv'
 import type { CsvRow } from '@lernzeit/core/csv'
 
 /**
@@ -60,7 +60,10 @@ export async function importCsvRows(rows: CsvRow[], fallbackDeckId: string, lang
         english: row.english,
         german: row.german,
         gender: row.type === 'word' ? row.gender : undefined,
+        nounGender: row.type === 'word' ? row.nounGender : undefined,
+        partOfSpeech: row.partOfSpeech,
         plural: row.plural,
+        feminine: row.feminine,
         verbForms: row.verbForms,
         conjugation: row.conjugation,
         exampleDe: row.exampleDe,
@@ -79,9 +82,6 @@ export async function importCsvRows(rows: CsvRow[], fallbackDeckId: string, lang
   })
 }
 
-export const CSV_TEMPLATE =
-  'english,german,gender,plural,example_de,example_en,tags,deck,emoji\n' +
-  'dog,Hund,der,die Hunde,Der Hund spielt im Garten.,The dog is playing in the garden.,"Animals, A1",German A1,🐕\n'
 
 /* --------------------------------------------------------- Card packs ---- */
 
@@ -96,6 +96,9 @@ export function isCardPack(value: unknown): value is CardPack {
 export function parseCardPack(value: unknown): CardPack {
   if (!isCardPack(value)) throw new Error('This file is not a Lernzeit card pack')
   if (value.version > 1) throw new Error('This card pack comes from a newer version of Lernzeit')
+  for (const d of value.decks) {
+    if (d.language !== undefined && !LEARNING_LANGUAGES.some((l) => l.code === d.language)) throw new Error(`Deck "${d.name}" has an unknown language "${String(d.language)}"`)
+  }
   const deckIds = new Set(value.decks.map((d) => d.id))
   value.cards.forEach((c, i) => {
     if (!c || typeof c.english !== 'string' || typeof c.german !== 'string' || !c.english.trim() || !c.german.trim()) {
@@ -134,9 +137,10 @@ export interface PackResult {
   newDecks: number
 }
 
-/** The deck a pack's deck stands for here: by id, then by name among the German ones. A pack names no language, so it is German. */
-export function deckOfPack(decks: Deck[], { id, name }: Pick<CardPackDeck, 'id' | 'name'>): Deck | undefined {
-  return decks.find((d) => d.id === id) ?? inLanguage(decks, 'de').find((d) => d.name.toLowerCase() === name.trim().toLowerCase())
+/** The deck a pack's deck stands for here: by id, then by name among the decks of its language (German when it names none). */
+export function deckOfPack(decks: Deck[], packDeck: Pick<CardPackDeck, 'id' | 'name' | 'language'>): Deck | undefined {
+  const name = packDeck.name.trim().toLowerCase()
+  return decks.find((d) => d.id === packDeck.id) ?? inLanguage(decks, languageOf(packDeck)).find((d) => d.name.toLowerCase() === name)
 }
 
 /** Writes a prepared pack. Existing cards (same id) are left alone; decks are matched with `deckOfPack`. */
@@ -159,7 +163,7 @@ export async function writeCardPack(
         deck = {
           id: pd.id,
           name: pd.name.trim(),
-          language: 'de',
+          language: languageOf(pd),
           topicId: pd.topic ? topicByName.get(pd.topic.toLowerCase())?.id : undefined,
           newPerDay: pd.newPerDay ?? 15,
           reviewsPerDay: pd.reviewsPerDay ?? 150,

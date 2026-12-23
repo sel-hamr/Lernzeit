@@ -374,8 +374,8 @@ describe('flashcards', () => {
       'dog,Hund,der,die Hunde,Der Hund spielt.,The dog plays.,"Animals, A1",German A1\n' +
       'cat,die Katze,,die Katzen,,,Animals,Tiere\n' +
       ',missing english,,,,,,\n'
-    const preview = parseCardsCsv(csv)
-    const verbs = parseCardsCsv('english,german,present\nto go,gehen,"gehe, gehst, geht, gehen, geht, gehen"\n')
+    const preview = parseCardsCsv(csv, 'de')
+    const verbs = parseCardsCsv('english,german,present\nto go,gehen,"gehe, gehst, geht, gehen, geht, gehen"\n', 'de')
     expect(verbs.rows[0].conjugation).toEqual({ present: 'gehe, gehst, geht, gehen, geht, gehen' })
     expect(preview.rows).toHaveLength(2)
     expect(preview.skipped).toHaveLength(1)
@@ -419,14 +419,51 @@ describe('the Learning language of a Deck', () => {
 
   it('decides which Decks a CSV import goes to: a name counts only inside one language', async () => {
     const german = await createDeck({ name: 'Food', language: 'de' }, database)
-    const { rows } = parseCardsCsv('english,german,deck\nbread,le pain,Food\ncheese,le fromage,food\n')
-    expect(await importCsvRows(rows, '', 'fr', database)).toEqual({ cards: 2, newDecks: 1 })
+    const csv = 'french,english,kind,gender,feminine,future,deck\n' +
+      'le pain,bread,,,,,Food\n' +
+      'beau,beautiful,adjective,,belle,,food\n' +
+      "l'école,school,noun,f,,,\n" +
+      'aller,to go,verb,,,"irai, iras, ira, irons, irez, iront",Food\n'
+    const { rows } = parseCardsCsv(csv, 'fr')
+    const fallback = await createDeck({ name: 'Mots', language: 'fr' }, database)
+    expect(await importCsvRows(rows, fallback.id, 'fr', database)).toEqual({ cards: 4, newDecks: 1 })
     const french = (await database.decks.toArray()).find((d) => d.name === 'Food' && d.language === 'fr')!
-    expect(await database.cards.where('deckId').equals(french.id).count()).toBe(2)
+    expect(await database.cards.where('deckId').equals(french.id).count()).toBe(3)
     expect(await database.cards.where('deckId').equals(german.id).count()).toBe(0)
+    const cards = await database.cards.toArray()
+    expect(cards.find((c) => c.german === 'beau')).toMatchObject({ feminine: 'belle', partOfSpeech: 'adjective' })
+    expect(cards.find((c) => c.german === "l'école")).toMatchObject({ nounGender: 'f', partOfSpeech: 'noun', deckId: fallback.id })
+    expect(cards.find((c) => c.german === 'aller')?.conjugation).toEqual({ future: 'irai, iras, ira, irons, irez, iront' })
   })
 
-  it('is German for a card pack, whose Decks name none', async () => {
+  it('is the one each card pack Deck names, matched here by id or by name in that language', async () => {
+    const german = await createDeck({ name: 'Animals', language: 'de' }, database)
+    const french = await createDeck({ name: 'Animaux', language: 'fr' }, database)
+    const pack = parseCardPack({
+      format: 'lernzeit-cards',
+      version: 1,
+      decks: [
+        { id: 'fr-animals', name: 'Animals', language: 'fr' },
+        { id: 'fr-animaux', name: 'animaux', language: 'fr' },
+        { id: 'en-animals', name: 'Animals', language: 'en' },
+        { id: german.id, name: 'Something else', language: 'de' },
+      ],
+      cards: [
+        { id: 'c-1', deckId: 'fr-animals', english: 'fox', german: 'le renard' },
+        { id: 'c-2', deckId: 'fr-animaux', english: 'cat', german: 'le chat' },
+        { id: 'c-3', deckId: 'en-animals', english: 'ثعلب', german: 'fox' },
+        { id: 'c-4', deckId: german.id, english: 'dog', german: 'Hund' },
+      ],
+    })
+    expect(await writeCardPack(await prepareCardPack(pack), {}, database)).toMatchObject({ cards: 4, newDecks: 2 })
+    expect(await database.decks.get('fr-animals')).toMatchObject({ name: 'Animals', language: 'fr' })
+    expect(await database.decks.get('en-animals')).toMatchObject({ name: 'Animals', language: 'en' })
+    expect(await database.cards.get('c-2')).toMatchObject({ deckId: french.id })
+    expect(await database.cards.get('c-4')).toMatchObject({ deckId: german.id })
+    expect(() => parseCardPack({ format: 'lernzeit-cards', version: 1, decks: [{ id: 'a', name: 'A', language: 'es' }], cards: [] })).toThrow('Deck "A" has an unknown language "es"')
+  })
+
+  it('is German for a card pack Deck that names none', async () => {
     const french = await createDeck({ name: 'Animals', language: 'fr' }, database)
     const pack = parseCardPack({ format: 'lernzeit-cards', version: 1, decks: [{ id: 'animals', name: 'Animals' }], cards: [{ id: 'a-1', deckId: 'animals', english: 'fox', german: 'Fuchs' }] })
     expect(await writeCardPack(await prepareCardPack(pack), {}, database)).toMatchObject({ cards: 1, newDecks: 1 })

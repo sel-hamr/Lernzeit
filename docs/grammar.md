@@ -164,7 +164,7 @@ Card questions come from the card's own fields, never from rules:
 
 - `–` marks a form that is not asked (*regnen*: `–, –, regnet, –, –, –`, shown with *es*), and `/` gives two right spellings.
 - A tense is asked only when its line has exactly six forms. A verb without a conjugation is not asked.
-- All 139 starter verbs have one. For your own verbs, write it in the card editor (**Conjugation**: Present, Past, Perfect), a card pack, a CSV (`present`, `past`, `perfect` columns), or let Claude fill it (`create_cards` takes `conjugation`).
+- All 139 starter verbs have one. For your own verbs, write it in the card editor (**Conjugation**: Present, Past, Perfect), a card pack, a CSV (`present`, `past`, `perfect` columns, and `future` for French), or let Claude fill it (`create_cards` takes `conjugation`).
 - Starter verbs saved before conjugations existed get the pack's table once, unless you changed their verb forms or gave them a table yourself.
 
 **French and English** ([languages.md](languages.md#drills-on-your-own-cards)), from `packages/core/src/drills.ts`:
