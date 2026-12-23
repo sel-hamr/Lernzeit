@@ -19,6 +19,7 @@
  * against the real schema. Runs with Node's type stripping: erasable TypeScript, no package imports.
  */
 import type { CardPack } from '../packages/core/src/cardPack.ts'
+import type { LanguageCode } from '../packages/core/src/languages.ts'
 import type { Card, Deck, GrammarTopic, Question, Story, Topic } from '../packages/core/src/types.ts'
 
 /** The German starter file, as scripts/make-starter.ts writes it. */
@@ -27,6 +28,8 @@ export interface StarterFile {
   version: number
   /** The topic its decks and stories count toward: "German". */
   topic: string
+  /** The Learning language of everything in it. None means German. */
+  language?: LanguageCode
   pack: CardPack
   stories: (Omit<Story, 'topicId' | 'createdAt' | 'updatedAt'> & { topic: string })[]
   questions: Omit<Question, 'createdAt' | 'updatedAt'>[]
