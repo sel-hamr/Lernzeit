@@ -6,7 +6,7 @@ Save the sentences you want to remember, and study them until you do. You give C
 
 A **Sentence** is part of a User's own **Progress** ([ADR 0002](adr/0002-sentences-are-progress.md)). Only that User sees it, every User can save them, Normal users included, and it is not a card and not in the Library.
 
-Each Sentence stores its [Learning language](languages.md), which never changes. Tabs under the title switch between German, French and English, and the page shows only the Sentences of the current Learning language. Claude names the language of each Sentence it saves, from the sentence itself (create_sentences takes a required language).
+Each Sentence stores its [Learning language](languages.md), which never changes. Tabs under the title switch between German, French and English, and the page shows only the Sentences of the current Learning language. Claude names the language of each Sentence it saves, from the sentence itself (`create_sentences` takes a required `language`).
 
 ## Saving a Sentence
 
