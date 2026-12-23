@@ -344,12 +344,12 @@ describe('connecting Claude as any User', () => {
 
   it("a Normal user's Claude is refused a Library write, and the role is read on every call", async () => {
     const { tokens } = await connect('Claude', REDIRECT, 'sam@example.com')
-    const refused = await callTool(tokens.access_token, 'create_deck', { name: 'Küche' })
+    const refused = await callTool(tokens.access_token, 'create_deck', { language: 'de', name: 'Küche' })
     expect(refused.isError).toBe(true)
     expect(refused.content[0].text).toMatch(/\[admin_only\]/)
 
     await env.DB.prepare("UPDATE users SET role = 'admin' WHERE id = 'sam'").run()
-    expect((await callTool(tokens.access_token, 'create_deck', { name: 'Küche' })).isError).toBeUndefined()
+    expect((await callTool(tokens.access_token, 'create_deck', { language: 'de', name: 'Küche' })).isError).toBeUndefined()
   })
 
   it("a User's new password stops only their own grants", async () => {

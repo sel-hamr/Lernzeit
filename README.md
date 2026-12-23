@@ -198,15 +198,15 @@ From `worker/src/mcp/tools.ts`. The Admin column is what only an Admin's Claude 
 
 | Group | Tools | What they do | Admin only |
 |---|---|---|---|
-| Decks and cards | `list_decks`, `list_cards`, `create_deck`, `create_cards`, `move_cards`, `delete_cards`, `delete_deck` | Read decks and cards, add cards (tagged `ai`, a German word already in the deck is skipped), move cards with everyone's Progress on them, delete the cards or the deck you name | The writes |
-| Stories | `list_stories`, `read_story`, `create_story` | Read stories, add a German story with its translation and notes on the words that need one | `create_story` |
+| Decks and cards | `list_decks`, `list_cards`, `create_deck`, `create_cards`, `move_cards`, `delete_cards`, `delete_deck` | Read decks and cards, add cards (tagged `ai`, a word already in the deck is skipped), move cards with everyone's Progress on them, delete the cards or the deck you name | The writes |
+| Stories | `list_stories`, `read_story`, `create_story` | Read stories, add a story in a Learning language with its translation and notes on the words that need one | `create_story` |
 | Docs | `list_docs`, `read_doc`, `create_doc` | Read and save Markdown on the Docs page | `create_doc` |
 | Grammar | `list_grammar_topics`, `read_grammar_topic`, `add_grammar` | Read the grammar topics with the User's own scores, add a topic or more exercises | `add_grammar` |
 | Questions | `list_questions`, `create_questions` | Read the questions with the User's own answers, add speaking questions with a suggested answer | `create_questions` |
 | Study time | `list_topics`, `get_study_time`, `log_study_time` | The Library's Topics and the User's Private topics, study time against their Goals, log study done away from the timer | No |
 | Tasks | `list_tasks`, `create_task` | Read the Board, add a task to it | No |
 
-The server also offers a `lernzeit://guide` resource that teaches Claude how to write good German cards and stories, and six prompts: `make_cards`, `write_story`, `make_questions`, `make_grammar`, `plan_tasks` and `help`.
+The server also offers a `lernzeit://guide` resource that teaches Claude how to write good cards and stories in German, French and English, and seven prompts: `make_cards`, `write_story`, `make_questions`, `make_grammar`, `plan_tasks`, `save_sentence` and `help`. The ones that make material take an optional `language`, the one open in Lernzeit by default.
 
 What Claude cannot do: it reads only the Library and the connected User's own Progress, never another User's. It cannot see review history, and it cannot edit existing cards, stories, questions or docs. It does not know which words you know until you paste the **Write with AI** prompt, so you see what it gets. `delete_cards` and `delete_deck` cannot be undone, and the server instructions tell Claude to name the cards or deck and its card count back to you first.
 

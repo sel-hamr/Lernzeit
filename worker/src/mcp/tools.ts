@@ -161,7 +161,7 @@ const storyWord = z.object({
 
 const CREATE_STORY_DESCRIPTION = `Saves a story for the student to read in Lernzeit, with teaching notes for every word that needs one. When the student taps a word, the app shows your note and can read the word aloud. The app has no AI of its own, so a word without a note gets no grammar help.
 
-Write the story in the language the student is learning (German unless they say otherwise). Write the translation and all notes in the student's own language (English unless they say otherwise).
+Write the story in its Learning language, and name it in language: de (German), fr (French) or en (English). Write the translation and all notes in its Meaning language: English for German and French, simple Modern Standard Arabic for English, with the English words in **bold**. The guide's section for the language says what its notes cover.
 
 WHO YOU ARE
 You are a smart, patient teacher. Your student is a beginner who gets bored or confused easily. Never assume they know any grammar words.
@@ -169,7 +169,7 @@ You are a smart, patient teacher. Your student is a beginner who gets bored or c
 HOW TO WRITE EVERY NOTE
 - Use very simple words and short sentences.
 - Avoid jargon. If you need a grammar word, explain it right away: "the accusative (the form for the thing getting the action)".
-- Teach with examples and comparisons, not theory. Compare with English when it helps.
+- Teach with examples and comparisons, not theory. Compare with the student's own language when it helps.
 - Talk about this sentence, not grammar in general.
 - Be warm, fun and encouraging. Never make the student feel slow.
 - Put the words being explained in **bold**.
@@ -181,16 +181,16 @@ WHICH WORDS TO EXPLAIN
 Explain every word that needs help, up to ${MAX_STORY_WORDS} notes, and skip the rest. Never write a note just to fill the list.
 - Full note, with meaning, grammar and tip: new or hard words, words whose ending or form changes, and words in a surprising place in the sentence.
 - Short note, with only word, sentence, baseForm, partOfSpeech and translation: simple words where a translation is all the student needs.
-- No note: names, and words the student surely knows at this level, such as und, ich or ist.
+- No note: names, and words the student surely knows at this level, such as und, ich or ist (et, je, est; and, I, is).
 One note per word is enough, because it also shows on the same word in other sentences. If the same word does a different job in another sentence, give it another note. If the story has more than ${MAX_STORY_WORDS} different words, keep the ones that help most.
 
 HOW TO FILL IN EACH WORD
 - word: one word, copied exactly from the story.
 - sentence: the whole sentence it appears in, copied exactly.
-- alsoTap: other words in that sentence that belong to it, such as the ein in "steigt ... ein".
-- baseForm: the dictionary form. For a noun, leave out the article and set gender.
+- alsoTap: other words in that sentence that belong to it, such as the ein in "steigt ... ein", the pas in "ne ... pas" or the up in "look it up".
+- baseForm: the dictionary form. A German noun leaves out the article and sets gender (der, die, das); a French noun keeps it and sets nounGender (m, f): "la pomme"; an English noun has neither.
 - partOfSpeech: the word type, such as noun, verb or adjective.
-- translation: the short meaning in the student's language.
+- translation: the short meaning in the Meaning language.
 - meaning: one simple line that explains the word. Do not just repeat the translation.
 - grammar.rule: the rule in one short sentence.
 - grammar.why: one or two short sentences on why the rule applies in this sentence (ending, case, tense or word order).
@@ -203,7 +203,7 @@ BEFORE YOU SEND
 - Check that each rule is true. If you are not sure about a rule, leave out grammar for that word.
 
 AFTER YOU SEND
-The result says how many notes were saved and lists any it skipped, with the reason. Fix those and send the same story text again with all the notes. Sending the same text never makes a copy: it returns the saved story and replaces its notes if you include words. Each story gets the tag "ai".`
+The result says how many notes were saved and lists any it skipped, with the reason. Fix those and send the same story text again with all the notes. Sending the same text in the same language never makes a copy: it returns the saved story and replaces its notes if you include words. A translation in the wrong script (Arabic for German or French, none for English) refuses the story. Each story gets the tag "ai".`
 
 const cardRefs = z
   .array(z.string().min(1))
@@ -304,21 +304,22 @@ const newSentence = z.object({
 
 const SENTENCE_RENAMES: Renames = { german: 'text' }
 
-const CREATE_SENTENCES_DESCRIPTION = `Saves up to ${MAX_SENTENCES_PER_CALL} German sentences the user wants to remember, each with a note on every word. They are the user's own: only they see them, and every user can save them, Normal users included. The user studies them in Lernzeit one at a time by reading them again, and taps a word to see your note. The app has no AI of its own, so your notes are all the help they get.
+const CREATE_SENTENCES_DESCRIPTION = `Saves up to ${MAX_SENTENCES_PER_CALL} sentences of one Learning language the user wants to remember, each with a note on every word. They are the user's own: only they see them, and every user can save them, Normal users included. The user studies them in Lernzeit one at a time by reading them again, and taps a word to see your note. The app has no AI of its own, so your notes are all the help they get.
 
 BEFORE YOU SAVE
-- Check the German. If something was wrong, save the corrected sentence and tell the user in the chat what you changed and why. The wrong version is not kept.
+- Tell the sentence's language from the sentence and name it in language: de (German), fr (French) or en (English). If it is really in another of the three than the user said, save it in its own language and tell them.
+- Check the sentence. If something was wrong, save the corrected sentence and tell the user in the chat what you changed and why. The wrong version is not kept.
 
 HOW TO WRITE IT
-- translation: one natural English translation, not a literal one.
+- translation: one natural translation into the Meaning language (English for German and French, simple Modern Standard Arabic for English), not a literal one. Its script is checked.
 - grammar: 1 to ${MAX_SENTENCE_GRAMMAR} big rules the sentence teaches, each with why it applies here.
-- words: a note on every word, in sentence order, one per occurrence: in "Das ist das Buch." each das gets its own note. Skip punctuation; a hyphenated word is one word. For a separable verb, put the other part in alsoTap of the verb's note ("steigt … ein"), and give it no note of its own.
+- words: a note on every word, in sentence order, one per occurrence: in "Das ist das Buch." each das gets its own note. Skip punctuation; a hyphenated word is one word. When a word's other part comes later (a German separable verb "steigt … ein", a French "ne … pas", an English phrasal verb "look … up"), put that part in alsoTap of the word's note, and give it no note of its own. The guide's section for the language says what counts as one word.
 - whyHere.form says why the word looks like this here (case, ending, conjugation); whyHere.position says why it sits here and what comes before and after. Word order is explained there.
 - Use simple words and short sentences, explain every grammar word you use, and talk about this sentence, not grammar in general.
 - Link a grammar point or a word to a grammar topic with its title or id from list_grammar_topics, when one fits.
 
 AFTER YOU SEND
-A sentence the user already has (same German, ignoring case and the final punctuation) is skipped and listed under "skipped" with its id. If any sentence is invalid, nothing is saved: the error names the sentence and the word without a note. Fix it and send them all again.`
+A sentence the user already has in that language (same text, ignoring case and the final punctuation) is skipped and listed under "skipped" with its id. If any sentence is invalid, nothing is saved: the error names the sentence and the word without a note. Fix it and send them all again.`
 
 const look: ToolAnnotations ={ readOnlyHint: true, openWorldHint: false }
 const add: ToolAnnotations = { readOnlyHint: false, destructiveHint: false, openWorldHint: false }

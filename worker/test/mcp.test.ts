@@ -369,3 +369,51 @@ describe('Claude with several Learning languages', () => {
     expect(JSON.parse(textOf(await call('list_decks', { language: 'all' }))).decks).toHaveLength(2)
   })
 })
+
+describe('what Claude is told about the Learning languages', () => {
+  it('serves one guide with a common part and a section per language, with the rules for Arabic meanings', async () => {
+    const { contents } = await rpc('resources/read', { uri: 'lernzeit://guide' })
+    const guide: string = contents[0].text
+    const [common] = guide.split('## German (de)')
+    expect(common).toMatch(/\| English \| en \| Modern Standard Arabic \|/)
+    for (const section of ['## German (de)', '## French (fr)', '## English (en)']) expect(guide).toContain(section)
+    const english = guide.slice(guide.indexOf('## English (en)'))
+    expect(english).toMatch(/never Darija/)
+    expect(english).toMatch(/without "ال"/)
+    expect(english).toMatch(/past form \("ذهب"\)/)
+    expect(guide.slice(guide.indexOf('## French (fr)'), guide.indexOf('## English (en)'))).toMatch(/elision/)
+  })
+
+  it('tells Claude about the three languages without assuming German', async () => {
+    const result = await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } })
+    expect(result.instructions).toMatch(/\| French \| fr \| English \|/)
+    expect(result.instructions).not.toMatch(/German sentences|German cards|flashcards for German/)
+    const { tools } = await rpc('tools/list')
+    expect(JSON.stringify(tools)).not.toMatch(/German unless|English unless|German sentences|German questions|Check the German/)
+  })
+
+  it('names the prompts without German, with an optional language except on save_sentence', async () => {
+    const { prompts } = await rpc('prompts/list')
+    const titles = prompts.map((p: { title: string }) => p.title)
+    expect(titles.filter((t: string) => /German/.test(t))).toEqual([])
+    const withLanguage = prompts.filter((p: { arguments?: { name: string; required?: boolean }[] }) => p.arguments?.some((a) => a.name === 'language' && !a.required))
+    expect(withLanguage.map((p: { name: string }) => p.name)).toEqual(['make_cards', 'write_story', 'make_questions', 'make_grammar'])
+  })
+
+  it('writes the language into the request and attaches only its section, the current one by default', async () => {
+    const french = await rpc('prompts/get', { name: 'make_cards', arguments: { theme: 'kitchen', language: 'fr' } })
+    expect(french.messages[1].content.text).toMatch(/^Make 10 French flashcards about "kitchen"/)
+    expect(french.messages[1].content.text).toMatch(/language "fr"/)
+    expect(french.messages[0].content.resource.text).toContain('## French (fr)')
+    expect(french.messages[0].content.resource.text).not.toContain('## English (en)')
+
+    await seedLibrary(OWNER.id, { kv: [{ key: 'learningLanguage', value: 'en' }] } as never)
+    const story = await rpc('prompts/get', { name: 'write_story', arguments: { theme: 'the market' } })
+    expect(story.messages[1].content.text).toMatch(/^Write an English story of about 150 words/)
+    expect(story.messages[1].content.text).toMatch(/simple Modern Standard Arabic/)
+    expect(story.messages[0].content.resource.text).toContain('## English (en)')
+
+    const sentence = await rpc('prompts/get', { name: 'save_sentence', arguments: { sentence: 'Je suis là.' } })
+    expect(sentence.messages[1].content.text).toMatch(/Tell its Learning language \(German, French or English\) from the sentence/)
+  })
+})
