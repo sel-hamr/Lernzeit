@@ -34,7 +34,7 @@ function storedCard(card: NewCard, n: number, language: LanguageCode): Omit<Card
   const meaning = typeof card?.meaning === 'string' ? card.meaning.trim() : ''
   if (!text || !meaning) refuse('it needs both text (in the language being learned) and meaning.')
   const type: CardType = card.type ?? (text.includes('{{') ? 'cloze' : 'word')
-  if (type === 'word' && !card.partOfSpeech?.trim()) refuse('a word card needs partOfSpeech: noun, verb, adjective, or another word type such as adverb.')
+  if (type === 'word' && !card.partOfSpeech?.trim()) refuse('a word card needs partOfSpeech: noun, verb, adjective, or another kind of word such as adverb.')
   // A German noun's article moves into gender, as it always has, whatever its Kind.
   const split = type === 'word' && language === 'de' ? splitArticle(text) : undefined
   const fields = {

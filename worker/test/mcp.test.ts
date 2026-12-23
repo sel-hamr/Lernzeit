@@ -417,3 +417,26 @@ describe('what Claude is told about the Learning languages', () => {
     expect(sentence.messages[1].content.text).toMatch(/Tell its Learning language \(German, French or English\) from the sentence/)
   })
 })
+
+describe('the tools that refuse old field names', () => {
+  it('still show Claude their real fields', async () => {
+    const { tools } = await rpc('tools/list')
+    const schema = (name: string) => tools.find((t: { name: string }) => t.name === name).inputSchema
+    expect(schema('create_cards').properties.cards.items.properties).toHaveProperty('text')
+    expect(schema('create_cards').properties.cards.items.properties).toHaveProperty('nounGender')
+    expect(schema('create_cards').required).toEqual(['deck', 'cards'])
+    expect(schema('create_sentences').properties.language.enum).toEqual(['de', 'fr', 'en'])
+    expect(schema('create_questions').properties.questions.items.properties).toHaveProperty('meaning')
+    expect(schema('add_grammar').properties.examples.items.properties).toHaveProperty('text')
+    expect(schema('update_sentence').properties).toHaveProperty('text')
+    expect(schema('list_decks').properties.language.enum).toEqual(['de', 'fr', 'en', 'all'])
+  })
+
+  it('skip only the story note whose gender does not fit, saving the story', async () => {
+    const text = 'Je mange la pomme.'
+    const note = { word: 'pomme', sentence: text, baseForm: 'la pomme', partOfSpeech: 'noun', translation: 'apple' }
+    const result = await call('create_story', { language: 'fr', title: 'La pomme', text, words: [{ ...note, gender: 'le' }, { ...note, word: 'mange', baseForm: 'manger', partOfSpeech: 'verb', translation: 'eat' }] })
+    expect(result.isError).toBeUndefined()
+    expect(JSON.parse(textOf(result)).words).toMatchObject({ saved: 1, skipped: [{ word: 'pomme', reason: expect.stringMatching(/French nouns use nounGender/) }] })
+  })
+})

@@ -71,6 +71,15 @@ describe('Import cards from a CSV', () => {
     expect(Sharing.shareAsync).toHaveBeenCalled()
   })
 
+  it('names tense columns only for a language whose verbs have them', async () => {
+    const library = frenchPhone()
+    await renderRouter(routes, { initialUrl: '/import-csv' })
+    expect(await screen.findByText(/\(also type, verb_forms, present, perfect, past, future\)/)).toBeTruthy()
+    library.put('kv', { key: 'learningLanguage', value: 'en' })
+    await renderRouter(routes, { initialUrl: '/import-csv' })
+    expect(await screen.findByText(/\(also type, verb_forms\)\. Only english and arabic are needed\./)).toBeTruthy()
+  })
+
   it('imports nothing from a file for another language, and says which one to switch to', async () => {
     const library = frenchPhone()
     pickFile('english,german\ndog,Hund\n')

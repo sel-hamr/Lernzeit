@@ -36,6 +36,7 @@ import {
   toErrorBody,
   type ActionName,
   type ActionParams,
+  type CreateStoryParams,
   type NewCard,
   type NewGrammarExercise,
   type NewQuestion,
@@ -43,6 +44,7 @@ import {
   type NewSentenceGrammar,
   type NewSentenceWord,
 } from '@lernzeit/core/protocol'
+import { LANGUAGE_CODES, LEARNING_LANGUAGES } from '@lernzeit/core/languages'
 import type { StoryLevel, StoryWord } from '@lernzeit/core/types'
 import { runAction } from '@lernzeit/core/actions'
 import type { SignedInUser } from '../auth.ts'
@@ -53,11 +55,14 @@ import { LibraryRefused, createD1Store } from '../store.ts'
 const topicField = z.string().min(1).describe('Topic name from list_topics, e.g. "German".')
 
 /** The Learning language a tool that adds material must name. */
-const languageField = z.enum(['de', 'fr', 'en']).describe('The Learning language of the material: de (German), fr (French) or en (English).')
+/** The three Learning languages in one line, for the fields that take one: "de: German, explained in English; …". */
+const LANGUAGES_LINE = LEARNING_LANGUAGES.map((l) => `${l.code}: ${l.name}, explained in ${l.meaning.code === 'ar' ? 'Modern Standard Arabic' : l.meaning.name}`).join('; ')
+
+const languageField = z.enum(LANGUAGE_CODES).describe(`The Learning language of the material. ${LANGUAGES_LINE}.`)
 
 /** The Learning language a list tool reads. */
 const readLanguageField = z
-  .enum(['de', 'fr', 'en', 'all'])
+  .enum([...LANGUAGE_CODES, 'all'])
   .optional()
   .describe("Which Learning language to read: de, fr, en, or all. Defaults to the user's current one.")
 
@@ -102,7 +107,7 @@ const newCard = z.object({
   partOfSpeech: z
     .string()
     .optional()
-    .describe('Required on a word card: noun, verb, adjective, or another word type such as adverb. Only nouns are practised from the picture.'),
+    .describe('Required on a word card: noun, verb, adjective, or another kind of word such as adverb. Only nouns are practised from the picture.'),
   gender: z.string().optional().describe('German nouns only: der, die or das.'),
   nounGender: z.string().optional().describe('French nouns only: m or f. Leave it out when the article hides it and you are not sure.'),
   plural: z.string().optional().describe('German: with its article, "die Hunde". French and English: irregular plurals only, "les chevaux", "children".'),
@@ -130,6 +135,9 @@ const newCard = z.object({
 
 const noteText = z.string().min(1).max(MAX_STORY_WORD_TEXT)
 
+/** A story note as Claude may send it: create_story checks its gender by the story's language, and skips only a note that does not fit. */
+type SentStoryWord = Omit<StoryWord, 'gender' | 'nounGender'> & { gender?: string; nounGender?: string }
+
 const storyWord = z.object({
   word: noteText.describe('One word, copied exactly from the story.'),
   sentence: z.string().min(1).max(MAX_STORY_SENTENCE).describe('The whole sentence it appears in, copied exactly from the story.'),
@@ -138,10 +146,10 @@ const storyWord = z.object({
     .optional()
     .describe('Other words in that sentence that belong to it: the ein in "steigt ... ein", the pas in "ne ... pas", the up in "look it up".'),
   baseForm: noteText.describe('The dictionary form. A German noun without its article (set gender); a French noun with it ("la pomme"); an English noun bare.'),
-  gender: z.enum(['der', 'die', 'das']).optional().describe('Article of a German noun.'),
-  nounGender: z.enum(['m', 'f']).optional().describe('Gender of a French noun, whose baseForm keeps its article: "la pomme".'),
-  partOfSpeech: noteText.describe('The word type: noun, verb, adjective, article, preposition…'),
-  translation: noteText.describe("The short meaning in the student's language."),
+  gender: z.string().optional().describe('German nouns only: der, die or das.'),
+  nounGender: z.string().optional().describe('French nouns only: m or f, with the article in baseForm: "la pomme".'),
+  partOfSpeech: noteText.describe('The kind of word: noun, verb, adjective, article, preposition…'),
+  translation: noteText.describe('The short meaning in the Meaning language.'),
   meaning: noteText.optional().describe('One simple line that explains the word. Do not just repeat the translation. Leave it out on a short note.'),
   grammar: z
     .object({
@@ -157,7 +165,7 @@ const storyWord = z.object({
     .optional()
     .describe("Why the word has this form. Leave it out when the word's form has nothing to explain."),
   tip: noteText.optional().describe('One short tip or memory trick. Leave it out on a short note.'),
-}) satisfies z.ZodType<StoryWord>
+}) satisfies z.ZodType<SentStoryWord>
 
 const CREATE_STORY_DESCRIPTION = `Saves a story for the student to read in Lernzeit, with teaching notes for every word that needs one. When the student taps a word, the app shows your note and can read the word aloud. The app has no AI of its own, so a word without a note gets no grammar help.
 
@@ -169,7 +177,7 @@ You are a smart, patient teacher. Your student is a beginner who gets bored or c
 HOW TO WRITE EVERY NOTE
 - Use very simple words and short sentences.
 - Avoid jargon. If you need a grammar word, explain it right away: "the accusative (the form for the thing getting the action)".
-- Teach with examples and comparisons, not theory. Compare with the student's own language when it helps.
+- Teach with examples and comparisons, not theory. Compare with the Meaning language when it helps.
 - Talk about this sentence, not grammar in general.
 - Be warm, fun and encouraging. Never make the student feel slow.
 - Put the words being explained in **bold**.
@@ -189,7 +197,7 @@ HOW TO FILL IN EACH WORD
 - sentence: the whole sentence it appears in, copied exactly.
 - alsoTap: other words in that sentence that belong to it, such as the ein in "steigt ... ein", the pas in "ne ... pas" or the up in "look it up".
 - baseForm: the dictionary form. A German noun leaves out the article and sets gender (der, die, das); a French noun keeps it and sets nounGender (m, f): "la pomme"; an English noun has neither.
-- partOfSpeech: the word type, such as noun, verb or adjective.
+- partOfSpeech: the kind of word, such as noun, verb or adjective.
 - translation: the short meaning in the Meaning language.
 - meaning: one simple line that explains the word. Do not just repeat the translation.
 - grammar.rule: the rule in one short sentence.
@@ -307,7 +315,7 @@ const SENTENCE_RENAMES: Renames = { german: 'text' }
 const CREATE_SENTENCES_DESCRIPTION = `Saves up to ${MAX_SENTENCES_PER_CALL} sentences of one Learning language the user wants to remember, each with a note on every word. They are the user's own: only they see them, and every user can save them, Normal users included. The user studies them in Lernzeit one at a time by reading them again, and taps a word to see your note. The app has no AI of its own, so your notes are all the help they get.
 
 BEFORE YOU SAVE
-- Tell the sentence's language from the sentence and name it in language: de (German), fr (French) or en (English). If it is really in another of the three than the user said, save it in its own language and tell them.
+- Tell the sentence's language from the sentence and name it in language: de (German), fr (French) or en (English). If it is really in another of the three than the user said, save it in that language and tell them.
 - Check the sentence. If something was wrong, save the corrected sentence and tell the user in the chat what you changed and why. The wrong version is not kept.
 
 HOW TO WRITE IT
@@ -582,7 +590,8 @@ export function registerTools(server: McpServer, env: Env, user: SignedInUser) {
       }),
       annotations: { ...add, idempotentHint: true },
     },
-    (params) => change('create_story', params),
+    // The action checks each note's gender itself (an AI app could send anything), so the looser note type is safe here.
+    (params) => change('create_story', params as CreateStoryParams),
   )
 
   server.registerTool(

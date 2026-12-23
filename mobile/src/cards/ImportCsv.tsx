@@ -1,5 +1,6 @@
 import { csvColumns, csvTemplate, parseCardsCsv, type CsvPreview } from '@lernzeit/core/csv'
 import { count } from '@lernzeit/core/text'
+import { tensesOf } from '@lernzeit/core/wordCards'
 import * as DocumentPicker from 'expo-document-picker'
 import { File, Paths } from 'expo-file-system'
 import { useLocalSearchParams, useRouter } from 'expo-router'
@@ -78,8 +79,11 @@ function Import() {
       setMessage('Could not make the template.')
     }
   }
-  const [word, meaning] = csvColumns(language.code)
-  const columns = `${csvColumns(language.code).join(', ')} (also type, verb_forms, present, past, perfect${language.code === 'fr' ? ', future' : ''}). Only ${word} and ${meaning} are needed.`
+  const names = csvColumns(language.code)
+  const [word, meaning] = names
+  // English verbs have verb forms only, so its file has no tense columns.
+  const extra = ['type', 'verb_forms', ...tensesOf(language.code)].join(', ')
+  const columns = `${names.join(', ')} (also ${extra}). Only ${word} and ${meaning} are needed.`
   const imported = message?.startsWith('Imported')
   return (
     <Screen

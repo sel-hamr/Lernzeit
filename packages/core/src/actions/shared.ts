@@ -1,4 +1,4 @@
-import { LEARNING_LANGUAGES, languageOf, learningLanguage, readLanguageCode, type LanguageCode } from '../languages'
+import { LANGUAGE_CODE_LIST, LANGUAGE_CODES, isLanguageCode, languageOf, learningLanguage, readLanguageCode, type LanguageCode } from '../languages'
 import type { LibraryReader, LibraryStore } from '../library'
 import { BridgeError, type ActionName, type ActionParams, type ActionResult, type LanguageChoice, type ReadIn } from '../protocol'
 import { LEARNING_LANGUAGE_KEY } from '../sync'
@@ -70,9 +70,6 @@ export async function findTopic(ctx: ActionContext, nameOrId: string, options: {
 
 /* ------------------------------------------------- Learning languages ---- */
 
-const CODES = LEARNING_LANGUAGES.map((l) => l.code)
-const CODE_LIST = 'de (German), fr (French) or en (English)'
-
 /**
  * The User's current Learning language, from their synced `kv/learningLanguage`. Until a new User
  * has picked one it is German. Claude reads it and never writes it, so what Claude saves meanwhile
@@ -85,18 +82,16 @@ export async function currentLanguage(ctx: ActionContext): Promise<LanguageCode>
 
 /** The Learning language a tool that adds material names, which it must. An AI app could send anything. */
 export function requiredLanguage(value: unknown): LanguageCode {
-  const code = CODES.find((c) => c === value)
-  if (!code) throw invalid(`Name the Learning language in language: ${CODE_LIST}.`)
-  return code
+  if (!isLanguageCode(value)) throw invalid(`Name the Learning language in language: ${LANGUAGE_CODE_LIST}.`)
+  return value
 }
 
 /** The language a list tool reads: the one asked for, `all`, or else the User's current one. */
 export async function languageToRead(ctx: ActionContext, asked: unknown): Promise<LanguageChoice> {
   if (asked === undefined || asked === null) return currentLanguage(ctx)
   if (asked === 'all') return 'all'
-  const code = CODES.find((c) => c === asked)
-  if (!code) throw invalid(`language is ${CODE_LIST}, or all for every language.`)
-  return code
+  if (!isLanguageCode(asked)) throw invalid(`language is ${LANGUAGE_CODE_LIST}, or all for every language.`)
+  return asked
 }
 
 /** Whether a record is in the language read. */
@@ -106,7 +101,7 @@ export const inChoice = (language: LanguageChoice) => (record: { language?: Lang
 export function readIn(language: LanguageChoice, records: { language?: LanguageCode }[]): ReadIn {
   if (language === 'all') return { language }
   const otherLanguages: Partial<Record<LanguageCode, number>> = {}
-  for (const code of CODES) if (code !== language) otherLanguages[code] = records.filter((r) => languageOf(r) === code).length
+  for (const code of LANGUAGE_CODES) if (code !== language) otherLanguages[code] = records.filter((r) => languageOf(r) === code).length
   return { language, otherLanguages }
 }
 

@@ -2,7 +2,7 @@
  * The rules a Sentence's words follow, for the tools that save Sentences and the apps that show
  * them (docs/sentences.md): which words a Sentence has, and how its word notes cover them.
  */
-import { learningLanguage, type LanguageCode } from './languages'
+import { aName, learningLanguage, type LanguageCode } from './languages'
 import { lookupKey, wordMatches } from './reader'
 import { foldText } from './text'
 import { dateKey, daysBetween } from './time'
@@ -19,7 +19,7 @@ export function saveSentencePrompt(code: LanguageCode): string {
 /** What the Sentences page says while the current Learning language has none. */
 export function noSentencesText(code: LanguageCode): string {
   const { name } = learningLanguage(code)
-  return `Give Claude ${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name} sentence and it saves it here, corrected, with a note on every word.`
+  return `Give Claude ${aName(name)} sentence and it saves it here, corrected, with a note on every word.`
 }
 
 /**

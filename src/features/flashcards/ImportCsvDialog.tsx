@@ -122,6 +122,7 @@ function ImportForm({ onDone, defaultDeckId }: { onDone: () => void; defaultDeck
             type: c.type ?? 'word',
             german: c.german,
             gender: c.gender ?? undefined,
+            nounGender: c.nounGender ?? undefined,
             english: c.english,
             plural: c.plural ?? undefined,
             emoji: c.emoji ?? undefined,

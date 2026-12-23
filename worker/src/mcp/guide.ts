@@ -99,7 +99,7 @@ Look before you add: call \`list_decks\` before \`create_cards\`, and \`list_top
 |---|---|
 | \`text\` | The word or sentence in the Learning language, written as its section says |
 | \`meaning\` | A short meaning in the Meaning language; separate meanings with "; " |
-| \`partOfSpeech\` | Required on a word card: noun, verb, adjective, or another word type such as adverb |
+| \`partOfSpeech\` | Required on a word card: noun, verb, adjective, or another kind of word such as adverb |
 | \`gender\`, \`nounGender\`, \`plural\`, \`feminine\` | A noun's gender and plural, and an adjective's feminine, as the language has them |
 | \`verbForms\`, \`conjugation\` | A verb's main forms, and its tenses as six forms each, as the language has them. Grammar practice in the app asks exactly these |
 | \`example\` / \`exampleMeaning\` | One short, everyday sentence and its translation |

@@ -11,7 +11,7 @@ import type { Card, Deck, KV, StoredImage, CardReview } from '@lernzeit/core/typ
 import { blobToDataUrl, dataUrlToBlob } from '@/lib/image'
 import { directionsFor, newReview } from '@lernzeit/core/srs'
 import { packCardRows, type CardPack, type CardPackDeck } from '@lernzeit/core/cardPack'
-import { inLanguage, languageOf, LEARNING_LANGUAGES, type LanguageCode } from '@lernzeit/core/languages'
+import { inLanguage, isLanguageCode, languageOf, type LanguageCode } from '@lernzeit/core/languages'
 
 /* ---------------------------------------------------------------- CSV ---- */
 
@@ -97,7 +97,7 @@ export function parseCardPack(value: unknown): CardPack {
   if (!isCardPack(value)) throw new Error('This file is not a Lernzeit card pack')
   if (value.version > 1) throw new Error('This card pack comes from a newer version of Lernzeit')
   for (const d of value.decks) {
-    if (d.language !== undefined && !LEARNING_LANGUAGES.some((l) => l.code === d.language)) throw new Error(`Deck "${d.name}" has an unknown language "${String(d.language)}"`)
+    if (d.language !== undefined && !isLanguageCode(d.language)) throw new Error(`Deck "${d.name}" has an unknown language "${String(d.language)}"`)
   }
   const deckIds = new Set(value.decks.map((d) => d.id))
   value.cards.forEach((c, i) => {

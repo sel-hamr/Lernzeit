@@ -1,5 +1,5 @@
 import type { GetPromptResult, McpServer } from '@modelcontextprotocol/server'
-import { learningLanguage, type LanguageCode } from '@lernzeit/core/languages'
+import { LANGUAGE_CODES, LANGUAGE_CODE_LIST, aName, learningLanguage, meaningForClaude, type LanguageCode } from '@lernzeit/core/languages'
 import * as z from 'zod'
 import type { SignedInUser } from '../auth.ts'
 import type { Env } from '../env.ts'
@@ -17,9 +17,9 @@ function withGuide(request: string, guide = GUIDE): GetPromptResult {
 }
 
 const languageArg = z
-  .enum(['de', 'fr', 'en'])
+  .enum(LANGUAGE_CODES)
   .optional()
-  .describe('The Learning language: de (German), fr (French) or en (English). Default: the one you have open in Lernzeit')
+  .describe(`The Learning language: ${LANGUAGE_CODE_LIST}. Default: the one you have open in Lernzeit`)
 
 /**
  * The guide as a resource the user can attach, and prompts that start common requests. A prompt for
@@ -87,11 +87,10 @@ export function registerGuide(server: McpServer, env: Env, user: SignedInUser) {
     },
     async ({ theme, level = 'A2', words = '150', language }) => {
       const { code, name, guide } = await languageFor(language)
-      const meaning = learningLanguage(code).meaning.code === 'ar' ? 'simple Modern Standard Arabic' : 'English'
       return withGuide(
         [
-          `Write ${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name} story of about ${words} words about "${theme}" at level ${level}, following the guide.`,
-          `Give it a ${name} title, three to five paragraphs, and a translation in ${meaning} with the same paragraphs.`,
+          `Write ${aName(name)} story of about ${words} words about "${theme}" at level ${level}, following the guide.`,
+          `Give it a ${name} title, three to five paragraphs, and a translation in ${meaningForClaude(code)} with the same paragraphs.`,
           'Write teaching notes on the words I need help with, the way create_story asks: full notes on hard words, short notes on simple ones, and none on words that do not need one.',
           `Add it with create_story and language "${code}", then tell me its title, its word count and how many notes were saved.`,
           'Finally, suggest five to eight useful words from the story that I may not know yet, and offer to add them as cards.',

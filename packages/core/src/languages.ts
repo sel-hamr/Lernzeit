@@ -30,8 +30,32 @@ export const LEARNING_LANGUAGES: readonly LearningLanguage[] = [
   { code: 'en', name: 'English', speech: 'en-US', meaning: { code: 'ar', name: 'Arabic' }, letters: [], sample: 'The dog is playing in the garden.' },
 ]
 
+/** The codes, in the order of the tabs, as a list a schema can take. */
+export const LANGUAGE_CODES = LEARNING_LANGUAGES.map((l) => l.code) as [LanguageCode, ...LanguageCode[]]
+
+/** Whether a value, as an app or Claude may send it, is a Learning language's code. */
+export function isLanguageCode(value: unknown): value is LanguageCode {
+  return LANGUAGE_CODES.some((code) => code === value)
+}
+
+/** "de (German), fr (French) or en (English)", for messages that ask for a code. */
+export const LANGUAGE_CODE_LIST = LEARNING_LANGUAGES.map((l) => `${l.code} (${l.name})`)
+  .join(', ')
+  .replace(/, ([^,]*)$/, ' or $1')
+
+/** "a German", "an English": a language's name after the article it takes. */
+export function aName(name: string): string {
+  return `${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`
+}
+
 /** How the texts given to Claude ask for Arabic explanations, of English material: never a dialect, such as Darija. */
 export const ARABIC_FOR_CLAUDE = 'simple Modern Standard Arabic, not a dialect, with English words in bold'
+
+/** How the texts given to Claude name a language's Meaning language: "English", or the Arabic of ARABIC_FOR_CLAUDE. */
+export function meaningForClaude(code: LanguageCode): string {
+  const { meaning } = learningLanguage(code)
+  return meaning.code === 'ar' ? ARABIC_FOR_CLAUDE : meaning.name
+}
 
 /** What records from before there were several languages are, and what a User learns until they switch. */
 const DEFAULT_LANGUAGE: LanguageCode = 'de'

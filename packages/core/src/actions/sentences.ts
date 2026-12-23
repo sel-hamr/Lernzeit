@@ -53,8 +53,8 @@ function cleanSentence(input: NewSentence, n: number, language: LanguageCode): N
   const list = <T>(value: T[] | undefined, name: string): T[] => (Array.isArray(value) ? value : refuse(`${name} must be a list.`))
 
   if (typeof input !== 'object' || input === null) return refuse('send it as an object.')
-  const german = text(input.text, 'text', MAX_SENTENCE_CHARS)
-  if (sentenceWords(german, language).length > MAX_SENTENCE_WORDS) refuse(`keep it to ${MAX_SENTENCE_WORDS} words.`)
+  const sentenceText = text(input.text, 'text', MAX_SENTENCE_CHARS)
+  if (sentenceWords(sentenceText, language).length > MAX_SENTENCE_WORDS) refuse(`keep it to ${MAX_SENTENCE_WORDS} words.`)
   const grammar = list(input.grammar, 'grammar')
   if (grammar.length < 1 || grammar.length > MAX_SENTENCE_GRAMMAR) refuse(`write 1 to ${MAX_SENTENCE_GRAMMAR} grammar points.`)
 
@@ -62,7 +62,7 @@ function cleanSentence(input: NewSentence, n: number, language: LanguageCode): N
   const script = meaningProblem(language, translation)
   if (script) refuse(`the translation: ${script}`)
   const clean: NewSentence = {
-    text: german,
+    text: sentenceText,
     translation,
     source: optional(input.source, 'source', MAX_SENTENCE_SOURCE),
     grammar: grammar.map((point, i) => ({
@@ -172,9 +172,9 @@ export async function listSentences({ language: asked, search, limit, offset }: 
   }
 }
 
-/** The oldest Sentence other than `exceptId` with the same German, as sentenceKey compares it. */
-function withGerman(sentences: Sentence[], german: string, exceptId?: string): Sentence | undefined {
-  return [...sentences].sort(oldestFirst).find((s) => s.id !== exceptId && sentenceKey(s.german) === sentenceKey(german))
+/** The oldest Sentence other than `exceptId` with the same text, as sentenceKey compares it. */
+function withText(sentences: Sentence[], text: string, exceptId?: string): Sentence | undefined {
+  return [...sentences].sort(oldestFirst).find((s) => s.id !== exceptId && sentenceKey(s.german) === sentenceKey(text))
 }
 
 /** A Sentence by its id or its text. A text found in more than one language is refused with each id and language. */
@@ -183,10 +183,10 @@ function matchSentence(sentences: Sentence[], ref: string): Sentence | undefined
   const byRefId = sentences.find((s) => s.id === wanted)
   if (byRefId) return byRefId
   oneNamed(sentences.filter((s) => sentenceKey(s.german) === sentenceKey(wanted)), 'sentence', wanted)
-  return withGerman(sentences, wanted)
+  return withText(sentences, wanted)
 }
 
-/** A Sentence by its id or its German, or sentence_not_found. */
+/** A Sentence by its id or its text, or sentence_not_found. */
 function findSentence(sentences: Sentence[], ref: string): Sentence {
   const wanted = ref.trim()
   const found = matchSentence(sentences, wanted)
@@ -195,7 +195,7 @@ function findSentence(sentences: Sentence[], ref: string): Sentence {
 }
 
 function checkSentenceRef(ref: unknown) {
-  if (typeof ref !== 'string' || !ref.trim()) throw invalid('Name the sentence: its id from list_sentences or its German.')
+  if (typeof ref !== 'string' || !ref.trim()) throw invalid('Name the sentence: its id from list_sentences or its text.')
 }
 
 /**
@@ -239,7 +239,7 @@ export async function updateSentence({ sentence: ref, language: asked, ...conten
   const clean = cleanSentence(content, 1, language)
   const findTopic = await grammarTopicFinder(ctx, language)
   // Duplicates are looked for inside the Sentence's own language.
-  const other = withGerman(sentences.filter((s) => languageOf(s) === language), clean.text, old.id)
+  const other = withText(sentences.filter((s) => languageOf(s) === language), clean.text, old.id)
   if (other) {
     throw new BridgeError(
       'duplicate_sentence',
@@ -260,21 +260,21 @@ export async function createSentences({ language: asked, sentences }: CreateSent
   const clean = sentences.map((input, i) => cleanSentence(input, i + 1, language))
   const findTopic = await grammarTopicFinder(ctx, language)
   /** The id of the Sentence of this language that has each text, by sentenceKey. */
-  const idOfGerman = new Map<string, string>()
+  const idOfText = new Map<string, string>()
   // Oldest first: should two Sentences share their text, the first one is reported.
   for (const s of (await ctx.store.list<Sentence>('sentences')).filter((s) => languageOf(s) === language).sort(oldestFirst)) {
-    if (!idOfGerman.has(sentenceKey(s.german))) idOfGerman.set(sentenceKey(s.german), s.id)
+    if (!idOfText.has(sentenceKey(s.german))) idOfText.set(sentenceKey(s.german), s.id)
   }
   const result: CreateSentencesResult = { saved: [], skipped: [] }
   for (const input of clean) {
-    const existingId = idOfGerman.get(sentenceKey(input.text))
+    const existingId = idOfText.get(sentenceKey(input.text))
     if (existingId) {
       result.skipped.push({ text: input.text, existingId })
       continue
     }
     const sentence = toSentence(input, findTopic, { id: ctx.newId(), language, createdAt: ctx.now, updatedAt: ctx.now })
     ctx.store.put('sentences', sentence)
-    idOfGerman.set(sentenceKey(sentence.german), sentence.id)
+    idOfText.set(sentenceKey(sentence.german), sentence.id)
     result.saved.push({ id: sentence.id, text: sentence.german })
   }
   return result
