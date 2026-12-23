@@ -13,6 +13,9 @@ import { LIBRARY_TABLES, isLibraryTable, type SyncTable } from '@lernzeit/core/s
 /** The partition of the Library. */
 export const LIBRARY = '*library'
 
+/** The partition of OpenRouter audio of Library material, in `blobs` only (voices.ts). */
+export const VOICES = '*voices'
+
 /** The `counters` row of the one change counter. */
 export const COUNTER = '*'
 

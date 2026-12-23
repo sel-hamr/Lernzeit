@@ -9,6 +9,8 @@
 import { SYNC_VERSION, SYNC_VERSION_HEADER, UPDATE_NEEDED, type PullResponse, type PushResponse, type SyncChange } from '@lernzeit/core/sync'
 import { isResync } from '@lernzeit/core/syncRules'
 import type { Role } from '@lernzeit/core/roles'
+import type { LanguageCode } from '@lernzeit/core/languages'
+import type { SpeechMaterial } from '@lernzeit/core/openRouterVoices'
 
 export class ApiError extends Error {
   readonly status: number
@@ -85,6 +87,8 @@ export interface ApiOptions {
 /** How long a call may take, answer and body included. */
 const JSON_TIMEOUT = 30_000
 const IMAGE_TIMEOUT = 120_000
+/** The Worker waits 30 s for OpenRouter; past that the phone voice reads. */
+const SPEECH_TIMEOUT = 35_000
 
 export interface Api {
   /** A wrong email or password is an ApiError with status 401, not SignedOutError. */
@@ -107,6 +111,13 @@ export interface Api {
   mcpInfo(): Promise<{ url: string }>
   /** The apps connected to the connector, newest first. */
   connectedApps(): Promise<ConnectedApp[]>
+  /** The voice OpenRouter reads each Learning language with; a language without one is not offered. */
+  openRouterVoices(): Promise<{ voices: unknown }>
+  /**
+   * OpenRouter's audio of `text`, through the Worker. Library audio is kept in the cloud for every
+   * User; a Sentence's is not. ApiError 429 once the day's characters are spent.
+   */
+  openRouterSpeech(language: LanguageCode, text: string, material: SpeechMaterial): Promise<{ bytes: ArrayBuffer; type: string }>
 }
 
 type Read<T> = (response: Response) => Promise<T>
@@ -182,6 +193,14 @@ export function createApi({ baseUrl, getToken, onSignedOut, fetch: fetchImpl }: 
     resetProgress: () => post('/sync/reset-progress', {}, json<{ at: number }>),
     mcpInfo: () => request('/mcp/info', {}, json<{ url: string }>),
     connectedApps: () => request('/mcp/grants', {}, json<ConnectedApp[]>),
+    openRouterVoices: () => request('/voices', {}, json<{ voices: unknown }>),
+    openRouterSpeech: (language, text, material) =>
+      request(
+        '/voices/speech',
+        { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ language, text, library: material === 'library' }) },
+        async (response) => ({ bytes: await response.arrayBuffer(), type: response.headers.get('Content-Type') ?? 'audio/mpeg' }),
+        { timeout: SPEECH_TIMEOUT },
+      ),
     push: (changes) => post('/sync/push', { changes }, json<PushResponse>),
     pull: (cursor) => request(`/sync/pull?cursor=${encodeURIComponent(cursor)}`, {}, json<PullResponse>),
     putImage: (id, bytes, type) =>

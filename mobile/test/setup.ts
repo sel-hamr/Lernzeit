@@ -18,6 +18,8 @@ jest.mock('expo-notifications', () => ({
 // A phone with a voice for each Learning language. Tests of a missing voice list their own.
 const mockPhoneVoices = ['de-DE', 'fr-FR', 'en-US'].map((language) => ({ identifier: `${language.toLowerCase()}-x-local`, name: `${language.toLowerCase()}-x-local`, language, quality: 'Default' }))
 jest.mock('expo-speech', () => ({ speak: jest.fn(), stop: jest.fn(), getAvailableVoicesAsync: jest.fn(async () => mockPhoneVoices), isSpeakingAsync: jest.fn(async () => false) }))
+// The player of OpenRouter clips is native. Tests that play one mock it themselves.
+jest.mock('expo-audio', () => ({ createAudioPlayer: jest.fn(() => ({ play: jest.fn(), pause: jest.fn(), remove: jest.fn(), addListener: jest.fn(), setPlaybackRate: jest.fn() })) }))
 jest.mock('expo-image-picker', () => ({ launchCameraAsync: jest.fn(), launchImageLibraryAsync: jest.fn(), requestCameraPermissionsAsync: jest.fn(async () => ({ granted: true })) }))
 jest.mock('expo-image-manipulator', () => ({ manipulateAsync: jest.fn(), SaveFormat: { JPEG: 'jpeg' } }))
 jest.mock('expo-document-picker', () => ({ getDocumentAsync: jest.fn() }))

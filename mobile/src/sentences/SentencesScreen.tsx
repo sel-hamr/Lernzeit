@@ -283,7 +283,7 @@ function SentenceCard({
   const vocabulary = useVocabulary()
   const grammarTopics = useGrammarTopics()
   const hidden = useHiddenFeatures()
-  const say = useSay()
+  const say = useSay('sentence')
   const [selected, setSelected] = useState<number>()
   // The note can be closed while its word stays selected.
   const [noteClosed, setNoteClosed] = useState(false)

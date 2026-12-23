@@ -1,25 +1,31 @@
 /*
  * Text in a Learning language read aloud by the phone's own voice for that language (expo-speech),
- * at the speed and voice from Settings. Text is never read with another language's voice: with no
+ * or by its OpenRouter voice when that is chosen (openRouterVoices.ts), at the speed and voice from
+ * Settings. When the cloud cannot make OpenRouter's audio, the phone voice reads. Text is never read with another language's voice: with no
  * voice for it, audio that plays by itself stays silent and a speaker button says so (useSay). A
  * screen that speaks stops its speech when it closes, as the web's pages do.
  */
 import type { LanguageCode } from '@lernzeit/core/languages'
 import type { Settings } from '@lernzeit/core/types'
 import { noVoiceMessage, pickVoice } from '@lernzeit/core/voices'
+import { OPENROUTER_CHOICE, type SpeechMaterial } from '@lernzeit/core/openRouterVoices'
+import { createAudioPlayer, type AudioPlayer } from 'expo-audio'
 import * as Speech from 'expo-speech'
 import { router } from 'expo-router'
 import { useCallback, useEffect } from 'react'
 import { Alert } from 'react-native'
 import { useLanguage } from './data/learningLanguage'
 import { useSettings } from './data/settings'
+import { openRouterClip } from './openRouterVoices'
 
 export interface SayOptions {
   /** The Learning language of the text: only a voice of it reads the text. */
   language: LanguageCode
-  /** The phone voice chosen for that language; none means automatic. */
+  /** The phone voice chosen for that language, or OPENROUTER_CHOICE; none means automatic. */
   voice?: string
   rate: number
+  /** Whose text it is: only Library audio is kept in the cloud. Library unless said. */
+  material?: SpeechMaterial
   /** The text has been spoken to the end. */
   onDone?: () => void
   onError?: () => void
@@ -58,12 +64,46 @@ export async function phoneVoiceFor(language: LanguageCode, chosen?: string): Pr
   return pickVoice(await phoneVoices(), language, chosen) ?? pickVoice(await phoneVoices(true), language, chosen)
 }
 
-// Bumped by every speak or stop, so speech that waited for the voice list never starts over newer audio.
+let player: AudioPlayer | null = null
+// Bumped by every speak or stop, so speech that waited for the voice list or a clip never starts over newer audio.
 let turn = 0
 
 export function stopSpeaking() {
   turn++
   Speech.stop()
+  const p = player
+  player = null
+  if (p) {
+    try {
+      p.pause()
+      p.remove()
+    } catch {
+      // Already released.
+    }
+  }
+}
+
+/** Plays a saved clip at the speed from Settings. False when the player cannot start. */
+function play(uri: string, opts: SayOptions): boolean {
+  const mine = turn
+  let p: AudioPlayer
+  try {
+    p = createAudioPlayer(uri)
+    p.shouldCorrectPitch = true
+    p.setPlaybackRate(opts.rate)
+  } catch {
+    return false
+  }
+  player = p
+  p.addListener('playbackStatusUpdate', (status) => {
+    if (!status.didJustFinish || mine !== turn) return
+    player = null
+    // Released after the event, not inside the player's own callback.
+    setTimeout(() => p.remove(), 0)
+    opts.onDone?.()
+  })
+  p.play()
+  return true
 }
 
 /**
@@ -78,6 +118,11 @@ export async function speak(text: string, opts: SayOptions): Promise<boolean> {
     return true
   }
   const mine = turn
+  if (opts.voice === OPENROUTER_CHOICE) {
+    const clip = await openRouterClip(text, opts.language, opts.material ?? 'library').catch(() => undefined)
+    if (mine !== turn) return true
+    if (clip && play(clip, opts)) return true
+  }
   const voice = await phoneVoiceFor(opts.language, opts.voice)
   // Replaced meanwhile: nothing to say, not even that the voice is missing.
   if (mine !== turn) return true
@@ -103,18 +148,22 @@ export function useAutoSay(): (text: string) => void {
   return useCallback((text: string) => void speak(text, { language: code, voice, rate }), [code, voice, rate])
 }
 
-/** speak, for a speaker button: the screen's Learning language, the settings' voice and speed unless `rate` is given. With no voice it says so. */
-export function useSay(): (text: string, rate?: number) => void {
+/**
+ * speak, for a speaker button: the screen's Learning language, the settings' voice and speed unless
+ * `rate` is given. With no voice it says so. Sentences pass `material` 'sentence', so their
+ * OpenRouter audio is not kept in the cloud.
+ */
+export function useSay(material: SpeechMaterial = 'library'): (text: string, rate?: number) => void {
   const settings = useSettings()
   const { code } = useLanguage()
   useEffect(() => () => stopSpeaking(), [])
   return useCallback(
     (text: string, rate?: number) => {
-      const opts = sayOptions(settings, code)
+      const opts = { ...sayOptions(settings, code), material }
       void speak(text, rate === undefined ? opts : { ...opts, rate }).then((spoken) => {
         if (!spoken) explainNoVoice(code)
       })
     },
-    [settings, code],
+    [settings, code, material],
   )
 }

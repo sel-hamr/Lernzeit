@@ -21,6 +21,8 @@ import { stackAnimation } from '../src/motion'
 import { createServices } from '../src/services'
 import { followRoleOnSync } from '../src/role'
 import { removeThorsten } from '../src/removeThorsten'
+import { connectOpenRouter } from '../src/openRouterVoices'
+import { expoClipFiles } from '../src/clipFiles'
 import { useCanEditLibrary } from '../src/libraryAccess'
 import { OpeningProvider, useOpening } from '../src/data/firstLanguage'
 import { LearningLanguageProvider } from '../src/data/learningLanguage'
@@ -67,6 +69,10 @@ export default function RootLayout() {
   useEffect(() => backfillLastAccount(services.library), [services])
   // The offline Thorsten voice is gone; delete what it left on this phone.
   useEffect(() => removeThorsten(services.library), [services])
+  // OpenRouter voices come through the cloud client.
+  useEffect(() => {
+    if (services.api) connectOpenRouter({ api: services.api, library: services.library, files: expoClipFiles })
+  }, [services])
 
   // Sync from the start, on local data: the screens never wait for the cloud. Each sync asks for the role again.
   useEffect(() => {

@@ -1,10 +1,10 @@
 /*
- * Saved speech audio, kept on this device so the same text is made once. Nothing writes clips since
- * the Thorsten voice went; they are kept for OpenRouter's audio (docs/languages.md, "Voices").
+ * Saved speech audio, kept on this device so the same text is made once: OpenRouter's audio
+ * (openRouterVoices.ts), under a key that holds its voice.
  */
 import { db, type LernzeitDB } from '@/db/db'
 
-/** Space for clips. WAV is about 44 KB per second, so this holds roughly 40 minutes of speech. */
+/** Space for clips. OpenRouter's MP3 is a few KB per second, so this holds hours of speech. */
 export const MAX_CLIP_BYTES = 100 * 1024 * 1024
 
 /** One clip per voice and text. Speed is applied when playing, so it is not part of the key. */

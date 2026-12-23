@@ -1,15 +1,19 @@
 import type { Settings } from '@lernzeit/core/types'
 import type { LanguageCode } from '@lernzeit/core/languages'
 import { withoutThorsten } from '@lernzeit/core/voices'
+import { OPENROUTER_CHOICE, type SpeechMaterial } from '@lernzeit/core/openRouterVoices'
 import { db, KV_KEYS, type LernzeitDB } from '@/db/db'
 import { browserSpeak, browserStop } from '@/lib/speech'
+import { openRouterClip } from './openRouterVoices'
 
 export interface VoiceOptions {
   /** The Learning language of the text: only a voice of it reads the text. */
   language: LanguageCode
-  /** The browser voice chosen for that language; none means automatic. */
+  /** The browser voice chosen for that language, or OPENROUTER_CHOICE; none means automatic. */
   voiceURI?: string
   rate?: number
+  /** Whose text it is: only Library audio is kept in the cloud. Library unless said. */
+  material?: SpeechMaterial
 }
 
 /** The voice settings every speaker uses, for text in `language`. */
@@ -17,23 +21,52 @@ export function voiceOptions(settings: Pick<Settings, 'voices' | 'speechRate'>, 
   return { language, voiceURI: settings.voices[language], rate: settings.speechRate }
 }
 
-// Bumped by every speak or stop, so speech that waited for the voices never starts over newer audio.
+let playing: HTMLAudioElement | null = null
+// Bumped by every speak or stop, so speech that waited for the voices or a clip never starts over newer audio.
 let turn = 0
 
 export function stopSpeaking() {
   turn++
   browserStop()
+  if (playing) {
+    playing.pause()
+    URL.revokeObjectURL(playing.src)
+    playing = null
+  }
 }
 
 /**
- * Reads text in its Learning language with the browser's voice for it. Resolves false, having said
- * nothing, when the browser has no voice of that language: audio that plays by itself stays silent,
- * and a speaker button says so (useSay).
+ * Reads text in its Learning language: with its OpenRouter voice when that is chosen and the cloud
+ * makes the audio, else with the browser's voice for it. Resolves false, having said nothing, when
+ * the browser has no voice of that language: audio that plays by itself stays silent, and a speaker
+ * button says so (useSay).
  */
-export function speak(text: string, opts: VoiceOptions): Promise<boolean> {
+export async function speak(text: string, opts: VoiceOptions): Promise<boolean> {
   stopSpeaking()
   const mine = turn
+  if (opts.voiceURI === OPENROUTER_CHOICE && text.trim()) {
+    const clip = await openRouterClip(text, opts.language, opts.material ?? 'library').catch(() => undefined)
+    if (mine !== turn) return true
+    if (clip) {
+      play(clip, opts.rate)
+      return true
+    }
+  }
   return browserSpeak(text, opts, () => mine === turn)
+}
+
+function play(clip: Blob, rate = 1) {
+  const audio = new Audio(URL.createObjectURL(clip))
+  // Speed without changing the pitch, like the browser voice.
+  audio.preservesPitch = true
+  audio.playbackRate = rate
+  audio.onended = () => {
+    if (playing !== audio) return
+    URL.revokeObjectURL(audio.src)
+    playing = null
+  }
+  playing = audio
+  void audio.play().catch(() => undefined)
 }
 
 /** The Thorsten voice's offline model, in the origin private file system, put there by piper-tts-web. */

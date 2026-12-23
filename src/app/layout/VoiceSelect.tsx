@@ -1,8 +1,10 @@
 import { AudioLines, ChevronDown } from 'lucide-react'
 import { updateSettings } from '@/db/db'
 import { useLanguage, useSettings, useVoices } from '@/data/hooks'
+import { useOpenRouterVoices } from '@/data/openRouterVoices'
 import { stopSpeaking } from '@/data/voice'
 import { shortVoiceName } from '@/lib/speech'
+import { OPENROUTER_CHOICE, openRouterVoiceName } from '@lernzeit/core/openRouterVoices'
 import { chooseVoice } from '@lernzeit/core/voices'
 
 /** The same choice of voice as in Settings, from any page, for the current Learning language. */
@@ -10,13 +12,14 @@ function useVoiceSelect() {
   const settings = useSettings()
   const language = useLanguage()
   const voices = useVoices(language.code)
+  const openRouter = useOpenRouterVoices()[language.code]
 
   // Nothing to choose: the browser has no voice of this language, or picks its one voice.
-  if (voices.length === 0) return null
+  if (voices.length === 0 && !openRouter) return null
 
   const value = settings.voices[language.code] ?? ''
   const picked = voices.find((v) => v.voiceURI === value)
-  const display = picked ? shortVoiceName(picked.name) : 'Automatic'
+  const display = value === OPENROUTER_CHOICE && openRouter ? openRouterVoiceName(openRouter) : picked ? shortVoiceName(picked.name) : 'Automatic'
 
   const choose = (next: string) => {
     if (next === value) return
@@ -27,6 +30,7 @@ function useVoiceSelect() {
   const options = (
     <>
       <option value="">Automatic</option>
+      {openRouter && <option value={OPENROUTER_CHOICE}>OpenRouter · {openRouterVoiceName(openRouter)}</option>}
       {voices.map((v) => (
         <option key={v.voiceURI} value={v.voiceURI}>
           {v.name} ({v.lang})

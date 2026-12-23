@@ -223,7 +223,7 @@ function SentenceCard({
     () => new Map(features.some((f) => f.id === 'grammar') ? (grammarTopics ?? []).map((t) => [t.id, t.title]) : []),
     [features, grammarTopics],
   )
-  const say = useSay()
+  const say = useSay('sentence')
   // A separable verb's parts light up together: "steigt … ein".
   const isOn = (w: ShownWord) => w.start === selected || (note !== undefined && w.note === word?.note)
 

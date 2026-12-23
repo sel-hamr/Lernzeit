@@ -27,7 +27,7 @@ Main use: learning **German** (my learning language) and **AI** (a study topic).
 | Spaced repetition | **ts-fsrs** (the FSRS algorithm used by modern Anki) |
 | Drag and drop | **dnd-kit** |
 | Charts | **Recharts** |
-| Audio | Browser `speechSynthesis`, a voice per Learning language, free with no API |
+| Audio | Browser `speechSynthesis`, a voice per Learning language, free with no API; OpenRouter voices through the Worker when the owner sets a key |
 | Phone | PWA (installable on my phone, works offline) |
 
 Requirements:
@@ -82,7 +82,7 @@ One card can create up to 3 practice directions. Each can be turned on or off pe
 - The same word (any direction) is never shown twice in a row while another word is left in the session. A card rated Again, or another direction of the word just shown, waits for the next word.
 - **Show answer** is on the Space key.
 - When the answer is shown, the German audio plays automatically. There is also a 🔊 button to replay it.
-- **Voices** (Settings): one browser voice per Learning language, or automatic. Text is never read with another language's voice ([docs/voice.md](docs/voice.md)).
+- **Voices** (Settings): one browser voice per Learning language, its OpenRouter voice when the cloud offers one, or automatic. Text is never read with another language's voice ([docs/voice.md](docs/voice.md)).
 - **Typing mode** (optional toggle): I type the answer.
   - It accepts small mistakes like `ue` for `ü` or a missing umlaut, but always shows the correct spelling.
   - It highlights wrong letters.
@@ -189,7 +189,7 @@ A small "+" button that is always visible.
 - **Settings**:
   - daily card limits
   - Pomodoro lengths
-  - A voice for each Learning language: automatic or one of the browser's voices of that language
+  - A voice for each Learning language: automatic, its OpenRouter voice when the cloud offers one, or one of the browser's voices of that language
   - theme
   - backup/restore
 

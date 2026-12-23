@@ -6,6 +6,8 @@
  */
 import { isResync } from '@lernzeit/core/syncRules'
 import type { Role } from '@lernzeit/core/roles'
+import type { LanguageCode } from '@lernzeit/core/languages'
+import type { SpeechMaterial } from '@lernzeit/core/openRouterVoices'
 import { SYNC_VERSION, SYNC_VERSION_HEADER, UPDATE_NEEDED, type PullResponse, type PushResponse, type SyncChange } from '@lernzeit/core/sync'
 
 export class ApiError extends Error {
@@ -73,6 +75,8 @@ export function setFetch(f?: typeof fetch): void {
  */
 const JSON_TIMEOUT = 30_000
 const IMAGE_TIMEOUT = 120_000
+/** The Worker waits 30 s for OpenRouter; past that the browser voice reads. */
+const SPEECH_TIMEOUT = 35_000
 
 type Read<T> = (response: Response) => Promise<T>
 const json = <T>(response: Response): Promise<T> => response.json()
@@ -145,6 +149,24 @@ export function putImage(id: string, blob: Blob): Promise<void> {
 
 export function getImage(id: string): Promise<Blob> {
   return request(`/images/${encodeURIComponent(id)}`, {}, (response) => response.blob(), IMAGE_TIMEOUT)
+}
+
+/** The voice OpenRouter reads each Learning language with; a language without one is not offered. */
+export function openRouterVoices(): Promise<{ voices: unknown }> {
+  return request('/voices', {}, json<{ voices: unknown }>)
+}
+
+/**
+ * OpenRouter's audio of `text`, through the Worker. Library audio is kept in the cloud for every
+ * User; a Sentence's is not. ApiError 429 once the day's characters are spent.
+ */
+export function openRouterSpeech(language: LanguageCode, text: string, material: SpeechMaterial): Promise<Blob> {
+  return request(
+    '/voices/speech',
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ language, text, library: material === 'library' }) },
+    (response) => response.blob(),
+    SPEECH_TIMEOUT,
+  )
 }
 
 /**

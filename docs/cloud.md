@@ -7,8 +7,8 @@ The Library and every User's Progress live in your own Cloudflare account, and e
 | Part | Where | Job |
 |---|---|---|
 | The app | `dist/`, served by the Worker | The same app you run locally |
-| `/api` | [worker/](../worker) (Hono) | Sign-in, sync, images, devices, Users |
-| Database | Cloudflare D1, named `lernzeit` | The Library, each User's Progress, every image, the Users and their devices |
+| `/api` | [worker/](../worker) (Hono) | Sign-in, sync, images, devices, Users, OpenRouter voices |
+| Database | Cloudflare D1, named `lernzeit` | The Library, each User's Progress, every image, the Users and their devices, OpenRouter audio of the Library |
 | Offline copy | IndexedDB in each browser | What the app reads and writes. Works with no connection |
 
 Images are stored in D1 too, so there is no R2 bucket to set up.
@@ -234,6 +234,34 @@ Each time after:
 
 - Code changed: `npm run build && npx wrangler deploy`.
 - A new file in `worker/migrations/`: `npx wrangler d1 migrations apply lernzeit --remote` first, then deploy.
+
+## OpenRouter voices
+
+Optional. The Worker can have OpenRouter read each Learning language ([voice.md](voice.md#openrouter-voices)). It is off until the owner sets all of this; there is no Admin page for it.
+
+1. **Listen to the voices** of `microsoft/mai-voice-2.1-flash` on [OpenRouter](https://openrouter.ai/microsoft/mai-voice-2.1-flash) and choose one per language. Its ids look like `de-DE-Klaus:MAI-Voice-2.1-Flash`; the German ones are Grant, Harper, Klaus and Mia, the French ones Grant, Harper, Marc and Soleil, and the American English ones Ethan, Grant, Harper, Iris, Jasper, Olivia and Sage.
+2. **Write them in [wrangler.jsonc](../wrangler.jsonc)** under `vars`: `OPENROUTER_VOICE_DE`, `OPENROUTER_VOICE_FR` and `OPENROUTER_VOICE_EN`. `OPENROUTER_MODEL` is already `microsoft/mai-voice-2.1-flash`; a voice must be one of that model's. A language left empty is not offered. Set them here rather than in the dashboard: `wrangler deploy` replaces the dashboard's variables with these.
+3. **Make a key** at [openrouter.ai/settings/keys](https://openrouter.ai/settings/keys) with a **credit limit** (the spending limit), and give it to the Worker as a secret. It never reaches the apps:
+
+   ```bash
+   npx wrangler secret put OPENROUTER_API_KEY
+   ```
+
+4. **Apply the migration and deploy:** `0007_speech_usage.sql` adds the daily count.
+
+   ```bash
+   npx wrangler d1 migrations apply lernzeit --remote
+   npm run build && npx wrangler deploy
+   ```
+
+The voices then show in each language's voice choice in Settings, on the web and Android. To turn it off, delete the secret (`npx wrangler secret delete OPENROUTER_API_KEY`) or empty a language's voice and deploy. A new model or voice makes audio again only for text someone plays.
+
+| What | Where |
+|---|---|
+| The key | The secret `OPENROUTER_API_KEY` |
+| The model and voices | `vars` in wrangler.jsonc |
+| Library audio, made once for every User | D1 `blobs`, partition `*voices` |
+| Each User's characters today (UTC), at most 20,000 | D1 `speech_usage` |
 
 ## Upgrading an existing deployment
 

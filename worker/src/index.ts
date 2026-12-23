@@ -10,6 +10,7 @@ import { MCP_PATH, SCOPE, authorize, mcpApi } from './oauth.ts'
 import { BUDGET_SPENT, REGISTER_LIMIT, withinLimit, withinSignInBudget } from './rateLimit.ts'
 import { describeRedirectHosts, redirectAllowed, redirectHosts } from './redirects.ts'
 import { sync } from './sync.ts'
+import { voices } from './voices.ts'
 
 export const app = new Hono<AppEnv>()
 
@@ -18,6 +19,7 @@ app.get('/api/health', (c) => c.json({ ok: true }))
 app.route('/api/auth', auth)
 app.route('/api/sync', sync)
 app.route('/api/images', images)
+app.route('/api/voices', voices)
 app.route('/api/mcp/info', mcpInfo)
 app.route('/api/mcp/grants', grants)
 app.route('/api/users', manageUsers)

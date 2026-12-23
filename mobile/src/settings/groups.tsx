@@ -13,6 +13,8 @@ import { useEffect, useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { confirmDelete } from '../notice'
 import { explainNoVoice, phoneVoices, sayOptions, speak, type PhoneVoice } from '../speech'
+import { useOpenRouterVoices } from '../openRouterVoices'
+import { OPENROUTER_CHOICE, OPENROUTER_NOTICE, openRouterVoiceName } from '@lernzeit/core/openRouterVoices'
 import { useDecks } from '../cards/data'
 import { directionName } from '../cards/directions'
 import { useLanguage } from '../data/learningLanguage'
@@ -303,6 +305,8 @@ export function AudioGroup() {
   const save = useSaveSettings()
   const language = useLanguage()
   const [voices, setVoices] = useState<PhoneVoice[] | null>(null)
+  const offered = useOpenRouterVoices(true)
+  const anyOffered = Object.keys(offered).length > 0
   // Asked for again here, so a voice installed since the app started shows.
   useEffect(() => {
     let live = true
@@ -317,19 +321,25 @@ export function AudioGroup() {
     })
 
   return (
-    <Section title="Audio" hint="Each language is read by a voice on this phone. More voices come from the phone's text-to-speech settings.">
+    <Section
+      title="Audio"
+      hint={`Each language is read by a voice on this phone${anyOffered ? ' or by OpenRouter' : ''}. More voices come from the phone's text-to-speech settings.${anyOffered ? ` ${OPENROUTER_NOTICE}` : ''}`}
+    >
       {LEARNING_LANGUAGES.map(({ code, name }) => {
         const own = voicesFor(voices ?? [], code)
+        const openRouter = offered[code]
         const chosen = own.find((v) => v.id === settings.voices[code])
+        const onOpenRouter = settings.voices[code] === OPENROUTER_CHOICE && openRouter
+        const cloudOption = openRouter ? [{ value: OPENROUTER_CHOICE, label: `OpenRouter · ${openRouterVoiceName(openRouter)}` }] : []
         return (
           <SelectRow
             key={code}
             inline
             label={`${name} voice`}
-            value={chosen?.id ?? ''}
-            display={chosen?.name ?? (voices && !own.length ? 'None on this phone' : 'Automatic')}
-            options={[{ value: '', label: 'Automatic' }, ...own.map((v) => ({ value: v.id, label: v.name }))]}
-            disabled={!own.length}
+            value={onOpenRouter ? OPENROUTER_CHOICE : (chosen?.id ?? '')}
+            display={onOpenRouter ? `OpenRouter · ${openRouterVoiceName(openRouter)}` : (chosen?.name ?? (voices && !own.length ? 'None on this phone' : 'Automatic'))}
+            options={[{ value: '', label: 'Automatic' }, ...cloudOption, ...own.map((v) => ({ value: v.id, label: v.name }))]}
+            disabled={!own.length && !openRouter}
             onChange={(v) => save({ voices: chooseVoice(settings.voices, code, v) })}
           />
         )

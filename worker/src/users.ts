@@ -72,6 +72,7 @@ export async function removeUser(db: D1Database, userId: string): Promise<Remova
     db.prepare(`DELETE FROM records WHERE owner = ?1 AND ${gone}`).bind(userId),
     db.prepare(`DELETE FROM blobs WHERE owner = ?1 AND ${gone}`).bind(userId),
     db.prepare(`DELETE FROM counters WHERE owner = ?1 AND ${gone}`).bind(userId),
+    db.prepare(`DELETE FROM speech_usage WHERE user_id = ?1 AND ${gone}`).bind(userId),
   ])
   if (removed.meta.changes > 0) return 'removed'
   // Removed by someone else meanwhile, or kept as the last Admin.
