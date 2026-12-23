@@ -2,6 +2,7 @@ import { useId, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { ExternalLink, Plus, Volume2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
+import { Meaning } from '@/components/Meaning'
 import { Chip } from '@/components/ui/primitives'
 import { Field, Input, Select } from '@/components/ui/form'
 import { useFeedback } from '@/components/ui/feedback'
@@ -10,7 +11,7 @@ import { CardGerman } from '@/components/GermanWord'
 import { useUI } from '@/app/ui'
 import { useCanEditLibrary } from '@/app/libraryAccess'
 import { createDeck, INCOMPLETE_TAG, saveCard } from '@/data/cards'
-import { useDecks, useLanguage, useLearningText, useSettings, useLibraryTopics } from '@/data/hooks'
+import { useDecks, useLanguage, useLearningText, useMeaningField, useSettings, useLibraryTopics } from '@/data/hooks'
 import { setLearningLanguage } from '@/data/learningLanguage'
 import { STORY_TAG } from '@/data/stories'
 import type { Card, StoryWord, TopicColor } from '@lernzeit/core/types'
@@ -114,7 +115,7 @@ function CardBlock({ card, knowledge, compact, onSpeak }: { card: Card; knowledg
             <CardGerman card={card} />
           </h3>
           <div className="text-small text-muted">
-            {card.english} · {kind}
+            <Meaning text={card.english} /> · {kind}
           </div>
         </div>
         <Button variant="outline" iconOnly aria-label={`Play ${language.name} audio`} onClick={() => onSpeak(cardText(card, language.code))}>
@@ -201,6 +202,7 @@ function UnknownWord({
 /** Adds the word as a card, with its sentence as the example. A note about this sentence fills the form in. */
 function AddWordForm({ word, sentence, note, from, onAdded }: { word: string; sentence: string; note?: PanelNote; from: WordSource; onAdded: (cardId: string) => void }) {
   const learning = useLearningText()
+  const meaningField = useMeaningField()
   const language = useLanguage()
   const decks = useDecks()
   const topics = useLibraryTopics()
@@ -242,7 +244,7 @@ function AddWordForm({ word, sentence, note, from, onAdded }: { word: string; se
         <Input id={`${id}-de`} value={german} onChange={(e) => setGerman(e.target.value)} autoComplete="off" {...learning} />
       </Field>
       <Field label={language.meaning.name} htmlFor={`${id}-en`}>
-        <Input id={`${id}-en`} value={english} onChange={(e) => setEnglish(e.target.value)} placeholder="Meaning" autoComplete="off" dir="auto" />
+        <Input id={`${id}-en`} value={english} onChange={(e) => setEnglish(e.target.value)} placeholder="Meaning" autoComplete="off" {...meaningField} />
       </Field>
       {decks.length > 1 && (
         <Field label="Deck" htmlFor={`${id}-deck`}>

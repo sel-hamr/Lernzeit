@@ -2,6 +2,9 @@
 import { Geist_400Regular } from '@expo-google-fonts/geist/400Regular'
 import { Geist_500Medium } from '@expo-google-fonts/geist/500Medium'
 import { Geist_600SemiBold } from '@expo-google-fonts/geist/600SemiBold'
+import { NotoNaskhArabic_400Regular } from '@expo-google-fonts/noto-naskh-arabic/400Regular'
+import { NotoNaskhArabic_500Medium } from '@expo-google-fonts/noto-naskh-arabic/500Medium'
+import { NotoNaskhArabic_600SemiBold } from '@expo-google-fonts/noto-naskh-arabic/600SemiBold'
 import { useFonts } from 'expo-font'
 import { Stack, type ErrorBoundaryProps } from 'expo-router'
 import * as SplashScreen from 'expo-splash-screen'
@@ -45,11 +48,11 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   return <CrashScreen error={error} onRetry={retry} />
 }
 
-// The splash stays up until Geist is loaded, so no text shows in the fallback font first.
+// The splash stays up until Geist and Noto Naskh Arabic are loaded, so no text shows in the fallback font first.
 SplashScreen.preventAutoHideAsync().catch(() => {})
 
 export default function RootLayout() {
-  const [loaded, error] = useFonts({ Geist_400Regular, Geist_500Medium, Geist_600SemiBold })
+  const [loaded, error] = useFonts({ Geist_400Regular, Geist_500Medium, Geist_600SemiBold, NotoNaskhArabic_400Regular, NotoNaskhArabic_500Medium, NotoNaskhArabic_600SemiBold })
   // Opened once, on the first render: the library, the cloud client and the account.
   const [services] = useState(createServices)
   const [syncedBefore] = useState(() => services.library.getMeta<number>(LAST_SYNCED_KEY))

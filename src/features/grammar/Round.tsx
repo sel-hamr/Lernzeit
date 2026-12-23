@@ -8,9 +8,10 @@ import { EmptyState, Kbd } from '@/components/ui/primitives'
 import { CardImage } from '@/components/CardImage'
 import { Diff } from '@/components/Diff'
 import { CardGerman } from '@/components/GermanWord'
+import { Meaning } from '@/components/Meaning'
 import { saveDrillAnswer } from '@/data/drills'
 import { saveExerciseAnswer } from '@/data/grammar'
-import { useLanguage, useLearningText, useSettings } from '@/data/hooks'
+import { useLanguage, useLearningText, useMeaningText, useSettings } from '@/data/hooks'
 import { useActiveStudyTime, useStudyTopicId, type ActiveRun } from '@/data/studyTime'
 import { recordGrammarTime } from '@/data/timer'
 import type { Card, Gender, GrammarTopic } from '@lernzeit/core/types'
@@ -30,6 +31,7 @@ import {
   type RoundQuestion,
 } from '@lernzeit/core/grammar'
 import { cardText } from '@lernzeit/core/wordCards'
+import { Inline } from './RuleText'
 import { speak, stopSpeaking, voiceOptions, warmUpVoice } from '@/data/voice'
 
 const GENDERS: Gender[] = ['der', 'die', 'das']
@@ -237,7 +239,9 @@ export function Round({ title, exit, exitLabel, initial, topics, cards, showTopi
       ? [EXERCISE_KIND[question.form.type], showTopic && topic?.title].filter(Boolean).join(' · ')
       : question.kind === 'verbs'
         ? `Your verbs · ${drillTenseLabel(code, question.tense)}`
-        : `Your words · ${card?.english ?? ''}`
+        : <>
+            Your words{card?.english && <> · <Meaning text={card.english} /></>}
+          </>
 
   return (
     <Shell title={title} exit={exit} progress={at / items.length} position={`${at + 1} / ${items.length}`}>
@@ -387,8 +391,13 @@ function placeholderOf(question: RoundQuestion, language: LanguageCode): string 
 /** An exercise: the gap, the words to tap or order, or the sentence to rewrite. Once answered, the right sentence. */
 function ExercisePrompt({ question, answered, given, built, onTap }: { question: ExerciseQuestion; answered: boolean; given: string | null; built: string[]; onTap: (i: number) => void }) {
   const learning = useLearningText()
+  const meaningText = useMeaningText()
   const { form } = question
-  const english = question.english && <p className="text-body text-muted">{question.english}</p>
+  const english = question.english && (
+    <p {...meaningText} className="text-body text-muted">
+      <Inline text={question.english} />
+    </p>
+  )
 
   if (form.type === 'gap') {
     return (
@@ -554,7 +563,12 @@ function CardPrompt({ question, card, answered }: { question: Exclude<RoundQuest
         <span {...learning} className="font-medium text-ink-2">
           {question.infinitive}
         </span>
-        {card.english && ` · ${card.english}`}
+        {card.english && (
+          <>
+            {' · '}
+            <Meaning text={card.english} />
+          </>
+        )}
       </p>
       {answered && card.conjugation?.[question.tense] && (
         <p {...learning} className="text-small text-muted">
@@ -629,13 +643,16 @@ function Explain({ question, topic, given, correct }: { question: ExerciseQuesti
     () => (topic ? claudeChatUrl(askClaudePrompt({ topic, question, answer: given, correct })) : undefined),
     [topic, question, given, correct],
   )
+  const meaningText = useMeaningText()
   if (!question.why && !href) return null
   return (
     <div className="flex w-full max-w-md animate-fade-in flex-col gap-2.5 rounded-row bg-field px-4 py-3 text-left">
       {question.why && (
-        <p className="flex gap-2 text-body text-pretty">
+        <p {...meaningText} className="flex gap-2 text-start text-body text-pretty">
           <Lightbulb size={16} strokeWidth={1.8} className="mt-0.5 shrink-0 text-(--t-sand-ink)" aria-hidden />
-          <span>{question.why}</span>
+          <span>
+            <Inline text={question.why} />
+          </span>
         </p>
       )}
       {href && (

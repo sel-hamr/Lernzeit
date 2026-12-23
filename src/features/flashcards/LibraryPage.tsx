@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router'
 import clsx from 'clsx'
 import { CalendarDays, Check, Copy, FolderPlus, History, ListChecks, Plus, Search, Settings2, Upload, Volume2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
+import { Meaning } from '@/components/Meaning'
 import { Chip, EmptyState, PageHeader } from '@/components/ui/primitives'
 import { TextSelect } from '@/components/ui/form'
 import { Dialog } from '@/components/ui/Dialog'
@@ -68,7 +69,7 @@ function CardTile({ card, deck, topic, selected, picking, onSelect }: { card: Ca
       <div className="flex min-w-0 flex-col gap-0.5 px-1.5">
         <CardGerman card={card} className={clsx('font-semibold', card.type === 'word' ? 'text-[15px]' : 'line-clamp-2 text-small')} />
         <div className="truncate text-small text-muted">
-          {card.type === 'word' ? card.english : wordKind(card)}
+          {card.type === 'word' ? <Meaning text={card.english} /> : wordKind(card)}
           {card.type === 'word' && ` · ${wordKind(card)}`}
         </div>
       </div>
@@ -100,17 +101,24 @@ function CardDetail({ card, deck }: { card: Card; deck?: Deck }) {
 
   const rows: [string, React.ReactNode][] = []
   if (card.type === 'word') {
-    rows.push([language.meaning.name, card.english])
+    rows.push([language.meaning.name, <Meaning text={card.english} />])
     rows.push(...cardForms(card, language.code, { tenses: true }))
     if (card.exampleDe) rows.push(['Example', card.exampleDe])
-    if (card.exampleEn) rows.push(['Translation', card.exampleEn])
+    if (card.exampleEn) rows.push(['Translation', <Meaning text={card.exampleEn} />])
   } else {
-    rows.push([language.meaning.name, card.english])
+    rows.push([language.meaning.name, <Meaning text={card.english} />])
   }
   if (card.tags.length) rows.push(['Tags', card.tags.join(', ')])
   rows.push(['Reviews', reviewScore(logs)])
 
-  const kind = card.type === 'word' ? [card.english, kindLine(card, language.code)].join(' · ') : wordKind(card)
+  const kind =
+    card.type === 'word' ? (
+      <>
+        <Meaning text={card.english} /> · {kindLine(card, language.code)}
+      </>
+    ) : (
+      wordKind(card)
+    )
 
   return (
     <div className="flex flex-col gap-4">

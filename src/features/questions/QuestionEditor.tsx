@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/Button'
 import { Field, Input, Select, Textarea } from '@/components/ui/form'
 import { useFeedback } from '@/components/ui/feedback'
 import { KeepLanguage } from '@/app/learningLanguage'
-import { useLanguage, useLearningText, useQuestions } from '@/data/hooks'
+import { useLanguage, useLearningText, useMeaningField, useQuestions } from '@/data/hooks'
 import { DEFAULT_SET, deleteQuestion, parseWords, saveMyAnswer, saveQuestion } from '@/data/questions'
 import { parseLevel, STORY_LEVELS } from '@/data/stories'
 import { languageOf } from '@lernzeit/core/languages'
@@ -93,6 +93,7 @@ function AnswerEditor({ open, question, onClose }: EditorProps & { question: Que
 
 function QuestionEditor({ open, question, set: startSet, onClose, onDeleted }: EditorProps) {
   const learning = useLearningText()
+  const meaningField = useMeaningField()
   const language = useLanguage()
   // The examples are German with English meanings.
   const examplesFit = language.code === 'de'
@@ -181,7 +182,7 @@ function QuestionEditor({ open, question, set: startSet, onClose, onDeleted }: E
             onChange={(e) => setEnglish(e.target.value)}
             placeholder={examplesFit ? 'What is your job?' : undefined}
             autoComplete="off"
-            dir="auto"
+            {...meaningField}
           />
         </Field>
         <Field label="Your answer" htmlFor="question-mine" hint="Your real answer, about your life. This is the one you practise.">

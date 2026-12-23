@@ -6,6 +6,7 @@ import type { Piece, WordStatus } from '@lernzeit/core/reader'
 import { statusOf, type AnnotatedStory, type Vocabulary } from './vocabulary'
 import { useLanguage, useLearningText, useMeaningText } from '@/data/hooks'
 import { wordColour } from '@lernzeit/core/wordCards'
+import { Inline } from '@/features/grammar/RuleText'
 import { GENDER_KEY, HIGHLIGHT_SAMPLES } from '@lernzeit/core/storyWords'
 
 /** A word in the story, by its paragraph and its offset in that paragraph. */
@@ -120,7 +121,7 @@ export function StoryText({
           </button>
           {showTranslation && story.translation && (
             <p {...meaningText} className="col-start-1 text-body text-pretty text-muted">
-              {story.translation[index]}
+              <Inline text={story.translation[index] ?? ''} />
             </p>
           )}
         </div>

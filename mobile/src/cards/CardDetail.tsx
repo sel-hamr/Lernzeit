@@ -4,6 +4,7 @@ import type { Card } from '@lernzeit/core/types'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { Pencil, Play, SearchX, Volume2 } from 'lucide-react-native'
 import { StyleSheet, Text, View } from 'react-native'
+import { Meaning } from '../components/Meaning'
 import { Screen } from '../components/Screen'
 import { useLanguage } from '../data/learningLanguage'
 import { useSettings } from '../data/settings'
@@ -44,12 +45,13 @@ function Detail() {
     )
   }
   const speak = (text: string) => speakText(text, sayOptions(settings))
+  const exampleMeaning = `Example, ${meaning.name}`
   const lines = (
     [
       ['Kind', card.type === 'word' ? kindLine(card, code) : wordKind(card)],
       ...cardForms(card, code, { tenses: true }),
       ['Example', card.exampleDe],
-      [`Example, ${meaning.name}`, card.exampleEn],
+      [exampleMeaning, card.exampleEn],
       ['Tags', card.tags.join(', ')],
     ] as [string, string | undefined][]
   ).filter((l): l is [string, string] => !!l[1])
@@ -70,7 +72,7 @@ function Detail() {
         <View style={{ gap: spacing.xs, paddingHorizontal: spacing.sm, paddingBottom: spacing.sm }}>
           {deckName ? <Badge label={deckName} tone="accent" /> : null}
           <GermanLine card={card} style={[type.title, { color: colors.ink, paddingTop: spacing.xs }]} />
-          <Text style={[type.section, { color: colors.muted, fontFamily: fonts.medium }]}>{card.english}</Text>
+          <Meaning text={card.english} style={[type.section, { color: colors.muted, fontFamily: fonts.medium }]} />
         </View>
       </FadeInUp>
       {lines.length ? (
@@ -78,7 +80,7 @@ function Detail() {
           {lines.map(([label, value], i) => (
             <View key={label} style={{ paddingVertical: spacing.md, gap: 2, borderTopWidth: i ? StyleSheet.hairlineWidth : 0, borderTopColor: colors.line }}>
               <Text style={[type.chip, { color: colors.muted }]}>{label}</Text>
-              <Text style={[type.body, { color: colors.ink }]}>{value}</Text>
+              {label === exampleMeaning ? <Meaning text={value} style={[type.body, { color: colors.ink }]} /> : <Text style={[type.body, { color: colors.ink }]}>{value}</Text>}
             </View>
           ))}
         </FadeInUp>

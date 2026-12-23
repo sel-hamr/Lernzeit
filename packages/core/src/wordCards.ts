@@ -5,6 +5,7 @@
  */
 import { GENDER_LABEL, splitArticle, stripCloze, wordKind } from './german'
 import { learningLanguage, type LanguageCode } from './languages'
+import { storeMeaning } from './meaning'
 import { lookupKey } from './textWords'
 import type { Card, Conjugation, Gender, NounGender, Tense } from './types'
 
@@ -154,6 +155,7 @@ export function normalizeWord<T extends WordCard>(card: T, language: LanguageCod
   const gender = language === 'de' ? (card.gender ?? read.gender) : card.gender
   return {
     ...card,
+    ...(card.english !== undefined && { english: storeMeaning(card.english, learningLanguage(language).meaning.code) }),
     german: card.gender && language === 'de' ? card.german.trim() : read.german,
     gender,
     nounGender: card.nounGender ?? read.nounGender,

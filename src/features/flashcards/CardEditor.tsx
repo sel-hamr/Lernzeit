@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/Button'
 import { Field, Input, Segmented, Select, Textarea } from '@/components/ui/form'
 import { useFeedback } from '@/components/ui/feedback'
 import { createDeck, deleteCard, INCOMPLETE_TAG, saveCard, type ImageChange } from '@/data/cards'
-import { useAllDecks, useCard, useDecks, useLanguage, useLearningText, useSettings, useLibraryTopics } from '@/data/hooks'
+import { useAllDecks, useCard, useDecks, useLanguage, useLearningText, useMeaningField, useSettings, useLibraryTopics } from '@/data/hooks'
 import type { Card, CardType, Gender, NounGender, Tense } from '@lernzeit/core/types'
 import type { CardEditorRequest } from '@/app/ui'
 import { KeepLanguage } from '@/app/learningLanguage'
@@ -113,6 +113,7 @@ function initialState(card: Card | undefined, request: CardEditorRequest, fallba
 
 function CardForm({ card, request, onDone }: { card?: Card; request: CardEditorRequest; onDone: () => void }) {
   const learning = useLearningText()
+  const meaningField = useMeaningField()
   const language = useLanguage()
   const examples = cardExamples(language.code)
   const decks = useDecks()
@@ -333,7 +334,7 @@ function CardForm({ card, request, onDone }: { card?: Card; request: CardEditorR
               value={state.english}
               onChange={(e) => set('english', e.target.value)}
               placeholder={word ? examples.meaning : examples.sentenceMeaning}
-              dir="auto"
+              {...meaningField}
             />
           </Field>
 
@@ -457,7 +458,7 @@ function CardForm({ card, request, onDone }: { card?: Card; request: CardEditorR
                   value={state.exampleEn}
                   onChange={(e) => set('exampleEn', e.target.value)}
                   placeholder={examples.sentenceMeaning}
-                  dir="auto"
+                  {...meaningField}
                 />
               </Field>
             </>

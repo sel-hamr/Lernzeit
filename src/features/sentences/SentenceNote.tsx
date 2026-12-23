@@ -14,7 +14,7 @@ export function TopicLink({ id, topics }: { id?: string; topics: TopicTitles }) 
   const title = id && topics.get(id)
   if (!id || !title) return null
   return (
-    <Link to={`/grammar/${id}`} className="inline-flex items-center gap-1 text-small font-medium text-sage-ink hover:text-ink">
+    <Link to={`/grammar/${id}`} dir="ltr" className="inline-flex items-center gap-1 text-small font-medium text-sage-ink hover:text-ink">
       <ArrowRight size={13} strokeWidth={2} aria-hidden />
       {title}
     </Link>
@@ -53,7 +53,7 @@ export function SentenceNote({
   return (
     <section aria-label={`Note on ${parts.join(' … ')}`} className="flex animate-fade-in flex-col gap-3 rounded-row border border-line bg-soft p-4">
       <div className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 flex-col gap-0.5">
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <div className="flex items-center gap-2">
             <h3 {...learning} className="min-w-0 text-[20px] leading-tight font-semibold tracking-[-0.01em] break-words">
               {parts.join(' … ')}
@@ -69,7 +69,7 @@ export function SentenceNote({
             </button>
           </div>
           <p {...meaningText} className="text-body leading-snug font-medium text-sage-ink">
-            {note.translation}
+            <Inline text={note.translation} />
           </p>
           <p className="text-chip text-muted">
             {kind}
@@ -107,9 +107,9 @@ export function SentenceNote({
       </dl>
 
       {note.tip && (
-        <p className="flex items-start gap-1.5 text-chip text-pretty text-muted">
+        <p {...meaningText} className="flex items-start gap-1.5 text-chip text-pretty text-muted">
           <Lightbulb size={13} strokeWidth={1.8} aria-hidden className="mt-px shrink-0" />
-          <span {...meaningText}>
+          <span>
             <Inline text={note.tip} />
           </span>
         </p>

@@ -4,6 +4,7 @@
  * Sentences screen opens it for the card alone, since the word's note is in the Sentence's card.
  */
 import { cardForms, cardFromNote, cardText, kindLine, noteBaseForm, noteKindLine, shownBaseForm } from '@lernzeit/core/wordCards'
+import { hasArabic } from '@lernzeit/core/meaning'
 import { lookupKey, type Knowledge } from '@lernzeit/core/reader'
 import type { StoryWordMatch } from '@lernzeit/core/storyWords'
 import type { Card, StoryWord } from '@lernzeit/core/types'
@@ -13,6 +14,7 @@ import { useState } from 'react'
 import { Linking, StyleSheet, Text, View } from 'react-native'
 import { CardPicture, GermanLine } from '../cards/CardPicture'
 import { INCOMPLETE_TAG, useDecks } from '../cards/data'
+import { Meaning, MeaningRun, useMeaningInputStyle } from '../components/Meaning'
 import { Inline } from '../components/RuleText'
 import { setLearningLanguage, useLanguage } from '../data/learningLanguage'
 import { FadeInUp, haptics } from '../motion'
@@ -101,7 +103,7 @@ function WordNote({ word, match, onSay }: { word: string; match: StoryWordMatch;
       <View style={[styles.row, { gap: spacing.md }]}>
         <View style={[styles.grow, { gap: 2 }]}>
           <Text style={[type.title, { color: colors.ink }]}>{parts.join(' … ')}</Text>
-          <Text style={[type.section, { color: colors.accentInk }]}>{note.translation}</Text>
+          <Meaning text={note.translation} style={[type.section, { color: colors.accentInk }]} />
           <Text style={[type.small, { color: colors.muted }]}>{[kind, baseForm].filter(Boolean).join(' · ')}</Text>
         </View>
         <IconButton icon={Volume2} label={`Play ${name} audio`} variant="raised" onPress={() => onSay(parts.join(' '))} />
@@ -116,14 +118,14 @@ function WordNote({ word, match, onSay }: { word: string; match: StoryWordMatch;
           <View style={[styles.row, { gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: spacing.sm }]}>
             <View style={styles.grow}>
               <Text style={[type.small, { color: colors.ink, fontFamily: fonts.medium }]}>{grammar.example.text}</Text>
-              <Text style={[type.chip, { color: colors.muted }]}>{grammar.example.translation}</Text>
+              <Meaning text={grammar.example.translation} style={[type.chip, { color: colors.muted }]} />
             </View>
             <IconButton icon={Volume2} label="Listen to the example" variant="ghost" size={36} onPress={() => onSay(grammar.example.text)} />
           </View>
         </View>
       ) : null}
       {note.tip ? (
-        <View style={[styles.row, { gap: spacing.sm, alignItems: 'flex-start' }]}>
+        <View style={[styles.row, hasArabic(note.tip) && styles.reverse, { gap: spacing.sm, alignItems: 'flex-start' }]}>
           <Lightbulb size={14} strokeWidth={1.8} color={colors.muted} style={{ marginTop: 2 }} />
           <Inline text={note.tip} style={[type.small, styles.grow, { color: colors.muted }]} />
         </View>
@@ -148,7 +150,10 @@ function CardBlock({ card, knowledge, isForm, word, from, onSay, onClose }: { ca
       <View style={[styles.row, { gap: spacing.md }]}>
         <View style={[styles.grow, { gap: 2 }]}>
           <GermanLine card={card} style={[type.title, { fontSize: 24, lineHeight: 30, color: colors.ink }]} />
-          <Text style={[type.small, { color: colors.muted }]}>{`${card.english} · ${kind}`}</Text>
+          <Text style={[type.small, { color: colors.muted }]}>
+            <MeaningRun text={card.english} style={type.small} />
+            {` · ${kind}`}
+          </Text>
         </View>
         <IconButton icon={Volume2} label={`Play ${name} audio`} variant="raised" onPress={() => onSay(cardText(card, code))} />
       </View>
@@ -183,6 +188,7 @@ function CardBlock({ card, knowledge, isForm, word, from, onSay, onClose }: { ca
 function UnknownWord({ word, sentence, note, from, showHeader, onSay, onAdded }: { word: string; sentence: string; note?: PanelNote; from: WordSource; showHeader: boolean; onSay: (text: string) => void; onAdded: (id: string) => void }) {
   const { colors, type, spacing, radius } = useTheme()
   const { code, name, meaning } = useLanguage()
+  const meaningInput = useMeaningInputStyle()
   const library = useLocalLibrary()
   const decks = useDecks()
   const canEdit = useCanEditLibrary()
@@ -218,7 +224,7 @@ function UnknownWord({ word, sentence, note, from, showHeader, onSay, onAdded }:
         <View style={{ backgroundColor: colors.raised, borderRadius: radius.block, padding: spacing.lg, gap: spacing.md }}>
           <Text style={[type.bodyMedium, { color: colors.ink }]}>Add it to a deck</Text>
           <Field label={code === 'de' ? 'German (the base form, der Hund, gehen)' : name} value={german} onChangeText={setGerman} onCanvas autoCapitalize="none" autoCorrect={false} />
-          <Field label={meaning.name} value={english} onChangeText={setEnglish} onCanvas placeholder="Meaning" autoCapitalize="none" />
+          <Field label={meaning.name} value={english} onChangeText={setEnglish} style={meaningInput} onCanvas placeholder="Meaning" autoCapitalize="none" />
           {decks.length > 1 ? (
             <View style={styles.wrap}>
               {decks.map((d) => (
@@ -240,5 +246,6 @@ function UnknownWord({ word, sentence, note, from, showHeader, onSay, onAdded }:
 const styles = StyleSheet.create({
   grow: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center' },
+  reverse: { flexDirection: 'row-reverse' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 })

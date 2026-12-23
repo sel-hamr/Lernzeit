@@ -7,23 +7,29 @@ import { Button } from '@/components/ui/Button'
 import { buttonClass } from '@/components/ui/buttonClass'
 import { Chip, EmptyState, PageHeader, Section } from '@/components/ui/primitives'
 import { useCanEditLibrary } from '@/app/libraryAccess'
-import { useLanguage, useLearningText, useQuestions, useResponses } from '@/data/hooks'
+import { useLanguage, useLearningText, useMeaningText, useQuestions, useResponses } from '@/data/hooks'
 import type { QuestionWithAnswer } from '@lernzeit/core/types'
 import { groupBySet } from '@lernzeit/core/questions'
 import { count } from '@lernzeit/core/text'
 import { practicePath } from './paths'
+import { Inline } from '@/features/grammar/RuleText'
 import { QuestionEditorDialog } from './QuestionEditor'
 
 /** A question in its set. With `onOpen` it is a button that opens the question's editor, or just the User's answer. */
 function QuestionRow({ question, responses, onOpen }: { question: QuestionWithAnswer; responses: number; onOpen?: () => void }) {
   const learning = useLearningText()
+  const meaningText = useMeaningText()
   const content = (
     <>
       <div className="flex min-w-0 flex-[999_1_240px] flex-col gap-0.5">
         <span {...learning} className="text-body font-medium">
           {question.question}
         </span>
-        {question.english && <span className="text-small text-muted">{question.english}</span>}
+        {question.english && (
+          <span {...meaningText} className="text-small text-muted">
+            <Inline text={question.english} />
+          </span>
+        )}
       </div>
       <div className="flex flex-[1_1_auto] items-center justify-end gap-2.5">
         {responses > 0 && <span className="text-chip text-muted tabular-nums">{count(responses, 'answer')}</span>}

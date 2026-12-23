@@ -2,6 +2,7 @@ import { useDeferredValue, useMemo, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { ArrowLeft, ChevronLeft, ChevronRight, Play, Search, X } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
+import { Meaning } from '@/components/Meaning'
 import { Chip, EmptyState, PageHeader, Section } from '@/components/ui/primitives'
 import { CardImage } from '@/components/CardImage'
 import { CardGerman } from '@/components/GermanWord'
@@ -171,7 +172,7 @@ function WordCard({ card, deck, topics }: { card: Card; deck?: Deck; topics: Top
         <div className="flex min-w-0 flex-col gap-0.5 px-1.5">
           <CardGerman card={{ ...card, german: stripCloze(card.german) }} className={card.type === 'word' ? 'truncate text-[15px] font-semibold' : 'line-clamp-2 text-small font-semibold'} />
           <span className="truncate text-small text-muted">
-            {card.english}
+            <Meaning text={card.english} />
             {card.type === 'word' && ` · ${wordKind(card)}`}
           </span>
         </div>

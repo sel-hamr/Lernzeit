@@ -4,11 +4,13 @@
  * belongs to.
  */
 import type { SentenceWord } from '@lernzeit/core/types'
+import { hasArabic } from '@lernzeit/core/meaning'
 import { noteKindLine, shownBaseForm } from '@lernzeit/core/wordCards'
 import { useRouter } from 'expo-router'
 import { ArrowRight, Lightbulb, Volume2, X } from 'lucide-react-native'
 import type { ReactNode } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
+import { Meaning } from '../components/Meaning'
 import { Inline } from '../components/RuleText'
 import { useLanguage } from '../data/learningLanguage'
 import { FadeInUp, Pressable } from '../motion'
@@ -66,7 +68,7 @@ export function SentenceNote({
         <View style={[styles.row, { gap: spacing.sm, alignItems: 'flex-start' }]}>
           <View style={[styles.grow, { gap: 2 }]}>
             <Text style={[type.headline, { color: colors.ink }]}>{parts.join(' … ')}</Text>
-            <Text style={[type.bodyMedium, { color: colors.accentInk }]}>{note.translation}</Text>
+            <Meaning text={note.translation} style={[type.bodyMedium, { color: colors.accentInk }]} />
             <Text style={[type.chip, { color: colors.muted }]}>{[kind, baseForm].filter(Boolean).join(' · ')}</Text>
           </View>
           <IconButton icon={Volume2} label={`Play ${name} audio`} variant="ghost" size={36} onPress={() => onSpeak(parts.join(' '))} />
@@ -85,7 +87,7 @@ export function SentenceNote({
         </View>
 
         {note.tip ? (
-          <View style={[styles.row, { gap: spacing.sm, alignItems: 'flex-start' }]}>
+          <View style={[styles.row, hasArabic(note.tip) && styles.reverse, { gap: spacing.sm, alignItems: 'flex-start' }]}>
             <Lightbulb size={14} strokeWidth={1.8} color={colors.muted} style={{ marginTop: 2 }} />
             <Inline text={note.tip} style={[type.chip, styles.grow, { color: colors.muted }]} />
           </View>
@@ -103,5 +105,6 @@ export function SentenceNote({
 const styles = StyleSheet.create({
   grow: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center' },
+  reverse: { flexDirection: 'row-reverse' },
   wrap: { flexWrap: 'wrap' },
 })

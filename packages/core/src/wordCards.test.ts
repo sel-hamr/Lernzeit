@@ -103,6 +103,11 @@ describe('a card as saved', () => {
     expect(normalizeWord(word({ german: 'die out' }), 'en')).toMatchObject({ german: 'die out', gender: undefined })
   })
 
+  it('in English stores an Arabic semicolon between meanings as "; "', () => {
+    expect(normalizeWord(word({ german: 'journey', english: 'رحلة؛ سفر' }), 'en')).toMatchObject({ english: 'رحلة; سفر' })
+    expect(normalizeWord(word({ german: 'Reise', english: 'trip؛' }), 'de')).toMatchObject({ english: 'trip؛' })
+  })
+
   it('leaves a sentence alone', () => {
     expect(normalizeWord({ ...word({ german: 'Der Hund spielt.' }), type: 'sentence' }, 'de')).toMatchObject({ german: 'Der Hund spielt.', gender: undefined })
   })

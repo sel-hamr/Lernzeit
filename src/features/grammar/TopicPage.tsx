@@ -5,9 +5,10 @@ import clsx from 'clsx'
 import { Button } from '@/components/ui/Button'
 import { Chip, EmptyState, ProgressBar, Section } from '@/components/ui/primitives'
 import { CardGerman } from '@/components/GermanWord'
+import { Meaning } from '@/components/Meaning'
 import { useCanEditLibrary } from '@/app/libraryAccess'
 import { KeepLanguage } from '@/app/learningLanguage'
-import { useCards, useExerciseStats, useGrammarTopic, useLanguage, useLearningText, useSettings } from '@/data/hooks'
+import { useCards, useExerciseStats, useGrammarTopic, useLanguage, useLearningText, useMeaningText, useSettings } from '@/data/hooks'
 import { languageOf } from '@lernzeit/core/languages'
 import type { Card, GrammarTopic, TopicDrill } from '@lernzeit/core/types'
 import { drillAbout, drillQuestions, drillTenseLabel, drillTenses } from '@lernzeit/core/drills'
@@ -15,7 +16,7 @@ import { EXERCISE_KIND, parseExercise, topicProgress, type ExerciseForm } from '
 import { speak, voiceOptions } from '@/data/voice'
 import { count } from '@lernzeit/core/text'
 import { practicePath } from './paths'
-import { RuleText } from './RuleText'
+import { Inline, RuleText } from './RuleText'
 import { TopicEditorDialog } from './TopicEditor'
 
 /** How many of your words the "From your cards" panel shows. */
@@ -49,6 +50,7 @@ export default function TopicPage() {
 
 function Topic({ topic }: { topic: GrammarTopic }) {
   const learning = useLearningText()
+  const meaningText = useMeaningText()
   const navigate = useNavigate()
   const settings = useSettings()
   const cards = useCards()
@@ -78,7 +80,7 @@ function Topic({ topic }: { topic: GrammarTopic }) {
             {topic.title}
           </h1>
           <div className="flex flex-wrap items-center gap-2 text-body text-muted">
-            {topic.english && <span>{topic.english}</span>}
+            {topic.english && <Meaning text={topic.english} />}
             {topic.level && <Chip tone="soft">{topic.level}</Chip>}
             <Chip tone="neutral">{topic.group}</Chip>
           </div>
@@ -95,7 +97,11 @@ function Topic({ topic }: { topic: GrammarTopic }) {
         </div>
       </header>
 
-      {topic.summary && <p className="text-body text-pretty text-ink-2">{topic.summary}</p>}
+      {topic.summary && (
+        <p {...meaningText} className="text-body text-pretty text-ink-2">
+          <Inline text={topic.summary} />
+        </p>
+      )}
 
       {progress.total > 0 && (
         <div className="flex flex-col gap-1.5">
@@ -130,11 +136,15 @@ function Topic({ topic }: { topic: GrammarTopic }) {
                 >
                   <Volume2 size={14} strokeWidth={1.8} />
                 </button>
-                <div className="flex flex-col gap-0.5">
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span {...learning} className="text-body font-medium">
                     {ex.de}
                   </span>
-                  {ex.en && <span className="text-small text-muted">{ex.en}</span>}
+                  {ex.en && (
+                    <span {...meaningText} className="text-small text-muted">
+                      <Inline text={ex.en} />
+                    </span>
+                  )}
                 </div>
               </li>
             ))}
@@ -165,14 +175,22 @@ function Topic({ topic }: { topic: GrammarTopic }) {
             .join(' · ')}
         </p>
         {showExercises && (
-          <ol className="flex animate-fade-in list-decimal flex-col gap-3 pt-1 pl-5 marker:text-muted">
+          <ol className="flex animate-fade-in list-decimal flex-col gap-3 pt-1 ps-5 marker:text-muted">
             {topic.exercises.map((e) => {
               const form = parseExercise(e.text)
               return (
                 <li key={e.id} className="text-body">
                   {form ? <Solved form={form} /> : <span {...learning}>{e.text}</span>}
-                  {e.en && <span className="block text-small text-muted">{e.en}</span>}
-                  {e.why && <span className="block text-small text-ink-2">{e.why}</span>}
+                  {e.en && (
+                    <span {...meaningText} className="block text-small text-muted">
+                      <Inline text={e.en} />
+                    </span>
+                  )}
+                  {e.why && (
+                    <span {...meaningText} className="block text-small text-ink-2">
+                      <Inline text={e.why} />
+                    </span>
+                  )}
                 </li>
               )
             })}

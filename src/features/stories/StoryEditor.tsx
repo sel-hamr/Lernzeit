@@ -4,7 +4,7 @@ import { Dialog } from '@/components/ui/Dialog'
 import { Button } from '@/components/ui/Button'
 import { Field, Input, Select, Textarea } from '@/components/ui/form'
 import { useFeedback } from '@/components/ui/feedback'
-import { useDecks, useLanguage, useLearningText, useLibraryTopics } from '@/data/hooks'
+import { useDecks, useLanguage, useLearningText, useMeaningField, useLibraryTopics } from '@/data/hooks'
 import { deleteStory, parseLevel, pickStoryTopic, saveStory, STORY_LEVELS } from '@/data/stories'
 import { KeepLanguage } from '@/app/learningLanguage'
 import { languageOf } from '@lernzeit/core/languages'
@@ -39,6 +39,7 @@ export function StoryEditorDialog({
 
 function StoryForm({ story, onClose, onSaved, onDeleted }: { story?: Story; onClose: () => void; onSaved?: (story: Story) => void; onDeleted?: () => void }) {
   const learning = useLearningText()
+  const meaningField = useMeaningField()
   const language = useLanguage()
   // The examples are German with English meanings.
   const examplesFit = language.code === 'de'
@@ -138,7 +139,7 @@ function StoryForm({ story, onClose, onSaved, onDeleted }: { story?: Story; onCl
           value={translation}
           onChange={(e) => setTranslation(e.target.value)}
           placeholder={examplesFit ? 'Anna lives in Berlin. She has a dog.' : undefined}
-          dir="auto"
+          {...meaningField}
         />
       </Field>
 

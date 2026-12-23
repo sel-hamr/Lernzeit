@@ -15,6 +15,7 @@ import { StyleSheet, Text, View } from 'react-native'
 import { Screen } from '../components/Screen'
 import { useDiscardGuard } from '../components/useDiscardGuard'
 import { newId } from '../data/ids'
+import { useMeaningInputStyle } from '../components/Meaning'
 import { KeepLanguage, useLanguage } from '../data/learningLanguage'
 import { FadeInUp } from '../motion'
 import { confirmDelete, notice } from '../notice'
@@ -41,6 +42,7 @@ export function TopicEditorPage() {
 
 function TopicEditor({ topic }: { topic?: GrammarTopic }) {
   const { code, name, meaning } = useLanguage()
+  const meaningInput = useMeaningInputStyle()
   // The examples are German, so they show only for German.
   const example = (text: string) => (code === 'de' ? text : undefined)
   const { colors, type, spacing } = useTheme()
@@ -111,7 +113,7 @@ function TopicEditor({ topic }: { topic?: GrammarTopic }) {
       <FadeInUp index={0}>
         <Card style={{ gap: spacing.md }}>
           <Field label="Title" value={title} onChangeText={setTitle} placeholder={example('Der Dativ')} />
-          <Field label={`${meaning.name} (optional)`} value={english} onChangeText={setEnglish} placeholder={example('The dative')} />
+          <Field label={`${meaning.name} (optional)`} value={english} onChangeText={setEnglish} style={meaningInput} placeholder={example('The dative')} />
           <Field label="Section" value={group} onChangeText={setGroup} placeholder="My topics" />
           {groups.length ? (
             <View style={styles.wrap}>
@@ -126,12 +128,12 @@ function TopicEditor({ topic }: { topic?: GrammarTopic }) {
               <Chip key={l} label={l} selected={level === l} onPress={() => setLevel(level === l ? undefined : l)} />
             ))}
           </View>
-          <Field label="Summary (optional, one line under the title)" value={summary} onChangeText={setSummary} />
+          <Field label="Summary (optional, one line under the title)" value={summary} onChangeText={setSummary} style={meaningInput} />
         </Card>
       </FadeInUp>
       <FadeInUp index={1}>
         <Card style={{ gap: spacing.md }}>
-          <Field label="Rule" value={rule} onChangeText={setRule} multiline style={styles.long} />
+          <Field label="Rule" value={rule} onChangeText={setRule} multiline style={[styles.long, meaningInput]} />
           <Text style={[type.chip, { color: colors.muted, paddingHorizontal: 4 }]}>A blank line starts a paragraph. Lines starting with - make a list, | a | b | a table, ### a heading. **bold**, *italic*.</Text>
           <Field label={`Examples (one per line: ${name} = ${meaning.name})`} value={examples} onChangeText={setExamples} multiline autoCapitalize="none" style={styles.long} />
           <Field label="Exercises (one per line)" value={exercises} onChangeText={setExercises} multiline autoCapitalize="none" style={styles.long} />

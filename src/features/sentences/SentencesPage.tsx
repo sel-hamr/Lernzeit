@@ -23,6 +23,7 @@ import { matchesSentenceSearch, seenLabel, sentenceOrder, sentencePieces, withAr
 import { count } from '@lernzeit/core/text'
 import { AddWithClaudeButton, ClaudeCheck } from './ClaudeCheck'
 import { SentenceNote, TopicLink, type TopicTitles } from './SentenceNote'
+import { Inline } from '@/features/grammar/RuleText'
 
 /** The width at which the reader's word panel sits beside the text. */
 const WIDE = '(min-width: 1100px)'
@@ -252,7 +253,8 @@ function SentenceCard({
     <div className="flex flex-wrap items-start gap-6">
       <Section className="flex min-w-0 flex-[999_1_520px] flex-col gap-5 px-5 py-5 sm:px-7 sm:py-6">
         <div className="flex items-start justify-between gap-3">
-          <p {...meaningText} className="min-h-6 text-small text-muted">
+          {/* Where the User met it, in whichever language they wrote it. */}
+          <p lang={meaningText.lang} dir="auto" className="min-h-6 text-small text-muted">
             {sentence.source}
           </p>
           <CardMenu onDelete={onDelete} />
@@ -287,18 +289,22 @@ function SentenceCard({
             </Button>
           </div>
           <p {...meaningText} className="text-body text-pretty text-ink-2">
-            {sentence.translation}
+            <Inline text={sentence.translation} />
           </p>
         </div>
 
         {sentence.grammar.length > 0 && (
           <ul className="flex flex-col gap-2.5 border-t border-line pt-4">
             {sentence.grammar.map((point, i) => (
-              <li key={i} className="flex gap-2.5">
+              <li key={i} {...meaningText} className="flex gap-2.5">
                 <span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-sage-dot" />
-                <div {...meaningText} className="flex min-w-0 flex-col gap-0.5">
-                  <p className="text-body font-medium text-pretty">{point.rule}</p>
-                  <p className="text-small text-pretty text-ink-2">{point.why}</p>
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <p className="text-body font-medium text-pretty">
+                    <Inline text={point.rule} />
+                  </p>
+                  <p className="text-small text-pretty text-ink-2">
+                    <Inline text={point.why} />
+                  </p>
                   <TopicLink id={point.grammarTopicId} topics={topics} />
                 </div>
               </li>

@@ -1,4 +1,5 @@
 import { cardText } from '@lernzeit/core/wordCards'
+import { hasArabic } from '@lernzeit/core/meaning'
 import type { LearningLanguage } from '@lernzeit/core/languages'
 import { directionsFor } from '@lernzeit/core/srs'
 import { ALL_DIRECTIONS } from '@lernzeit/core/practice'
@@ -11,6 +12,7 @@ import { Platform, StyleSheet, Text, TextInput, View } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { haptics, listEnter, listExit, listLayout, Pressable } from '../motion'
 import { LanguageTabs } from '../components/LanguageTabs'
+import { Meaning, useMeaningInputStyle } from '../components/Meaning'
 import { CardListSkeleton } from '../components/Skeletons'
 import { useLanguage } from '../data/learningLanguage'
 import { usePullToSync } from '../sync/PullToSync'
@@ -424,10 +426,18 @@ const CardRow = memo(function CardRow({ card, first, last, onOpen }: { card: Car
       <CardPicture card={card} height={52} emojiSize={26} style={{ width: 52, borderRadius: 14 }} />
       <View style={[styles.grow, { gap: 2 }]}>
         <GermanLine card={card} numberOfLines={2} style={[type.bodyMedium, { color: colors.ink }]} />
-        <Text style={[type.small, { color: colors.muted }]} numberOfLines={1}>
-          {card.english}
-          {incomplete ? <Text style={{ color: topics.sand.ink, fontFamily: fonts.semibold }}>{'  ·  Incomplete'}</Text> : null}
-        </Text>
+        {hasArabic(card.english) ? (
+          // An Arabic meaning sits at the right end of the row (docs/languages.md, "Arabic meanings").
+          <View style={[styles.row, { gap: spacing.sm }]}>
+            {incomplete ? <Text style={[type.small, { color: topics.sand.ink, fontFamily: fonts.semibold }]}>Incomplete</Text> : null}
+            <Meaning text={card.english} numberOfLines={1} style={[type.small, styles.grow, { color: colors.muted }]} />
+          </View>
+        ) : (
+          <Text style={[type.small, { color: colors.muted }]} numberOfLines={1}>
+            {card.english}
+            {incomplete ? <Text style={{ color: topics.sand.ink, fontFamily: fonts.semibold }}>{'  ·  Incomplete'}</Text> : null}
+          </Text>
+        )}
       </View>
       <ChevronRight size={18} strokeWidth={1.8} color={colors.muted} />
     </Pressable>
@@ -448,6 +458,7 @@ function MenuRow({ icon, label, onPress, accessibilityLabel }: { icon: React.Rea
 function QuickAddSheet({ open, onClose, deckId, deckName, onAdd, onFull }: { open: boolean; onClose: () => void; deckId?: string; deckName?: string; onAdd: (input: { english: string; german: string; deckId: string }) => void; onFull?: () => void }) {
   const { spacing, colors, type } = useTheme()
   const { name, meaning, code } = useLanguage()
+  const meaningInput = useMeaningInputStyle()
   const [english, setEnglish] = useState('')
   const [german, setGerman] = useState('')
   // The last card added, so you see it went in while the fields clear for the next.
@@ -498,7 +509,7 @@ function QuickAddSheet({ open, onClose, deckId, deckName, onAdd, onFull }: { ope
             {error}
           </Text>
         ) : null}
-        <Field ref={englishRef} label={meaning.name} value={english} onChangeText={setEnglish} autoCapitalize="none" autoFocus returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => germanRef.current?.focus()} />
+        <Field ref={englishRef} label={meaning.name} value={english} onChangeText={setEnglish} style={meaningInput} autoCapitalize="none" autoFocus returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => germanRef.current?.focus()} />
         <Field ref={germanRef} label={code === 'de' ? 'German (with article if a noun)' : code === 'fr' ? 'French (with article if a noun)' : name} value={german} onChangeText={setGerman} autoCapitalize="none" returnKeyType="done" submitBehavior="submit" onSubmitEditing={submit} />
         {onFull ? (
           <Pressable onPress={onFull} scaleTo={0.97} accessibilityRole="button" accessibilityLabel="Open the full editor" hitSlop={8} style={{ alignSelf: 'flex-start' }}>

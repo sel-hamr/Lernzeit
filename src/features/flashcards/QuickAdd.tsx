@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/Button'
 import { Field, Input, Select } from '@/components/ui/form'
 import { useFeedback } from '@/components/ui/feedback'
 import { createDeck, quickAddCard } from '@/data/cards'
-import { useDecks, useLanguage, useLearningText, useLibraryTopics } from '@/data/hooks'
+import { useDecks, useLanguage, useLearningText, useMeaningField, useLibraryTopics } from '@/data/hooks'
 import { KeepLanguage } from '@/app/learningLanguage'
 import { storage } from '@/lib/browser'
 import type { LanguageCode } from '@lernzeit/core/languages'
@@ -31,6 +31,7 @@ export function QuickAddDialog({ open, onClose, onMore }: { open: boolean; onClo
 
 function QuickAddForm({ onClose, onMore }: { onClose: () => void; onMore: (deckId?: string) => void }) {
   const learning = useLearningText()
+  const meaningField = useMeaningField()
   const language = useLanguage()
   const examples = cardExamples(language.code)
   const decks = useDecks()
@@ -74,7 +75,7 @@ function QuickAddForm({ onClose, onMore }: { onClose: () => void; onMore: (deckI
           onChange={(e) => setEnglish(e.target.value)}
           placeholder={examples.meaning}
           autoComplete="off"
-          dir="auto"
+          {...meaningField}
         />
       </Field>
       <Field label={language.name} htmlFor="quick-de" hint={QUICK_HINT[language.code]}>

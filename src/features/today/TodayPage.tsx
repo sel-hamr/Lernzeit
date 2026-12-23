@@ -2,6 +2,7 @@ import { Link, useNavigate } from 'react-router'
 import clsx from 'clsx'
 import { Check, Clock3, ListTodo, Play, Plus, Volume2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
+import { Meaning } from '@/components/Meaning'
 import { Chip, Dot, EmptyState, PageHeader, PriorityChip, ProgressBar, Section, SectionHeader, StatStrip } from '@/components/ui/primitives'
 import { LanguageTabs } from '@/components/LanguageTabs'
 import { CardImage } from '@/components/CardImage'
@@ -167,9 +168,9 @@ function WordOfTheDay() {
           <div className="text-[24px] font-semibold tracking-[-0.01em]">
             <CardGerman card={card} />
           </div>
-          <div className="self-start text-body text-muted" dir="auto">
+          <div className="self-start text-body text-muted">
             {card.gender ? 'the ' : ''}
-            {card.english}
+            <Meaning text={card.english} />
             {card.plural && (
               <>
                 {' · plural '}

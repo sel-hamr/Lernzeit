@@ -9,7 +9,9 @@ import { EmptyState, Kbd } from '@/components/ui/primitives'
 import { Diff } from '@/components/Diff'
 import { useCanEditLibrary } from '@/app/libraryAccess'
 import { KeepLanguage } from '@/app/learningLanguage'
-import { useLanguage, useLearningText, useQuestions, useResponses, useSettings } from '@/data/hooks'
+import { Meaning } from '@/components/Meaning'
+import { Inline } from '@/features/grammar/RuleText'
+import { useLanguage, useLearningText, useMeaningText, useQuestions, useResponses, useSettings } from '@/data/hooks'
 import { saveResponse } from '@/data/questions'
 import { useActiveStudyTime, useStudyTopicId, type ActiveRun } from '@/data/studyTime'
 import { recordQuestionTime } from '@/data/timer'
@@ -63,6 +65,7 @@ function Rounds() {
 
 function Practice({ set, questions, responses, onAgain }: { set?: string; questions: QuestionWithAnswer[]; responses: QuestionResponse[]; onAgain: () => void }) {
   const learning = useLearningText()
+  const meaningText = useMeaningText()
   const language = useLanguage()
   const navigate = useNavigate()
   const settings = useSettings()
@@ -215,7 +218,11 @@ function Practice({ set, questions, responses, onAgain }: { set?: string; questi
           <h2 {...learning} className="text-[26px] leading-tight font-semibold tracking-[-0.01em] text-balance sm:text-[30px]">
             {question.question}
           </h2>
-          {phase === 'ask' && showEnglish && question.english && <p className="text-body text-muted">{question.english}</p>}
+          {phase === 'ask' && showEnglish && question.english && (
+            <p {...meaningText} className="text-body text-muted">
+              <Inline text={question.english} />
+            </p>
+          )}
         </div>
 
         {phase === 'ask' ? (
@@ -315,7 +322,7 @@ function Practice({ set, questions, responses, onAgain }: { set?: string; questi
               )}
               {question.english && (
                 <Row label={language.meaning.name}>
-                  <span className="text-muted">{question.english}</span>
+                  <Meaning text={question.english} className="text-muted" />
                 </Row>
               )}
             </dl>

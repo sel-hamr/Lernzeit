@@ -11,6 +11,7 @@ import { ArrowRight, BookA, Check, Plus, RotateCcw } from 'lucide-react-native'
 import { useMemo, useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { LanguageTabs } from '../components/LanguageTabs'
+import { Meaning, MeaningRun } from '../components/Meaning'
 import { Screen } from '../components/Screen'
 import { useLanguage } from '../data/learningLanguage'
 import { AnimatedBar, AnimatedRing, FadeInUp, RollingNumber } from '../motion'
@@ -101,7 +102,11 @@ function Course({ topics, progressOf, statsById, mastered }: { topics: GrammarTo
             <>
               <View style={{ gap: 2 }}>
                 <Text style={[type.title, { color: colors.ink }]}>{next.title}</Text>
-                <Text style={[type.body, { color: colors.muted }]}>{[next.english, next.level].filter(Boolean).join(' · ')}</Text>
+                <Text style={[type.body, { color: colors.muted }]}>
+                  {next.english ? <MeaningRun text={next.english} style={type.body} /> : null}
+                  {next.english && next.level ? ' · ' : ''}
+                  {next.level}
+                </Text>
               </View>
               <AnimatedBar value={p.share} color={colors.accent} track={colors.track} label={`${next.title} progress`} />
               <Text style={[type.small, numbers, { color: colors.muted }]}>{`${p.known} of ${count(p.total, 'exercise')} known`}</Text>
@@ -153,10 +158,15 @@ function TopicRow({ topic, progress, onPress }: { topic: GrammarTopic; progress:
       title={
         <Text style={[type.bodyMedium, { color: colors.ink }]} numberOfLines={1}>
           {topic.title}
-          {topic.english ? <Text style={[type.small, { color: colors.muted }]}>{`  ${topic.english}`}</Text> : null}
+          {topic.english ? (
+            <Text style={[type.small, { color: colors.muted }]}>
+              {'  '}
+              <MeaningRun text={topic.english} style={type.small} />
+            </Text>
+          ) : null}
         </Text>
       }
-      subtitle={topic.summary}
+      subtitle={topic.summary ? <Meaning text={topic.summary} numberOfLines={2} style={[type.small, { color: colors.muted }]} /> : undefined}
       right={progress.weak > 0 ? <Badge label={`${progress.weak} to work on`} tone="danger" /> : progress.status === 'learning' ? <Text style={[type.small, numbers, { color: colors.muted }]}>{`${Math.round(progress.share * 100)}%`}</Text> : undefined}
     />
   )

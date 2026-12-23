@@ -8,6 +8,7 @@
 import { languageOf, type LanguageCode } from '@lernzeit/core/languages'
 import { annotate } from '@lernzeit/core/reader'
 import { matchesSentenceSearch, seenLabel, sentenceOrder, sentencePieces, withArrivals } from '@lernzeit/core/sentences'
+import { hasArabic } from '@lernzeit/core/meaning'
 import { MINUTE } from '@lernzeit/core/time'
 import type { Sentence, SentenceStudy } from '@lernzeit/core/types'
 import { ArrowLeft, ArrowRight, Ellipsis, ExternalLink, Search, SearchX, TextQuote, Trash2, Volume2, WandSparkles, X } from 'lucide-react-native'
@@ -15,6 +16,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Linking, StyleSheet, Text, TextInput, View } from 'react-native'
 import { claudeUrl, ConnectClaude, useClaudeConnection, type ClaudeConnection } from '../claude/connection'
 import { LanguageTabs } from '../components/LanguageTabs'
+import { Meaning } from '../components/Meaning'
 import { Screen } from '../components/Screen'
 import { KeepLanguage, useLanguage } from '../data/learningLanguage'
 import { useSettings } from '../data/settings'
@@ -356,17 +358,17 @@ function SentenceCard({
             </View>
             <IconButton icon={Volume2} label={`Play the ${name} sentence`} variant="raised" onPress={() => say(sentence.german)} />
           </View>
-          <Text style={[type.body, { color: colors.ink2 }]}>{sentence.translation}</Text>
+          <Meaning text={sentence.translation} style={[type.body, { color: colors.ink2 }]} />
         </View>
 
         {sentence.grammar.length ? (
           <View style={{ gap: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: spacing.lg }}>
             {sentence.grammar.map((point, i) => (
-              <View key={i} style={[styles.row, { gap: spacing.md, alignItems: 'flex-start' }]}>
+              <View key={i} style={[styles.row, hasArabic(point.rule + point.why) && styles.reverse, { gap: spacing.md, alignItems: 'flex-start' }]}>
                 <View style={[styles.dot, { backgroundColor: colors.accentInk }]} />
                 <View style={[styles.grow, { gap: 2 }]}>
-                  <Text style={[type.bodyMedium, { color: colors.ink }]}>{point.rule}</Text>
-                  <Text style={[type.small, { color: colors.ink2 }]}>{point.why}</Text>
+                  <Meaning text={point.rule} style={[type.bodyMedium, { color: colors.ink }]} />
+                  <Meaning text={point.why} style={[type.small, { color: colors.ink2 }]} />
                   <TopicLink id={point.grammarTopicId} topics={topics} />
                 </View>
               </View>
@@ -412,6 +414,7 @@ function SentenceCard({
 const styles = StyleSheet.create({
   grow: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center' },
+  reverse: { flexDirection: 'row-reverse' },
   search: { height: 48, flexDirection: 'row', alignItems: 'center' },
   flow: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 4 },
   unit: { flexDirection: 'row', alignItems: 'flex-end' },

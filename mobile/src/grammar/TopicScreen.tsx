@@ -12,6 +12,7 @@ import { BookA, ChevronDown, Pencil, Play, Volume2 } from 'lucide-react-native'
 import { Fragment, useMemo, useState, type ReactNode } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { useCards } from '../cards/data'
+import { Meaning } from '../components/Meaning'
 import { RuleText } from '../components/RuleText'
 import { Screen } from '../components/Screen'
 import { KeepLanguage, useLanguage } from '../data/learningLanguage'
@@ -67,12 +68,12 @@ function Topic({ topic }: { topic: GrammarTopic }) {
               {topic.title}
             </Text>
             <View style={[styles.row, { gap: spacing.xs, flexWrap: 'wrap' }]}>
-              {topic.english ? <Text style={[type.body, { color: colors.muted, marginRight: spacing.xs }]}>{topic.english}</Text> : null}
+              {topic.english ? <Meaning text={topic.english} style={[type.body, { color: colors.muted, marginRight: spacing.xs }]} /> : null}
               {topic.level ? <Badge label={topic.level} tone="accent" /> : null}
               <Badge label={topic.group} tone="neutral" />
             </View>
           </View>
-          {topic.summary ? <Text style={[type.body, { color: colors.ink2 }]}>{topic.summary}</Text> : null}
+          {topic.summary ? <Meaning text={topic.summary} style={[type.body, { color: colors.ink2 }]} /> : null}
           {progress.total > 0 ? (
             <View style={{ gap: spacing.xs }}>
               <AnimatedBar value={progress.share} label="How well you know this topic" />
@@ -98,7 +99,7 @@ function Topic({ topic }: { topic: GrammarTopic }) {
                 <IconButton icon={Volume2} label={`Play: ${ex.de}`} variant="ghost" size={36} onPress={() => say(ex.de)} />
                 <View style={[styles.grow, { gap: 2, paddingTop: 7 }]}>
                   <Text style={[type.bodyMedium, { color: colors.ink }]}>{ex.de}</Text>
-                  {ex.en ? <Text style={[type.small, { color: colors.muted }]}>{ex.en}</Text> : null}
+                  {ex.en ? <Meaning text={ex.en} style={[type.small, { color: colors.muted }]} /> : null}
                 </View>
               </View>
             ))}
@@ -135,8 +136,8 @@ function Topic({ topic }: { topic: GrammarTopic }) {
                     <Text style={[type.small, numbers, { color: colors.muted, width: 22, paddingTop: 1 }]}>{`${i + 1}.`}</Text>
                     <View style={[styles.grow, { gap: 2 }]}>
                       {form ? <Solved form={form} /> : <Text style={[type.body, { color: colors.ink }]}>{e.text}</Text>}
-                      {e.en ? <Text style={[type.small, { color: colors.muted }]}>{e.en}</Text> : null}
-                      {e.why ? <Text style={[type.small, { color: colors.ink2 }]}>{e.why}</Text> : null}
+                      {e.en ? <Meaning text={e.en} style={[type.small, { color: colors.muted }]} /> : null}
+                      {e.why ? <Meaning text={e.why} style={[type.small, { color: colors.ink2 }]} /> : null}
                     </View>
                   </View>
                 )

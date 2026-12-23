@@ -11,6 +11,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated'
 import { LanguageTabs } from '../components/LanguageTabs'
+import { MeaningRun } from '../components/Meaning'
 import { Screen } from '../components/Screen'
 import { useLanguage } from '../data/learningLanguage'
 import { FadeInUp, listEnter, listExit, listLayout, Pressable, RollingNumber, springs } from '../motion'
@@ -110,7 +111,7 @@ export function QuestionsScreen() {
                               {q.question}
                             </Text>
                           }
-                          subtitle={[q.english, answers.get(q.id) && count(answers.get(q.id)!, 'answer')].filter(Boolean).join(' · ') || undefined}
+                          subtitle={<QuestionLine english={q.english} answers={answers.get(q.id)} />}
                           right={<Badge label={q.myAnswer ? 'Your answer' : 'No answer yet'} tone={q.myAnswer ? 'accent' : 'neutral'} />}
                         />
                       ))}
@@ -129,6 +130,20 @@ export function QuestionsScreen() {
 }
 
 /** A chevron that turns over on a spring when its section opens. */
+/** Under a question in the list: its meaning, isolated so an Arabic one keeps its direction, and how often it was answered. */
+function QuestionLine({ english, answers }: { english?: string; answers?: number }) {
+  const { colors, type } = useTheme()
+  const answered = answers ? count(answers, 'answer') : ''
+  if (!english && !answered) return null
+  return (
+    <Text style={[type.small, { color: colors.muted }]} numberOfLines={2}>
+      {english ? <MeaningRun text={english} style={type.small} /> : null}
+      {english && answered ? ' · ' : ''}
+      {answered}
+    </Text>
+  )
+}
+
 function Turn({ open, children }: { open: boolean; children: ReactNode }) {
   const reduced = useReducedMotion()
   const turn = useSharedValue(open ? 1 : 0)

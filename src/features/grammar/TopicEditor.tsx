@@ -6,7 +6,7 @@ import { Field, Input, Select, Textarea } from '@/components/ui/form'
 import { useFeedback } from '@/components/ui/feedback'
 import { DEFAULT_GROUP, deleteTopic, saveTopic } from '@/data/grammar'
 import { KeepLanguage } from '@/app/learningLanguage'
-import { useGrammarTopics, useLanguage, useLearningText } from '@/data/hooks'
+import { useGrammarTopics, useLanguage, useLearningText, useMeaningField } from '@/data/hooks'
 import { parseLevel, STORY_LEVELS } from '@/data/stories'
 import { newId } from '@/db/db'
 import { languageOf, type LanguageCode } from '@lernzeit/core/languages'
@@ -42,6 +42,7 @@ export function TopicEditorDialog(props: EditorProps) {
 
 function TopicEditor({ open, topic, onClose, onCreated, onDeleted }: EditorProps) {
   const learning = useLearningText()
+  const meaningField = useMeaningField()
   const language = useLanguage()
   // The examples are German with English meanings.
   const examplesFit = language.code === 'de'
@@ -150,7 +151,7 @@ function TopicEditor({ open, topic, onClose, onCreated, onDeleted }: EditorProps
               onChange={(e) => setEnglish(e.target.value)}
               placeholder={examplesFit ? 'The dative case' : undefined}
               autoComplete="off"
-              dir="auto"
+              {...meaningField}
             />
           </Field>
         </div>
@@ -175,7 +176,7 @@ function TopicEditor({ open, topic, onClose, onCreated, onDeleted }: EditorProps
           </Field>
         </div>
         <Field label="Summary (optional)" htmlFor="topic-summary" hint="One line under the title.">
-          <Input id="topic-summary" value={summary} onChange={(e) => setSummary(e.target.value)} placeholder={examplesFit ? 'To whom? dem, der, dem, den.' : undefined} autoComplete="off" dir="auto" />
+          <Input id="topic-summary" value={summary} onChange={(e) => setSummary(e.target.value)} placeholder={examplesFit ? 'To whom? dem, der, dem, den.' : undefined} autoComplete="off" {...meaningField} />
         </Field>
         <Field
           label="Rule"
@@ -183,7 +184,7 @@ function TopicEditor({ open, topic, onClose, onCreated, onDeleted }: EditorProps
           hint="A blank line starts a new paragraph. Lines starting with - make a list, lines like | a | b | a table, ### a heading. **bold**, *italic*."
         >
           <Textarea id="topic-rule" rows={8} value={rule} onChange={(e) => setRule(e.target.value)} placeholder={examplesFit ? 'The dative answers *Wem?*\n\n| | masculine | feminine |\n|---|---|---|\n| Dativ | dem | der |' : undefined}
-            dir="auto"
+            {...meaningField}
           />
         </Field>
         <Field label="Examples" htmlFor="topic-examples" hint={`One per line: ${language.name} = ${language.meaning.name}. The ${language.meaning.name} is optional.`}>

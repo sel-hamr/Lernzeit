@@ -227,12 +227,18 @@ export const pastels: Record<ColorScheme, readonly string[]> = {
 
 /**
  * Geist 400/500/600 as loaded in app/_layout.tsx. Android picks a custom font by family name, not by
- * `fontWeight`, so each weight is its own family.
+ * `fontWeight`, so each weight is its own family. `arabic` is Noto Naskh Arabic, for Arabic meanings
+ * (docs/languages.md, "Arabic meanings"); English inside them stays Geist.
  */
 export const fonts = {
   regular: 'Geist_400Regular',
   medium: 'Geist_500Medium',
   semibold: 'Geist_600SemiBold',
+  arabic: {
+    regular: 'NotoNaskhArabic_400Regular',
+    medium: 'NotoNaskhArabic_500Medium',
+    semibold: 'NotoNaskhArabic_600SemiBold',
+  },
 } as const
 
 /** How far dense chrome (buttons, chips, badges, tiles, counters) grows with large system text; body text is not capped. */

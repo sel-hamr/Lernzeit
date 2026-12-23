@@ -56,7 +56,8 @@
   --color-word-learning-line: var(--t-sage-bar);
   --color-word-known-line: var(--t-sage-border);
 
-  --font-sans: 'Geist', 'Helvetica Neue', system-ui, sans-serif;
+  /* Geist has no Arabic letters, so Arabic falls to Naskh while English and digits inside it stay Geist. */
+  --font-sans: 'Geist', 'Lernzeit Naskh', 'Helvetica Neue', system-ui, sans-serif;
   --font-emoji: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Twemoji Mozilla', sans-serif;
 
   --text-title: 28px;
@@ -215,6 +216,41 @@
   --clock-tick: #6f756e;
   --clock-arc: #5d8550;
   --clock-arc-break: #9b8646;
+}
+
+/*
+ * Arabic meanings (docs/languages.md, "Arabic meanings"): Noto Naskh Arabic, about 16% larger than the
+ * English beside it. size-adjust scales only the Arabic letters, so a line can mix both.
+ */
+@font-face {
+  font-family: 'Lernzeit Naskh';
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 116%;
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+FB50-FDFF, U+FE70-FEFF;
+  src: url('../node_modules/@fontsource/noto-naskh-arabic/files/noto-naskh-arabic-arabic-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Lernzeit Naskh';
+  font-weight: 500;
+  font-display: swap;
+  size-adjust: 116%;
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+FB50-FDFF, U+FE70-FEFF;
+  src: url('../node_modules/@fontsource/noto-naskh-arabic/files/noto-naskh-arabic-arabic-500-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Lernzeit Naskh';
+  font-weight: 600 700;
+  font-display: swap;
+  size-adjust: 116%;
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+FB50-FDFF, U+FE70-FEFF;
+  src: url('../node_modules/@fontsource/noto-naskh-arabic/files/noto-naskh-arabic-arabic-600-normal.woff2') format('woff2');
+}
+
+/* Outside the layers, so it wins over a heading's tight tracking and leading: joined letters need room. */
+:lang(ar) {
+  line-height: 1.75;
+  letter-spacing: 0;
 }
 
 @layer base {

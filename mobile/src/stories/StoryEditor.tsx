@@ -11,6 +11,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router'
 import { Trash2 } from 'lucide-react-native'
 import { useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
+import { useMeaningInputStyle } from '../components/Meaning'
 import { Screen } from '../components/Screen'
 import { useDiscardGuard } from '../components/useDiscardGuard'
 import { KeepLanguage, useLanguage } from '../data/learningLanguage'
@@ -34,6 +35,7 @@ export function StoryEditorPage() {
 
 function StoryEditor({ story }: { story?: Story }) {
   const { code, name, meaning } = useLanguage()
+  const meaningInput = useMeaningInputStyle()
   const { colors, type, spacing } = useTheme()
   const router = useRouter()
   const library = useLocalLibrary()
@@ -98,7 +100,7 @@ function StoryEditor({ story }: { story?: Story }) {
       <FadeInUp index={1}>
         <Card style={{ gap: spacing.md }}>
           <Field label={`${name} text (a blank line starts a new paragraph)`} value={text} onChangeText={setText} multiline style={styles.long} />
-          <Field label={`${meaning.name} translation (optional, paragraph by paragraph)`} value={translation} onChangeText={setTranslation} multiline style={styles.long} />
+          <Field label={`${meaning.name} translation (optional, paragraph by paragraph)`} value={translation} onChangeText={setTranslation} multiline style={[styles.long, meaningInput]} />
           <Field label="Tags (separate them with commas)" value={tags} onChangeText={setTags} autoCapitalize="none" />
         </Card>
       </FadeInUp>

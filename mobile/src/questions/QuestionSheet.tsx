@@ -10,6 +10,7 @@ import type { QuestionWithAnswer } from '@lernzeit/core/types'
 import { Trash2 } from 'lucide-react-native'
 import { useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
+import { useMeaningInputStyle } from '../components/Meaning'
 import { useLanguage } from '../data/learningLanguage'
 import { confirmDelete, notice } from '../notice'
 import { useLocalLibrary } from '../store/live'
@@ -70,6 +71,7 @@ function AnswerForm({ question, onClose }: { question: QuestionWithAnswer; onClo
 function Form({ question, set, sets, onClose, onDeleted }: { question?: QuestionWithAnswer; set?: string; sets: string[]; onClose: () => void; onDeleted?: () => void }) {
   const { colors, spacing } = useTheme()
   const { code, meaning } = useLanguage()
+  const meaningInput = useMeaningInputStyle()
   const library = useLocalLibrary()
   const [group, setGroup] = useState(question?.set ?? set ?? sets[0] ?? DEFAULT_SET)
   const [text, setText] = useState(question?.question ?? '')
@@ -108,7 +110,7 @@ function Form({ question, set, sets, onClose, onDeleted }: { question?: Question
         </View>
       ) : null}
       <Field label="Question" value={text} onChangeText={setText} multiline placeholder={code === 'de' ? 'Was machst du am Wochenende?' : undefined} />
-      <Field label={`${meaning.name} (optional)`} value={english} onChangeText={setEnglish} />
+      <Field label={`${meaning.name} (optional)`} value={english} onChangeText={setEnglish} style={meaningInput} />
       <Field label="Your answer (your real answer, the one you practise)" value={mine} onChangeText={setMine} multiline />
       <Field label="Suggested answer (optional)" value={suggested} onChangeText={setSuggested} multiline />
       <Field label="Useful words (separate them with commas)" value={words} onChangeText={setWords} autoCapitalize="none" />

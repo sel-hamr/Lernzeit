@@ -8,7 +8,7 @@ import { PillToggle } from '@/components/ui/form'
 import { useFeedback } from '@/components/ui/feedback'
 import { useCanEditLibrary } from '@/app/libraryAccess'
 import { KeepLanguage } from '@/app/learningLanguage'
-import { useLanguage, useLearningText, useSettings, useStory } from '@/data/hooks'
+import { useLanguage, useLearningText, useMeaningText, useSettings, useStory } from '@/data/hooks'
 import { markStoryOpened, markStoryRead } from '@/data/stories'
 import { languageOf } from '@lernzeit/core/languages'
 import type { StoryWithReading } from '@lernzeit/core/types'
@@ -30,6 +30,7 @@ import { WordPanel } from './WordPanel'
 function Reader({ story }: { story: StoryWithReading }) {
   const language = useLanguage()
   const learning = useLearningText()
+  const meaningText = useMeaningText()
   const vocabulary = useVocabulary()
   const settings = useSettings()
   const navigate = useNavigate()
@@ -198,7 +199,9 @@ function Reader({ story }: { story: StoryWithReading }) {
           {showTranslation && story.translation && !annotated.translation && (
             <div className="flex flex-col gap-2 border-t border-line pt-6">
               <h2 className="text-small font-medium text-muted">Translation</h2>
-              <p className="text-body whitespace-pre-line text-muted">{story.translation}</p>
+              <p {...meaningText} className="text-body whitespace-pre-line text-muted">
+                {story.translation}
+              </p>
             </div>
           )}
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">

@@ -16,6 +16,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Pressable as RNPressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { Meaning } from '../components/Meaning'
 import { KeepLanguage, useLanguage } from '../data/learningLanguage'
 import { useSettings } from '../data/settings'
 import { FadeInUp, haptics, listEnter, listExit, Pressable } from '../motion'
@@ -259,13 +260,13 @@ function Reader({ story }: { story: StoryWithReading }) {
                   onSelect={select}
                   onHold={holdParagraph}
                 />
-                {translation && annotated.translation ? <Text style={[type.body, { color: colors.muted }]}>{annotated.translation[index]}</Text> : null}
+                {translation && annotated.translation ? <Meaning text={annotated.translation[index]} style={[type.body, { color: colors.muted }]} /> : null}
               </View>
             ))}
             {translation && story.translation && !annotated.translation ? (
               <View style={{ gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: spacing.lg }}>
                 <Text style={[type.small, { color: colors.muted }]}>Translation</Text>
-                <Text style={[type.body, { color: colors.muted }]}>{story.translation}</Text>
+                <Meaning text={story.translation} style={[type.body, { color: colors.muted }]} />
               </View>
             ) : null}
           </View>

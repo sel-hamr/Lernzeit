@@ -8,6 +8,7 @@
 import { buildReviewRound, buildTopicRound, checkQuestion, claudeChatUrl, askClaudePrompt, filledSentence, questionKey, spokenQuestion, topicProgress, type ExerciseQuestion, type RoundItem, type RoundQuestion } from '@lernzeit/core/grammar'
 import { asksWordForm, drillTenseLabel, genderPrompt, personLabel, requeue, WORD_FORM_ASK, type DrillResult } from '@lernzeit/core/drills'
 import { cardText } from '@lernzeit/core/wordCards'
+import { hasArabic } from '@lernzeit/core/meaning'
 import { languageOf } from '@lernzeit/core/languages'
 import type { Card, GrammarTopic } from '@lernzeit/core/types'
 import { useLocalSearchParams, useRouter } from 'expo-router'
@@ -17,6 +18,7 @@ import { KeyboardAvoidingView, Linking, ScrollView, StyleSheet, Text, TextInput,
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { CardPicture, GermanLine } from '../cards/CardPicture'
 import { useCards } from '../cards/data'
+import { Meaning, MeaningRun } from '../components/Meaning'
 import { DiffText, RoundDone, RoundEmpty, RoundTop } from '../components/RoundParts'
 import { KeepLanguage, useLanguage } from '../data/learningLanguage'
 import { useSettings } from '../data/settings'
@@ -256,7 +258,7 @@ function ExercisePrompt({ question, answered, given, built, onTap }: { question:
   const { colors, type, spacing, radius, fonts } = useTheme()
   const { form } = question
   const big = [type.title, BIG, { color: colors.ink }]
-  const english = question.english ? <Text style={[type.body, styles.center, { color: colors.muted }]}>{question.english}</Text> : null
+  const english = question.english ? <Meaning text={question.english} style={[type.body, styles.center, { color: colors.muted }]} align="center" /> : null
   if (form.type === 'gap') {
     return (
       <View style={{ gap: spacing.xs }}>
@@ -378,7 +380,8 @@ function CardPrompt({ question, card, answered }: { question: Exclude<RoundQuest
       </Text>
       <Text style={[type.body, styles.center, { color: colors.muted }]}>
         <Text style={{ color: colors.ink2 }}>{question.infinitive}</Text>
-        {card.english ? ` · ${card.english}` : ''}
+        {card.english ? ' · ' : ''}
+        {card.english ? <MeaningRun text={card.english} style={type.body} /> : null}
       </Text>
       {answered && card.conjugation?.[question.tense] ? <Text style={[type.small, styles.center, { color: colors.muted }]}>{`${drillTenseLabel(code, question.tense)}: ${card.conjugation[question.tense]}`}</Text> : null}
     </View>
@@ -416,9 +419,9 @@ function Explain({ question, topic, given, correct }: { question: ExerciseQuesti
   return (
     <View style={{ backgroundColor: colors.raised, borderRadius: radius.block, padding: spacing.lg, gap: spacing.sm }}>
       {question.why ? (
-        <View style={[styles.row, { gap: spacing.sm, alignItems: 'flex-start' }]}>
+        <View style={[styles.row, hasArabic(question.why) && styles.reverse, { gap: spacing.sm, alignItems: 'flex-start' }]}>
           <Lightbulb size={16} strokeWidth={1.8} color={colors.accentInk} style={{ marginTop: 2 }} />
-          <Text style={[type.body, styles.grow, { color: colors.ink }]}>{question.why}</Text>
+          <Meaning text={question.why} style={[type.body, styles.grow, { color: colors.ink }]} />
         </View>
       ) : null}
       {href ? <Button label={correct ? 'Ask Claude for more examples' : 'Ask Claude why'} variant="ghost" size="sm" icon={<MessageCircle size={14} strokeWidth={1.8} color={colors.ink} />} onPress={() => void Linking.openURL(href)} style={{ alignSelf: 'flex-start' }} /> : null}
@@ -447,6 +450,7 @@ function MissedRow({ question, card }: { question: RoundQuestion; card?: Card })
 const styles = StyleSheet.create({
   grow: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center' },
+  reverse: { flexDirection: 'row-reverse' },
   center: { textAlign: 'center' },
   card: { flexGrow: 1, justifyContent: 'center' },
   input: { height: 56, textAlign: 'center', paddingHorizontal: 16 },

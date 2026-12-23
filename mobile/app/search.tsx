@@ -8,6 +8,7 @@ import { FlatList, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, 
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { CardPicture, GermanLine } from '../src/cards/CardPicture'
 import { useCards, useDecks } from '../src/cards/data'
+import { MeaningRun } from '../src/components/Meaning'
 import { cardMatches } from '../src/cards/search'
 import { KeepLanguage, useLanguage } from '../src/data/learningLanguage'
 import { useDocs } from '../src/docs/data'
@@ -27,6 +28,18 @@ type Item =
   | { kind: 'doc'; key: string; doc: Doc; line: string }
 
 /** The words around the first hit in a long text, on one line: "…am Meer und der Hund…". */
+/** A found card's meaning, isolated so an Arabic one keeps its direction, and its deck. */
+function CardLine({ english, deck }: { english: string; deck?: string }) {
+  const { type } = useTheme()
+  return (
+    <>
+      {english ? <MeaningRun text={english} style={type.small} /> : null}
+      {english && deck ? ' · ' : ''}
+      {deck}
+    </>
+  )
+}
+
 function snippet(text: string, q: string, around = 40): string {
   const flat = text.replace(/[#*_>`[\]()!]/g, '').replace(/\s+/g, ' ').trim()
   const at = flat.toLowerCase().indexOf(q.toLowerCase())
@@ -85,7 +98,7 @@ function SearchScreen() {
 
   const what = [!hidden.includes('flashcards') && 'cards', !hidden.includes('stories') && 'stories', !hidden.includes('docs') && 'docs'].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' and $1')
 
-  const row = (onPress: () => void, label: string, left: ReactNode, title: ReactNode, line: string) => (
+  const row = (onPress: () => void, label: string, left: ReactNode, title: ReactNode, line: ReactNode) => (
     <Pressable
       onPress={onPress}
       scaleTo={0.98}
@@ -132,7 +145,7 @@ function SearchScreen() {
           `Card: ${cardText(item.card, code)}, ${item.card.english}`,
           <CardPicture card={item.card} height={56} emojiSize={28} style={{ width: 56, borderRadius: 14 }} />,
           <GermanLine card={item.card} numberOfLines={2} style={[type.bodyMedium, { color: colors.ink }]} />,
-          [item.card.english, deckNames.get(item.card.deckId)].filter(Boolean).join(' · '),
+          <CardLine english={item.card.english} deck={deckNames.get(item.card.deckId)} />,
         )
       case 'story':
         return row(() => router.push(`/story/${item.story.id}`), `Story: ${item.story.title}`, tile(BookOpen), plainTitle(item.story.title), item.line)

@@ -1,6 +1,7 @@
 /* eslint-disable react-hooks/purity, react-hooks/set-state-in-effect, react-hooks/preserve-manual-memoization --
    a practice round reads the clock when a card is shown or rated and resets its per-card state when the card changes, as the web ReviewPage does */
-import { checkCardAnswer, expectedAnswer, type CheckResult } from '@lernzeit/core/answer'
+import { checkCardAnswer, expectedAnswer, type CardAnswer, type CheckResult } from '@lernzeit/core/answer'
+import { hasArabic } from '@lernzeit/core/meaning'
 import { parseCloze, stripCloze, wordKind } from '@lernzeit/core/german'
 import { cardText, isPluralOnly } from '@lernzeit/core/wordCards'
 import { addDeckTime, addRating, readPlan, type ReviewPlan } from '@lernzeit/core/practice'
@@ -19,6 +20,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { CardPicture, GermanLine, germanWrap } from '../cards/CardPicture'
 import { gradeReview, recordReviewTime, removeReviewTime, savePracticeRun, undoGrade, useCards, useDecks, useReviews } from '../cards/data'
 import { KeepCardLanguage } from '../cards/KeepCardLanguage'
+import { Meaning, MeaningRun, useMeaningInputStyle } from '../components/Meaning'
+import { ARABIC_LINE_HEIGHT, ARABIC_SCALE, RLM } from '../components/RuleText'
 import { useLanguage } from '../data/learningLanguage'
 import { useSaveSettings, useSettings } from '../data/settings'
 import { newId } from '../data/ids'
@@ -76,6 +79,7 @@ function Round() {
   const settings = useSettings()
   const saveSettings = useSaveSettings()
   const language = useLanguage()
+  const meaningInput = useMeaningInputStyle()
   const cards = useCards()
   const decks = useDecks()
   const reviews = useReviews()
@@ -297,6 +301,8 @@ function Round() {
     const german = expectedAnswer(c, r.direction, listening, language.code).inLearningLanguage
     const placeholder = german ? `Type in ${language.name}${language.code === 'de' ? ', e.g. der Hund' : ''}` : `Type in ${language.meaning.name}`
     const field = { borderRadius: radius.row, backgroundColor: colors.raised }
+    // A meaning is typed right to left in Arabic.
+    const direction = german ? undefined : meaningInput
     return {
       front: (
         <Front card={c} review={r} listening={listening} typing={typing} onFlip={flipToReveal} onPlay={() => speak(cardText(c, language.code))}>
@@ -318,11 +324,11 @@ function Round() {
                   autoCorrect={false}
                   autoFocus
                   returnKeyType="done"
-                  style={[type.section, styles.answerInput, field, { color: colors.ink }]}
+                  style={[type.section, styles.answerInput, field, { color: colors.ink }, direction]}
                 />
               ) : (
                 <View style={[styles.answerInput, field, styles.placeholder]}>
-                  <Text style={[type.section, { color: colors.muted }]} numberOfLines={1}>
+                  <Text style={[type.section, { color: colors.muted }, direction]} numberOfLines={1}>
                     {placeholder}
                   </Text>
                 </View>
@@ -435,7 +441,7 @@ function Round() {
             <Feedback
               check={check}
               typed={typed}
-              answer={expectedAnswer(card, review.direction, listening, language.code).text}
+              answer={expectedAnswer(card, review.direction, listening, language.code)}
               onContinue={() => suggested && rateWith(suggested)}
               onRateSelf={() => setRateSelf(true)}
             />
@@ -632,7 +638,10 @@ function Front({ card, review, listening, typing, onFlip, onPlay, children }: { 
         <View style={{ alignItems: 'center', gap: 6 }}>
           <Text style={[type.section, { color: colors.ink, textAlign: 'center' }]}>{`What is this in ${name}?`}</Text>
           {hint ? (
-            <Text style={[type.small, { color: colors.muted }]}>{`${wordKind(card)} · ${card.english}`}</Text>
+            <Text style={[type.small, { color: colors.muted }]}>
+              {`${wordKind(card)} · `}
+              <MeaningRun text={card.english} style={type.small} />
+            </Text>
           ) : (
             <Pressable onPress={() => setHint(true)} scaleTo={0.94} accessibilityRole="button" accessibilityLabel="Show a hint" hitSlop={12}>
               <Text style={[type.small, { color: colors.accentInk, textDecorationLine: 'underline' }]}>Show a hint</Text>
@@ -658,11 +667,13 @@ function Front({ card, review, listening, typing, onFlip, onPlay, children }: { 
           {cloze ? (
             <ClozeSentence text={card.german} reveal={false} style={big} />
           ) : (
-            <Text style={big} {...germanWrap}>
-              {card.english}
-            </Text>
+            <Meaning text={card.english} style={big} align="center" {...germanWrap} />
           )}
-          <Text style={[type.small, { color: colors.muted, textAlign: 'center' }]}>{cloze ? card.english : card.type === 'word' ? `${wordKind(card)} · in ${name}` : `Say it in ${name}`}</Text>
+          {cloze ? (
+            <Meaning text={card.english} style={[type.small, { color: colors.muted, textAlign: 'center' }]} align="center" />
+          ) : (
+            <Text style={[type.small, { color: colors.muted, textAlign: 'center' }]}>{card.type === 'word' ? `${wordKind(card)} · in ${name}` : `Say it in ${name}`}</Text>
+          )}
         </View>
       </View>
     )
@@ -727,9 +738,7 @@ function Back({ card, review, listening, onSpeak, onPlay }: { card: Card; review
         {hasPicture(card) ? <CardPicture card={card} height={88} emojiSize={42} style={[styles.thumb, { marginBottom: spacing.sm }]} /> : null}
         {english ? (
           <>
-            <Text style={big} {...germanWrap}>
-              {card.english}
-            </Text>
+            <Meaning text={card.english} style={big} align="center" {...germanWrap} />
             <GermanLine card={card} style={[type.section, { color: colors.ink2, textAlign: 'center' }]} />
           </>
         ) : (
@@ -747,7 +756,7 @@ function Back({ card, review, listening, onSpeak, onPlay }: { card: Card; review
                 <Text style={{ color: colors.ink2, fontFamily: fonts.medium }}>{card.feminine}</Text>
               </Text>
             ) : null}
-            {card.english ? <Text style={[type.section, { color: colors.ink2, textAlign: 'center', fontFamily: fonts.medium }]}>{card.english}</Text> : null}
+            {card.english ? <Meaning text={card.english} style={[type.section, { color: colors.ink2, textAlign: 'center', fontFamily: fonts.medium }]} align="center" /> : null}
           </>
         )}
         {card.verbForms ? <Text style={line}>{card.verbForms}</Text> : null}
@@ -770,10 +779,11 @@ function Back({ card, review, listening, onSpeak, onPlay }: { card: Card; review
                 ),
               )}
             </Text>
-            {card.exampleEn ? <Text style={[type.small, { color: colors.muted }]}>{card.exampleEn}</Text> : null}
+            {card.exampleEn ? <Meaning text={card.exampleEn} style={[type.small, { color: colors.muted }]} /> : null}
           </Pressable>
         ) : english && card.exampleEn ? (
-          <Text style={line}>{card.exampleEn}</Text>
+          // An Arabic translation is aligned right, so the line spans the card.
+          <Meaning text={card.exampleEn} style={[line, { alignSelf: 'stretch' }]} />
         ) : null}
       </View>
     </View>
@@ -781,7 +791,7 @@ function Back({ card, review, listening, onSpeak, onPlay }: { card: Card; review
 }
 
 /** After Check, Duolingo's way: a panel slides up, green when right, red with the answer when not, and Continue rates it. */
-function Feedback({ check, typed, answer, onContinue, onRateSelf }: { check: CheckResult; typed: string; answer: string; onContinue: () => void; onRateSelf: () => void }) {
+function Feedback({ check, typed, answer, onContinue, onRateSelf }: { check: CheckResult; typed: string; answer: CardAnswer; onContinue: () => void; onRateSelf: () => void }) {
   const { colors, topics, type, spacing, radius, fonts } = useTheme()
   const insets = useSafeAreaInsets()
   const reduced = useReducedMotion()
@@ -789,6 +799,12 @@ function Feedback({ check, typed, answer, onContinue, onRateSelf }: { check: Che
   const tone = right ? { bg: topics.sage.soft, fg: topics.sage.ink, solid: topics.sage.dot } : { bg: colors.dangerSoft, fg: colors.dangerInk, solid: colors.danger }
   const Icon = right ? CircleCheck : CircleX
   const title = check.verdict === 'exact' ? 'Correct' : check.verdict === 'close' ? 'Almost' : 'Not quite'
+  const arabic = !answer.inLearningLanguage && hasArabic(answer.text)
+  const diff = check.diff.map((p, i) => (
+    <Text key={i} style={{ color: p.kind === 'ok' ? colors.ink : p.kind === 'missing' ? colors.muted : colors.dangerInk, textDecorationLine: p.kind === 'extra' ? 'line-through' : p.kind === 'missing' ? 'underline' : 'none' }}>
+      {p.text}
+    </Text>
+  ))
   return (
     <Animated.View
       entering={reduced ? FadeIn.duration(timings.fade.duration) : SlideInDown.springify().damping(springs.sheet.damping).stiffness(springs.sheet.stiffness).mass(springs.sheet.mass)}
@@ -802,22 +818,35 @@ function Feedback({ check, typed, answer, onContinue, onRateSelf }: { check: Che
       </View>
       {check.notes.length ? <Text style={[type.small, { color: tone.fg }]}>{check.notes.join(' · ')}</Text> : null}
       {check.verdict !== 'exact' ? (
-        <View style={{ gap: 2 }}>
-          <Text style={[type.small, { color: tone.fg }]}>Answer</Text>
-          <Text style={[type.section, { color: colors.ink, fontFamily: fonts.semibold }]} {...germanWrap}>
-            {answer}
-          </Text>
-          {typed.trim() ? (
-            <Text style={[type.body, { color: colors.ink2 }]}>
-              {'You typed '}
-              {check.diff.map((p, i) => (
-                <Text key={i} style={{ color: p.kind === 'ok' ? colors.ink : p.kind === 'missing' ? colors.muted : colors.dangerInk, textDecorationLine: p.kind === 'extra' ? 'line-through' : p.kind === 'missing' ? 'underline' : 'none' }}>
-                  {p.text}
+        arabic ? (
+          // An Arabic meaning: what was typed, right to left with its mistakes marked, and the whole answer under it.
+          <View style={{ gap: 2 }}>
+            {typed.trim() ? (
+              <>
+                <Text style={[type.small, { color: tone.fg }]}>You typed</Text>
+                <Text style={[type.body, { color: colors.ink2, fontFamily: fonts.arabic.regular, fontSize: type.body.fontSize * ARABIC_SCALE, lineHeight: Math.round(type.body.fontSize * ARABIC_LINE_HEIGHT), letterSpacing: 0, textAlign: 'right', writingDirection: 'rtl' }]}>
+                  {RLM}
+                  {diff}
                 </Text>
-              ))}
+              </>
+            ) : null}
+            <Text style={[type.small, { color: tone.fg }]}>Answer</Text>
+            <Meaning text={answer.text} style={[type.section, { color: colors.ink, fontFamily: fonts.semibold }]} />
+          </View>
+        ) : (
+          <View style={{ gap: 2 }}>
+            <Text style={[type.small, { color: tone.fg }]}>Answer</Text>
+            <Text style={[type.section, { color: colors.ink, fontFamily: fonts.semibold }]} {...germanWrap}>
+              {answer.text}
             </Text>
-          ) : null}
-        </View>
+            {typed.trim() ? (
+              <Text style={[type.body, { color: colors.ink2 }]}>
+                {'You typed '}
+                {diff}
+              </Text>
+            ) : null}
+          </View>
+        )
       ) : null}
       <Chunky label="Continue" bg={tone.solid} fg="#FFFFFF" round onPress={onContinue} />
       <Pressable onPress={onRateSelf} scaleTo={0.96} accessibilityRole="button" accessibilityLabel="Choose a rating" hitSlop={10} style={{ alignSelf: 'center' }}>

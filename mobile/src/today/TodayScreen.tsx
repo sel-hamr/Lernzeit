@@ -13,6 +13,7 @@ import { useCards, useDecks } from '../cards/data'
 import { useLanguage } from '../data/learningLanguage'
 import { useHiddenFeatures } from '../features'
 import { LanguageTabs } from '../components/LanguageTabs'
+import { MeaningRun } from '../components/Meaning'
 import { useTabBarSpace } from '../components/BottomBar'
 import { AnimatedBar, AnimatedRing, FadeInUp, GrowBar, haptics, Pressable, RollingNumber } from '../motion'
 import { DeckCarouselSkeleton } from '../components/Skeletons'
@@ -415,7 +416,7 @@ function WordOfTheDay({ card }: { card: Card | undefined }) {
         <GermanLine card={card} style={title} />
         <Text style={[type.body, { color: colors.muted }]}>
           {card.gender ? 'the ' : ''}
-          {card.english}
+          <MeaningRun text={card.english} style={type.body} />
           {card.plural ? ` · plural ${card.plural}` : ''}
         </Text>
         {card.exampleDe ? (

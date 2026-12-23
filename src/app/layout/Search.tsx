@@ -6,6 +6,7 @@ import { FileText, ListTodo, Search } from 'lucide-react'
 import { db } from '@/db/db'
 import type { Card, Deck, DocWithReading, Task } from '@lernzeit/core/types'
 import { CardImage } from '@/components/CardImage'
+import { Meaning } from '@/components/Meaning'
 import { CardGerman } from '@/components/GermanWord'
 import { Kbd, PriorityChip } from '@/components/ui/primitives'
 import { DOC_STATUS_LABEL, filterDocs } from '@lernzeit/core/docs'
@@ -166,7 +167,7 @@ export function SearchBox({ inline = false, autoFocus = false, onDone }: { inlin
                         <CardGerman card={r.card} />
                       </span>
                       <span className="truncate text-chip text-muted">
-                        {r.card.english} · {wordKind(r.card)}
+                        <Meaning text={r.card.english} /> · {wordKind(r.card)}
                       </span>
                     </span>
                   </>

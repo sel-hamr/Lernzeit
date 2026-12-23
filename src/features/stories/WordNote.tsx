@@ -47,7 +47,7 @@ export function WordNote({ word, match, onSpeak, children }: { word: string; mat
             <Speaker label={`Play ${language.name} audio`} size="md" onClick={() => onSpeak(parts.join(' '))} />
           </div>
           <p {...meaningText} className="text-section leading-snug font-medium text-sage-ink">
-            {note.translation}
+            <Inline text={note.translation} />
           </p>
           <p className="text-chip text-muted">
             {kind}
@@ -69,9 +69,9 @@ export function WordNote({ word, match, onSpeak, children }: { word: string; mat
         {!here && note.grammar && <p className="text-chip text-muted">From another sentence in this story.</p>}
 
         {note.tip && (
-          <p className="mt-auto flex items-start gap-1.5 text-chip text-pretty text-muted">
+          <p {...meaningText} className="mt-auto flex items-start gap-1.5 text-chip text-pretty text-muted">
             <Lightbulb size={13} strokeWidth={1.8} aria-hidden className="mt-px shrink-0" />
-            <span {...meaningText}>
+            <span>
               <Inline text={note.tip} />
             </span>
           </p>
@@ -96,7 +96,7 @@ export function WordNote({ word, match, onSpeak, children }: { word: string; mat
                 {grammar.example.text}
               </p>
               <p {...meaningText} className="text-chip text-muted">
-                {grammar.example.translation}
+                <Inline text={grammar.example.translation} />
               </p>
             </div>
             <Speaker label="Listen to the example" size="sm" onClick={() => onSpeak(grammar.example.text)} />

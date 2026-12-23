@@ -12,6 +12,7 @@ import { useLiveQuery, useLocalLibrary } from '../store/live'
 import type { ImageFile } from '../store/library'
 import { useTheme } from '../theme'
 import { FadeInUp } from '../motion'
+import { useMeaningInputStyle } from '../components/Meaning'
 import { Button, Card as Panel, Chip, Field, SelectRow } from '../ui'
 import { deleteCard, saveCard, useDecks, type ImageChange } from './data'
 import { pickCardImage } from './images'
@@ -38,6 +39,7 @@ export function CardEditor() {
 
 function Editor() {
   const { code, name, meaning } = useLanguage()
+  const meaningInput = useMeaningInputStyle()
   const { id, deckId: deckParam } = useLocalSearchParams<{ id?: string; deckId?: string }>()
   const library = useLocalLibrary()
   const router = useRouter()
@@ -221,7 +223,7 @@ function Editor() {
 
       <FadeInUp index={2}>
         <Panel title="Words">
-          <Field label={meaning.name} value={form.english} onChangeText={(v) => set('english', v)} autoCapitalize="none" />
+          <Field label={meaning.name} value={form.english} onChangeText={(v) => set('english', v)} style={meaningInput} autoCapitalize="none" />
           <Field
             label={form.type === 'cloze' ? `${name} sentence, gap in {{ }}` : form.type === 'word' && code === 'de' ? 'German (without article)' : name}
             value={form.german}
@@ -281,7 +283,7 @@ function Editor() {
       <FadeInUp index={4}>
         <Panel title="Examples">
           <Field label={`Example (${name})`} value={form.exampleDe} onChangeText={(v) => set('exampleDe', v)} multiline />
-          <Field label={`Example (${meaning.name})`} value={form.exampleEn} onChangeText={(v) => set('exampleEn', v)} multiline />
+          <Field label={`Example (${meaning.name})`} value={form.exampleEn} onChangeText={(v) => set('exampleEn', v)} style={meaningInput} multiline />
         </Panel>
       </FadeInUp>
 

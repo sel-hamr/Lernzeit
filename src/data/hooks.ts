@@ -33,10 +33,19 @@ export function useLearningText(): { lang: string } {
   return useMemo(() => ({ lang: speech }), [speech])
 }
 
-/** Attributes for text in the Meaning language: meanings, translations, explanations. */
-export function useMeaningText(): { lang: string } {
+/**
+ * Attributes for text in the Meaning language: meanings, translations, explanations. Arabic runs
+ * right to left, so a block of it starts at the right edge.
+ */
+export function useMeaningText(): { lang: string; dir?: 'rtl' } {
   const { code } = useLanguage().meaning
-  return useMemo(() => ({ lang: code }), [code])
+  return useMemo(() => (code === 'ar' ? { lang: code, dir: 'rtl' as const } : { lang: code }), [code])
+}
+
+/** Attributes for a field where a meaning is typed: Arabic runs right to left even before the first letter. */
+export function useMeaningField(): { lang: string; dir: 'rtl' | 'auto' } {
+  const { code } = useLanguage().meaning
+  return useMemo(() => ({ lang: code, dir: code === 'ar' ? 'rtl' : 'auto' }), [code])
 }
 
 const EMPTY: never[] = []
