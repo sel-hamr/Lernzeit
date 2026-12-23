@@ -26,8 +26,8 @@ Claude writes every field, so a saved Sentence is always complete.
 | Field | Required | Holds |
 |---|---|---|
 | `language` | no | Its Learning language. None means German |
-| `german` | yes | The sentence, corrected |
-| `translation` | yes | One natural English translation, not a literal one |
+| `german` | yes | The sentence in its Learning language, corrected. The field keeps its name in every language; Claude's tools call it `text` |
+| `translation` | yes | One natural translation into the Meaning language (English, or Arabic for English Sentences), not a literal one |
 | `source` | no | One line on where the User met it ("Dinner at Anna's") |
 | `grammar` | 1 to 3 | The big rules the sentence teaches: `{ rule, why, grammarTopicId? }` |
 | `words` | a note on every word | See below |
@@ -47,7 +47,7 @@ One note per word, in sentence order, one per occurrence: in "Das ist das Buch."
 | `partOfSpeech` | yes | |
 | `gender` | no | German nouns: der, die or das |
 | `nounGender` | no | French nouns: `m` or `f` |
-| `translation` | yes | Short English meaning |
+| `translation` | yes | Short meaning in the Meaning language |
 | `meaning` | yes | One simple line explaining the word |
 | `whyHere` | yes | `{ form, position, grammarTopicId? }`. **form**: why the word looks like this here (case, ending, conjugation). **position**: why it sits here and what comes before and after. Word order lives here, not in a block of its own |
 | `forms` | no | The forms worth knowing: "geht, ging, ist gegangen", "groß, größer, am größten" |
@@ -131,28 +131,28 @@ Five tools on the Claude connector. They are registered for every role (`run`), 
 
 | Tool | Takes | Returns |
 |---|---|---|
-| `list_sentences` | `search?`, `limit?` (up to 100, the default), `offset?` | Newest first, with `total`. Each Sentence: `id`, `german`, `translation`, `source`, dates and the seen count. No word notes or grammar |
-| `read_sentence` | `sentence`: an id or the German | Every field. Grammar topic links come back as `{ id, title }`, and a link to a topic that no longer exists is left out. No flashcard links: Claude uses `list_cards` with `search` |
-| `create_sentences` | Up to 10 Sentences | `saved: [{ id, german }]`, `skipped: [{ german, existingId }]` |
-| `update_sentence` | `sentence` (an id or the German) and the **full** new content | The updated Sentence, as `read_sentence` returns it |
-| `delete_sentences` | Up to 100 Sentences, each by id or German | What was deleted, and `notFound` |
+| `list_sentences` | `language?`, `search?`, `limit?` (up to 100, the default), `offset?` | Newest first, with `total` and `otherLanguages`. Each Sentence: `id`, `language`, `text`, `translation`, `source`, dates and the seen count. No word notes or grammar |
+| `read_sentence` | `sentence`: an id or the text | Every field. Grammar topic links come back as `{ id, title }`, and a link to a topic that no longer exists is left out. No flashcard links: Claude uses `list_cards` with `search` |
+| `create_sentences` | `language` and up to 10 Sentences | `saved: [{ id, text }]`, `skipped: [{ text, existingId }]` |
+| `update_sentence` | `sentence` (an id or the text) and the **full** new content | The updated Sentence, as `read_sentence` returns it |
+| `delete_sentences` | Up to 100 Sentences, each by id or text | What was deleted, and `notFound` |
 
 ### Rules
 
-- **Validation is all-or-nothing** for create and update. If any Sentence is invalid, nothing is saved, and the error (`invalid_input`) gives the Sentence's number and the word without a note. Required: `german`, `translation`, 1 to 3 grammar points and a note on every word.
-- **Duplicates**: German the User already has (the same text after trimming, ignoring case and the final punctuation), or German repeated in the same call, is skipped and listed under `skipped` with the existing id. The rest are saved.
-- **Update** has no partial edits. The full content is required and validated as on create. It keeps `id`, `createdAt` and the seen count. If the new German matches a *different* Sentence, the update is refused with `duplicate_sentence`, which names that Sentence's id.
+- **Validation is all-or-nothing** for create and update. If any Sentence is invalid, nothing is saved, and the error (`invalid_input`) gives the Sentence's number and the word without a note. Required: `text`, `translation`, 1 to 3 grammar points and a note on every word.
+- **Duplicates**: text the User already has in that Learning language (the same text after trimming, ignoring case and the final punctuation), or text repeated in the same call, is skipped and listed under `skipped` with the existing id. The rest are saved.
+- **Update** has no partial edits. The full content is required and validated as on create. It keeps `id`, `createdAt` and the seen count. If the new text matches a *different* Sentence of its language, the update is refused with `duplicate_sentence`, which names that Sentence's id.
 - **Delete**: the tool description tells Claude to name the Sentences back to the User and ask first. There is no count guard, because only the User's own Progress is touched.
-- **Search** in `list_sentences` matches the German, translation, `source` and each word note's `baseForm`, ignoring case and accents, so *geben* also finds *gibst*. This is wider than the app's search, because Claude has no screen to scroll through.
+- **Search** in `list_sentences` matches the text, translation, `source` and each word note's `baseForm`, ignoring case and accents, so *geben* also finds *gibst*. This is wider than the app's search, because Claude has no screen to scroll through.
 - **Grammar topic links** in the input take an id or a title from `list_grammar_topics`, and the Sentence stores the id. If a topic can't be found, the whole call is refused with `grammar_topic_not_found`, which lists the real topic names.
 - **The seen count is read-only** to Claude. No tool sets or resets it.
-- **Limits**: German up to 300 characters and 40 words. Translation up to 300 characters, `source` up to 200, each note text up to 300 (the same as story notes).
+- **Limits**: the text up to 300 characters and 40 words. Translation up to 300 characters, `source` up to 200, each note text up to 300 (the same as story notes).
 - **New error codes**: `sentence_not_found` (call `list_sentences`) and `duplicate_sentence`.
 
 ### What Claude is told
 
 - The server instructions get a line on Sentences. The Normal-user instructions and the `admin_only` message list the Sentence tools as working for everyone.
-- The guide gets a section on saving sentences: write the word notes in order, one per occurrence, write 1 to 3 grammar points, save the *corrected* German and tell the User what changed. Its error table gets the new codes. Its line about content that can't be edited gets an exception for Sentences.
+- The guide gets a section on saving sentences: write the word notes in order, one per occurrence, write 1 to 3 grammar points, save the *corrected* sentence and tell the User what changed. Its error table gets the new codes. Its line about content that can't be edited gets an exception for Sentences.
 - A new prompt, `save_sentence`, takes `sentence` and an optional `source`.
 - [mcp.md](mcp.md) lists the five tools, and the guide test covers them.
 
@@ -169,7 +169,7 @@ Two new Progress tables. Sync keeps whichever copy of a record has the newest `u
 - **Seen** is only a timestamp. A Sentence counts as seen again when `seenAt` is on an earlier local day than today on the device showing it. "Last seen", the order and the "New" label all come from `seenAt`.
 - **Web**: Dexie version 13 adds `sentences: 'id, createdAt'` and `sentenceStudy: 'id'`, in the same build as the `SYNC_TABLES` entries.
 - **Phone and cloud**: no table schema change. Both store records generically, and the Worker puts every non-Library table in the writer's own partition. So pull, the Normal-user check, Reset my Progress, Delete all data and removing a User cover both tables automatically.
-- **Cloud search**: no D1 migration and no index. Search, duplicate checks and look-ups by German load the User's Sentences in one query and filter them in the Worker. Revisit only if a list reaches thousands.
+- **Cloud search**: no D1 migration and no index. Search, duplicate checks and look-ups by text load the User's Sentences in one query and filter them in the Worker. Revisit only if a list reaches thousands.
 - **Settings**: `countSentenceTime`, on by default, and a new Study session source for Sentences.
 
 ### Deletes

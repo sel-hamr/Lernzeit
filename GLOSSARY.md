@@ -1,6 +1,6 @@
 # Lernzeit
 
-A German-learning app where a small group of people study from the same library of material, each with their own practice.
+An app for learning German, French and English where a small group of people study from the same library of material, each with their own practice.
 
 ## People
 
@@ -42,7 +42,7 @@ What sort of word a word card teaches: noun, verb, adjective or other. Together 
 _Avoid_: Part of speech, word type, category
 
 **Direction**:
-One way a card is asked, such as picture→German or English→German. A **Deck** in the **Library** says which directions its cards have, and a **User** ticks which of them to practise when starting a **Practice round**.
+One way a card is asked, such as picture→German or English→German. Its label names the card's two languages, so an English card has Arabic→English. A **Deck** in the **Library** says which directions its cards have, and a **User** ticks which of them to practise when starting a **Practice round**.
 
 **Practice round**:
 One pass through every card of a **Deck** in the ticked **Directions**, with no daily limit. Each rating sends the card back later in the round or takes it out, and the round ends when every card is out. The ratings are the **User's** **Progress**.

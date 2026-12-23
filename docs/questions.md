@@ -109,9 +109,11 @@ They come with the German starter in the cloud Library ([cloud.md](cloud.md#crea
 
 Each has its English, a suggested answer and four to six useful words. **Your answer** is empty until you write it.
 
+The French and English Starters have 16 questions each, in three sets for A1 and A2 (*Se présenter*, *Loisirs*, *Travail et vie quotidienne*; *Introducing yourself*, *Free time*, *Work and daily life*). English questions have their meaning in Arabic ([languages.md](languages.md#french-and-english-starters)).
+
 ## AI
 
-The `create_questions` tool on the Claude connector ([mcp.md](mcp.md)) adds questions with English, a suggested answer and useful words to a set, and the `make_questions` prompt asks for a set on a theme ("make 10 A2 questions about work"). Claude never writes **Your answer**. It reads the connected User's own answers (`list_questions`), never another User's. Adding questions needs an Admin.
+The `create_questions` tool on the Claude connector ([mcp.md](mcp.md)) adds questions in a Learning language, with their meaning, a suggested answer and useful words, to a set, and the `make_questions` prompt asks for a set on a theme ("make 10 A2 questions about work"). Claude never writes **Your answer**. It reads the connected User's own answers (`list_questions`), never another User's. Adding questions needs an Admin.
 
 ## Why this way
 

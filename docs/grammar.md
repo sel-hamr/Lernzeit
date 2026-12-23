@@ -1,6 +1,6 @@
 # Grammar
 
-A grammar course inside Lernzeit, from A1 to B1. Each topic teaches the **rule**, shows **examples**, and practises it with **exercises that explain every answer**. A path tells you what to learn next, and a spaced **review** brings back what you got wrong until it stays. Topics that fit your cards also practise on **your own words**, and you can write your own topics, or let Claude write them.
+A grammar course inside Lernzeit, in each [Learning language](languages.md). Each topic teaches the **rule**, shows **examples**, and practises it with **exercises that explain every answer**. A path tells you what to learn next, and a spaced **review** brings back what you got wrong until it stays. Topics that fit your cards also practise on **your own words**, and you can write your own topics, or let Claude write them.
 
 ## Where things live
 
@@ -29,6 +29,8 @@ A grammar course inside Lernzeit, from A1 to B1. Each topic teaches the **rule**
 
 Each has a rule with tables, 3 or 4 examples with their English, and 12 to 16 exercises, 384 in all: 176 with choices, 74 typed gaps, 63 mistakes to find, 29 sentences to put in order and 42 to write. Every exercise has its English (except rewrites) and a **why**.
 
+These are German's. The French Starter has 7 topics and the English one 6, for A1 and A2, in `public/starter/french.json` and `public/starter/english.json` ([languages.md](languages.md#french-and-english-starters)).
+
 ### Installing and updating
 
 - The starter topics are in the cloud Library from the start ([cloud.md](cloud.md#create-an-admin)). A signed-in app neither installs nor updates them, for any role.
@@ -53,7 +55,7 @@ A topic is **mastered** when you know 80% of its exercises. You know an exercise
 - **The rule**, with its tables. On a phone a wide table scrolls on its own.
 - **Examples**, each with a speaker button.
 - **From your cards**, for a topic linked to a card drill: your words that fit it (your nouns in their gender colours, your plurals, your verbs with that tense's forms), or what to add to your cards when none fit yet.
-- **Exercises:** **Show all** lists every exercise solved, with its kind, its English and its why, to read before or after practising.
+- **Exercises:** **Show all** lists every exercise solved, with its kind, its meaning and its why, to read before or after practising.
 - **Edit** and **Practise**.
 
 ## Practice
@@ -117,12 +119,12 @@ Each exercise remembers when it is due again:
 
 | Field | Format |
 |---|---|
-| Title, English, Summary | One line each |
+| Title, meaning, Summary | One line each. The meaning field is named after the Meaning language: English, or Arabic for English topics |
 | Section | Pick one or type a new one. Empty means *My topics* |
 | Level | A1 to C2, or none. The path orders topics by it |
 | Rule | A blank line starts a new paragraph. `- ` lines make a list, `\| a \| b \|` lines a table (a `\|---\|---\|` line under the first row marks the header), `### ` a heading, `**bold**` and `*italic*` |
 | Examples | One per line: `German = English`, or the topic's Learning language = its Meaning language. The meaning is optional |
-| Exercises | One per line: `exercise = English // why`. The meaning and why are optional |
+| Exercises | One per line: `exercise = meaning // why`. The meaning and why are optional |
 | Also practise with my cards | Only the drills of the topic's language: None, der / die / das (le / la in French), plurals, French feminines, or your verbs (every tense, or one) |
 
 The four kinds of exercise:
@@ -207,5 +209,5 @@ German-only apps such as [KasusKnacker](https://apps.apple.com/app/id6757100358)
 
 - One gap per exercise.
 - Your own verbs need their conjugation written before they are asked.
-- The starter content stops at B1.
+- The starter content stops at B1 in German, and at A2 in French and English.
 - Ask Claude opens claude.ai; it needs a Claude account and leaves the app.
