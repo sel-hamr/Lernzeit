@@ -22,6 +22,7 @@ const read = (name: string) => JSON.parse(readFileSync(fileURLToPath(new URL(`..
 const STARTERS: { name: string; language: LanguageCode; topic: string; counts: number[] }[] = [
   // Decks, cards, stories, Questions, grammar topics.
   { name: 'french', language: 'fr', topic: 'French', counts: [2, 145, 5, 16, 7] },
+  { name: 'english', language: 'en', topic: 'English', counts: [2, 145, 5, 16, 6] },
 ]
 
 /** A card of the file as Claude would send it to create_cards. */
@@ -136,5 +137,23 @@ describe('the French Starter', () => {
   it('gives both agreements where a participle agrees', () => {
     expect(card('aller')).toMatchObject({ verbForms: 'aller – va – est allé' })
     expect(card('aller').conjugation?.perfect).toMatch(/^suis allé\/suis allée, /)
+  })
+})
+
+describe('the English Starter', () => {
+  const { pack } = read('english')
+  const card = (german: string) => pack.cards.find((c) => c.german === german)!
+
+  it('keeps only the Arabic, with verbs in the past form and meanings separated by "; "', () => {
+    expect(card('go')).toMatchObject({ english: 'ذهب', verbForms: 'go – went – gone' })
+    expect(card('shop')).toMatchObject({ english: 'دكان; متجر' })
+    for (const c of pack.cards.filter((c) => c.type === 'word')) expect(c.english, c.id).not.toContain('،')
+  })
+
+  it('has the Arabic of every word example, and irregular plurals', () => {
+    const words = pack.cards.filter((c) => c.type === 'word')
+    expect(words).toHaveLength(120)
+    for (const c of words) expect(c.exampleEn, c.id).toBeTruthy()
+    expect(card('child')).toMatchObject({ plural: 'children' })
   })
 })
