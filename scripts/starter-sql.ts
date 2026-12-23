@@ -22,7 +22,7 @@ import type { CardPack } from '../packages/core/src/cardPack.ts'
 import type { LanguageCode } from '../packages/core/src/languages.ts'
 import type { Card, Deck, GrammarTopic, Question, Story, Topic } from '../packages/core/src/types.ts'
 
-/** The German starter file, as scripts/make-starter.ts writes it. */
+/** A Starter file: the German one as scripts/make-starter.ts writes it, or public/starter/french.json and english.json. */
 export interface StarterFile {
   format: 'lernzeit-starter'
   version: number
@@ -48,12 +48,12 @@ const NO_USERS = 'NOT EXISTS (SELECT 1 FROM users)'
 /** Nothing has happened yet: no User and nothing in the Library. */
 const EMPTY = `${NO_USERS} AND NOT EXISTS (SELECT 1 FROM records WHERE owner = ${LIBRARY})`
 /** This run is filling the Library: its Topic carries the number this run took from the counter. */
-const SEEDING = `${NO_USERS} AND EXISTS (SELECT 1 FROM records WHERE owner = ${LIBRARY} AND tbl = 'topics' AND id = '${STARTER_TOPIC_ID}' AND seq = ${CURRENT_SEQ})`
+export const SEEDING = `${NO_USERS} AND EXISTS (SELECT 1 FROM records WHERE owner = ${LIBRARY} AND tbl = 'topics' AND id = '${STARTER_TOPIC_ID}' AND seq = ${CURRENT_SEQ})`
 
 /** D1 refuses a statement longer than this. A picture's statement is its bytes in hex, all ASCII. */
 const D1_MAX_STATEMENT_BYTES = 100_000
 
-const sqlString = (text: string) => `'${text.replaceAll("'", "''")}'`
+export const sqlString = (text: string) => `'${text.replaceAll("'", "''")}'`
 
 interface Row {
   tbl: string
@@ -72,7 +72,7 @@ function insertBlob(id: string, type: string, base64: string): string {
 }
 
 /** A card from the file as the apps store it (`packCardRows` in packages/core/src/cardPack.ts), without its reviews. */
-function cardOf(pc: CardPack['cards'][number], index: number, now: number, imageId: string | undefined): Card {
+export function cardOf(pc: CardPack['cards'][number], index: number, now: number, imageId: string | undefined): Card {
   return {
     ...(Object.fromEntries(Object.entries(pc).filter(([key]) => key !== 'image')) as Omit<Card, 'createdAt' | 'updatedAt' | 'tags'>),
     id: pc.id!,

@@ -374,7 +374,7 @@ npm run worker:dev
 npm run cloud:owner -- --local
 ```
 
-`worker:dev` applies the migrations to a local D1 in `.wrangler/` and serves the Worker on http://127.0.0.1:8787. The second command creates a local Admin, and on the empty local database it puts the German starter in the Library. To point the web app at it, create `.env.local` (not committed) with `LERNZEIT_CLOUD_URL=http://127.0.0.1:8787` and restart `npm run dev`. Delete `.wrangler/` to start the local data empty. [docs/cloud.md](docs/cloud.md#local-development) has the details.
+`worker:dev` applies the migrations to a local D1 in `.wrangler/` and serves the Worker on http://127.0.0.1:8787. The second command creates a local Admin, and on the empty local database it puts the three Starters in the Library. To point the web app at it, create `.env.local` (not committed) with `LERNZEIT_CLOUD_URL=http://127.0.0.1:8787` and restart `npm run dev`. Delete `.wrangler/` to start the local data empty. [docs/cloud.md](docs/cloud.md#local-development) has the details.
 
 ### Run the phone app with Expo Go
 
@@ -417,6 +417,7 @@ Windows PowerShell 5.1 has no `&&`: run the four commands one after another, or 
 | `npm start` | Builds if the code changed, then serves and opens the production build (the same as `lz`) |
 | `npm run worker:dev` | Runs the Worker locally on http://127.0.0.1:8787 with a local database |
 | `npm run cloud:owner` | Makes an email an Admin with a new password (`-- --local` for the local database) |
+| `npm run cloud:starter -- fr` | Adds the French (or `en`, English) Starter's new records to the Library (`--local` for the local database) |
 | `npm test` | Runs every workspace's tests |
 | `npm run lint` | Runs ESLint |
 | `npm run typecheck` | Runs the TypeScript compiler on every workspace |
@@ -454,7 +455,7 @@ npm run build && npx wrangler deploy
 npm run cloud:owner
 ```
 
-`npm run cloud:owner` asks for an email and a password of at least 10 characters, typed twice and hidden, and makes that email an Admin. It hashes the password on your computer and writes only the hash to D1 through wrangler (`scripts/cloud-owner.ts`). On a fresh database it also puts the German starter into the empty Library. Run it again with the same email to change that Admin's password; that keeps all data, signs that User's devices out and disconnects their MCP clients. Other Users are added on the web, in **Settings → Users**. Put the address `wrangler deploy` prints in `.env` as `LERNZEIT_CLOUD_URL`. `/api/health` answers `{"ok":true}` when the Worker is up.
+`npm run cloud:owner` asks for an email and a password of at least 10 characters, typed twice and hidden, and makes that email an Admin. It hashes the password on your computer and writes only the hash to D1 through wrangler (`scripts/cloud-owner.ts`). On a fresh database it also puts the German, French and English Starters into the empty Library. Run it again with the same email to change that Admin's password; that keeps all data, signs that User's devices out and disconnects their MCP clients. Other Users are added on the web, in **Settings → Users**. Put the address `wrangler deploy` prints in `.env` as `LERNZEIT_CLOUD_URL`. `/api/health` answers `{"ok":true}` when the Worker is up.
 
 A static-only host (Netlify, Vercel, GitHub Pages) is not enough, because the app needs the Worker's `/api`. To install the web app on a phone, open the address and choose **Add to Home screen**.
 
@@ -523,8 +524,8 @@ The Android `versionCode` is derived from `version` in `mobile/package.json`, so
 │   ├── plugins/        Release signing for prebuild
 │   └── scripts/        build-apk
 ├── docs/               How each part works, plus design specs in docs/superpowers/specs
-├── public/             Icons and the German starter that cloud:owner puts in the Library
-├── scripts/            cloud-owner and make-starter
+├── public/             Icons and the German, French and English Starters that cloud:owner puts in the Library
+├── scripts/            cloud-owner, cloud-starter, make-starter and starter-review
 ├── bin/                The lz command
 └── wrangler.jsonc      The Worker's bindings, routes and redirect allowlist
 ```
@@ -651,6 +652,8 @@ Reminders and end-of-timer notifications in the web app use the browser's Notifi
 You can study the ready-made German starter, let Claude build your decks, or both.
 
 The starter is in the cloud Library from the start: `npm run cloud:owner` puts it there when it sets up the first Admin of a fresh database, so every User finds it after signing in. It holds 898 words and phrases in 52 decks, 107 short stories, 44 speaking questions and 27 grammar topics, all with no history ([public/starter/german.json](public/starter/german.json)). The apps themselves offer and add no starter.
+
+French and English start smaller, from the old language packs: each has 145 cards (120 words and 25 sentences) in 2 decks, 5 stories, 16 questions and 6 or 7 grammar topics, for A1 and A2 ([public/starter/french.json](public/starter/french.json), [public/starter/english.json](public/starter/english.json)). A new database gets them with the German one. An older one gets them with `npm run cloud:starter -- fr` and `-- en`, which add only what was never in the Library ([docs/cloud.md](docs/cloud.md#add-the-french-or-english-starter)). Before they go in, the owner reads their review tables in [docs/starters/](docs/starters/).
 
 To bring your own cards (as an Admin), ask Claude, import a CSV into the current Learning language (`text, meaning`, or the languages' names such as `german, english`, `french, english` or `english, arabic`, plus optional `kind`, `gender`, `plural`, `feminine`, `example`, `example_meaning`, `tags`, `deck`, `emoji`, `verb_forms`, `present`, `past`, `perfect` and `future`; the **CSV template** button gives the current language's file), import a card pack (JSON with `"format": "lernzeit-cards"`, each deck naming its `language`, German when it names none), or type them in the editor. Both file kinds import in **Settings → Decks → Import**. The rules are in [docs/languages.md](docs/languages.md#backups-and-csv-import).
 

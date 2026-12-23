@@ -187,7 +187,20 @@ npm run cloud:owner
 
 It makes the email an Admin: a new email becomes a new Admin, and an existing one (even a Normal user) becomes an Admin with the new password. It asks for the email and a password of at least 10 characters (typed twice, hidden). Only a hash of the password is stored.
 
-On a fresh database, the first Admin also gets the German starter (`public/starter/german.json`) put into the empty Library: its decks, cards with their pictures, stories, questions and grammar topics, under a German topic, with the same ids the apps give them. It belongs to no User and holds nobody's Progress, so every User sees it on their first sign-in. A database that already has Users or Library records is left alone: running `cloud:owner` again, even after **Delete all data**, does not bring the starter back. The apps never add it themselves.
+On a fresh database, the first Admin also gets the three Starters put into the empty Library: German (`public/starter/german.json`), French and English (`french.json`, `english.json`, see [languages.md](languages.md#french-and-english-starters)). Each brings its decks, cards (German's with their pictures), stories, questions and grammar topics, under a Topic of its own ("German", "French", "English"), with the ids in the file. They belong to no User and hold nobody's Progress, so every User sees them on their first sign-in. A database that already has Users or Library records is left alone: running `cloud:owner` again, even after **Delete all data**, does not bring a Starter back. The apps never add one themselves.
+
+## Add the French or English Starter
+
+A database set up before the French and English Starters existed gets them with:
+
+```bash
+npm run cloud:starter -- fr
+npm run cloud:starter -- en
+```
+
+Run it only after the Worker, the web app and every phone are updated (the order is in [languages.md](languages.md#apps-that-are-not-updated-and-shipping)): an older app must never receive French or English material. Add `--local` for the local database.
+
+It adds only records whose id was never in the Library (`scripts/starter-add-sql.ts`). A deleted record stays as a tombstone, so what an Admin deleted does not come back, a card whose Deck was deleted is not added, what an Admin edited is not overwritten, and after **Delete all data** it adds nothing. Running it again changes nothing, not even the change counter, so it is safe to run after cards are added to a file. Each Deck, story, Question and grammar topic stores its Learning language. Decks and stories count toward the Library's Topic named "French" or "English" (in any case), which the script makes, last in the list, when there is none. New Decks go after the Library's. Everything it adds is stamped with one new change number, so every device pulls it on its next sync.
 
 For the local database add `--local`:
 
@@ -204,7 +217,7 @@ With `--local`, it uses `LERNZEIT_OWNER_EMAIL` and `LERNZEIT_OWNER_PASSWORD` ins
 To work against a local Worker instead:
 
 1. Start it: `npm run worker:dev`. It applies the migrations to a local D1 (in `.wrangler/`) and serves the API on `http://127.0.0.1:8787`.
-2. Create a local Admin: `npm run cloud:owner -- --local`. On the empty local database it also puts the German starter in the Library.
+2. Create a local Admin: `npm run cloud:owner -- --local`. On the empty local database it also puts the three Starters in the Library.
 3. Create `.env.local` (not committed) with `LERNZEIT_CLOUD_URL=http://127.0.0.1:8787`. Vite reads `.env.local` after `.env`, so it wins. A `LERNZEIT_CLOUD_URL` set in the shell wins over both.
 4. Start `npm run dev` in another terminal, and restart it whenever you change the address.
 
@@ -220,7 +233,7 @@ npx wrangler d1 create lernzeit
 npx wrangler kv namespace create OAUTH_KV
 ```
 
-Put the printed `database_id` in [wrangler.jsonc](../wrangler.jsonc) under `d1_databases`, and the KV namespace's `id` under `kv_namespaces` (binding `OAUTH_KV`: it holds the sign-ins of the apps connected to `/mcp`, see [mcp.md](mcp.md)). Then create the tables (this applies every migration in `worker/migrations/`), deploy, and create the first Admin, which also puts the German starter in the Library:
+Put the printed `database_id` in [wrangler.jsonc](../wrangler.jsonc) under `d1_databases`, and the KV namespace's `id` under `kv_namespaces` (binding `OAUTH_KV`: it holds the sign-ins of the apps connected to `/mcp`, see [mcp.md](mcp.md)). Then create the tables (this applies every migration in `worker/migrations/`), deploy, and create the first Admin, which also puts the German, French and English Starters in the Library:
 
 ```bash
 npx wrangler d1 migrations apply lernzeit --remote

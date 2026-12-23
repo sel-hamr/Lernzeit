@@ -6,7 +6,8 @@
  * own `hashPassword`, and writes only the hash to D1 through wrangler (see cloud-owner-sql.ts). A
  * new email becomes a new Admin. An existing one keeps its data, becomes an Admin and gets the new
  * password: use it to change a password. That signs only that User's browsers and devices out.
- * The first Admin of a fresh database also gets the German starter in the empty Library.
+ * The first Admin of a fresh database also gets the German, French and English Starters in the empty
+ * Library.
  *
  * For the local database only (`--local`), LERNZEIT_OWNER_EMAIL and LERNZEIT_OWNER_PASSWORD answer
  * instead when both are set, so a test owner for `npm run worker:dev` can be set without typing.
@@ -29,13 +30,15 @@ import type { StarterFile } from './starter-sql.ts'
 const DATABASE = 'lernzeit'
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const STARTER = join(ROOT, 'public', 'starter', 'german.json')
+/** The other Starters a new database gets beside the German one. */
+const OTHER_STARTERS = ['french.json', 'english.json'].map((file) => join(ROOT, 'public', 'starter', file))
 
 const USAGE = `Usage: npm run cloud:owner -- [--local]
 
 Makes an email an Admin of the Lernzeit cloud, with a new password. A new
 email becomes a new Admin; an existing one keeps its data, becomes an Admin
 and is signed out on every browser and device. On a fresh database the first
-Admin also puts the German starter in the empty Library.
+Admin also puts the German, French and English Starters in the empty Library.
 
   --local     Write to the local D1 database (.wrangler/) instead of Cloudflare's.
               With it, LERNZEIT_OWNER_EMAIL and LERNZEIT_OWNER_PASSWORD are used
@@ -103,7 +106,7 @@ function terminal() {
 }
 
 /** Runs the wrangler installed in this repo with Node, which needs no shell on Windows (as `npx` would). */
-function wrangler(args: string[]): number {
+export function wrangler(args: string[]): number {
   const bin = join(dirname(createRequire(import.meta.url).resolve('wrangler/package.json')), 'bin', 'wrangler.js')
   const result = spawnSync(process.execPath, [bin, ...args], { cwd: ROOT, stdio: 'inherit' })
   if (result.error) throw result.error
@@ -147,10 +150,11 @@ async function main(args: string[]): Promise<number> {
 
   const stored = await hashPassword(password)
   const starter = JSON.parse(readFileSync(STARTER, 'utf8')) as StarterFile
+  const others = OTHER_STARTERS.map((file) => JSON.parse(readFileSync(file, 'utf8')) as StarterFile)
   const dir = mkdtempSync(join(tmpdir(), 'lernzeit-owner-'))
   const file = join(dir, 'owner.sql')
   try {
-    const sql = cloudOwnerStatements(email, stored, Date.now(), crypto.randomUUID(), starter).join(';\n') + ';\n'
+    const sql = cloudOwnerStatements(email, stored, Date.now(), crypto.randomUUID(), starter, others).join(';\n') + ';\n'
     writeFileSync(file, sql, { mode: 0o600 })
     const status = wrangler(wranglerArgs(file, local))
     if (status !== 0) {
