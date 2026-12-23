@@ -79,8 +79,10 @@ export async function speak(text: string, opts: SayOptions): Promise<boolean> {
   }
   const mine = turn
   const voice = await phoneVoiceFor(opts.language, opts.voice)
+  // Replaced meanwhile: nothing to say, not even that the voice is missing.
+  if (mine !== turn) return true
   if (!voice) return false
-  if (mine === turn) Speech.speak(text, { language: opts.language, voice: voice.id, rate: opts.rate, onDone: opts.onDone, onError: opts.onError })
+  Speech.speak(text, { language: opts.language, voice: voice.id, rate: opts.rate, onDone: opts.onDone, onError: opts.onError })
   return true
 }
 
@@ -90,6 +92,15 @@ export function explainNoVoice(language: LanguageCode) {
     { text: 'Close', style: 'cancel' },
     { text: 'Settings', onPress: () => router.push('/settings') },
   ])
+}
+
+/** speak, for audio that plays by itself: the screen's Learning language, the settings' voice and speed. With no voice it stays silent. */
+export function useAutoSay(): (text: string) => void {
+  const settings = useSettings()
+  const { code } = useLanguage()
+  const voice = settings.voices[code]
+  const rate = settings.speechRate
+  return useCallback((text: string) => void speak(text, { language: code, voice, rate }), [code, voice, rate])
 }
 
 /** speak, for a speaker button: the screen's Learning language, the settings' voice and speed unless `rate` is given. With no voice it says so. */

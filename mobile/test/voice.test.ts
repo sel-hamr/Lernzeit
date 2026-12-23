@@ -90,6 +90,12 @@ describe('speak', () => {
     expect(Speech.speak).not.toHaveBeenCalled()
   })
 
+  it('does not report a missing voice for speech stopped while the voices loaded', async () => {
+    const said = speech.speak('le chien', { language: 'fr', voice: 'de-de-x-nfh-local', rate: 1 })
+    speech.stopSpeaking()
+    expect(await said).toBe(true)
+  })
+
   it('reads the voices chosen in Settings, one per language', () => {
     expect(speech.sayOptions({ voices: { fr: 'fr-fr-x-frc-local' }, speechRate: 0.8 }, 'fr')).toEqual({ language: 'fr', voice: 'fr-fr-x-frc-local', rate: 0.8 })
     expect(speech.sayOptions({ voices: { fr: 'fr-fr-x-frc-local' }, speechRate: 0.8 }, 'de')).toEqual({ language: 'de', voice: undefined, rate: 0.8 })

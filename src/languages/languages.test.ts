@@ -22,8 +22,8 @@ describe('the German pack', () => {
     expect(twice).toEqual([])
   })
 
-  it('describes itself: name, voice and levels in order', () => {
-    expect(info.name && info.sample).toBeTruthy()
+  it('describes itself: name and levels in order', () => {
+    expect(info.name).toBeTruthy()
     expect(info.levels.length).toBeGreaterThan(0)
     expect(info.levels).toEqual(LEVELS.filter((l) => info.levels.includes(l)))
   })

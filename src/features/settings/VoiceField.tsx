@@ -6,8 +6,8 @@ import { updateSettings } from '@/db/db'
 import { useSettings, useVoices } from '@/data/hooks'
 import { speak, voiceOptions } from '@/data/voice'
 import { LEARNING_LANGUAGES, type LearningLanguage } from '@lernzeit/core/languages'
-import { noVoiceMessage } from '@lernzeit/core/voices'
-import { speechSupported } from '@/lib/speech'
+import { chooseVoice, noVoiceMessage } from '@lernzeit/core/voices'
+import { cannotSpeakMessage, speechSupported } from '@/lib/speech'
 import { voiceFieldId } from '@/components/useSay'
 
 /** One voice per Learning language, from the browser's own voices. */
@@ -28,14 +28,14 @@ function VoiceField({ language }: { language: LearningLanguage }) {
   const { toast } = useFeedback()
   const id = voiceFieldId(language.code)
 
-  const choose = (voiceURI: string) => void updateSettings({ voices: { ...settings.voices, [language.code]: voiceURI || undefined } })
+  const choose = (voiceURI: string) => void updateSettings({ voices: chooseVoice(settings.voices, language.code, voiceURI) })
   const test = () =>
     void speak(language.sample, voiceOptions(settings, language.code)).then((spoken) => {
-      if (!spoken) toast(noVoiceMessage(language.code))
+      if (!spoken) toast(cannotSpeakMessage(language.code))
     })
 
   const hint = !speechSupported()
-    ? 'Speech is not supported in this browser.'
+    ? `${cannotSpeakMessage(language.code)}.`
     : !voices.length
       ? `${noVoiceMessage(language.code)}. Your system's language settings can add one.`
       : undefined

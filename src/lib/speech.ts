@@ -3,12 +3,17 @@
  * in data/voice, which picks the voice of the text's Learning language.
  */
 import type { LanguageCode } from '@lernzeit/core/languages'
-import { pickVoice, voicesFor } from '@lernzeit/core/voices'
+import { noVoiceMessage, pickVoice, voicesFor } from '@lernzeit/core/voices'
 
 const supported = typeof window !== 'undefined' && 'speechSynthesis' in window
 
 export function speechSupported(): boolean {
   return supported
+}
+
+/** Why browserSpeak said nothing: the browser cannot speak at all, or has no voice of the language. */
+export function cannotSpeakMessage(code: LanguageCode): string {
+  return supported ? noVoiceMessage(code) : 'Speech is not supported in this browser'
 }
 
 /** A browser voice in the shape the shared choice reads (core/voices.ts). */
@@ -48,16 +53,17 @@ async function voicesLoaded(): Promise<void> {
 
 /**
  * Reads text with the browser's voice for its Learning language: the chosen one, or the first of
- * that language. Resolves false, having said nothing, when the browser has none, so text is never
- * read with another language's voice. `current` tells whether a newer speak or stop came meanwhile.
+ * that language. Resolves false, having said nothing, when the browser has none or cannot speak, so
+ * text is never read with another language's voice (cannotSpeakMessage says which). `current` tells whether a newer speak or stop came meanwhile.
  */
 export async function browserSpeak(text: string, opts: { language: LanguageCode; voiceURI?: string; rate?: number }, current: () => boolean = () => true): Promise<boolean> {
   if (!text.trim()) return true
   if (!supported) return false
   await voicesLoaded()
+  // Replaced meanwhile: nothing to say, not even that the voice is missing.
+  if (!current()) return true
   const voice = pickVoice(speechSynthesis.getVoices().map(listed), opts.language, opts.voiceURI)?.voice
   if (!voice) return false
-  if (!current()) return true
   speechSynthesis.cancel()
   const utterance = new SpeechSynthesisUtterance(text)
   utterance.lang = voice.lang

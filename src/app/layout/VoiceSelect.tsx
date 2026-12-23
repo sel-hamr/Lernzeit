@@ -3,6 +3,7 @@ import { updateSettings } from '@/db/db'
 import { useLanguage, useSettings, useVoices } from '@/data/hooks'
 import { stopSpeaking } from '@/data/voice'
 import { shortVoiceName } from '@/lib/speech'
+import { chooseVoice } from '@lernzeit/core/voices'
 
 /** The same choice of voice as in Settings, from any page, for the current Learning language. */
 function useVoiceSelect() {
@@ -20,7 +21,7 @@ function useVoiceSelect() {
   const choose = (next: string) => {
     if (next === value) return
     stopSpeaking()
-    void updateSettings({ voices: { ...settings.voices, [language.code]: next || undefined } })
+    void updateSettings({ voices: chooseVoice(settings.voices, language.code, next) })
   }
 
   const options = (

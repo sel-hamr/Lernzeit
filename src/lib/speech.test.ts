@@ -71,4 +71,22 @@ describe('browserSpeak', () => {
     expect(await speech.browserSpeak('der Hund', { language: 'de' }, () => false)).toBe(true)
     expect(spoken).toEqual([])
   })
+
+  it('says which voice is missing when the browser can speak', () => {
+    expect(speech.cannotSpeakMessage('fr')).toBe('No French voice on this device')
+  })
+
+  it('does not report a missing voice for speech that was replaced meanwhile', async () => {
+    voices = [voice('Katja', 'de-DE')]
+    expect(await speech.browserSpeak('le chien', { language: 'fr' }, () => false)).toBe(true)
+  })
+})
+
+describe('cannotSpeakMessage', () => {
+  it('says the browser cannot speak at all, rather than that a voice is missing', async () => {
+    vi.resetModules()
+    const speech = await import('./speech')
+    expect(speech.speechSupported()).toBe(false)
+    expect(speech.cannotSpeakMessage('de')).toBe('Speech is not supported in this browser')
+  })
 })

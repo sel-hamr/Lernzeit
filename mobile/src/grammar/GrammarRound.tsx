@@ -24,7 +24,7 @@ import { DiffText, RoundDone, RoundEmpty, RoundTop } from '../components/RoundPa
 import { KeepLanguage, useLanguage } from '../data/learningLanguage'
 import { useSettings } from '../data/settings'
 import { AnimatedBar, FadeInUp, haptics, Pressable } from '../motion'
-import { sayOptions, speak, useSay } from '../speech'
+import { useAutoSay, useSay } from '../speech'
 import { defaultStoryTopicId } from '../stories/data'
 import { useLocalLibrary } from '../store/live'
 import { useActiveStudyTime } from '../study/studyTime'
@@ -63,6 +63,7 @@ function Round({ topic, review, topics, onAgain }: { topic?: GrammarTopic; revie
   const exerciseStats = useExerciseStats()
   const drillStats = useDrillStats()
   const say = useSay()
+  const autoSay = useAutoSay()
   const { code } = useLanguage()
   const cards = useMemo(() => new Map(cardList.map((c) => [c.id, c])), [cardList])
   const topicsById = useMemo(() => new Map(topics.map((t) => [t.id, t])), [topics])
@@ -105,8 +106,7 @@ function Round({ topic, review, topics, onAgain }: { topic?: GrammarTopic; revie
     if (!checked.correct) setItems((list) => requeue(list, at))
     if (question.kind === 'exercise') saveExerciseAnswer(library, question.topicId, question.exerciseId, checked.correct)
     else saveDrillAnswer(library, question.cardId, question.kind, checked.correct)
-    // Audio that plays by itself stays silent when the phone has no voice for the language.
-    if (settings.autoPlayAudio) void speak(spoken, sayOptions(settings, code))
+    if (settings.autoPlayAudio) autoSay(spoken)
   }
   const next = () => {
     setIndex(at + 1)

@@ -17,7 +17,7 @@ Every speaker button reads text in its Learning language with one of the browser
 
 1. **The choice.** The setting `voices` holds one voice per Learning language (`{ de, fr, en }`, each a `voiceURI`), on the device only. None means automatic. The speed (`speechRate`) is one value for all of them.
 2. **Which voice speaks.** The chosen voice while the browser has it, else the first voice of that language: its own variant first (`en-US` for English, so British voices stay a choice), then voices on the device before remote ones.
-3. **No voice for a language.** Text is never read with another language's voice. `speak` says nothing and resolves `false`. A speaker button then shows "No French voice on this device" with a link to that voice in Settings. Audio that plays by itself (on reveal, in listening mode, after a grammar answer) stays silent.
+3. **No voice for a language.** Text is never read with another language's voice. `speak` says nothing and resolves `false`. A speaker button then shows "No French voice on this device" with a link to that voice in Settings, or "Speech is not supported in this browser" when the browser cannot speak at all. Audio that plays by itself (on reveal, in listening mode, after a grammar answer) stays silent, through `useAutoSay`. Speech stopped or replaced while the voices load says nothing either.
 4. **Voices load late.** Chrome lists its voices only after the page asked once, so `speak` waits up to a second for them before deciding there is none.
 
 ## Thorsten is gone

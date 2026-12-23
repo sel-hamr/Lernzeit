@@ -1,3 +1,7 @@
+/*
+ * Saved speech audio, kept on this device so the same text is made once. Nothing writes clips since
+ * the Thorsten voice went; they are kept for OpenRouter's audio (docs/languages.md, "Voices").
+ */
 import { db, type LernzeitDB } from '@/db/db'
 
 /** Space for clips. WAV is about 44 KB per second, so this holds roughly 40 minutes of speech. */

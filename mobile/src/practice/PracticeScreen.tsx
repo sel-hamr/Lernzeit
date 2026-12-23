@@ -25,7 +25,7 @@ import { ARABIC_LINE_HEIGHT, ARABIC_SCALE, RLM, Inline } from '../components/Rul
 import { useLanguage } from '../data/learningLanguage'
 import { useSaveSettings, useSettings } from '../data/settings'
 import { newId } from '../data/ids'
-import { sayOptions, speak as speakText, stopSpeaking, useSay } from '../speech'
+import { stopSpeaking, useAutoSay, useSay } from '../speech'
 import { useCanEditLibrary } from '../libraryAccess'
 import { useLocalLibrary } from '../store/live'
 import { useActiveTimer } from '../timer/hooks'
@@ -149,8 +149,8 @@ function Round() {
   }, [progress, review, card, pickNext])
 
   const speak = useSay()
-  // Audio that plays by itself stays silent when the phone has no voice for the language.
-  const autoPlay = useCallback(() => card && void speakText(cardText(card, language.code), sayOptions(settings, language.code)), [card, settings, language.code])
+  const autoSay = useAutoSay()
+  const autoPlay = useCallback(() => card && autoSay(cardText(card, language.code)), [card, autoSay, language.code])
 
   // A new card (or the same card back again): its turn in the round. The answer state resets while
   // rendering, so the new card is never drawn turned over for a frame with the old card's state.

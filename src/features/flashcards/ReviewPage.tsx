@@ -27,8 +27,8 @@ import type { LanguageCode } from '@lernzeit/core/languages'
 import { readPicked } from '@lernzeit/core/picked'
 import { addDeckTime, addRating, countRatings, inPlan, readPlan, type RoundRatings } from '@lernzeit/core/practice'
 import { buildPickedQueue, buildPracticeQueue, comesBackSoon, deckReturn, pickNextReview, requeueAfterRating, returnLabel, studiesAhead } from '@lernzeit/core/queue'
-import { speak, stopSpeaking, voiceOptions } from '@/data/voice'
-import { useSay } from '@/components/useSay'
+import { stopSpeaking } from '@/data/voice'
+import { useAutoSay, useSay } from '@/components/useSay'
 import { directionLabel, directionsFor, GRADE_LABEL, GRADES } from '@lernzeit/core/srs'
 import { dateKey, MINUTE } from '@lernzeit/core/time'
 import { roundProgress } from './labels'
@@ -563,10 +563,10 @@ function Round() {
   const play = useCallback(() => {
     if (card) say(cardText(card, language.code))
   }, [card, say, language.code])
-  // Audio that plays by itself stays silent when the device has no voice for the language.
+  const autoSay = useAutoSay()
   const autoPlay = useCallback(() => {
-    if (card) void speak(cardText(card, language.code), voiceOptions(settings, language.code))
-  }, [card, settings, language.code])
+    if (card) autoSay(cardText(card, language.code))
+  }, [card, autoSay, language.code])
 
   // Saves the speed (the same setting as in Settings) and replays the word so the change is heard,
   // but only when the German is already on screen or is the question, so it never gives the answer away.

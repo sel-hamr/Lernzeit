@@ -17,7 +17,7 @@ The Android app reads each Learning language with one of the phone's own voices 
 2. **The voice list** comes from `Speech.getAvailableVoicesAsync()`, once a session. Settings asks again when it opens, and `speak` asks again before it decides a language has no voice, so a voice installed meanwhile is found.
 3. **Automatic** picks the language's own variant (`en-US` for English), then the phone's default voice for it (Google's engine names it `fr-FR-language`), then voices that work offline before those that need the internet.
 4. **What expo-speech gets.** `expo-speech` 58 builds its locale with `Locale.Builder().setLanguage(tag)`, which throws on a tag such as `de-DE`, and then speaks in the phone's own language. So `speak` passes the bare code (`de`, `fr`, `en`) and the voice's name.
-5. **No voice for a language.** Nothing is read. A speaker button shows "No French voice on this device" with a Settings button; audio that plays by itself (on reveal, in listening mode, after a grammar answer) stays silent, and the story player stops.
+5. **No voice for a language.** Nothing is read. A speaker button shows "No French voice on this device" with a Settings button; audio that plays by itself (on reveal, in listening mode, after a grammar answer) stays silent through `useAutoSay`, and the story player stops. Speech stopped while the voice list loads says nothing either.
 
 ## Tried on the emulator
 

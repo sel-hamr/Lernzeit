@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { mergeSettings } from './settings'
 import { splitSettings } from './sync'
-import { noVoiceMessage, pickVoice, readVoiceChoices, voicesFor, withoutThorsten } from './voices'
+import { chooseVoice, noVoiceMessage, pickVoice, readVoiceChoices, voicesFor, withoutThorsten } from './voices'
 
 const voice = (id: string, lang: string) => ({ id, lang })
 const DEVICE = [voice('anna', 'de-DE'), voice('hazel', 'en-GB'), voice('zira', 'en-US'), voice('julie', 'fr_FR'), voice('paul', 'fr-CA'), voice('katja', 'de-AT')]
@@ -39,6 +39,17 @@ describe('noVoiceMessage', () => {
   it('names the language', () => {
     expect(noVoiceMessage('fr')).toBe('No French voice on this device')
     expect(noVoiceMessage('en')).toBe('No English voice on this device')
+  })
+})
+
+describe('chooseVoice', () => {
+  it("sets one language's voice and keeps the others", () => {
+    expect(chooseVoice({ de: 'anna' }, 'fr', 'julie')).toEqual({ de: 'anna', fr: 'julie' })
+    expect(chooseVoice({ de: 'anna', fr: 'julie' }, 'fr', 'paul')).toEqual({ de: 'anna', fr: 'paul' })
+  })
+
+  it('goes back to automatic for an empty choice', () => {
+    expect(chooseVoice({ de: 'anna', fr: 'julie' }, 'fr', '')).toEqual({ de: 'anna' })
   })
 })
 

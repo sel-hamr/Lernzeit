@@ -5,7 +5,7 @@
  */
 import { describeGoals, uniformGoals } from '@lernzeit/core/goals'
 import { LEARNING_LANGUAGES } from '@lernzeit/core/languages'
-import { voicesFor } from '@lernzeit/core/voices'
+import { chooseVoice, voicesFor } from '@lernzeit/core/voices'
 import { formatHM, WEEKDAYS, WEEKDAY_LONG } from '@lernzeit/core/time'
 import type { Deck, EndSound, ThemePref, TimerMode, TopicColor, TopicWithGoal, WeekGoals } from '@lernzeit/core/types'
 import { Layers, Plus, Trash2, Volume2 } from 'lucide-react-native'
@@ -330,7 +330,7 @@ export function AudioGroup() {
             display={chosen?.name ?? (voices && !own.length ? 'None on this phone' : 'Automatic')}
             options={[{ value: '', label: 'Automatic' }, ...own.map((v) => ({ value: v.id, label: v.name }))]}
             disabled={!own.length}
-            onChange={(v) => save({ voices: { ...settings.voices, [code]: v || undefined } })}
+            onChange={(v) => save({ voices: chooseVoice(settings.voices, code, v) })}
           />
         )
       })}

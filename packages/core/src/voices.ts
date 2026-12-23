@@ -30,6 +30,14 @@ export function pickVoice<T extends DeviceVoice>(voices: readonly T[], code: Lan
   return of.find((v) => v.id === chosen) ?? of[0]
 }
 
+/** The choices with one language's voice set, an empty id going back to automatic. */
+export function chooseVoice(choices: VoiceChoices, code: LanguageCode, id: string): VoiceChoices {
+  const next = { ...choices }
+  if (id) next[code] = id
+  else delete next[code]
+  return next
+}
+
 /** What a speaker button says when the device cannot read the language. */
 export function noVoiceMessage(code: LanguageCode): string {
   return `No ${learningLanguage(code).name} voice on this device`

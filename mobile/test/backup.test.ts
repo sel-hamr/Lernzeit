@@ -8,6 +8,7 @@ import type { Backup } from '@lernzeit/core/backup'
 import type { Deck } from '@lernzeit/core/types'
 import { exportBackup, resetAllData, resetMyProgress, restoreBackup, restoreWarningFor } from '../src/data/backup'
 import { getLearningLanguage, setLearningLanguage } from '../src/data/learningLanguage'
+import { readSettings } from '../src/data/settings'
 import type { LocalLibrary } from '../src/store/library'
 import version1 from '../../src/test/backup-v1.json'
 import version2 from '../../src/test/backup-v2.json'
@@ -39,6 +40,17 @@ describe('a backup', () => {
     const { settings: before, ...original } = file(2)
     expect(comparable(exported)).toEqual(comparable(original))
     expect(settings).toMatchObject(before)
+  })
+
+  it('made before the choice per language gives its voice to German, and the Thorsten setting is dropped', async () => {
+    // As an app from before the choice per language wrote them.
+    const settings: Record<string, unknown> = { ...file(2).settings, voiceEngine: 'thorsten', voiceURI: 'de-de-x-nfh-local' }
+    delete settings.voices
+    await restoreBackup(phone.library, phone.api, phone.files, { ...file(2), settings: settings as unknown as Backup['settings'] })
+    const restored = readSettings(phone.library)
+    expect(restored.voices).toEqual({ de: 'de-de-x-nfh-local' })
+    expect(restored).not.toHaveProperty('voiceEngine')
+    expect((await exportBackup(phone.library, phone.files)).settings).not.toHaveProperty('voiceURI')
   })
 
   it('from version 1 is German, and so is the current Learning language after it, in the cloud too', async () => {

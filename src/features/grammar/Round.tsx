@@ -32,8 +32,8 @@ import {
 } from '@lernzeit/core/grammar'
 import { cardText } from '@lernzeit/core/wordCards'
 import { Inline } from './RuleText'
-import { speak, stopSpeaking, voiceOptions } from '@/data/voice'
-import { useSay } from '@/components/useSay'
+import { stopSpeaking } from '@/data/voice'
+import { useAutoSay, useSay } from '@/components/useSay'
 
 const GENDERS: Gender[] = ['der', 'die', 'das']
 
@@ -135,12 +135,7 @@ export function Round({ title, exit, exitLabel, initial, topics, cards, showTopi
   }, [result, at])
 
   const say = useSay()
-  // Audio that plays by itself stays silent when the device has no voice for the language.
-  const autoSay = useCallback(
-    (text: string) => void speak(text, voiceOptions(settings, code)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only the voice settings matter
-    [settings.voices, settings.speechRate, code],
-  )
+  const autoSay = useAutoSay()
   const spoken = question ? (question.kind === 'gender' && card ? cardText(card, code) : spokenQuestion(question, code)) : ''
   const choices = question ? choicesOf(question) : undefined
   const mode = question ? modeOf(question) : 'type'

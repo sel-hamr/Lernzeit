@@ -6,7 +6,7 @@
 import 'fake-indexeddb/auto'
 import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { LernzeitDB } from '@/db/db'
+import { getSettings, LernzeitDB } from '@/db/db'
 import { setFetch } from '@/sync/api'
 import { syncNow } from '@/sync/engine'
 import { signedIn, useTestCloud } from '@/test/cloud'
@@ -59,6 +59,17 @@ describe('a backup', () => {
     const { settings: before, ...original } = file(2)
     expect(comparable(exported)).toEqual(comparable(original))
     expect(settings).toMatchObject(before)
+  })
+
+  it('made before the choice per language gives its voice to German, and the Thorsten setting is dropped', async () => {
+    // As an app from before the choice per language wrote them.
+    const settings: Record<string, unknown> = { ...file(2).settings, voiceEngine: 'thorsten', voiceURI: 'Google Deutsch' }
+    delete settings.voices
+    await restoreBackup({ ...file(2), settings: settings as unknown as Backup['settings'] }, database)
+    const restored = await getSettings(database)
+    expect(restored.voices).toEqual({ de: 'Google Deutsch' })
+    expect(restored).not.toHaveProperty('voiceEngine')
+    expect((await exportBackup(database)).settings).not.toHaveProperty('voiceURI')
   })
 
   it('from version 1 is German, and so is the current Learning language after it', async () => {
