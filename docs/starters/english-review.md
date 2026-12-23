@@ -119,12 +119,12 @@ Made by `node scripts/starter-review.ts` from `public/starter/english.json`. Rea
 | en-0129 | rest | verb |  | ارتاح |  |  | rest – rested – rested | On Sundays I rest. | أرتاح أيام الأحد. |
 | en-0130 | must | verb |  | وجب عليه |  |  | must – had to – had to | You must take this medicine. | يجب أن تأخذ هذا الدواء. |
 | en-0131 | know | verb |  | عرف |  |  | know – knew – known | I do not know. | لا أعرف. |
-| en-0132 | travel | verb |  | سافر |  |  | travel – traveled – traveled | We travel every summer. | نسافر كل صيف. |
+| en-0132 | travel | verb |  | سافر |  |  | travel – traveled/travelled – traveled/travelled | We travel every summer. | نسافر كل صيف. |
 | en-0133 | expensive | adjective |  | غال |  |  |  | This jacket is expensive. | هذه السترة غالية. |
 | en-0134 | cheap | adjective |  | رخيص |  |  |  | Vegetables are cheap at the market. | الخضر رخيصة في السوق. |
 | en-0135 | ill | adjective |  | مريض |  |  |  | My son is ill. | ابني مريض. |
 | en-0136 | busy | adjective |  | مشغول |  |  |  | Sorry, I am busy. | آسف، أنا مشغول. |
-| en-0137 | already | adverb |  | بالفعل; من قبل |  |  |  | I have already eaten. | أكلت من قبل. |
+| en-0137 | already | adverb |  | بالفعل; من قبل |  |  |  | I have already eaten. | أكلت بالفعل. |
 | en-0138 | still | adverb |  | ما زال |  |  |  | Are you still here? | هل ما زلت هنا؟ |
 | en-0139 | because | conjunction |  | لأن |  |  |  | I am staying at home because I am ill. | أبقى في البيت لأني مريض. |
 | en-0140 | during | preposition |  | خلال |  |  |  | I slept during the film. | نمت أثناء الفيلم. |

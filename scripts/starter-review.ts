@@ -7,10 +7,12 @@
  * Runs with Node's type stripping: erasable TypeScript, relative imports with extensions.
  */
 import { readFileSync, writeFileSync } from 'node:fs'
+import type { Tense } from '../packages/core/src/types.ts'
 import type { StarterFile } from './starter-sql.ts'
 
+// Copied from core (languages.ts, wordCards.ts) to keep this script to type imports, which Node strips.
 const NAMES: Record<string, string> = { de: 'German', fr: 'French', en: 'English' }
-const TENSES: Record<string, [tense: string, name: string][]> = {
+const TENSES: Record<string, [tense: Tense, name: string][]> = {
   fr: [['present', 'Présent'], ['perfect', 'Passé composé'], ['past', 'Imparfait'], ['future', 'Futur simple']],
   en: [],
 }
@@ -45,7 +47,7 @@ export function reviewTable(starter: StarterFile): string {
   if (tenses.length) {
     out.push('', '## Verbs', '', 'Six forms per tense, for je, tu, il/elle/on, nous, vous, ils/elles. A slash gives both agreements.')
     for (const c of verbs) {
-      out.push('', `### ${c.german}`, '', table(['Tense', 'Forms'], tenses.map(([tense, label]) => [label, (c.conjugation as Record<string, string> | undefined)?.[tense]])))
+      out.push('', `### ${c.german}`, '', table(['Tense', 'Forms'], tenses.map(([tense, label]) => [label, c.conjugation?.[tense]])))
     }
   }
   out.push(

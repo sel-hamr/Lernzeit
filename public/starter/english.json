@@ -1708,7 +1708,7 @@
         "type": "word",
         "english": "سافر",
         "german": "travel",
-        "verbForms": "travel – traveled – traveled",
+        "verbForms": "travel – traveled/travelled – traveled/travelled",
         "partOfSpeech": "verb",
         "exampleDe": "We travel every summer.",
         "exampleEn": "نسافر كل صيف.",
@@ -1784,7 +1784,7 @@
         "german": "already",
         "partOfSpeech": "adverb",
         "exampleDe": "I have already eaten.",
-        "exampleEn": "أكلت من قبل.",
+        "exampleEn": "أكلت بالفعل.",
         "tags": [
           "A2",
           "adverb"

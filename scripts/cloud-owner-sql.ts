@@ -17,7 +17,7 @@
  */
 import type { StoredPassword } from '../worker/src/password.ts'
 import { addStarterStatements } from './starter-add-sql.ts'
-import { SEEDING, starterStatements, type StarterFile } from './starter-sql.ts'
+import { SETTING_UP, starterStatements, type StarterFile } from './starter-sql.ts'
 
 /**
  * The id of the first User: the one owner's id before Users. Every MCP grant carries the id of the
@@ -46,7 +46,7 @@ export function adminStatements(email: string, stored: StoredPassword, now: numb
 export function cloudOwnerStatements(email: string, stored: StoredPassword, now: number, newId: string, starter: StarterFile, others: StarterFile[] = []): string[] {
   return [
     ...starterStatements(starter, now),
-    ...others.flatMap((other) => addStarterStatements(other, now, `starter-${other.topic.trim().toLowerCase()}`, SEEDING)),
+    ...others.flatMap((other) => addStarterStatements(other, now, `starter-${other.topic.trim().toLowerCase()}`, { onlyWhile: SETTING_UP })),
     ...adminStatements(email, stored, now, newId),
   ]
 }

@@ -42,13 +42,13 @@ export const STARTER_TOPIC_ID = 'starter-german'
 /** The colour the apps give the German topic. Its daily goal is each User's own Goal, so the Library has none. */
 const TOPIC_COLOR = 'sage'
 
-const LIBRARY = "'*library'"
-const CURRENT_SEQ = "(SELECT seq FROM counters WHERE owner = '*')"
+export const LIBRARY = "'*library'"
+export const CURRENT_SEQ = "(SELECT seq FROM counters WHERE owner = '*')"
 const NO_USERS = 'NOT EXISTS (SELECT 1 FROM users)'
 /** Nothing has happened yet: no User and nothing in the Library. */
 const EMPTY = `${NO_USERS} AND NOT EXISTS (SELECT 1 FROM records WHERE owner = ${LIBRARY})`
 /** This run is filling the Library: its Topic carries the number this run took from the counter. */
-export const SEEDING = `${NO_USERS} AND EXISTS (SELECT 1 FROM records WHERE owner = ${LIBRARY} AND tbl = 'topics' AND id = '${STARTER_TOPIC_ID}' AND seq = ${CURRENT_SEQ})`
+export const SETTING_UP = `${NO_USERS} AND EXISTS (SELECT 1 FROM records WHERE owner = ${LIBRARY} AND tbl = 'topics' AND id = '${STARTER_TOPIC_ID}' AND seq = ${CURRENT_SEQ})`
 
 /** D1 refuses a statement longer than this. A picture's statement is its bytes in hex, all ASCII. */
 const D1_MAX_STATEMENT_BYTES = 100_000
@@ -68,7 +68,20 @@ function insertRecord(row: Row, now: number, when: string): string {
 
 function insertBlob(id: string, type: string, base64: string): string {
   const hex = Array.from(atob(base64), (ch) => ch.charCodeAt(0).toString(16).padStart(2, '0')).join('')
-  return `INSERT INTO blobs (owner, id, type, bytes) SELECT ${LIBRARY}, ${sqlString(id)}, ${sqlString(type)}, X'${hex}' WHERE ${SEEDING} ON CONFLICT DO NOTHING`
+  return `INSERT INTO blobs (owner, id, type, bytes) SELECT ${LIBRARY}, ${sqlString(id)}, ${sqlString(type)}, X'${hex}' WHERE ${SETTING_UP} ON CONFLICT DO NOTHING`
+}
+
+/** A Deck from the file as the apps store it, without its Topic and place, which the caller knows. */
+export function deckOf(pd: CardPack['decks'][number], now: number, language?: LanguageCode): Omit<Deck, 'topicId' | 'order'> {
+  return {
+    id: pd.id,
+    name: pd.name.trim(),
+    ...(language ? { language } : {}),
+    newPerDay: pd.newPerDay ?? 15,
+    reviewsPerDay: pd.reviewsPerDay ?? 150,
+    directions: { imageToDe: true, enToDe: true, deToEn: false, ...pd.directions },
+    createdAt: now,
+  }
 }
 
 /** A card from the file as the apps store it (`packCardRows` in packages/core/src/cardPack.ts), without its reviews. */
@@ -99,16 +112,7 @@ export function starterStatements(starter: StarterFile, now: number): string[] {
   const rows: Row[] = []
   const blobs: string[] = []
   starter.pack.decks.forEach((pd, i) => {
-    const deck: Deck = {
-      id: pd.id,
-      name: pd.name.trim(),
-      topicId: topicId(pd.topic),
-      newPerDay: pd.newPerDay ?? 15,
-      reviewsPerDay: pd.reviewsPerDay ?? 150,
-      directions: { imageToDe: true, enToDe: true, deToEn: false, ...pd.directions },
-      order: i,
-      createdAt: now,
-    }
+    const deck: Deck = { ...deckOf(pd, now), topicId: topicId(pd.topic), order: i }
     rows.push({ tbl: 'decks', id: deck.id, data: deck })
   })
   starter.pack.cards.forEach((pc, i) => {
@@ -139,7 +143,7 @@ export function starterStatements(starter: StarterFile, now: number): string[] {
   return [
     `INSERT INTO counters (owner, seq) SELECT '*', 1 WHERE ${EMPTY} ON CONFLICT (owner) DO UPDATE SET seq = seq + 1`,
     insertRecord({ tbl: 'topics', id: topic.id, data: topic }, now, EMPTY),
-    ...rows.map((row) => insertRecord(row, now, SEEDING)),
+    ...rows.map((row) => insertRecord(row, now, SETTING_UP)),
     ...blobs,
   ]
 }
