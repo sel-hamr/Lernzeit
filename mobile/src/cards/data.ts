@@ -6,13 +6,15 @@
 import { CARD_PROGRESS_TABLES, reviewChanges } from '@lernzeit/core/cardPack'
 import { cleanConjugation } from '@lernzeit/core/conjugation'
 import { unusedImages } from '@lernzeit/core/docs'
-import { splitArticle } from '@lernzeit/core/german'
+import { crossLanguageMove, languageOf, type LanguageCode } from '@lernzeit/core/languages'
 import { splitAtMidnight } from '@lernzeit/core/sessions'
 import { applyGrade } from '@lernzeit/core/srs'
+import { cardProblems, normalizeWord } from '@lernzeit/core/wordCards'
 import { dayKeyAt } from '@lernzeit/core/today'
 import type { Card, CardReview, Deck, Doc, Grade, PracticeRun, ReviewLog, Session } from '@lernzeit/core/types'
 import { useMemo } from 'react'
 import { newId } from '../data/ids'
+import { useInDecksOfLanguage, useInLanguage } from '../data/learningLanguage'
 import type { ImageFile, LocalLibrary } from '../store/library'
 import { useLiveQuery } from '../store/live'
 import { zoneOf } from '../timer/timerStore'
@@ -24,13 +26,23 @@ export type CardInput = Omit<Card, 'id' | 'createdAt' | 'updatedAt' | 'imageId'>
 /** The image change the editor asks for; `set` brings a file already written (see images.ts). */
 export type ImageChange = { kind: 'keep' } | { kind: 'remove' } | { kind: 'set'; file: ImageFile }
 
-export const useDecks = (): Deck[] => useLiveQuery(['decks'], (l) => l.list<Deck>('decks').sort((a, b) => a.order - b.order), [])
-export const useCards = (): Card[] => useLiveQuery(['cards'], (l) => l.list<Card>('cards'), [])
-export const useReviews = (): CardReview[] => useLiveQuery(['reviews'], (l) => l.list<CardReview>('reviews'), [])
+/** The Decks of every Learning language, for what is about none of them: study time goes to a Topic. */
+export const useAllDecks = (): Deck[] => useLiveQuery(['decks'], (l) => l.list<Deck>('decks').sort((a, b) => a.order - b.order), [])
+
+/** The Decks, cards and reviews of this screen's Learning language. */
+export const useDecks = (): Deck[] => useInLanguage(useAllDecks())
+export const useCards = (): Card[] => useInDecksOfLanguage(useLiveQuery(['cards'], (l) => l.list<Card>('cards'), []), useAllDecks())
+export const useReviews = (): CardReview[] => useInDecksOfLanguage(useLiveQuery(['reviews'], (l) => l.list<CardReview>('reviews'), []), useAllDecks())
 
 export function useCardMap() {
   const cards = useCards()
   return useMemo(() => new Map(cards.map((c) => [c.id, c])), [cards])
+}
+
+/** A card stays in its Learning language, so that its Progress does too. */
+function checkMove(library: LocalLibrary, card: Card, to: Deck) {
+  const problem = crossLanguageMove(library.get<Deck>('decks', card.deckId), to)
+  if (problem) throw new Error(problem)
 }
 
 function syncReviews(library: LocalLibrary, card: Card, deck: Deck) {
@@ -48,20 +60,16 @@ function deleteImageIfUnused(library: LocalLibrary, imageId: string | undefined,
   if (unusedImages([imageId], cards, docs).length) library.remove('images', imageId)
 }
 
-export function normalizeInput(input: CardInput): CardInput {
-  let { german, gender } = input
-  if (input.type === 'word' && !gender) {
-    const split = splitArticle(german)
-    german = split.word
-    gender = split.gender
-  }
+/** A card as saved in its Learning language (core's wordCards.ts), or the reason it does not fit, thrown. */
+export function normalizeInput(input: CardInput, language: LanguageCode): CardInput {
   const clean = (s?: string) => (s?.trim() ? s.trim() : undefined)
+  const card = normalizeWord({ ...input, english: input.english.trim(), partOfSpeech: clean(input.partOfSpeech) }, language)
+  const [problem] = cardProblems(card, language)
+  if (problem) throw new Error(problem.message)
   return {
-    ...input,
-    english: input.english.trim(),
-    german: german.trim(),
-    gender: input.type === 'word' ? gender : undefined,
+    ...card,
     plural: clean(input.plural),
+    feminine: clean(input.feminine),
     verbForms: clean(input.verbForms),
     conjugation: cleanConjugation(input.conjugation),
     exampleDe: clean(input.exampleDe),
@@ -77,13 +85,16 @@ export function saveCard(library: LocalLibrary, input: CardInput, image: ImageCh
     const deck = library.get<Deck>('decks', input.deckId)
     if (!deck) throw new Error('Deck not found')
     const previous = existingId ? library.get<Card>('cards', existingId) : undefined
+    if (previous) checkMove(library, previous, deck)
+    // A caller that sends no part of speech keeps the one the card has. A card that does not fit is refused before anything is written.
+    const data = normalizeInput({ partOfSpeech: previous?.partOfSpeech, ...input }, languageOf(deck))
     let imageId = previous?.imageId
     if (image.kind === 'set') {
       imageId = image.file.id
       library.putImageFile(image.file)
       library.put('images', { id: image.file.id, width: image.file.width, height: image.file.height, fit: image.file.fit, type: image.file.type })
     } else if (image.kind === 'remove') imageId = undefined
-    const card: Card = { ...previous, ...normalizeInput(input), id: previous?.id ?? newId(), imageId, createdAt: previous?.createdAt ?? now, updatedAt: now }
+    const card: Card = { ...previous, ...data, id: previous?.id ?? newId(), imageId, createdAt: previous?.createdAt ?? now, updatedAt: now }
     library.put('cards', card)
     if (previous?.imageId && previous.imageId !== imageId) deleteImageIfUnused(library, previous.imageId, card.id)
     syncReviews(library, card, deck)
@@ -91,7 +102,7 @@ export function saveCard(library: LocalLibrary, input: CardInput, image: ImageCh
   })
 }
 
-/** The "+": English and German only, tagged incomplete. */
+/** The "+": the word and its meaning only, tagged incomplete. */
 export function quickAddCard(library: LocalLibrary, input: { english: string; german: string; deckId: string }): Card {
   return saveCard(library, { deckId: input.deckId, type: 'word', english: input.english, german: input.german, tags: [INCOMPLETE_TAG] }, { kind: 'keep' })
 }
@@ -112,15 +123,17 @@ export function moveCard(library: LocalLibrary, id: string, deckId: string): voi
     const card = library.get<Card>('cards', id)
     const deck = library.get<Deck>('decks', deckId)
     if (!card || !deck || card.deckId === deckId) return
+    checkMove(library, card, deck)
     const moved: Card = { ...card, deckId, updatedAt: Date.now() }
     library.put('cards', moved)
     syncReviews(library, moved, deck)
   })
 }
 
-export function createDeck(library: LocalLibrary, input: { name: string; topicId?: string }): Deck {
+/** A new Deck, last of the Decks of every language. Its language is fixed. */
+export function createDeck(library: LocalLibrary, input: { name: string; language: LanguageCode; topicId?: string }): Deck {
   const order = Math.max(-1, ...library.list<Deck>('decks').map((d) => d.order)) + 1
-  const deck: Deck = { id: newId(), name: input.name.trim() || 'New deck', topicId: input.topicId, newPerDay: 15, reviewsPerDay: 150, directions: { imageToDe: true, enToDe: true, deToEn: false }, order, createdAt: Date.now() }
+  const deck: Deck = { id: newId(), name: input.name.trim() || 'New deck', language: input.language, topicId: input.topicId, newPerDay: 15, reviewsPerDay: 150, directions: { imageToDe: true, enToDe: true, deToEn: false }, order, createdAt: Date.now() }
   library.put('decks', deck)
   return deck
 }

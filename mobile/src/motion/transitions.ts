@@ -11,8 +11,8 @@ export type StackAnimation = 'ios_from_right' | 'slide_from_bottom' | 'fade'
 
 /** Full-screen tasks that rise from the bottom like a modal: a practice round or an editor. */
 const RISING = new Set(['practice', 'grammar/practice', 'questions/practice', 'card/edit', 'story/edit', 'grammar/edit', 'doc/edit', 'import-csv'])
-/** Screens that cross-fade in: search over the tabs, and the switch between signed out and in. */
-const FADING = new Set(['search', 'sign-in', '(tabs)'])
+/** Screens that cross-fade in: search over the tabs, and the switch between signed out, the first question and the app. */
+const FADING = new Set(['search', 'sign-in', 'learn', '(tabs)'])
 
 /**
  * The stack transition for a route (its file name, as expo-router names it): pages slide in from

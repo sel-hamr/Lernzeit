@@ -1,3 +1,6 @@
+import type { LanguageCode } from './languages'
+import type { VoiceChoices } from './voices'
+
 export type WeekdayKey = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun'
 export type WeekGoals = Record<WeekdayKey, number>
 
@@ -83,8 +86,8 @@ export interface ActiveTimer {
 }
 
 /**
- * The names are from before language packs: "De" is the language you learn
- * and "En" your own, whatever they are.
+ * The names are from before there were several Learning languages: "De" is the
+ * Learning language and "En" its Meaning language, whatever they are.
  */
 export type Direction = 'imageToDe' | 'enToDe' | 'deToEn' | 'cloze'
 export type DeckDirections = { imageToDe: boolean; enToDe: boolean; deToEn: boolean }
@@ -92,6 +95,8 @@ export type DeckDirections = { imageToDe: boolean; enToDe: boolean; deToEn: bool
 export interface Deck {
   id: string
   name: string
+  /** Its Learning language, fixed once created. None means German. Its cards take it. */
+  language?: LanguageCode
   /** Review time and the deck dot colour come from this topic. */
   topicId?: string
   newPerDay: number
@@ -102,16 +107,23 @@ export interface Deck {
 }
 
 export type CardType = 'word' | 'sentence' | 'cloze'
-export type Tense = 'present' | 'past' | 'perfect'
+/**
+ * German: present, past (Präteritum), perfect. French: présent in `present`, imparfait in `past`,
+ * passé composé in `perfect`, futur simple in `future`. English has none.
+ */
+export type Tense = 'present' | 'past' | 'perfect' | 'future'
 
 /**
  * A verb's forms per tense, each a line of six forms for ich, du, er/sie/es,
- * wir, ihr, sie: "fahre, fährst, fährt, fahren, fahrt, fahren". A dash marks
- * a form that is not asked; a slash gives two right spellings. Grammar practice
- * asks these.
+ * wir, ihr, sie (je, tu, il/elle/on, nous, vous, ils/elles in French):
+ * "fahre, fährst, fährt, fahren, fahrt, fahren". A dash marks a form that is
+ * not asked; a slash gives two right spellings. Grammar practice asks these.
  */
 export type Conjugation = Partial<Record<Tense, string>>
+/** A German noun's article. */
 export type Gender = 'der' | 'die' | 'das'
+/** A French noun's gender, masculine or feminine. */
+export type NounGender = 'm' | 'f'
 
 export interface Card {
   id: string
@@ -121,11 +133,16 @@ export interface Card {
   english: string
   /**
    * The word or sentence in the language you learn. A German noun leaves its
-   * article to `gender`; other languages write it here. Cloze cards use
-   * {{word}} markers.
+   * article to `gender`; French writes it here ("le chien") and English has
+   * none. Cloze cards use {{word}} markers.
    */
   german: string
+  /** German only: der, die or das. */
   gender?: Gender
+  /** French only: the noun's gender, which `l'` and `les` hide. May stay empty. */
+  nounGender?: NounGender
+  /** French only: an adjective's feminine, when it differs ("belle" for "beau"). */
+  feminine?: string
   plural?: string
   verbForms?: string
   conjugation?: Conjugation
@@ -134,7 +151,7 @@ export interface Card {
   imageId?: string
   /** Shown as the picture when there is no uploaded image. */
   emoji?: string
-  /** noun, verb, adjective… (from imported packs) */
+  /** The Kind: noun, verb, adjective, or anything else (adverb, pronoun…), which is Other. */
   partOfSpeech?: string
   /** Search words for finding a real photo later. */
   imageQuery?: string
@@ -201,6 +218,8 @@ export interface PracticeDeckTime {
 /** One review session in Flashcards, saved after every rating. Practice history lists them. */
 export interface PracticeRun {
   id: string
+  /** The Learning language it practised. None means German. */
+  language?: LanguageCode
   kind: PracticeKind
   /** When the first card was shown. */
   start: number
@@ -239,9 +258,12 @@ export interface StoryWord {
   sentence: string
   /** Words of the same sentence that open this note too, such as the "ein" of "steigt ... ein". */
   alsoTap?: string[]
-  /** Dictionary form. Nouns leave out the article and use `gender`. */
+  /** Dictionary form. A German noun leaves out the article and uses `gender`; a French one writes it ("la pomme"). */
   baseForm: string
+  /** German only. */
   gender?: Gender
+  /** French only: m or f, which the article in `baseForm` may hide (l', les). */
+  nounGender?: NounGender
   partOfSpeech: string
   /** Short meaning in your own language. */
   translation: string
@@ -255,6 +277,8 @@ export interface StoryWord {
 
 export interface Story {
   id: string
+  /** Its Learning language, fixed once created. None means German. */
+  language?: LanguageCode
   title: string
   /** In the language you learn. A blank line starts a new paragraph. */
   text: string
@@ -311,11 +335,14 @@ export interface SentenceWord {
   word: string
   /** Only for separable verbs: the "ein" of "steigt … ein". Those words need no note of their own. */
   alsoTap?: string[]
-  /** Dictionary form. Nouns leave the article to `gender`. */
+  /** Dictionary form. A German noun leaves the article to `gender`; a French one writes it ("la pomme"). */
   baseForm: string
   partOfSpeech: string
+  /** German only. */
   gender?: Gender
-  /** Short English meaning. */
+  /** French only: m or f, which the article in `baseForm` may hide (l', les). */
+  nounGender?: NounGender
+  /** Short meaning. */
   translation: string
   /** One simple line explaining the word. */
   meaning: string
@@ -327,14 +354,16 @@ export interface SentenceWord {
 }
 
 /**
- * A German sentence a User saved to remember: their own Progress, which Claude writes in full
+ * A sentence a User saved to remember: their own Progress, which Claude writes in full
  * (GLOSSARY.md, docs/adr/0002). How often it was seen is kept apart, in `SentenceStudy`.
  */
 export interface Sentence {
   id: string
+  /** Its Learning language, fixed once created. None means German. */
+  language?: LanguageCode
   /** The sentence, corrected. */
   german: string
-  /** One natural English translation. */
+  /** One natural translation. */
   translation: string
   /** Where the User met it, in one line. */
   source?: string
@@ -360,6 +389,8 @@ export interface SentenceStudy {
 
 export interface Question {
   id: string
+  /** Its Learning language, fixed once created. None means German. */
+  language?: LanguageCode
   /** Group name, e.g. "Sich vorstellen". Practice takes one set or all of them. */
   set: string
   /** In the language you learn. */
@@ -397,8 +428,8 @@ export interface QuestionResponse {
   at: number
 }
 
-/** gender: der / die / das; plural: type the plural; verbs: type a verb form. */
-export type DrillKind = 'gender' | 'plural' | 'verbs'
+/** gender: der / die / das (le / la); plural: type the plural; feminine: a French adjective's feminine; verbs: type a verb form. */
+export type DrillKind = 'gender' | 'plural' | 'feminine' | 'verbs'
 
 /** How a card does in one drill. Drills have no FSRS schedule, only this. */
 export interface DrillStat {
@@ -447,6 +478,8 @@ export interface TopicDrill {
 /** A grammar topic: the rule, examples and exercises. Stands on its own; `drill` adds questions from your cards. */
 export interface GrammarTopic {
   id: string
+  /** Its Learning language, fixed once created. None means German. */
+  language?: LanguageCode
   /** Name in the language you learn, e.g. "Der Dativ". */
   title: string
   english?: string
@@ -493,7 +526,7 @@ export interface StoredImage {
 }
 
 /**
- * Audio made by an offline voice, kept so the same text is only made once.
+ * Audio of a voice saved on the device, kept so the same text is only made once.
  * Not part of backups: clips can always be made again.
  */
 export interface SpeechClip {
@@ -522,8 +555,6 @@ export interface Task {
 }
 
 export type EndSound = 'bell' | 'chime' | 'none'
-/** Where audio comes from: the browser's voices or the offline Thorsten voice (German only). */
-export type VoiceEngine = 'browser' | 'thorsten'
 export type ThemePref = 'light' | 'dark' | 'system'
 
 export interface Settings {
@@ -532,8 +563,8 @@ export interface Settings {
   pomodoroFocus: number
   pomodoroBreak: number
   endSound: EndSound
-  voiceEngine: VoiceEngine
-  voiceURI?: string
+  /** The device voice for each Learning language (voices.ts). One speed for all of them. */
+  voices: VoiceChoices
   speechRate: number
   autoPlayAudio: boolean
   countReviewTime: boolean

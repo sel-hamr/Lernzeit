@@ -1,9 +1,9 @@
-import { SELF, applyD1Migrations } from 'cloudflare:test'
+import { applyD1Migrations } from 'cloudflare:test'
 import { env } from 'cloudflare:workers'
 import type { PullResponse, PulledChange } from '@lernzeit/core/sync'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { hashPassword } from '../src/password.ts'
-import { EMAIL, FIXED_SALT, PASSWORD, login } from './helpers.ts'
+import { EMAIL, FIXED_SALT, PASSWORD, login, syncFetch } from './helpers.ts'
 
 // A database as it is after the shared Library (0005) and before Progress had tables of its own:
 // the Library still holds the first Admin's own answers, doc and story reading state and Goals on
@@ -84,7 +84,7 @@ async function tokenFor(email: string): Promise<string> {
 }
 
 async function pull(cursor: string, token: string): Promise<{ status: number; changes: PulledChange[] }> {
-  const response = await SELF.fetch(`https://x/api/sync/pull?cursor=${cursor}`, { headers: { Authorization: `Bearer ${token}` } })
+  const response = await syncFetch(`https://x/api/sync/pull?cursor=${cursor}`, { headers: { Authorization: `Bearer ${token}` } })
   if (response.status !== 200) return { status: response.status, changes: [] }
   return { status: 200, changes: (await response.json<PullResponse>()).changes }
 }
@@ -130,7 +130,7 @@ describe("moving the first Admin's own state into their Progress", () => {
   })
 
   it('a device that still holds the fields and pushes such a record leaves them out of the Library', async () => {
-    const push = await SELF.fetch('https://x/api/sync/push', {
+    const push = await syncFetch('https://x/api/sync/push', {
       method: 'POST',
       headers: { Authorization: `Bearer ${PHONE_TOKEN}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ changes: [{ tbl: 'questions', id: 'q2', data: { ...unanswered, question: 'Wo wohnst du jetzt?', myAnswer: 'In Wien.' }, updatedAt: 9, deleted: false }] }),

@@ -1,6 +1,6 @@
 /*
- * How a story is saved: the story editor, the starter install and the AI's
- * create_story share these rules.
+ * How a story is saved: the story editor and the AI's create_story
+ * share these rules.
  */
 import type { Deck, Story, StoryLevel, Topic } from './types'
 

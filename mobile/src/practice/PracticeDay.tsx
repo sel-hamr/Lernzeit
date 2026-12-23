@@ -1,3 +1,4 @@
+import { readLanguageCode } from '@lernzeit/core/languages'
 import { formatPracticeDay, wordCount } from '@lernzeit/core/practiceDays'
 import type { Card } from '@lernzeit/core/types'
 import { useLocalSearchParams, useRouter } from 'expo-router'
@@ -6,7 +7,9 @@ import { useState } from 'react'
 import { Text } from 'react-native'
 import { GermanLine } from '../cards/CardPicture'
 import { useDecks } from '../cards/data'
+import { Meaning, useMeaningString } from '../components/Meaning'
 import { Screen } from '../components/Screen'
+import { KeepLanguage, useLanguage } from '../data/learningLanguage'
 import { useToday } from '../data/useToday'
 import { FadeInUp } from '../motion'
 import { numbers, useTheme } from '../theme'
@@ -16,8 +19,18 @@ import { useDayWords } from './days'
 /** Words listed before "Show more", so a day of hundreds of words opens quickly. */
 const PAGE = 80
 
-/** One practice day: all its words, and Practise all to go over them again together. */
+/** One practice day in the Learning language of the list it was opened from: all its words, and Practise all to go over them again together. */
 export function PracticeDay() {
+  const { language } = useLocalSearchParams<{ language?: string }>()
+  return (
+    <KeepLanguage language={language ? readLanguageCode(language) : undefined}>
+      <Day />
+    </KeepLanguage>
+  )
+}
+
+function Day() {
+  const { code } = useLanguage()
   const { day = '' } = useLocalSearchParams<{ day?: string }>()
   const { colors, type } = useTheme()
   const router = useRouter()
@@ -37,7 +50,7 @@ export function PracticeDay() {
             label={`Practise all ${words.length.toLocaleString('en')}`}
             size="lg"
             icon={<Play size={15} color={colors.onPrimary} fill={colors.onPrimary} />}
-            onPress={() => router.push({ pathname: '/practice', params: { day } })}
+            onPress={() => router.push({ pathname: '/practice', params: { day, language: code } })}
             haptic="tap"
           />
         ) : undefined
@@ -66,5 +79,6 @@ export function PracticeDay() {
 
 function WordRow({ card, onPress }: { card: Card; onPress: () => void }) {
   const { colors, type } = useTheme()
-  return <Row title={<GermanLine card={card} numberOfLines={1} style={[type.bodyMedium, { color: colors.ink }]} />} subtitle={card.english} chevron onPress={onPress} accessibilityLabel={`${card.german}, ${card.english}`} />
+  const meaningString = useMeaningString()
+  return <Row title={<GermanLine card={card} numberOfLines={1} style={[type.bodyMedium, { color: colors.ink }]} />} subtitle={<Meaning text={card.english} numberOfLines={2} style={[type.small, { color: colors.muted }]} />} chevron onPress={onPress} accessibilityLabel={`${card.german}, ${meaningString(card.english)}`} />
 }

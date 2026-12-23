@@ -40,7 +40,6 @@ async function phoneOf(role: 'admin' | 'normal', privateName: string): Promise<P
   await other.engine.syncNow()
   const phone = createPhone(cloud, { user })
   await phone.engine.syncNow()
-  phone.library.put('kv', { key: 'starterOffer', value: 'done' })
   phone.library.put('kv', { key: 'timeZone', value: 'Europe/Berlin' })
   mockServices = { library: phone.library, account: phone.account, engine: undefined }
   return phone

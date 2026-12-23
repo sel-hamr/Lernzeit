@@ -9,12 +9,12 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type LernzeitDB } from '@/db/db'
 import { SYNCED_KV_KEYS, SYNC_TABLES } from '@lernzeit/core/sync'
 import type { Role } from '@lernzeit/core/roles'
-import { OfflineError, SignedOutError, login, logout } from './api'
+import { OfflineError, SignedOutError, UpdateNeededError, login, logout } from './api'
 import { startSync, stopSync, syncNow, withLock } from './engine'
 import { MERGED_KEY, mergeIntoCloud, type MergeSummary } from './firstSignIn'
 import { applyRemote } from './outbox'
 import { ACCOUNT_KEY, refreshRole, roleOf, type StoredAccount } from './role'
-import { getSyncStatus, subscribeSyncStatus } from './status'
+import { getSyncStatus, setSyncStatus, subscribeSyncStatus } from './status'
 
 /** The one `meta` row that outlives signing out. */
 const DEVICE_ID_KEY = 'deviceId'
@@ -43,18 +43,18 @@ export function useAccount(): Account | null | undefined {
 // ---- The first-sign-in merge, which the merge dialog shows ----
 
 export interface MergeProgress {
-  /** `offline`: a merge that could not reach the cloud was put off, and the app runs on this browser's data. */
+  /** `offline`: the merge was put off, and the app runs on this browser's data. */
   state: 'idle' | 'running' | 'failed' | 'done' | 'offline'
   step?: string
   error?: string
-  /** A failed merge could not reach the cloud, so it can be put off until back online. */
-  offline?: boolean
+  /** What a failed merge can be put off for: the cloud was out of reach, or refused an app that is too old. */
+  waitFor?: 'online' | 'update'
   summary?: MergeSummary
 }
 
 /**
  * Whether the app opens rather than the sign-in page: signed in, merged and no merge summary to
- * show, or with a merge put off while offline. A merge that runs keeps it closed.
+ * show, or with a merge put off. A merge that runs keeps it closed.
  */
 export function opensApp(account: Account | null | undefined, merge: MergeProgress): boolean {
   if (!account) return false
@@ -89,6 +89,12 @@ export function failureMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
+function waitForOf(error: unknown): MergeProgress['waitFor'] {
+  if (error instanceof OfflineError) return 'online'
+  if (error instanceof UpdateNeededError) return 'update'
+  return undefined
+}
+
 let merging: Promise<boolean> | undefined
 
 /**
@@ -109,7 +115,7 @@ export function runMerge(database: LernzeitDB = db): Promise<boolean> {
       setProgress(summary ? { state: 'done', summary } : { state: 'idle' })
       return true
     } catch (error) {
-      setProgress({ state: 'failed', error: failureMessage(error), offline: error instanceof OfflineError })
+      setProgress({ state: 'failed', error: failureMessage(error), waitFor: waitForOf(error) })
       return false
     } finally {
       merging = undefined
@@ -121,12 +127,17 @@ export function runMerge(database: LernzeitDB = db): Promise<boolean> {
 let stopWaitingOnline: (() => void) | undefined
 
 /**
- * Puts off a merge that could not reach the cloud: the app opens on this browser's data, with sync
- * off (this browser is not merged yet), and the merge runs again when the browser is back online,
- * or on the next start. Changes made meanwhile go up with the merge.
+ * Puts off a failed merge (see `waitFor`): the app opens on this browser's data, with sync off (this
+ * browser is not merged yet). The merge runs again on the next start, which an update brings, or
+ * when a browser that was offline is back online. Changes made meanwhile go up with the merge.
  */
 export function continueOffline(database: LernzeitDB = db): void {
+  const { waitFor } = progress
   setProgress({ state: 'offline' })
+  if (waitFor === 'update') {
+    setSyncStatus({ state: 'updateNeeded' })
+    return
+  }
   if (typeof window === 'undefined' || stopWaitingOnline) return
   const retry = () => void runMerge(database)
   window.addEventListener('online', retry)

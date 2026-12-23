@@ -42,7 +42,7 @@ export function PageHeader({ title, subtitle, actions, inline }: { title: ReactN
 /* Stats strip: one bordered card split by thin vertical lines. */
 export function StatStrip({ items, className }: { items: { value: ReactNode; label: ReactNode; to?: string; title?: string }[]; className?: string }) {
   return (
-    <div className={clsx('grid grid-cols-3 overflow-hidden rounded-section border border-line bg-main', className)}>
+    <div className={clsx('grid auto-cols-fr grid-flow-col overflow-hidden rounded-section border border-line bg-main', className)}>
       {items.map((item, i) => {
         const cls = clsx(
           'relative flex min-w-0 flex-col gap-1 px-3.5 py-4 sm:gap-1.5 sm:px-6 sm:py-5',

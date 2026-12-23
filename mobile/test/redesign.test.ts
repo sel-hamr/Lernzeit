@@ -111,12 +111,12 @@ describe('the timer ring', () => {
 describe('card search', () => {
   const card = { id: 'c', deckId: 'd', type: 'word', german: 'Hund', gender: 'der', english: 'dog', tags: ['animals'], createdAt: 1 } as unknown as Card
   it('matches the German with its article, the English and the tags, ignoring case', () => {
-    expect(cardMatches(card, 'HUND')).toBe(true)
-    expect(cardMatches(card, 'der hu')).toBe(true)
-    expect(cardMatches(card, 'Dog')).toBe(true)
-    expect(cardMatches(card, 'anim')).toBe(true)
-    expect(cardMatches(card, 'cat')).toBe(false)
-    expect(cardMatches(card, '  ')).toBe(true)
+    expect(cardMatches(card, 'HUND', 'de')).toBe(true)
+    expect(cardMatches(card, 'der hu', 'de')).toBe(true)
+    expect(cardMatches(card, 'Dog', 'de')).toBe(true)
+    expect(cardMatches(card, 'anim', 'de')).toBe(true)
+    expect(cardMatches(card, 'cat', 'de')).toBe(false)
+    expect(cardMatches(card, '  ', 'de')).toBe(true)
   })
 })
 

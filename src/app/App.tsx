@@ -4,10 +4,11 @@ import { FeedbackProvider } from '@/components/ui/feedback'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { UIProvider } from './ui'
 import { LibraryAccessProvider } from './libraryAccess'
+import { FirstLanguage } from './FirstLanguage'
+import { LearningLanguageProvider } from './learningLanguage'
 import { AppShell } from './layout/AppShell'
 import { TimeZoneEngine, ReminderEngine, SessionNoteDialog, ThemeSync, TimerEngine } from './engines'
 import { useStarterUpdates } from './useStarterUpdates'
-import { StarterDialog } from './StarterDialog'
 import { TourEngine } from './Tour'
 import { LoginPage } from '@/features/login/LoginPage'
 import { MergeDialog } from '@/features/login/MergeDialog'
@@ -41,6 +42,7 @@ function Pages() {
  * The app opens once this browser has an account and its library is in the cloud. That is read
  * from this browser alone, so offline it opens on its own data. A first merge that cannot reach the
  * cloud can be put off: the app then opens on this browser's data, with sync off until it merges.
+ * A new User first says what they want to learn (FirstLanguage).
  * The pages offer to change the Library only to an Admin (or without an account): see libraryAccess.
  */
 function Root() {
@@ -59,30 +61,31 @@ function Root() {
   if (account === undefined) return null
   return (
     <LibraryAccessProvider account={account}>
-      <FeedbackProvider>
-        <UIProvider>
-          <ThemeSync />
-          {signedIn ? (
-            <>
-              <TimerEngine />
-              <ReminderEngine />
-              <TimeZoneEngine />
-              <SessionNoteDialog />
-              <StarterDialog />
-              <TourEngine />
-              <AppShell>
-                <Pages />
-              </AppShell>
-            </>
-          ) : (
-            // Not a route: whatever address you opened is still there once you sign in.
-            <>
-              <LoginPage />
-              {account && <MergeDialog />}
-            </>
-          )}
-        </UIProvider>
-      </FeedbackProvider>
+      <LearningLanguageProvider>
+        <FeedbackProvider>
+          <UIProvider>
+            <ThemeSync />
+            {signedIn ? (
+              <FirstLanguage syncs={syncs}>
+                <TimerEngine />
+                <ReminderEngine />
+                <TimeZoneEngine />
+                <SessionNoteDialog />
+                <TourEngine />
+                <AppShell>
+                  <Pages />
+                </AppShell>
+              </FirstLanguage>
+            ) : (
+              // Not a route: whatever address you opened is still there once you sign in.
+              <>
+                <LoginPage />
+                {account && <MergeDialog />}
+              </>
+            )}
+          </UIProvider>
+        </FeedbackProvider>
+      </LearningLanguageProvider>
     </LibraryAccessProvider>
   )
 }

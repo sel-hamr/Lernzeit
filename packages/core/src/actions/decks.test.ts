@@ -19,25 +19,26 @@ describe('list_topics and list_decks', () => {
 
   it('lists decks in order with their topic and card count', async () => {
     const decks = await runAction(store, 'list_decks', {})
-    expect(decks[0]).toEqual({ id: 'my-words', name: 'My Words', topic: 'German', cards: MY_WORDS_CARDS })
-    expect(decks.map((d) => d.name)).toEqual(['My Words', 'German Top Words', 'German Everyday Sentences', 'AI terms'])
+    expect(decks).toMatchObject({ language: 'de', otherLanguages: { fr: 0, en: 0 } })
+    expect(decks.decks[0]).toEqual({ id: 'my-words', name: 'My Words', language: 'de', topic: 'German', cards: MY_WORDS_CARDS })
+    expect(decks.decks.map((d) => d.name)).toEqual(['My Words', 'German Top Words', 'German Everyday Sentences', 'AI terms'])
   })
 })
 
 describe('create_deck', () => {
   it('creates a deck linked to a topic by name', async () => {
-    const { deck, created } = await runAction(store, 'create_deck', { name: ' Food ', topic: 'german' })
+    const { deck, created } = await runAction(store, 'create_deck', { language: 'de', name: ' Food ', topic: 'german' })
     expect(created).toBe(true)
     expect(deck).toMatchObject({ name: 'Food', topic: 'German', cards: 0 })
     expect(await store.get<Deck>('decks', deck.id)).toEqual({
-      id: deck.id, name: 'Food', topicId: 'german', newPerDay: 15, reviewsPerDay: 150,
+      id: deck.id, name: 'Food', language: 'de', topicId: 'german', newPerDay: 15, reviewsPerDay: 150,
       directions: { imageToDe: true, enToDe: true, deToEn: false }, order: 101, createdAt: NOW,
     })
   })
 
   it('returns the existing deck when the name is taken', async () => {
     const before = await store.count('decks')
-    const { deck, created } = await runAction(store, 'create_deck', { name: 'my words' })
+    const { deck, created } = await runAction(store, 'create_deck', { language: 'de', name: 'my words' })
     expect(created).toBe(false)
     expect(deck).toMatchObject({ id: 'my-words', cards: MY_WORDS_CARDS })
     expect(await store.count('decks')).toBe(before)
@@ -45,16 +46,16 @@ describe('create_deck', () => {
   })
 
   it('rejects an unknown topic and lists the real ones', async () => {
-    const error = await expectCode(runAction(store, 'create_deck', { name: 'Food', topic: 'Spanish' }), 'topic_not_found')
+    const error = await expectCode(runAction(store, 'create_deck', { language: 'de', name: 'Food', topic: 'Spanish' }), 'topic_not_found')
     expect(error.message).toContain('German, AI')
   })
 })
 
 describe('delete_deck', () => {
   beforeEach(async () => {
-    await runAction(store, 'create_deck', { name: 'Food' })
-    await runAction(store, 'create_cards', { deck: 'Food', cards: [{ english: 'spoon', german: 'der Löffel' }, { english: 'fork', german: 'die Gabel' }] })
-    await runAction(store, 'create_cards', { deck: 'My Words', cards: [{ english: 'spoon', german: 'Löffel' }] })
+    await runAction(store, 'create_deck', { language: 'de', name: 'Food' })
+    await runAction(store, 'create_cards', { deck: 'Food', cards: [{ meaning: 'spoon', text: 'der Löffel', partOfSpeech: 'noun' }, { meaning: 'fork', text: 'die Gabel', partOfSpeech: 'noun' }] })
+    await runAction(store, 'create_cards', { deck: 'My Words', cards: [{ meaning: 'spoon', text: 'Löffel', partOfSpeech: 'noun' }] })
   })
 
   it('deletes a deck by name with its cards and their progress, and leaves other decks alone', async () => {
@@ -69,12 +70,12 @@ describe('delete_deck', () => {
   })
 
   it('deletes an empty deck by id', async () => {
-    const { deck } = await runAction(store, 'create_deck', { name: 'Empty' })
+    const { deck } = await runAction(store, 'create_deck', { language: 'de', name: 'Empty' })
     expect(await runAction(store, 'delete_deck', { deck: deck.id, cardCount: 0 })).toEqual({ deck: 'Empty', deletedCards: 0 })
   })
 
   it('deletes a deck of 500 cards, and refuses a bigger one, saying to empty it with delete_cards first', async () => {
-    const { deck } = await runAction(store, 'create_deck', { name: 'Huge' })
+    const { deck } = await runAction(store, 'create_deck', { language: 'de', name: 'Huge' })
     const fill = (from: number, to: number) => {
       for (let i = from; i < to; i++) store.put('cards', { id: `huge-${i}`, deckId: deck.id, type: 'word', german: `W${i}`, english: `w${i}`, tags: [], createdAt: 1, updatedAt: 1 })
     }
@@ -97,7 +98,7 @@ describe('delete_deck', () => {
     await expectCode(runAction(store, 'delete_deck', { deck: 'Food', cardCount: -1 }), 'invalid_input')
     await expectCode(runAction(store, 'delete_deck', { deck: 'Food', cardCount: 2.5 }), 'invalid_input')
     await expectCode(runAction(store, 'delete_deck', { deck: 'Küche', cardCount: 0 }), 'deck_not_found')
-    expect((await runAction(store, 'list_decks', {})).find((d) => d.name === 'Food')?.cards).toBe(2)
+    expect((await runAction(store, 'list_decks', {})).decks.find((d) => d.name === 'Food')?.cards).toBe(2)
     expect(store.committed).toHaveLength(before)
   })
 

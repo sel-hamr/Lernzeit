@@ -164,12 +164,12 @@ export const KV_KEYS = {
   remindersFired: 'remindersFired',
   starterConjugations: 'starterConjugations',
   starterGrammar: 'starterGrammar',
-  /** What an empty browser chose at its first visit: the starter backup, or to start empty. */
-  starterOffer: 'starterOffer',
   /** The tour of the app: 'pending' while it should run, 'seen' once it was finished or closed. */
   tour: 'tour',
   /** The owner's IANA time zone, which syncs so the Worker can date sessions (src/data/timeZone.ts). */
   timeZone: 'timeZone',
+  /** The code of the User's current Learning language, which syncs (src/data/learningLanguage.ts). */
+  learningLanguage: 'learningLanguage',
 } as const
 
 export async function getSettings(database: LernzeitDB = db): Promise<Settings> {

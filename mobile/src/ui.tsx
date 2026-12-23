@@ -25,6 +25,7 @@ import Animated, { LayoutAnimationConfig, useAnimatedStyle, useReducedMotion, us
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 import { scheduleOnRN } from 'react-native-worklets'
+import { useHoldLanguage } from './data/learningLanguage'
 import { haptics, listEnter, listExit, listLayout, Pressable, springs, type HapticKind } from './motion'
 import { CHROME_FONT_SCALE, useTheme } from './theme'
 
@@ -168,8 +169,9 @@ export function Chip({ label, selected, onPress, color, icon, testID }: { label:
 /**
  * One row of equal options on a soft track, the picked one on a white pill that slides on a spring.
  * Each option is a button with a selected state, as a chip is, so it never wraps to a second line.
+ * `tabs` names the row when it switches what the screen shows: its options are then tabs, 48 dp high.
  */
-export function Segmented<T extends string>({ options, value, onChange, testID }: { options: readonly (readonly [T, string])[]; value: T; onChange: (value: T) => void; testID?: string }) {
+export function Segmented<T extends string>({ options, value, onChange, testID, tabs }: { options: readonly (readonly [T, string])[]; value: T; onChange: (value: T) => void; testID?: string; tabs?: string }) {
   const { colors, type, radius, fonts, shadow } = useTheme()
   const reduced = useReducedMotion()
   const [width, setWidth] = useState(0)
@@ -181,12 +183,18 @@ export function Segmented<T extends string>({ options, value, onChange, testID }
   const unit = width / Math.max(1, options.length)
   const pill = useAnimatedStyle(() => ({ width: unit, transform: [{ translateX: pos.value * unit }] }))
   return (
-    <View testID={testID} onLayout={(e) => setWidth(e.nativeEvent.layout.width - 8)} style={[styles.segmented, { backgroundColor: colors.chip, borderRadius: radius.pill }]}>
+    <View
+      testID={testID}
+      accessibilityRole={tabs ? 'tablist' : undefined}
+      accessibilityLabel={tabs}
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width - 8)}
+      style={[styles.segmented, tabs ? styles.segmentedTabs : null, { backgroundColor: colors.chip, borderRadius: radius.pill }]}
+    >
       {width > 0 ? <Animated.View pointerEvents="none" style={[styles.segmentPill, { backgroundColor: colors.card, borderRadius: radius.pill }, shadow.card, pill]} /> : null}
       {options.map(([v, label]) => {
         const on = v === value
         return (
-          <Pressable key={v} onPress={() => onChange(v)} haptic="select" scaleTo={0.96} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: on }} style={styles.segment}>
+          <Pressable key={v} onPress={() => onChange(v)} haptic="select" scaleTo={0.96} accessibilityRole={tabs ? 'tab' : 'button'} accessibilityLabel={label} accessibilityState={{ selected: on }} style={styles.segment}>
             <Text style={[type.small, { color: on ? colors.ink : colors.ink2, fontFamily: on ? fonts.semibold : fonts.medium }]} numberOfLines={1} maxFontSizeMultiplier={CHROME_FONT_SCALE}>
               {label}
             </Text>
@@ -365,7 +373,8 @@ const ANIMATE_CLOSE = process.env.NODE_ENV !== 'test'
 /**
  * A bottom sheet on a dimmed backdrop. It slides up on a spring and back down when it closes, can
  * be dragged down by its top to close, and closes on Android back (before the page behind it) and
- * on a tap outside. Fields in it stay above the keyboard.
+ * on a tap outside. Fields in it stay above the keyboard. The screen behind it keeps its
+ * Learning language while it is open.
  */
 export function Sheet({
   open,
@@ -391,6 +400,7 @@ export function Sheet({
   const reduced = useReducedMotion()
   const { height: screen } = useWindowDimensions()
   const offset = useSharedValue(screen)
+  useHoldLanguage(open)
   // Still on screen while it slides away after `open` turns false.
   const [shown, setShown] = useState(open)
   const [height, setHeight] = useState(screen * 0.5)
@@ -681,6 +691,7 @@ const styles = StyleSheet.create({
   badge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 9, paddingVertical: 4, alignSelf: 'flex-start' },
   fade: { position: 'absolute', top: 0, bottom: 0 },
   segmented: { height: 42, flexDirection: 'row', alignItems: 'stretch', padding: 4 },
+  segmentedTabs: { height: 56 },
   segmentPill: { position: 'absolute', top: 4, bottom: 4, left: 4 },
   segment: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
   badgeDot: { position: 'absolute', top: 9, right: 9, width: 10, height: 10, borderRadius: 5, borderWidth: 2 },

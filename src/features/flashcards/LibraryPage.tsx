@@ -3,19 +3,24 @@ import { useNavigate, useSearchParams } from 'react-router'
 import clsx from 'clsx'
 import { CalendarDays, Check, Copy, FolderPlus, History, ListChecks, Plus, Search, Settings2, Upload, Volume2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
+import { Meaning } from '@/components/Meaning'
 import { Chip, EmptyState, PageHeader } from '@/components/ui/primitives'
 import { TextSelect } from '@/components/ui/form'
 import { Dialog } from '@/components/ui/Dialog'
 import { CardImage } from '@/components/CardImage'
 import { CardGerman } from '@/components/GermanWord'
+import { LanguageTabs } from '@/components/LanguageTabs'
 import { useUI } from '@/app/ui'
 import { useCanEditLibrary } from '@/app/libraryAccess'
+import { KeepLanguage } from '@/app/learningLanguage'
 import { INCOMPLETE_TAG } from '@/data/cards'
-import { useCards, useDecks, useLanguage, useLogsForCard, usePracticeRuns, useSettings, useTopics } from '@/data/hooks'
+import { useAllDecks, useCard, useCards, useDecks, useLanguage, useLogsForCard, usePracticeRuns, useTopics } from '@/data/hooks'
+import { languageOf } from '@lernzeit/core/languages'
 import type { Card, Deck, Topic } from '@lernzeit/core/types'
 import { useMediaQuery } from '@/lib/browser'
-import { GENDER_LABEL, germanText, stripCloze, wordKind } from '@lernzeit/core/german'
-import { speak, voiceOptions } from '@/data/voice'
+import { stripCloze, wordKind } from '@lernzeit/core/german'
+import { cardForms, cardText, kindLine } from '@lernzeit/core/wordCards'
+import { useSay } from '@/components/useSay'
 import { directionLabel, directionsFor } from '@lernzeit/core/srs'
 import { pickedState } from '@lernzeit/core/picked'
 import { formatLastPractised, formatPracticeTime, practiceTotals, type PracticeTotals } from '@lernzeit/core/practice'
@@ -64,7 +69,7 @@ function CardTile({ card, deck, topic, selected, picking, onSelect }: { card: Ca
       <div className="flex min-w-0 flex-col gap-0.5 px-1.5">
         <CardGerman card={card} className={clsx('font-semibold', card.type === 'word' ? 'text-[15px]' : 'line-clamp-2 text-small')} />
         <div className="truncate text-small text-muted">
-          {card.type === 'word' ? card.english : wordKind(card)}
+          {card.type === 'word' ? <Meaning text={card.english} /> : wordKind(card)}
           {card.type === 'word' && ` · ${wordKind(card)}`}
         </div>
       </div>
@@ -84,7 +89,6 @@ function CardTile({ card, deck, topic, selected, picking, onSelect }: { card: Ca
 }
 
 function CardDetail({ card, deck }: { card: Card; deck?: Deck }) {
-  const settings = useSettings()
   const language = useLanguage()
   const logs = useLogsForCard(card.id)
   const navigate = useNavigate()
@@ -92,22 +96,29 @@ function CardDetail({ card, deck }: { card: Card; deck?: Deck }) {
   const canEdit = useCanEditLibrary()
   const directions = deck ? directionsFor(card, deck) : []
   const allDirections = card.type === 'cloze' ? (['cloze'] as const) : (['imageToDe', 'enToDe', 'deToEn'] as const)
-  const say = () => speak(germanText(card), voiceOptions(settings))
+  const speak = useSay()
+  const say = () => speak(cardText(card, language.code))
 
   const rows: [string, React.ReactNode][] = []
   if (card.type === 'word') {
-    rows.push([language.native.name, card.english])
-    if (card.plural) rows.push(['Plural', card.plural])
-    if (card.verbForms) rows.push(['Verb forms', card.verbForms])
+    rows.push([language.meaning.name, <Meaning text={card.english} />])
+    rows.push(...cardForms(card, language.code, { tenses: true }))
     if (card.exampleDe) rows.push(['Example', card.exampleDe])
-    if (card.exampleEn) rows.push(['Translation', card.exampleEn])
+    if (card.exampleEn) rows.push(['Translation', <Meaning text={card.exampleEn} />])
   } else {
-    rows.push([language.native.name, card.english])
+    rows.push([language.meaning.name, <Meaning text={card.english} />])
   }
   if (card.tags.length) rows.push(['Tags', card.tags.join(', ')])
   rows.push(['Reviews', reviewScore(logs)])
 
-  const kind = card.type === 'word' ? [card.english, wordKind(card) + (card.gender ? `, ${GENDER_LABEL[card.gender]}` : '')].join(' · ') : wordKind(card)
+  const kind =
+    card.type === 'word' ? (
+      <>
+        <Meaning text={card.english} /> · {kindLine(card, language.code)}
+      </>
+    ) : (
+      wordKind(card)
+    )
 
   return (
     <div className="flex flex-col gap-4">
@@ -140,7 +151,7 @@ function CardDetail({ card, deck }: { card: Card; deck?: Deck }) {
             const on = directions.includes(d)
             return (
               <Chip key={d} tone={on ? 'sage' : 'soft'} className={clsx('py-1', !on && 'font-normal')}>
-                {directionLabel(d, { learning: language.name, native: language.native.name })}
+                {directionLabel(d, language)}
               </Chip>
             )
           })}
@@ -152,7 +163,7 @@ function CardDetail({ card, deck }: { card: Card; deck?: Deck }) {
             Edit card
           </Button>
         )}
-        <Button variant="primary" className="flex-1" onClick={() => navigate(`/flashcards/review?card=${card.id}`)}>
+        <Button variant="primary" className="flex-1" onClick={() => navigate(`/flashcards/review?card=${card.id}`, { state: { language: language.code } })}>
           Practise card
         </Button>
       </div>
@@ -160,8 +171,9 @@ function CardDetail({ card, deck }: { card: Card; deck?: Deck }) {
   )
 }
 
-/** Flashcards: the deck tabs, the open deck's cards, and Practise for that deck or every deck. */
+/** Flashcards: the Learning language's deck tabs, the open deck's cards, and Practise for that deck or every deck. */
 export function LibraryPage() {
+  const language = useLanguage()
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const { openCardEditor } = useUI()
@@ -176,7 +188,8 @@ export function LibraryPage() {
   const [shown, setShown] = useState(PAGE)
   const [deckDialog, setDeckDialog] = useState<{ id: string | null } | null>(null)
   const [importOpen, setImportOpen] = useState(false)
-  const [practiseOpen, setPractiseOpen] = useState(false)
+  // The deck to practise, kept from when the popup opened; no deck is every deck.
+  const [practise, setPractise] = useState<{ deck?: Deck } | null>(null)
   const [historyOpen, setHistoryOpen] = useState(false)
   // Select mode: the cards ticked for a round of their own, in the order they were ticked.
   const [picking, setPicking] = useState(false)
@@ -197,16 +210,25 @@ export function LibraryPage() {
     )
     switch (sort) {
       case 'az':
-        return list.sort((a, b) => stripCloze(a.german).localeCompare(stripCloze(b.german), 'de'))
+        return list.sort((a, b) => stripCloze(a.german).localeCompare(stripCloze(b.german), language.code))
       case 'incomplete':
         return list.sort((a, b) => Number(b.tags.includes(INCOMPLETE_TAG)) - Number(a.tags.includes(INCOMPLETE_TAG)) || b.createdAt - a.createdAt)
       default:
         return list.sort((a, b) => b.createdAt - a.createdAt)
     }
-  }, [cards, deckFilter, deferredFilter, sort])
+  }, [cards, deckFilter, deferredFilter, sort, language])
 
   const selectedId = params.get('card')
-  const selected = (cards ?? []).find((c) => c.id === selectedId) ?? (wide ? visible[0] : undefined)
+  // The open card stays when another device switches: it is not one of `cards` then. While `cards`
+  // has it, it needs no reading, so the first card does not flash in its place.
+  const opened = useCard(selectedId ?? undefined)
+  const selected = (cards ?? []).find((c) => c.id === selectedId) ?? opened ?? (wide ? visible[0] : undefined)
+  const selectedDeck = useAllDecks()?.find((d) => d.id === selected?.deckId)
+  const detail = selected && (
+    <KeepLanguage key={selectedDeck?.id} language={selectedDeck && languageOf(selectedDeck)}>
+      <CardDetail card={selected} deck={selectedDeck} />
+    </KeepLanguage>
+  )
 
   const select = (id: string | null) => {
     const next = new URLSearchParams(params)
@@ -257,6 +279,12 @@ export function LibraryPage() {
     setPicking(false)
     setPicked(new Set())
   }
+  // Nothing of the language you leave stays open: its deck, card, filter and picks.
+  const closeAll = () => {
+    setDeck('all')
+    setFilter('')
+    stopPicking()
+  }
 
   return (
     <>
@@ -282,12 +310,14 @@ export function LibraryPage() {
               </Button>
             )}
             {/* Opens the directions popup for the open deck, or every deck on All. */}
-            <Button data-tour="flashcards-practise" variant="primary" disabled={!cardsHere} onClick={() => setPractiseOpen(true)}>
+            <Button data-tour="flashcards-practise" variant="primary" disabled={!cardsHere} onClick={() => setPractise({ deck })}>
               {deck ? 'Practise deck' : 'Practise'}
             </Button>
           </>
         }
       />
+
+      <LanguageTabs onSwitch={closeAll} />
 
       {/* The deck tabs fill a line of their own; below them the filter on the left, sort and select on the right. */}
       <div className="flex flex-col gap-3">
@@ -342,9 +372,9 @@ export function LibraryPage() {
         <div className="rounded-section border border-line">
           <EmptyState
             icon={<Copy size={20} strokeWidth={1.6} />}
-            title={filter ? 'No cards match' : 'No cards here yet'}
+            title={!decks.length ? `No ${language.name} decks yet` : filter ? 'No cards match' : 'No cards here yet'}
             action={
-              !filter &&
+              (!filter || !decks.length) &&
               canEdit && (
                 <div className="flex gap-2">
                   <Button variant="outline" icon={<Upload size={15} strokeWidth={1.8} />} onClick={() => setImportOpen(true)}>
@@ -357,7 +387,7 @@ export function LibraryPage() {
               )
             }
           >
-            {filter ? 'Try another word.' : canEdit ? 'Add a word with its picture, or import a list from a spreadsheet.' : 'An Admin adds the cards.'}
+            {filter && decks.length ? 'Try another word.' : canEdit ? 'Add a word with its picture, or import a list from a spreadsheet.' : 'An Admin adds the cards.'}
           </EmptyState>
         </div>
       ) : (
@@ -384,7 +414,7 @@ export function LibraryPage() {
           </div>
           {wide && selected && !picking && (
             <section className="sticky top-8 flex min-w-0 flex-[1_1_280px] flex-col rounded-section border border-line bg-main p-2.5 pb-4 shadow-panel">
-              <CardDetail card={selected} deck={deckById.get(selected.deckId)} />
+              {detail}
             </section>
           )}
         </div>
@@ -429,7 +459,7 @@ export function LibraryPage() {
 
       {!wide && (
         <Dialog open={!picking && !!selectedId && !!selected} onClose={() => select(null)} title="Card">
-          {selected && <CardDetail card={selected} deck={deckById.get(selected.deckId)} />}
+          {detail}
         </Dialog>
       )}
       {canEdit && (
@@ -438,7 +468,7 @@ export function LibraryPage() {
           <ImportCsvDialog open={importOpen} onClose={() => setImportOpen(false)} defaultDeckId={deck?.id} />
         </>
       )}
-      <PractiseDialog deck={deck} open={practiseOpen} onClose={() => setPractiseOpen(false)} />
+      <PractiseDialog deck={practise?.deck} open={!!practise} onClose={() => setPractise(null)} />
       <PracticeHistoryDialog open={historyOpen} onClose={() => setHistoryOpen(false)} />
     </>
   )

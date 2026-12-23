@@ -71,8 +71,8 @@ export function CardImage({
   )
 }
 
-/** First letter of the word, skipping articles: "der Hund" -> "H". */
+/** First letter of the word, skipping articles: "der Hund" -> "H", "l'école" -> "É". */
 function initial(text: string): string {
-  const word = text.replace(/^(der|die|das)\s+/i, '').trim()
+  const word = text.replace(/^(?:(?:der|die|das|le|la|les|the)\s+|l['’])/i, '').trim()
   return [...word][0]?.toUpperCase() ?? ''
 }

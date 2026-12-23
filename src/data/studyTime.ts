@@ -2,12 +2,18 @@ import { useEffect, useRef } from 'react'
 import { newId } from '@/db/db'
 import { hideActivity, noteInput, showActivity, startActivity, tickActivity } from '@lernzeit/core/activity'
 import { MINUTE } from '@lernzeit/core/time'
-import { useActiveTimer } from './hooks'
+import { pickStoryTopic } from '@lernzeit/core/stories'
+import { useActiveTimer, useAllDecks, useTopics } from './hooks'
 
 const INPUT_EVENTS = ['pointerdown', 'keydown', 'scroll', 'wheel', 'touchmove'] as const
 const TICK_MS = 15_000
 /** Saves at most this often; the last bit is saved on leaving. */
 const SAVE_EVERY_MS = 10_000
+
+/** Where time on Questions, grammar and Sentences goes: the Topic of the first Deck that has one, whatever its Learning language. */
+export function useStudyTopicId(): string | undefined {
+  return pickStoryTopic(useAllDecks() ?? [], useTopics())
+}
 
 export interface ActiveRun {
   runId: string

@@ -1,28 +1,26 @@
 import type { Card, CardReview } from './types'
+import type { LanguageCode } from './languages'
 import { State } from './srs'
+import { englishForms, frenchForms, joinedWords } from './readerForms'
+import { alternatives, FormSet, INFLECTED, LISTED, lookupKey, withoutArticle, wordMatches, wordsOf, type Form } from './textWords'
+
+export { lookupKey, wordMatches, wordsOf, type Form }
 
 /*
- * Reading stories with your decks: split a German text into words, find the
- * cards each word is a form of, and say how well you know it.
+ * Reading stories and Sentences with your decks: split a text into words by the rules of its
+ * Learning language, find the cards each word is a form of, and say how well you know it.
  *
  * Matching is done on forms, not on grammar. Each card lists the forms it
  * stands for: the word itself, its plural and verb forms (as written on the
- * card), and the regular endings German adds to them. Forms written on the
+ * card), and the regular endings its language adds to them. Forms written on the
  * card win over forms built from an ending, so "liebt" goes to lieben, not
- * to a guess from leben.
+ * to a guess from leben. French and English forms are in readerForms.ts.
  */
 
 /* --------------------------------------------------------------- Text ---- */
 
-/** Letters with their marks (Arabic vowel signs), joined by hyphens: "Hund", "E-Mail", "Straße". */
-const WORD_RE = /[\p{L}\p{M}]+(?:-[\p{L}\p{M}]+)*/gu
 const SPACES_RE = /^\s+$/
 const SENTENCE_END_RE = /[.!?…:؟]/
-
-/** The lowercase key words are looked up by. Umlauts and ß stay: schon is not schön. */
-export function lookupKey(text: string): string {
-  return text.toLocaleLowerCase('de-DE')
-}
 
 /** Paragraphs are separated by an empty line; single line breaks join into one paragraph. */
 export function splitParagraphs(text: string): string[] {
@@ -41,8 +39,9 @@ export function alignTranslation(text: string, translation: string | undefined):
   return de.length === en.length ? en : null
 }
 
-export function countWords(text: string): number {
-  return text.match(WORD_RE)?.length ?? 0
+/** Running words, split by the rules of the text's language: "l'école" is two words in French. */
+export function countWords(text: string, language: LanguageCode = 'de'): number {
+  return wordMatches(text, language).length
 }
 
 /** Minutes to read at a learner's pace of about 100 words a minute. */
@@ -59,13 +58,13 @@ export interface Segment {
   key?: string
 }
 
-export function tokenize(paragraph: string): Segment[] {
+export function tokenize(paragraph: string, language: LanguageCode = 'de'): Segment[] {
   const segments: Segment[] = []
   let last = 0
-  for (const match of paragraph.matchAll(WORD_RE)) {
-    if (match.index > last) segments.push({ text: paragraph.slice(last, match.index), start: last })
-    segments.push({ text: match[0], start: match.index, key: lookupKey(match[0]) })
-    last = match.index + match[0].length
+  for (const word of wordMatches(paragraph, language)) {
+    if (word.start > last) segments.push({ text: paragraph.slice(last, word.start), start: last })
+    segments.push({ text: word.text, start: word.start, key: lookupKey(word.text) })
+    last = word.start + word.text.length
   }
   if (last < paragraph.length) segments.push({ text: paragraph.slice(last), start: last })
   return segments
@@ -83,21 +82,10 @@ export function sentenceAt(paragraph: string, offset: number): string {
 
 /* -------------------------------------------------------------- Forms ---- */
 
-/** Written on the card: the word, its plural, its verb forms. */
-const LISTED = 2
-/** Built from a regular ending. */
-const INFLECTED = 1
-
 /** Sentence cards longer than this ("Wie spät ist es jetzt?") are not looked for in stories. */
 const MAX_SENTENCE_WORDS = 3
 
-export interface Form {
-  /** Lookup keys, one per word: ["zu", "hause"] */
-  words: string[]
-  strength: number
-}
-
-export type LexCard = Pick<Card, 'id' | 'type' | 'german' | 'gender' | 'plural' | 'verbForms' | 'partOfSpeech'>
+export type LexCard = Pick<Card, 'id' | 'type' | 'german'> & Partial<Pick<Card, 'gender' | 'nounGender' | 'plural' | 'feminine' | 'verbForms' | 'conjugation' | 'partOfSpeech'>>
 
 /** Present tense of verbs that do not follow the rules. Only these forms are used for them. */
 const IRREGULAR_PRESENT: Record<string, string[]> = {
@@ -182,48 +170,9 @@ const KEEP_ER = new Set(['unser', 'euer'])
 /** Words that are not the verb itself: "ist gegangen", "freute sich". */
 const VERB_HELPERS = new Set(['ist', 'hat', 'sich'])
 const ARTICLE_PREFIX_RE = /^(?:der|die|das)\s+/i
-/**
- * Articles other languages write on the card: "le chien", "l'école", "el perro".
- * The text has the noun with any article, so the noun counts on its own too.
- */
-const WRITTEN_ARTICLES = new Set(['le', 'la', 'les', 'l', 'un', 'une', 'el', 'los', 'las', 'unos', 'unas', 'the'])
 const ARABIC_RE = /\p{Script=Arabic}/u
 /** Arabic writes "the", "and" and "with" onto the word: الكتاب, والكتاب, بالكتاب. */
 const ARABIC_PREFIXES = ['ال', 'وال', 'بال', 'فال', 'لل', 'و', 'ب', 'ل', 'ف']
-
-/** Lookup keys of every word in `text`. */
-function wordsOf(text: string): string[] {
-  return (text.match(WORD_RE) ?? []).map(lookupKey)
-}
-
-/** "der / die / das (pl.)" -> ["der", "die", "das"] */
-function alternatives(text: string): string[] {
-  return text
-    .replace(/\([^)]*\)/g, ' ')
-    .split('/')
-    .map((s) => s.trim())
-    .filter(Boolean)
-}
-
-/** Collects forms, keeping the strongest when one is added twice. */
-class FormSet {
-  private readonly forms = new Map<string, Form>()
-
-  add(words: string[], strength: number) {
-    if (!words.length || words.some((w) => !w)) return
-    const id = words.join(' ')
-    const existing = this.forms.get(id)
-    if (!existing || existing.strength < strength) this.forms.set(id, { words, strength })
-  }
-
-  addWord(word: string, strength: number) {
-    this.add([word], strength)
-  }
-
-  list(): Form[] {
-    return [...this.forms.values()]
-  }
-}
 
 function addNoun(forms: FormSet, word: string) {
   // des Hundes, des Autos; weak nouns: der Junge → den Jungen.
@@ -307,30 +256,31 @@ function addDeterminer(forms: FormSet, word: string) {
   for (const ending of DETERMINER_ENDINGS) forms.addWord(stem + ending, INFLECTED)
 }
 
-/** The word without the article written before it: ["le", "chien"] -> ["chien"]. */
-function withoutArticle(words: string[]): string[] {
-  return words.length > 1 && WRITTEN_ARTICLES.has(words[0]) ? words.slice(1) : words
-}
-
 function addArabic(forms: FormSet, word: string) {
   const base = word.startsWith('ال') && word.length > 3 ? word.slice(2) : word
   forms.addWord(base, LISTED)
   for (const prefix of ARABIC_PREFIXES) forms.addWord(prefix + base, INFLECTED)
 }
 
-/** Every form a card stands for in a text. Cloze cards stand for none. */
-export function cardForms(card: LexCard): Form[] {
+/** Every form a card stands for in a text of its language. Cloze cards stand for none. */
+export function cardForms(card: LexCard, language: LanguageCode = 'de'): Form[] {
   const forms = new FormSet()
   if (card.type === 'cloze') return []
 
   if (card.type === 'sentence') {
     for (const alternative of alternatives(card.german)) {
-      const words = wordsOf(alternative)
+      const words = wordsOf(alternative, language)
       if (words.length <= MAX_SENTENCE_WORDS) forms.add(words, LISTED)
     }
     return forms.list()
   }
+  if (language === 'fr') frenchForms(card, forms)
+  else if (language === 'en') englishForms(card, forms)
+  else germanForms(card, forms)
+  return forms.list()
+}
 
+function germanForms(card: LexCard, forms: FormSet) {
   const pos = card.partOfSpeech?.toLowerCase()
   const noun = !!card.gender || pos === 'noun'
   const verb = !noun && (pos === 'verb' || !!card.verbForms)
@@ -360,7 +310,6 @@ export function cardForms(card: LexCard): Form[] {
   }
   if (noun && card.plural) addPlural(forms, card.plural)
   if (verb && card.verbForms) addVerbForms(forms, card.verbForms)
-  return forms.list()
 }
 
 /* ------------------------------------------------------------ Lexicon ---- */
@@ -378,15 +327,18 @@ export interface Lexicon {
   byFirst: Map<string, LexEntry[]>
   /** Longest phrase, in words. */
   maxWords: number
+  /** The Learning language of the cards, and of the texts read with them. */
+  language: LanguageCode
 }
 
-export function buildLexicon(cards: LexCard[]): Lexicon {
+/** The forms of the cards of one Learning language, to read texts of that language with. */
+export function buildLexicon(cards: LexCard[], language: LanguageCode = 'de'): Lexicon {
   const byFirst = new Map<string, LexEntry[]>()
   let maxWords = 1
   for (const card of cards) {
     const noun = card.type === 'word' && (!!card.gender || card.partOfSpeech?.toLowerCase() === 'noun')
     const capital = noun || STARTS_WITH_CAPITAL_RE.test(card.german)
-    for (const form of cardForms(card)) {
+    for (const form of cardForms(card, language)) {
       const entry: LexEntry = { ...form, cardId: card.id, capital }
       const list = byFirst.get(form.words[0])
       if (list) list.push(entry)
@@ -394,7 +346,7 @@ export function buildLexicon(cards: LexCard[]): Lexicon {
       maxWords = Math.max(maxWords, form.words.length)
     }
   }
-  return { byFirst, maxWords }
+  return { byFirst, maxWords, language }
 }
 
 /** A word or phrase of a paragraph, or the text between words. */
@@ -412,11 +364,14 @@ export interface Piece {
 function longestMatch(segments: Segment[], i: number, lexicon: Lexicon): { end: number; entries: LexEntry[] } | undefined {
   const candidates = lexicon.byFirst.get(segments[i].key!)
   if (!candidates) return undefined
-  // Words and gaps alternate, so the next word is two segments on.
+  // The next word follows a space, or comes straight after an elided one: "d'" + "accord".
   const run = [i]
-  for (let j = i + 1; j + 1 < segments.length && run.length < lexicon.maxWords; j += 2) {
-    if (!SPACES_RE.test(segments[j].text)) break
-    run.push(j + 1)
+  for (let at = i; run.length < lexicon.maxWords; ) {
+    const next = segments[at + 1]
+    if (next?.key && segments[at].key!.endsWith("'")) at += 1
+    else if (next && SPACES_RE.test(next.text) && segments[at + 2]?.key) at += 2
+    else break
+    run.push(at)
   }
   for (let n = run.length; n >= 1; n--) {
     const keys = run.slice(0, n).map((index) => segments[index].key)
@@ -427,15 +382,25 @@ function longestMatch(segments: Segment[], i: number, lexicon: Lexicon): { end: 
 }
 
 /**
- * Best cards for a match. Mid-sentence, a capital points to cards written
- * with one (nouns, Sie) and a small letter to the rest; at the start of a
- * sentence either can be meant. Then forms written on the card beat forms
- * built from an ending.
+ * A word joined from two that has no card of its own, matched by its main word: "j'" by je, "du"
+ * by de, "don't" by do, "John's" by John, "geht's" by geht.
  */
-function rankEntries(entries: LexEntry[], surface: string, sentenceStart: boolean): string[] {
+function joinedMatch(segment: Segment, i: number, lexicon: Lexicon): { end: number; entries: LexEntry[] } | undefined {
+  const entries = joinedWords(segment.key!, lexicon.language).flatMap((key) => (lexicon.byFirst.get(key) ?? []).filter((e) => e.words.length === 1))
+  return entries.length ? { end: i, entries } : undefined
+}
+
+/**
+ * Best cards for a match. In German, mid-sentence, a capital points to cards
+ * written with one (nouns, Sie) and a small letter to the rest; at the start
+ * of a sentence either can be meant. French and English show every card of
+ * the word: "work" as a noun and as a verb. Then forms written on the card
+ * beat forms built from an ending.
+ */
+function rankEntries(entries: LexEntry[], surface: string, sentenceStart: boolean, language: LanguageCode): string[] {
   const capital = STARTS_WITH_CAPITAL_RE.test(surface)
   let pool = entries
-  if (!(capital && sentenceStart)) {
+  if (language === 'de' && !(capital && sentenceStart)) {
     const preferred = pool.filter((e) => e.capital === capital)
     if (preferred.length) pool = preferred
   }
@@ -445,7 +410,7 @@ function rankEntries(entries: LexEntry[], surface: string, sentenceStart: boolea
 
 /** Splits a paragraph into pieces and finds the cards behind each word. */
 export function annotate(paragraph: string, lexicon: Lexicon): Piece[] {
-  const segments = tokenize(paragraph)
+  const segments = tokenize(paragraph, lexicon.language)
   const pieces: Piece[] = []
   let sentenceStart = true
   for (let i = 0; i < segments.length; i++) {
@@ -455,14 +420,14 @@ export function annotate(paragraph: string, lexicon: Lexicon): Piece[] {
       if (SENTENCE_END_RE.test(segment.text)) sentenceStart = true
       continue
     }
-    const match = longestMatch(segments, i, lexicon)
+    const match = longestMatch(segments, i, lexicon) ?? joinedMatch(segment, i, lexicon)
     if (match) {
       const last = segments[match.end]
       pieces.push({
         text: paragraph.slice(segment.start, last.start + last.text.length),
         start: segment.start,
-        words: (match.end - i) / 2 + 1,
-        cardIds: rankEntries(match.entries, segment.text, sentenceStart),
+        words: segments.slice(i, match.end + 1).filter((s) => s.key).length,
+        cardIds: rankEntries(match.entries, segment.text, sentenceStart, lexicon.language),
       })
       i = match.end
     } else {

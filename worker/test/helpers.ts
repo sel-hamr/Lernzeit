@@ -1,7 +1,7 @@
 import { SELF } from 'cloudflare:test'
 import { env } from 'cloudflare:workers'
 import type { Library } from '@lernzeit/core/fold'
-import { recordId, type SyncTable } from '@lernzeit/core/sync'
+import { SYNC_VERSION, SYNC_VERSION_HEADER, recordId, type SyncTable } from '@lernzeit/core/sync'
 import { applyChanges } from '../src/changes.ts'
 import { hashPassword } from '../src/password.ts'
 
@@ -21,6 +21,13 @@ export function login(body: unknown, ip = freshIp()): Promise<Response> {
     headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': ip },
     body: JSON.stringify(body),
   })
+}
+
+/** A request to `/api/sync/*` from an app that is up to date: it carries the sync version. */
+export function syncFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  const headers = new Headers(init.headers)
+  headers.set(SYNC_VERSION_HEADER, String(SYNC_VERSION))
+  return SELF.fetch(url, { ...init, headers })
 }
 
 /** `lz_session=<value>` from a Set-Cookie header, ready to send back as a Cookie header. */

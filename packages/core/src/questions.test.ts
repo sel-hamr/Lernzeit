@@ -46,19 +46,19 @@ describe('compareWithAnswer', () => {
   const mine = 'Ich bin Softwareentwickler.'
 
   it('accepts other spacing or punctuation, and names a slip in capitals', () => {
-    expect(compareWithAnswer('Ich bin  Softwareentwickler', mine)).toEqual({ kind: 'same' })
-    expect(compareWithAnswer('ich bin Softwareentwickler.', mine)).toMatchObject({ kind: 'close', notes: ['Check the capital letters'] })
+    expect(compareWithAnswer('Ich bin  Softwareentwickler', mine, 'de')).toEqual({ kind: 'same' })
+    expect(compareWithAnswer('ich bin Softwareentwickler.', mine, 'de')).toMatchObject({ kind: 'close', notes: ['Check the capital letters'] })
   })
 
   it('shows small slips letter by letter', () => {
-    const result = compareWithAnswer('Ich bin Software Entwickler.', mine)
+    const result = compareWithAnswer('Ich bin Software Entwickler.', mine, 'de')
     expect(result.kind).toBe('close')
     if (result.kind !== 'close') return
     expect(result.diff.some((p) => p.kind === 'extra')).toBe(true)
-    expect(compareWithAnswer('Ich wohne in Munchen.', 'Ich wohne in München.')).toMatchObject({ kind: 'close', notes: ['Watch the umlauts'] })
+    expect(compareWithAnswer('Ich wohne in Munchen.', 'Ich wohne in München.', 'de')).toMatchObject({ kind: 'close', notes: ['Watch the umlauts'] })
   })
 
   it('treats another sentence as a different answer, not a mistake', () => {
-    expect(compareWithAnswer('Ich arbeite als Lehrer an einer Schule.', mine)).toEqual({ kind: 'different' })
+    expect(compareWithAnswer('Ich arbeite als Lehrer an einer Schule.', mine, 'de')).toEqual({ kind: 'different' })
   })
 })

@@ -2,12 +2,15 @@
  * The Worker's API from the phone, as the web's src/sync/api.ts but over an absolute URL and with
  * the device token as `Authorization: Bearer` instead of a cookie. Every call throws OfflineError
  * when the request cannot be made or gets no answer in time, SignedOutError on 401 (after telling
- * `onSignedOut`), ResyncNeededError on a 409 that asks for a resync, and ApiError on any other
- * refusal, with the server's message. Images go as bytes; reading and writing files is the caller's.
+ * `onSignedOut`), UpdateNeededError on 426, ResyncNeededError on a 409 that asks for a resync, and
+ * ApiError on any other refusal, with the server's message. Every sync request carries the app's
+ * sync version. Images go as bytes; reading and writing files is the caller's.
  */
-import type { PullResponse, PushResponse, SyncChange } from '@lernzeit/core/sync'
+import { SYNC_VERSION, SYNC_VERSION_HEADER, UPDATE_NEEDED, type PullResponse, type PushResponse, type SyncChange } from '@lernzeit/core/sync'
 import { isResync } from '@lernzeit/core/syncRules'
 import type { Role } from '@lernzeit/core/roles'
+import type { LanguageCode } from '@lernzeit/core/languages'
+import { openRouterSpeechBody, type SpeechMaterial } from '@lernzeit/core/openRouterVoices'
 
 export class ApiError extends Error {
   readonly status: number
@@ -31,6 +34,14 @@ export class ResyncNeededError extends ApiError {
   constructor(message = 'Resync needed') {
     super(409, message)
     this.name = 'ResyncNeededError'
+  }
+}
+
+/** This app is too old to sync: the Worker's sync version was raised (`SYNC_VERSION` in core). Nothing is lost; it syncs again once updated. */
+export class UpdateNeededError extends ApiError {
+  constructor(message = UPDATE_NEEDED) {
+    super(426, message)
+    this.name = 'UpdateNeededError'
   }
 }
 
@@ -76,6 +87,8 @@ export interface ApiOptions {
 /** How long a call may take, answer and body included. */
 const JSON_TIMEOUT = 30_000
 const IMAGE_TIMEOUT = 120_000
+/** The Worker waits 30 s for OpenRouter; past that the phone voice reads. */
+const SPEECH_TIMEOUT = 35_000
 
 export interface Api {
   /** A wrong email or password is an ApiError with status 401, not SignedOutError. */
@@ -98,6 +111,13 @@ export interface Api {
   mcpInfo(): Promise<{ url: string }>
   /** The apps connected to the connector, newest first. */
   connectedApps(): Promise<ConnectedApp[]>
+  /** The voice OpenRouter reads each Learning language with; a language without one is not offered. */
+  openRouterVoices(): Promise<{ voices: unknown }>
+  /**
+   * OpenRouter's audio of `text`, through the Worker. Library audio is kept in the cloud for every
+   * User; a Sentence's is not. ApiError 429 once the day's characters are spent.
+   */
+  openRouterSpeech(language: LanguageCode, text: string, material: SpeechMaterial): Promise<{ bytes: ArrayBuffer; type: string }>
 }
 
 type Read<T> = (response: Response) => Promise<T>
@@ -109,6 +129,7 @@ export function createApi({ baseUrl, getToken, onSignedOut, fetch: fetchImpl }: 
 
   async function exchange<T>(path: string, init: RequestInit, read: Read<T>, authenticated: boolean): Promise<T> {
     const headers = new Headers(init.headers)
+    if (path.startsWith('/sync/')) headers.set(SYNC_VERSION_HEADER, String(SYNC_VERSION))
     let sentToken: string | null = null
     if (authenticated) {
       const token = await getToken()
@@ -136,6 +157,7 @@ export function createApi({ baseUrl, getToken, onSignedOut, fetch: fetchImpl }: 
       onSignedOut?.(sentToken)
       throw new SignedOutError(message)
     }
+    if (response.status === 426) throw new UpdateNeededError(message)
     if (isResync(response.status, body)) throw new ResyncNeededError(message)
     throw new ApiError(response.status, message ?? `The server answered ${response.status}.`)
   }
@@ -171,6 +193,14 @@ export function createApi({ baseUrl, getToken, onSignedOut, fetch: fetchImpl }: 
     resetProgress: () => post('/sync/reset-progress', {}, json<{ at: number }>),
     mcpInfo: () => request('/mcp/info', {}, json<{ url: string }>),
     connectedApps: () => request('/mcp/grants', {}, json<ConnectedApp[]>),
+    openRouterVoices: () => request('/voices', {}, json<{ voices: unknown }>),
+    openRouterSpeech: (language, text, material) =>
+      request(
+        '/voices/speech',
+        { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(openRouterSpeechBody(language, text, material)) },
+        async (response) => ({ bytes: await response.arrayBuffer(), type: response.headers.get('Content-Type') ?? 'audio/mpeg' }),
+        { timeout: SPEECH_TIMEOUT },
+      ),
     push: (changes) => post('/sync/push', { changes }, json<PushResponse>),
     pull: (cursor) => request(`/sync/pull?cursor=${encodeURIComponent(cursor)}`, {}, json<PullResponse>),
     putImage: (id, bytes, type) =>

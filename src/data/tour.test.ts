@@ -4,7 +4,7 @@ import { LernzeitDB, updateSettings } from '@/db/db'
 import { setFetch } from '@/sync/api'
 import { signedIn, useTestCloud } from '@/test/cloud'
 import { resetAllData } from './io'
-import { setUpLernzeit, startEmpty } from './starter'
+import { setLearningLanguage } from './learningLanguage'
 import { getTourFacts, getTourState, markTourSeen, queueTour } from './tour'
 
 let database: LernzeitDB
@@ -38,18 +38,8 @@ describe('tour state', () => {
     expect(await getTourState(database)).toBe('pending')
   })
 
-  it('follows the welcome screen when topics are set up', async () => {
-    await setUpLernzeit([{ name: 'AI', minutes: 30 }], undefined, database)
-    expect(await getTourState(database)).toBe('pending')
-  })
-
-  it('follows the welcome screen when starting empty', async () => {
-    await startEmpty(database)
-    expect(await getTourState(database)).toBe('pending')
-  })
-
   it('knows when there is nothing to practise or read', async () => {
-    expect(await getTourFacts(database)).toEqual({ cards: false, story: undefined, recall: true })
+    expect(await getTourFacts(database)).toEqual({ language: 'de', cards: false, story: undefined, recall: true })
   })
 
   it('opens the story highest in the list that has word notes', async () => {
@@ -69,6 +59,16 @@ describe('tour state', () => {
       { ...base, id: 'newer', title: 'Newer', createdAt: 2 },
     ] as never)
     expect((await getTourFacts(database)).story).toBe('newer')
+  })
+
+  it('is about the current Learning language', async () => {
+    await database.decks.add({ id: 'tiere', name: 'Tiere' } as never)
+    await database.cards.add({ id: 'Hund', deckId: 'tiere' } as never)
+    const base = { tags: [], text: 'Un jour.', createdAt: 1 }
+    await database.stories.bulkAdd([{ ...base, id: 'german', title: 'Ein Tag' }, { ...base, id: 'french', title: 'Un jour', language: 'fr' }] as never)
+    expect(await getTourFacts(database)).toMatchObject({ cards: true, story: 'german' })
+    await setLearningLanguage('fr', database)
+    expect(await getTourFacts(database)).toMatchObject({ language: 'fr', cards: false, story: 'french' })
   })
 
   it('knows when practice asks you to type', async () => {

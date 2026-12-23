@@ -11,6 +11,7 @@ import { vi } from 'vitest'
 import { FeedbackProvider } from '@/components/ui/feedback'
 import { UIProvider } from '@/app/ui'
 import { LibraryAccessProvider } from '@/app/libraryAccess'
+import { LearningLanguageProvider } from '@/app/learningLanguage'
 import type { Account } from '@/sync/account'
 import type { Role } from '@lernzeit/core/roles'
 
@@ -70,16 +71,22 @@ export async function renderPage(page: ReactElement, { viewer, path = '/', route
   stubBrowser()
   const container = document.createElement('div')
   document.body.append(container)
-  const router = createMemoryRouter([{ path: route, element: page }], { initialEntries: [path] })
-  const tree = createElement(
+  // Inside the router, as in the app, so the editors UIProvider opens can link to pages too.
+  const element = createElement(
     LibraryAccessProvider,
     { account: accountOf(viewer) },
-    createElement(FeedbackProvider, null, createElement(UIProvider, null, createElement(RouterProvider, { router }))),
+    createElement(LearningLanguageProvider, null, createElement(FeedbackProvider, null, createElement(UIProvider, null, page))),
   )
+  const router = createMemoryRouter([{ path: route, element }], { initialEntries: [path] })
+  const tree = createElement(RouterProvider, { router })
   let root: Root | undefined
   await act(async () => {
     root = createRoot(container)
     root.render(tree)
+  })
+  // Nothing is there until the providers have read the current Learning language.
+  await vi.waitFor(() => {
+    if (!container.childElementCount) throw new Error('The page did not open')
   })
   const controls = () => [...container.querySelectorAll<HTMLElement>('button, a, [role="button"]')]
   const nameOf = (el: HTMLElement) => (el.getAttribute('aria-label') ?? el.textContent ?? '').trim()

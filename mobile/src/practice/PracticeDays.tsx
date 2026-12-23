@@ -1,11 +1,13 @@
 import { formatPracticeDay, monthOf, wordCount } from '@lernzeit/core/practiceDays'
-import { germanText, stripCloze } from '@lernzeit/core/german'
+import { stripCloze } from '@lernzeit/core/german'
+import { cardText } from '@lernzeit/core/wordCards'
 import { parseDateKey, weekdayOf, WEEKDAY_SHORT } from '@lernzeit/core/time'
 import { useRouter } from 'expo-router'
 import { CalendarDays, Play } from 'lucide-react-native'
 import { useState } from 'react'
 import { Text, View } from 'react-native'
 import { Screen } from '../components/Screen'
+import { useLanguage } from '../data/learningLanguage'
 import { useToday } from '../data/useToday'
 import { FadeInUp } from '../motion'
 import { numbers, useTheme } from '../theme'
@@ -17,10 +19,11 @@ const PAGE = 45
 
 const monthLabel = (day: string) => parseDateKey(day).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
 
-/** Every day you practised flashcards, one row each, by month: open a day for its words, or practise today again. */
+/** Every day you practised flashcards of the current Learning language, one row each, by month: open a day for its words, or practise today again. */
 export function PracticeDays() {
   const { colors, spacing } = useTheme()
   const router = useRouter()
+  const { code, name } = useLanguage()
   const days = usePracticeDays()
   const today = useToday()
   const [shown, setShown] = useState(PAGE)
@@ -43,7 +46,7 @@ export function PracticeDays() {
             label={`Practise today · ${todays.words.length.toLocaleString('en')}`}
             size="lg"
             icon={<Play size={15} color={colors.onPrimary} fill={colors.onPrimary} />}
-            onPress={() => router.push({ pathname: '/practice', params: { day: today } })}
+            onPress={() => router.push({ pathname: '/practice', params: { day: today, language: code } })}
             haptic="tap"
           />
         ) : undefined
@@ -51,7 +54,7 @@ export function PracticeDays() {
     >
       {days.length === 0 ? (
         <FadeInUp>
-          <EmptyState icon={CalendarDays} title="Your practice days show up here" body="Every word you practise is added to that day, so you can practise the whole day again later." />
+          <EmptyState icon={CalendarDays} title={`No ${name} practice days yet`} body="Every word you practise is added to that day, so you can practise the whole day again later." />
         </FadeInUp>
       ) : (
         <>
@@ -60,7 +63,7 @@ export function PracticeDays() {
               <MonthHeader label={monthLabel(group.days[0].day)} days={group.days} />
               <GroupedList>
                 {group.days.map((d) => (
-                  <DayRow key={d.day} entry={d} today={today} onPress={() => router.push({ pathname: '/practice-day', params: { day: d.day } })} />
+                  <DayRow key={d.day} entry={d} today={today} onPress={() => router.push({ pathname: '/practice-day', params: { day: d.day, language: code } })} />
                 ))}
               </GroupedList>
             </FadeInUp>
@@ -86,11 +89,12 @@ function MonthHeader({ label, days }: { label: string; days: DayWords[] }) {
 /** A date badge, the day's name, a line of its words and how many. */
 function DayRow({ entry, today, onPress }: { entry: DayWords; today: string; onPress: () => void }) {
   const { colors, type, fonts } = useTheme()
+  const { code } = useLanguage()
   const isToday = entry.day === today
   const label = formatPracticeDay(entry.day, today)
   const preview = entry.words
     .slice(0, 6)
-    .map((c) => stripCloze(germanText(c)))
+    .map((c) => stripCloze(cardText(c, code)))
     .join(', ')
   return (
     <Row

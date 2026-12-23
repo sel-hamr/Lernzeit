@@ -1,4 +1,5 @@
-import type { StoryWord } from './types'
+import type { Gender, StoryWord } from './types'
+import type { LanguageCode } from './languages'
 import { lookupKey, tokenize, type Piece } from './reader'
 
 /*
@@ -9,9 +10,9 @@ import { lookupKey, tokenize, type Piece } from './reader'
  */
 
 /** Offsets of `word` in `text`, as whole words in any case. */
-function wordOffsets(text: string, word: string): number[] {
+function wordOffsets(text: string, word: string, language: LanguageCode): number[] {
   const key = lookupKey(word.trim())
-  return tokenize(text)
+  return tokenize(text, language)
     .filter((segment) => segment.key === key)
     .map((segment) => segment.start)
 }
@@ -30,10 +31,10 @@ function sentenceSpots(paragraphs: string[], sentence: string): { paragraph: num
 }
 
 /** What stops a note from reaching its word, in words an AI can act on; undefined when it fits. */
-export function placementProblem(paragraphs: string[], note: Pick<StoryWord, 'word' | 'sentence' | 'alsoTap'>): string | undefined {
+export function placementProblem(paragraphs: string[], note: Pick<StoryWord, 'word' | 'sentence' | 'alsoTap'>, language: LanguageCode = 'de'): string | undefined {
   const sentence = oneLine(note.sentence)
   if (!sentenceSpots(paragraphs, sentence).length) return 'The sentence is not in the story. Copy it exactly.'
-  const missing = [note.word, ...(note.alsoTap ?? [])].find((word) => !wordOffsets(sentence, word).length)
+  const missing = [note.word, ...(note.alsoTap ?? [])].find((word) => !wordOffsets(sentence, word, language).length)
   return missing === undefined ? undefined : `"${missing}" is not one word of that sentence. Copy one word exactly.`
 }
 
@@ -42,12 +43,14 @@ export interface StoryWordIndex {
   placed: Map<string, StoryWord>
   /** The first note on each word, for the same word in a sentence that has no note. */
   byWord: Map<string, StoryWord>
+  /** The story's Learning language, which splits its words. */
+  language: LanguageCode
 }
 
 const spotKey = (paragraph: number, offset: number) => `${paragraph}:${offset}`
 
 /** Places each note on its words. Notes that no longer fit the text are left out. */
-export function indexStoryWords(paragraphs: string[], notes: StoryWord[] = []): StoryWordIndex {
+export function indexStoryWords(paragraphs: string[], notes: StoryWord[] = [], language: LanguageCode = 'de'): StoryWordIndex {
   const placed = new Map<string, StoryWord>()
   const byWord = new Map<string, StoryWord>()
   for (const note of notes) {
@@ -56,19 +59,14 @@ export function indexStoryWords(paragraphs: string[], notes: StoryWord[] = []): 
     const sentence = oneLine(note.sentence)
     for (const { paragraph, start } of sentenceSpots(paragraphs, sentence)) {
       for (const word of [note.word, ...(note.alsoTap ?? [])]) {
-        for (const offset of wordOffsets(sentence, word)) {
+        for (const offset of wordOffsets(sentence, word, language)) {
           const spot = spotKey(paragraph, start + offset)
           if (!placed.has(spot)) placed.set(spot, note)
         }
       }
     }
   }
-  return { placed, byWord }
-}
-
-/** A note's dictionary form, with the article for a noun: what to show and what to save as a card. */
-export function baseFormText({ baseForm, gender }: Pick<StoryWord, 'baseForm' | 'gender'>): string {
-  return gender ? `${gender} ${baseForm}` : baseForm
+  return { placed, byWord, language }
 }
 
 export interface StoryWordMatch {
@@ -79,10 +77,31 @@ export interface StoryWordMatch {
 
 /** The note for a word of the text. A phrase such as "zu Hause" takes the note on any of its words. */
 export function storyWordAt(index: StoryWordIndex, paragraph: number, piece: Pick<Piece, 'text' | 'start'>): StoryWordMatch | undefined {
-  for (const segment of tokenize(piece.text)) {
+  for (const segment of tokenize(piece.text, index.language)) {
     const note = segment.key && index.placed.get(spotKey(paragraph, piece.start + segment.start))
     if (note) return { note, here: true }
   }
   const note = index.byWord.get(lookupKey(piece.text))
   return note && { note, here: false }
+}
+
+/** A word for each highlight in the reader's key, in each Learning language: new, learning, known, not in your decks. */
+export const HIGHLIGHT_SAMPLES: Record<LanguageCode, string[]> = {
+  de: ['Haus', 'gehen', 'gut', 'Nudeln'],
+  fr: ['maison', 'aller', 'bon', 'fromage'],
+  en: ['house', 'go', 'good', 'cheese'],
+}
+
+/** The articles the reader's key names with their gender colour: der, die and das; le and la; none in English. */
+export const GENDER_KEY: Record<LanguageCode, { article: string; colour: Gender }[]> = {
+  de: [
+    { article: 'der', colour: 'der' },
+    { article: 'die', colour: 'die' },
+    { article: 'das', colour: 'das' },
+  ],
+  fr: [
+    { article: 'le', colour: 'der' },
+    { article: 'la', colour: 'die' },
+  ],
+  en: [],
 }

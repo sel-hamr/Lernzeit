@@ -2,16 +2,25 @@
  * The rules a Sentence's words follow, for the tools that save Sentences and the apps that show
  * them (docs/sentences.md): which words a Sentence has, and how its word notes cover them.
  */
-import { lookupKey } from './reader'
+import { aName, learningLanguage, type LanguageCode } from './languages'
+import { lookupKey, wordMatches } from './reader'
 import { foldText } from './text'
 import { dateKey, daysBetween } from './time'
 import type { Sentence, SentenceStudy, SentenceWord } from './types'
 
 /**
- * Letters with their marks, joined by a hyphen or an apostrophe: "E-Mail" and "geht's" are one
- * word each. Punctuation and numbers written in digits are not words.
+ * What "Add with Claude" opens Claude with, in the current Learning language. The User finishes it
+ * with their sentence. A sentence in another of the languages is saved in its own, and Claude says so.
  */
-const WORD_RE = /[\p{L}\p{M}]+(?:[-'’][\p{L}\p{M}]+)*/gu
+export function saveSentencePrompt(code: LanguageCode): string {
+  return `Save this ${learningLanguage(code).name} sentence to Lernzeit: `
+}
+
+/** What the Sentences page says while the current Learning language has none. */
+export function noSentencesText(code: LanguageCode): string {
+  const { name } = learningLanguage(code)
+  return `Give Claude ${aName(name)} sentence and it saves it here, corrected, with a note on every word.`
+}
 
 /**
  * What two Sentences with the same German share: the text trimmed, its spaces collapsed, in lower
@@ -82,9 +91,13 @@ export interface SentenceToken {
   key: string
 }
 
-/** The words of a Sentence, in order, one per occurrence. */
-export function sentenceWords(german: string): SentenceToken[] {
-  return [...german.matchAll(WORD_RE)].map((match) => ({ text: match[0], key: lookupKey(match[0]) }))
+/**
+ * The words of a Sentence, in order, one per occurrence, split as stories are (reader's
+ * `wordMatches`): "geht's" and "don't" are one word, "l'école" two. Punctuation and numbers written
+ * in digits are not words.
+ */
+export function sentenceWords(german: string, language: LanguageCode = 'de'): SentenceToken[] {
+  return wordMatches(german, language).map((word) => ({ text: word.text, key: lookupKey(word.text) }))
 }
 
 /**
@@ -93,8 +106,8 @@ export function sentenceWords(german: string): SentenceToken[] {
  * case), and then the first later free word for each of its `alsoTap`. Stops at the first note
  * that does not fit.
  */
-function placeNotes(german: string, words: Pick<SentenceWord, 'word' | 'alsoTap'>[]) {
-  const tokens = sentenceWords(german)
+function placeNotes(german: string, words: Pick<SentenceWord, 'word' | 'alsoTap'>[], language: LanguageCode) {
+  const tokens = sentenceWords(german, language)
   const covered: (number | undefined)[] = tokens.map(() => undefined)
   const free = (i: number) => covered[i] === undefined
   let next = 0
@@ -123,16 +136,16 @@ export interface SentencePiece {
 }
 
 /** The German as the apps show it: every word with its note, and the spaces and punctuation between. */
-export function sentencePieces(german: string, words: Pick<SentenceWord, 'word' | 'alsoTap'>[]): SentencePiece[] {
-  const { covered } = placeNotes(german, words)
+export function sentencePieces(german: string, words: Pick<SentenceWord, 'word' | 'alsoTap'>[], language: LanguageCode = 'de'): SentencePiece[] {
+  const { covered } = placeNotes(german, words, language)
   const pieces: SentencePiece[] = []
   let last = 0
-  for (const [i, match] of [...german.matchAll(WORD_RE)].entries()) {
-    if (match.index > last) pieces.push({ text: german.slice(last, match.index), start: last, word: false })
+  for (const [i, match] of wordMatches(german, language).entries()) {
+    if (match.start > last) pieces.push({ text: german.slice(last, match.start), start: last, word: false })
     const note = covered[i]
-    const piece: SentencePiece = { text: match[0], start: match.index, word: true }
+    const piece: SentencePiece = { text: match.text, start: match.start, word: true }
     pieces.push(note === undefined ? piece : { ...piece, note })
-    last = match.index + match[0].length
+    last = match.start + match.text.length
   }
   if (last < german.length) pieces.push({ text: german.slice(last), start: last, word: false })
   return pieces
@@ -143,8 +156,8 @@ export function sentencePieces(german: string, words: Pick<SentenceWord, 'word' 
  * undefined when every word has exactly its note: one per word, in sentence order, one per
  * occurrence, a separable verb's other part taken by `alsoTap`.
  */
-export function wordNotesProblem(german: string, words: Pick<SentenceWord, 'word' | 'alsoTap'>[]): string | undefined {
-  const { tokens, covered, stuck } = placeNotes(german, words)
+export function wordNotesProblem(german: string, words: Pick<SentenceWord, 'word' | 'alsoTap'>[], language: LanguageCode = 'de'): string | undefined {
+  const { tokens, covered, stuck } = placeNotes(german, words, language)
   const order = 'Write one note per word, in sentence order, one per occurrence.'
   if (stuck) {
     const note = words[stuck.note]

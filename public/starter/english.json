@@ -1,0 +1,2884 @@
+{
+  "format": "lernzeit-starter",
+  "version": 1,
+  "topic": "English",
+  "language": "en",
+  "pack": {
+    "format": "lernzeit-cards",
+    "version": 1,
+    "decks": [
+      {
+        "id": "en-words",
+        "name": "English Words",
+        "language": "en",
+        "directions": {
+          "imageToDe": true,
+          "enToDe": true,
+          "deToEn": true
+        },
+        "topic": "English"
+      },
+      {
+        "id": "en-sentences",
+        "name": "English Everyday Sentences",
+        "language": "en",
+        "directions": {
+          "imageToDe": false,
+          "enToDe": true,
+          "deToEn": true
+        },
+        "topic": "English"
+      }
+    ],
+    "cards": [
+      {
+        "id": "en-0001",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "رجل",
+        "german": "man",
+        "plural": "men",
+        "partOfSpeech": "noun",
+        "exampleDe": "The man is reading the newspaper.",
+        "exampleEn": "الرجل يقرأ الجريدة.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "👨"
+      },
+      {
+        "id": "en-0002",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "امرأة",
+        "german": "woman",
+        "plural": "women",
+        "partOfSpeech": "noun",
+        "exampleDe": "The woman is drinking coffee.",
+        "exampleEn": "المرأة تشرب القهوة.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "👩"
+      },
+      {
+        "id": "en-0003",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "طفل",
+        "german": "child",
+        "plural": "children",
+        "partOfSpeech": "noun",
+        "exampleDe": "The child is playing in the park.",
+        "exampleEn": "الطفل يلعب في الحديقة.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🧒"
+      },
+      {
+        "id": "en-0004",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "عائلة",
+        "german": "family",
+        "partOfSpeech": "noun",
+        "exampleDe": "My family lives in London.",
+        "exampleEn": "عائلتي تسكن في لندن.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "👪"
+      },
+      {
+        "id": "en-0005",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "أب",
+        "german": "father",
+        "partOfSpeech": "noun",
+        "exampleDe": "My father works a lot.",
+        "exampleEn": "أبي يعمل كثيرا.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "👨‍👧"
+      },
+      {
+        "id": "en-0006",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "أم",
+        "german": "mother",
+        "partOfSpeech": "noun",
+        "exampleDe": "My mother cooks very well.",
+        "exampleEn": "أمي تطبخ جيدا جدا.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "👩‍👧"
+      },
+      {
+        "id": "en-0007",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "أخ",
+        "german": "brother",
+        "partOfSpeech": "noun",
+        "exampleDe": "I have one brother.",
+        "exampleEn": "عندي أخ واحد.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "👦"
+      },
+      {
+        "id": "en-0008",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "أخت",
+        "german": "sister",
+        "partOfSpeech": "noun",
+        "exampleDe": "My sister is ten years old.",
+        "exampleEn": "عمر أختي عشر سنوات.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "👧"
+      },
+      {
+        "id": "en-0009",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "صديق",
+        "german": "friend",
+        "partOfSpeech": "noun",
+        "exampleDe": "Tom is my best friend.",
+        "exampleEn": "توم أعز أصدقائي.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🧑‍🤝‍🧑"
+      },
+      {
+        "id": "en-0010",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "بيت",
+        "german": "house",
+        "partOfSpeech": "noun",
+        "exampleDe": "The house is big.",
+        "exampleEn": "البيت كبير.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🏠"
+      },
+      {
+        "id": "en-0011",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "غرفة",
+        "german": "room",
+        "partOfSpeech": "noun",
+        "exampleDe": "My room is small.",
+        "exampleEn": "غرفتي صغيرة.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🛏️"
+      },
+      {
+        "id": "en-0012",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "مطبخ",
+        "german": "kitchen",
+        "partOfSpeech": "noun",
+        "exampleDe": "We eat in the kitchen.",
+        "exampleEn": "نأكل في المطبخ.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🍳"
+      },
+      {
+        "id": "en-0013",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "باب",
+        "german": "door",
+        "partOfSpeech": "noun",
+        "exampleDe": "Please close the door.",
+        "exampleEn": "أغلق الباب من فضلك.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🚪"
+      },
+      {
+        "id": "en-0014",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "طاولة",
+        "german": "table",
+        "partOfSpeech": "noun",
+        "exampleDe": "The book is on the table.",
+        "exampleEn": "الكتاب على الطاولة.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🪑"
+      },
+      {
+        "id": "en-0015",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "سرير",
+        "german": "bed",
+        "partOfSpeech": "noun",
+        "exampleDe": "The bed is very comfortable.",
+        "exampleEn": "السرير مريح جدا.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🛏️"
+      },
+      {
+        "id": "en-0016",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "ماء",
+        "german": "water",
+        "partOfSpeech": "noun",
+        "exampleDe": "Can I have some water, please?",
+        "exampleEn": "هل يمكن أن أشرب بعض الماء من فضلك؟",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "💧"
+      },
+      {
+        "id": "en-0017",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "خبز",
+        "german": "bread",
+        "partOfSpeech": "noun",
+        "exampleDe": "I buy bread every morning.",
+        "exampleEn": "أشتري الخبز كل صباح.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🍞"
+      },
+      {
+        "id": "en-0018",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "قهوة",
+        "german": "coffee",
+        "partOfSpeech": "noun",
+        "exampleDe": "The coffee is hot.",
+        "exampleEn": "القهوة ساخنة.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "☕"
+      },
+      {
+        "id": "en-0019",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "شاي",
+        "german": "tea",
+        "partOfSpeech": "noun",
+        "exampleDe": "Do you want a cup of tea?",
+        "exampleEn": "هل تريد كوبا من الشاي؟",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🍵"
+      },
+      {
+        "id": "en-0020",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "حليب",
+        "german": "milk",
+        "partOfSpeech": "noun",
+        "exampleDe": "The milk is in the fridge.",
+        "exampleEn": "الحليب في الثلاجة.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🥛"
+      },
+      {
+        "id": "en-0021",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "تفاحة",
+        "german": "apple",
+        "partOfSpeech": "noun",
+        "exampleDe": "The apple is red.",
+        "exampleEn": "التفاحة حمراء.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🍎"
+      },
+      {
+        "id": "en-0022",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "جبن",
+        "german": "cheese",
+        "partOfSpeech": "noun",
+        "exampleDe": "I like cheese.",
+        "exampleEn": "أحب الجبن.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🧀"
+      },
+      {
+        "id": "en-0023",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "لحم",
+        "german": "meat",
+        "partOfSpeech": "noun",
+        "exampleDe": "He does not eat meat.",
+        "exampleEn": "هو لا يأكل اللحم.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🥩"
+      },
+      {
+        "id": "en-0024",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "سمك",
+        "german": "fish",
+        "plural": "fish",
+        "partOfSpeech": "noun",
+        "exampleDe": "The fish is fresh.",
+        "exampleEn": "السمك طازج.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🐟"
+      },
+      {
+        "id": "en-0025",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "كلب",
+        "german": "dog",
+        "partOfSpeech": "noun",
+        "exampleDe": "The dog is playing in the garden.",
+        "exampleEn": "الكلب يلعب في الحديقة.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🐕"
+      },
+      {
+        "id": "en-0026",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "قطة",
+        "german": "cat",
+        "partOfSpeech": "noun",
+        "exampleDe": "The cat is sleeping on the bed.",
+        "exampleEn": "القطة نائمة على السرير.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🐈"
+      },
+      {
+        "id": "en-0027",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "سيارة",
+        "german": "car",
+        "partOfSpeech": "noun",
+        "exampleDe": "Her car is new.",
+        "exampleEn": "سيارتها جديدة.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🚗"
+      },
+      {
+        "id": "en-0028",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "قطار",
+        "german": "train",
+        "partOfSpeech": "noun",
+        "exampleDe": "The train leaves at eight.",
+        "exampleEn": "القطار يغادر في الثامنة.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🚆"
+      },
+      {
+        "id": "en-0029",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "حافلة",
+        "german": "bus",
+        "partOfSpeech": "noun",
+        "exampleDe": "I take the bus to work.",
+        "exampleEn": "آخذ الحافلة إلى العمل.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🚌"
+      },
+      {
+        "id": "en-0030",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "مدينة",
+        "german": "city",
+        "partOfSpeech": "noun",
+        "exampleDe": "London is a big city.",
+        "exampleEn": "لندن مدينة كبيرة.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🏙️"
+      },
+      {
+        "id": "en-0031",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "شارع",
+        "german": "street",
+        "partOfSpeech": "noun",
+        "exampleDe": "I live on this street.",
+        "exampleEn": "أسكن في هذا الشارع.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🛣️"
+      },
+      {
+        "id": "en-0032",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "مدرسة",
+        "german": "school",
+        "partOfSpeech": "noun",
+        "exampleDe": "The children go to school.",
+        "exampleEn": "الأطفال يذهبون إلى المدرسة.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🏫"
+      },
+      {
+        "id": "en-0033",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "عمل",
+        "german": "work",
+        "partOfSpeech": "noun",
+        "exampleDe": "Work starts at nine.",
+        "exampleEn": "يبدأ العمل في التاسعة.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "💼"
+      },
+      {
+        "id": "en-0034",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "كتاب",
+        "german": "book",
+        "partOfSpeech": "noun",
+        "exampleDe": "I am reading a good book.",
+        "exampleEn": "أقرأ كتابا جيدا.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "📖"
+      },
+      {
+        "id": "en-0035",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "يوم",
+        "german": "day",
+        "partOfSpeech": "noun",
+        "exampleDe": "Have a nice day!",
+        "exampleEn": "يوما سعيدا!",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "📅"
+      },
+      {
+        "id": "en-0036",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "أسبوع",
+        "german": "week",
+        "partOfSpeech": "noun",
+        "exampleDe": "A week has seven days.",
+        "exampleEn": "في الأسبوع سبعة أيام.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🗓️"
+      },
+      {
+        "id": "en-0037",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "وقت",
+        "german": "time",
+        "partOfSpeech": "noun",
+        "exampleDe": "What time is it?",
+        "exampleEn": "كم الساعة؟",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "⏰"
+      },
+      {
+        "id": "en-0038",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "صباح",
+        "german": "morning",
+        "partOfSpeech": "noun",
+        "exampleDe": "I drink coffee in the morning.",
+        "exampleEn": "أشرب القهوة في الصباح.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🌅"
+      },
+      {
+        "id": "en-0039",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "مساء",
+        "german": "evening",
+        "partOfSpeech": "noun",
+        "exampleDe": "In the evening I watch a film.",
+        "exampleEn": "في المساء أشاهد فيلما.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🌆"
+      },
+      {
+        "id": "en-0040",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "شمس",
+        "german": "sun",
+        "partOfSpeech": "noun",
+        "exampleDe": "The sun is shining.",
+        "exampleEn": "الشمس مشرقة.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "☀️"
+      },
+      {
+        "id": "en-0041",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "كان",
+        "german": "be",
+        "verbForms": "be – was/were – been",
+        "partOfSpeech": "verb",
+        "exampleDe": "I am a student.",
+        "exampleEn": "أنا طالب.",
+        "tags": [
+          "A1",
+          "verb"
+        ]
+      },
+      {
+        "id": "en-0042",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "ملك; كان عنده",
+        "german": "have",
+        "verbForms": "have – had – had",
+        "partOfSpeech": "verb",
+        "exampleDe": "I have a cat.",
+        "exampleEn": "عندي قطة.",
+        "tags": [
+          "A1",
+          "verb"
+        ]
+      },
+      {
+        "id": "en-0043",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "ذهب",
+        "german": "go",
+        "verbForms": "go – went – gone",
+        "partOfSpeech": "verb",
+        "exampleDe": "We go to the market on Saturdays.",
+        "exampleEn": "نذهب إلى السوق أيام السبت.",
+        "tags": [
+          "A1",
+          "verb"
+        ],
+        "emoji": "🚶"
+      },
+      {
+        "id": "en-0044",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "فعل",
+        "german": "do",
+        "verbForms": "do – did – done",
+        "partOfSpeech": "verb",
+        "exampleDe": "What do you do?",
+        "exampleEn": "ماذا تعمل؟",
+        "tags": [
+          "A1",
+          "verb"
+        ]
+      },
+      {
+        "id": "en-0045",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "أكل",
+        "german": "eat",
+        "verbForms": "eat – ate – eaten",
+        "partOfSpeech": "verb",
+        "exampleDe": "We eat at one o’clock.",
+        "exampleEn": "نأكل في الساعة الواحدة.",
+        "tags": [
+          "A1",
+          "verb"
+        ],
+        "emoji": "🍽️"
+      },
+      {
+        "id": "en-0046",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "شرب",
+        "german": "drink",
+        "verbForms": "drink – drank – drunk",
+        "partOfSpeech": "verb",
+        "exampleDe": "Do you drink tea?",
+        "exampleEn": "هل تشرب الشاي؟",
+        "tags": [
+          "A1",
+          "verb"
+        ],
+        "emoji": "🥤"
+      },
+      {
+        "id": "en-0047",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "تكلم",
+        "german": "speak",
+        "verbForms": "speak – spoke – spoken",
+        "partOfSpeech": "verb",
+        "exampleDe": "I speak a little English.",
+        "exampleEn": "أتكلم قليلا من الإنجليزية.",
+        "tags": [
+          "A1",
+          "verb"
+        ],
+        "emoji": "🗣️"
+      },
+      {
+        "id": "en-0048",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "سكن; عاش",
+        "german": "live",
+        "verbForms": "live – lived – lived",
+        "partOfSpeech": "verb",
+        "exampleDe": "I live in Rabat.",
+        "exampleEn": "أسكن في الرباط.",
+        "tags": [
+          "A1",
+          "verb"
+        ]
+      },
+      {
+        "id": "en-0049",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "عمل",
+        "german": "work",
+        "verbForms": "work – worked – worked",
+        "partOfSpeech": "verb",
+        "exampleDe": "She works in a hospital.",
+        "exampleEn": "تعمل في مستشفى.",
+        "tags": [
+          "A1",
+          "verb"
+        ]
+      },
+      {
+        "id": "en-0050",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "أحب",
+        "german": "like",
+        "verbForms": "like – liked – liked",
+        "partOfSpeech": "verb",
+        "exampleDe": "I like music.",
+        "exampleEn": "أحب الموسيقى.",
+        "tags": [
+          "A1",
+          "verb"
+        ],
+        "emoji": "❤️"
+      },
+      {
+        "id": "en-0051",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "أراد",
+        "german": "want",
+        "verbForms": "want – wanted – wanted",
+        "partOfSpeech": "verb",
+        "exampleDe": "I want a glass of water.",
+        "exampleEn": "أريد كوبا من الماء.",
+        "tags": [
+          "A1",
+          "verb"
+        ]
+      },
+      {
+        "id": "en-0052",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "استطاع",
+        "german": "can",
+        "verbForms": "can – could",
+        "partOfSpeech": "verb",
+        "exampleDe": "Can you help me?",
+        "exampleEn": "هل يمكنك أن تساعدني؟",
+        "tags": [
+          "A1",
+          "verb"
+        ]
+      },
+      {
+        "id": "en-0053",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "جاء",
+        "german": "come",
+        "verbForms": "come – came – come",
+        "partOfSpeech": "verb",
+        "exampleDe": "He comes from Morocco.",
+        "exampleEn": "هو من المغرب.",
+        "tags": [
+          "A1",
+          "verb"
+        ]
+      },
+      {
+        "id": "en-0054",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "رأى",
+        "german": "see",
+        "verbForms": "see – saw – seen",
+        "partOfSpeech": "verb",
+        "exampleDe": "I can see the sea.",
+        "exampleEn": "أستطيع أن أرى البحر.",
+        "tags": [
+          "A1",
+          "verb"
+        ],
+        "emoji": "👀"
+      },
+      {
+        "id": "en-0055",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "قرأ",
+        "german": "read",
+        "verbForms": "read – read – read",
+        "partOfSpeech": "verb",
+        "exampleDe": "She reads in the evening.",
+        "exampleEn": "تقرأ في المساء.",
+        "tags": [
+          "A1",
+          "verb"
+        ],
+        "emoji": "📚"
+      },
+      {
+        "id": "en-0056",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "كتب",
+        "german": "write",
+        "verbForms": "write – wrote – written",
+        "partOfSpeech": "verb",
+        "exampleDe": "I write an email to my boss.",
+        "exampleEn": "أكتب رسالة إلكترونية إلى مديري.",
+        "tags": [
+          "A1",
+          "verb"
+        ],
+        "emoji": "✍️"
+      },
+      {
+        "id": "en-0057",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "نام",
+        "german": "sleep",
+        "verbForms": "sleep – slept – slept",
+        "partOfSpeech": "verb",
+        "exampleDe": "The baby is sleeping.",
+        "exampleEn": "الطفل الصغير نائم.",
+        "tags": [
+          "A1",
+          "verb"
+        ],
+        "emoji": "😴"
+      },
+      {
+        "id": "en-0058",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "اشترى",
+        "german": "buy",
+        "verbForms": "buy – bought – bought",
+        "partOfSpeech": "verb",
+        "exampleDe": "I buy vegetables at the market.",
+        "exampleEn": "أشتري الخضر من السوق.",
+        "tags": [
+          "A1",
+          "verb"
+        ],
+        "emoji": "🛒"
+      },
+      {
+        "id": "en-0059",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "فهم",
+        "german": "understand",
+        "verbForms": "understand – understood – understood",
+        "partOfSpeech": "verb",
+        "exampleDe": "I do not understand.",
+        "exampleEn": "لا أفهم.",
+        "tags": [
+          "A1",
+          "verb"
+        ]
+      },
+      {
+        "id": "en-0060",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "كبير",
+        "german": "big",
+        "partOfSpeech": "adjective",
+        "exampleDe": "The house is big.",
+        "exampleEn": "البيت كبير.",
+        "tags": [
+          "A1",
+          "adjective"
+        ]
+      },
+      {
+        "id": "en-0061",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "صغير",
+        "german": "small",
+        "partOfSpeech": "adjective",
+        "exampleDe": "The cat is small.",
+        "exampleEn": "القطة صغيرة.",
+        "tags": [
+          "A1",
+          "adjective"
+        ]
+      },
+      {
+        "id": "en-0062",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "جيد",
+        "german": "good",
+        "partOfSpeech": "adjective",
+        "exampleDe": "The food is good.",
+        "exampleEn": "الطعام جيد.",
+        "tags": [
+          "A1",
+          "adjective"
+        ],
+        "emoji": "👍"
+      },
+      {
+        "id": "en-0063",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "جميل",
+        "german": "beautiful",
+        "partOfSpeech": "adjective",
+        "exampleDe": "What a beautiful day!",
+        "exampleEn": "يا له من يوم جميل!",
+        "tags": [
+          "A1",
+          "adjective"
+        ]
+      },
+      {
+        "id": "en-0064",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "جديد",
+        "german": "new",
+        "partOfSpeech": "adjective",
+        "exampleDe": "I have a new phone.",
+        "exampleEn": "عندي هاتف جديد.",
+        "tags": [
+          "A1",
+          "adjective"
+        ]
+      },
+      {
+        "id": "en-0065",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "حار",
+        "german": "hot",
+        "partOfSpeech": "adjective",
+        "exampleDe": "The tea is hot.",
+        "exampleEn": "الشاي ساخن.",
+        "tags": [
+          "A1",
+          "adjective"
+        ],
+        "emoji": "🔥"
+      },
+      {
+        "id": "en-0066",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "بارد",
+        "german": "cold",
+        "partOfSpeech": "adjective",
+        "exampleDe": "The water is cold.",
+        "exampleEn": "الماء بارد.",
+        "tags": [
+          "A1",
+          "adjective"
+        ],
+        "emoji": "🥶"
+      },
+      {
+        "id": "en-0067",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "سعيد",
+        "german": "happy",
+        "partOfSpeech": "adjective",
+        "exampleDe": "I am happy today.",
+        "exampleEn": "أنا سعيد اليوم.",
+        "tags": [
+          "A1",
+          "adjective"
+        ],
+        "emoji": "😊"
+      },
+      {
+        "id": "en-0068",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "متعب",
+        "german": "tired",
+        "partOfSpeech": "adjective",
+        "exampleDe": "She is tired.",
+        "exampleEn": "هي متعبة.",
+        "tags": [
+          "A1",
+          "adjective"
+        ],
+        "emoji": "🥱"
+      },
+      {
+        "id": "en-0069",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "سهل",
+        "german": "easy",
+        "partOfSpeech": "adjective",
+        "exampleDe": "This is easy.",
+        "exampleEn": "هذا سهل.",
+        "tags": [
+          "A1",
+          "adjective"
+        ]
+      },
+      {
+        "id": "en-0070",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "اليوم",
+        "german": "today",
+        "partOfSpeech": "adverb",
+        "exampleDe": "Today it is raining.",
+        "exampleEn": "اليوم تمطر.",
+        "tags": [
+          "A1",
+          "adverb"
+        ]
+      },
+      {
+        "id": "en-0071",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "غدا",
+        "german": "tomorrow",
+        "partOfSpeech": "adverb",
+        "exampleDe": "See you tomorrow!",
+        "exampleEn": "أراك غدا!",
+        "tags": [
+          "A1",
+          "adverb"
+        ]
+      },
+      {
+        "id": "en-0072",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "أمس",
+        "german": "yesterday",
+        "partOfSpeech": "adverb",
+        "exampleDe": "I worked yesterday.",
+        "exampleEn": "عملت أمس.",
+        "tags": [
+          "A1",
+          "adverb"
+        ]
+      },
+      {
+        "id": "en-0073",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "دائما",
+        "german": "always",
+        "partOfSpeech": "adverb",
+        "exampleDe": "He is always late.",
+        "exampleEn": "هو متأخر دائما.",
+        "tags": [
+          "A1",
+          "adverb"
+        ]
+      },
+      {
+        "id": "en-0074",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "غالبا",
+        "german": "often",
+        "partOfSpeech": "adverb",
+        "exampleDe": "I often go to the cinema.",
+        "exampleEn": "أذهب غالبا إلى السينما.",
+        "tags": [
+          "A1",
+          "adverb"
+        ]
+      },
+      {
+        "id": "en-0075",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "هنا",
+        "german": "here",
+        "partOfSpeech": "adverb",
+        "exampleDe": "I live here.",
+        "exampleEn": "أسكن هنا.",
+        "tags": [
+          "A1",
+          "adverb"
+        ]
+      },
+      {
+        "id": "en-0076",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "مرحبا",
+        "german": "hello",
+        "partOfSpeech": "phrase",
+        "exampleDe": "Hello, how are you?",
+        "exampleEn": "مرحبا، كيف حالك؟",
+        "tags": [
+          "A1",
+          "phrase"
+        ],
+        "emoji": "👋"
+      },
+      {
+        "id": "en-0077",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "شكرا",
+        "german": "thank you",
+        "partOfSpeech": "phrase",
+        "exampleDe": "Thank you for the present.",
+        "exampleEn": "شكرا على الهدية.",
+        "tags": [
+          "A1",
+          "phrase"
+        ],
+        "emoji": "🙏"
+      },
+      {
+        "id": "en-0078",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "مع السلامة",
+        "german": "goodbye",
+        "partOfSpeech": "phrase",
+        "exampleDe": "Goodbye and see you soon!",
+        "exampleEn": "مع السلامة وإلى اللقاء قريبا!",
+        "tags": [
+          "A1",
+          "phrase"
+        ],
+        "emoji": "👋"
+      },
+      {
+        "id": "en-0079",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "من فضلك",
+        "german": "please",
+        "partOfSpeech": "phrase",
+        "exampleDe": "A coffee, please.",
+        "exampleEn": "قهوة من فضلك.",
+        "tags": [
+          "A1",
+          "phrase"
+        ]
+      },
+      {
+        "id": "en-0080",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "آسف",
+        "german": "sorry",
+        "partOfSpeech": "phrase",
+        "exampleDe": "Sorry, I am late.",
+        "exampleEn": "آسف، تأخرت.",
+        "tags": [
+          "A1",
+          "phrase"
+        ]
+      },
+      {
+        "id": "en-0101",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "رحلة",
+        "german": "trip",
+        "partOfSpeech": "noun",
+        "exampleDe": "The trip takes two hours.",
+        "exampleEn": "تستغرق الرحلة ساعتين.",
+        "tags": [
+          "A2",
+          "noun"
+        ],
+        "emoji": "🧳"
+      },
+      {
+        "id": "en-0102",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "محطة",
+        "german": "station",
+        "partOfSpeech": "noun",
+        "exampleDe": "Let’s meet at the station.",
+        "exampleEn": "لنلتق في المحطة.",
+        "tags": [
+          "A2",
+          "noun"
+        ],
+        "emoji": "🚉"
+      },
+      {
+        "id": "en-0103",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "مطار",
+        "german": "airport",
+        "partOfSpeech": "noun",
+        "exampleDe": "The airport is far from the centre.",
+        "exampleEn": "المطار بعيد عن وسط المدينة.",
+        "tags": [
+          "A2",
+          "noun"
+        ],
+        "emoji": "✈️"
+      },
+      {
+        "id": "en-0104",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "تذكرة",
+        "german": "ticket",
+        "partOfSpeech": "noun",
+        "exampleDe": "I bought a train ticket.",
+        "exampleEn": "اشتريت تذكرة قطار.",
+        "tags": [
+          "A2",
+          "noun"
+        ],
+        "emoji": "🎫"
+      },
+      {
+        "id": "en-0105",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "فندق",
+        "german": "hotel",
+        "partOfSpeech": "noun",
+        "exampleDe": "The hotel is near the beach.",
+        "exampleEn": "الفندق قريب من الشاطئ.",
+        "tags": [
+          "A2",
+          "noun"
+        ],
+        "emoji": "🏨"
+      },
+      {
+        "id": "en-0106",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "شاطئ",
+        "german": "beach",
+        "partOfSpeech": "noun",
+        "exampleDe": "We went to the beach.",
+        "exampleEn": "ذهبنا إلى الشاطئ.",
+        "tags": [
+          "A2",
+          "noun"
+        ],
+        "emoji": "🏖️"
+      },
+      {
+        "id": "en-0107",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "جبل",
+        "german": "mountain",
+        "partOfSpeech": "noun",
+        "exampleDe": "They climbed the mountain.",
+        "exampleEn": "تسلقوا الجبل.",
+        "tags": [
+          "A2",
+          "noun"
+        ],
+        "emoji": "⛰️"
+      },
+      {
+        "id": "en-0108",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "طقس",
+        "german": "weather",
+        "partOfSpeech": "noun",
+        "exampleDe": "What is the weather like?",
+        "exampleEn": "كيف الطقس؟",
+        "tags": [
+          "A2",
+          "noun"
+        ],
+        "emoji": "🌦️"
+      },
+      {
+        "id": "en-0109",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "مطر",
+        "german": "rain",
+        "partOfSpeech": "noun",
+        "exampleDe": "I do not like the rain.",
+        "exampleEn": "لا أحب المطر.",
+        "tags": [
+          "A2",
+          "noun"
+        ],
+        "emoji": "🌧️"
+      },
+      {
+        "id": "en-0110",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "طبيب",
+        "german": "doctor",
+        "partOfSpeech": "noun",
+        "exampleDe": "I have to see a doctor.",
+        "exampleEn": "يجب أن أذهب إلى الطبيب.",
+        "tags": [
+          "A2",
+          "noun"
+        ],
+        "emoji": "🩺"
+      },
+      {
+        "id": "en-0111",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "صحة",
+        "german": "health",
+        "partOfSpeech": "noun",
+        "exampleDe": "Health is important.",
+        "exampleEn": "الصحة مهمة.",
+        "tags": [
+          "A2",
+          "noun"
+        ],
+        "emoji": "❤️‍🩹"
+      },
+      {
+        "id": "en-0112",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "موعد",
+        "german": "appointment",
+        "partOfSpeech": "noun",
+        "exampleDe": "I have an appointment at ten.",
+        "exampleEn": "عندي موعد في العاشرة.",
+        "tags": [
+          "A2",
+          "noun"
+        ],
+        "emoji": "📆"
+      },
+      {
+        "id": "en-0113",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "مال",
+        "german": "money",
+        "partOfSpeech": "noun",
+        "exampleDe": "I have no money left.",
+        "exampleEn": "لم يبق معي مال.",
+        "tags": [
+          "A2",
+          "noun"
+        ],
+        "emoji": "💶"
+      },
+      {
+        "id": "en-0114",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "دكان; متجر",
+        "german": "shop",
+        "partOfSpeech": "noun",
+        "exampleDe": "The shop closes at eight.",
+        "exampleEn": "يغلق المتجر في الثامنة.",
+        "tags": [
+          "A2",
+          "noun"
+        ],
+        "emoji": "🏬"
+      },
+      {
+        "id": "en-0115",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "ثمن",
+        "german": "price",
+        "partOfSpeech": "noun",
+        "exampleDe": "The price is too high.",
+        "exampleEn": "الثمن مرتفع جدا.",
+        "tags": [
+          "A2",
+          "noun"
+        ],
+        "emoji": "🏷️"
+      },
+      {
+        "id": "en-0116",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "ملابس",
+        "german": "clothes",
+        "partOfSpeech": "noun",
+        "exampleDe": "I bought new clothes.",
+        "exampleEn": "اشتريت ملابس جديدة.",
+        "tags": [
+          "A2",
+          "noun"
+        ],
+        "emoji": "👕"
+      },
+      {
+        "id": "en-0117",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "شركة",
+        "german": "company",
+        "partOfSpeech": "noun",
+        "exampleDe": "She works for a big company.",
+        "exampleEn": "تعمل في شركة كبيرة.",
+        "tags": [
+          "A2",
+          "noun"
+        ],
+        "emoji": "🏢"
+      },
+      {
+        "id": "en-0118",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "اجتماع",
+        "german": "meeting",
+        "partOfSpeech": "noun",
+        "exampleDe": "The meeting starts at two.",
+        "exampleEn": "يبدأ الاجتماع في الثانية.",
+        "tags": [
+          "A2",
+          "noun"
+        ],
+        "emoji": "👥"
+      },
+      {
+        "id": "en-0119",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "عطلة",
+        "german": "holiday",
+        "partOfSpeech": "noun",
+        "exampleDe": "We are on holiday next week.",
+        "exampleEn": "نحن في عطلة الأسبوع القادم.",
+        "tags": [
+          "A2",
+          "noun"
+        ],
+        "emoji": "🌴"
+      },
+      {
+        "id": "en-0120",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "مفتاح",
+        "german": "key",
+        "partOfSpeech": "noun",
+        "exampleDe": "I cannot find my keys.",
+        "exampleEn": "لا أجد مفاتيحي.",
+        "tags": [
+          "A2",
+          "noun"
+        ],
+        "emoji": "🔑"
+      },
+      {
+        "id": "en-0121",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "غادر",
+        "german": "leave",
+        "verbForms": "leave – left – left",
+        "partOfSpeech": "verb",
+        "exampleDe": "The train leaves in ten minutes.",
+        "exampleEn": "يغادر القطار بعد عشر دقائق.",
+        "tags": [
+          "A2",
+          "verb"
+        ]
+      },
+      {
+        "id": "en-0122",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "وصل",
+        "german": "arrive",
+        "verbForms": "arrive – arrived – arrived",
+        "partOfSpeech": "verb",
+        "exampleDe": "We arrived last night.",
+        "exampleEn": "وصلنا البارحة في الليل.",
+        "tags": [
+          "A2",
+          "verb"
+        ]
+      },
+      {
+        "id": "en-0123",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "بحث عن",
+        "german": "look for",
+        "verbForms": "look for – looked for – looked for",
+        "partOfSpeech": "verb",
+        "exampleDe": "I am looking for my keys.",
+        "exampleEn": "أبحث عن مفاتيحي.",
+        "tags": [
+          "A2",
+          "verb"
+        ],
+        "emoji": "🔎"
+      },
+      {
+        "id": "en-0124",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "وجد",
+        "german": "find",
+        "verbForms": "find – found – found",
+        "partOfSpeech": "verb",
+        "exampleDe": "I found a new flat.",
+        "exampleEn": "وجدت شقة جديدة.",
+        "tags": [
+          "A2",
+          "verb"
+        ]
+      },
+      {
+        "id": "en-0125",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "انتظر",
+        "german": "wait",
+        "verbForms": "wait – waited – waited",
+        "partOfSpeech": "verb",
+        "exampleDe": "I am waiting for the bus.",
+        "exampleEn": "أنتظر الحافلة.",
+        "tags": [
+          "A2",
+          "verb"
+        ],
+        "emoji": "⏳"
+      },
+      {
+        "id": "en-0126",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "دفع",
+        "german": "pay",
+        "verbForms": "pay – paid – paid",
+        "partOfSpeech": "verb",
+        "exampleDe": "Can I pay by card?",
+        "exampleEn": "هل يمكن أن أدفع بالبطاقة؟",
+        "tags": [
+          "A2",
+          "verb"
+        ],
+        "emoji": "💳"
+      },
+      {
+        "id": "en-0127",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "نسي",
+        "german": "forget",
+        "verbForms": "forget – forgot – forgotten",
+        "partOfSpeech": "verb",
+        "exampleDe": "I forgot my umbrella.",
+        "exampleEn": "نسيت مظلتي.",
+        "tags": [
+          "A2",
+          "verb"
+        ]
+      },
+      {
+        "id": "en-0128",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "استيقظ; نهض",
+        "german": "get up",
+        "verbForms": "get up – got up – got up",
+        "partOfSpeech": "verb",
+        "exampleDe": "I get up at seven.",
+        "exampleEn": "أستيقظ في السابعة.",
+        "tags": [
+          "A2",
+          "verb"
+        ],
+        "emoji": "⏰"
+      },
+      {
+        "id": "en-0129",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "ارتاح",
+        "german": "rest",
+        "verbForms": "rest – rested – rested",
+        "partOfSpeech": "verb",
+        "exampleDe": "On Sundays I rest.",
+        "exampleEn": "أرتاح أيام الأحد.",
+        "tags": [
+          "A2",
+          "verb"
+        ],
+        "emoji": "🛋️"
+      },
+      {
+        "id": "en-0130",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "وجب عليه",
+        "german": "must",
+        "verbForms": "must – had to – had to",
+        "partOfSpeech": "verb",
+        "exampleDe": "You must take this medicine.",
+        "exampleEn": "يجب أن تأخذ هذا الدواء.",
+        "tags": [
+          "A2",
+          "verb"
+        ]
+      },
+      {
+        "id": "en-0131",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "عرف",
+        "german": "know",
+        "verbForms": "know – knew – known",
+        "partOfSpeech": "verb",
+        "exampleDe": "I do not know.",
+        "exampleEn": "لا أعرف.",
+        "tags": [
+          "A2",
+          "verb"
+        ]
+      },
+      {
+        "id": "en-0132",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "سافر",
+        "german": "travel",
+        "verbForms": "travel – traveled/travelled – traveled/travelled",
+        "partOfSpeech": "verb",
+        "exampleDe": "We travel every summer.",
+        "exampleEn": "نسافر كل صيف.",
+        "tags": [
+          "A2",
+          "verb"
+        ],
+        "emoji": "✈️"
+      },
+      {
+        "id": "en-0133",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "غال",
+        "german": "expensive",
+        "partOfSpeech": "adjective",
+        "exampleDe": "This jacket is expensive.",
+        "exampleEn": "هذه السترة غالية.",
+        "tags": [
+          "A2",
+          "adjective"
+        ],
+        "emoji": "💰"
+      },
+      {
+        "id": "en-0134",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "رخيص",
+        "german": "cheap",
+        "partOfSpeech": "adjective",
+        "exampleDe": "Vegetables are cheap at the market.",
+        "exampleEn": "الخضر رخيصة في السوق.",
+        "tags": [
+          "A2",
+          "adjective"
+        ]
+      },
+      {
+        "id": "en-0135",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "مريض",
+        "german": "ill",
+        "partOfSpeech": "adjective",
+        "exampleDe": "My son is ill.",
+        "exampleEn": "ابني مريض.",
+        "tags": [
+          "A2",
+          "adjective"
+        ],
+        "emoji": "🤒"
+      },
+      {
+        "id": "en-0136",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "مشغول",
+        "german": "busy",
+        "partOfSpeech": "adjective",
+        "exampleDe": "Sorry, I am busy.",
+        "exampleEn": "آسف، أنا مشغول.",
+        "tags": [
+          "A2",
+          "adjective"
+        ]
+      },
+      {
+        "id": "en-0137",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "بالفعل; من قبل",
+        "german": "already",
+        "partOfSpeech": "adverb",
+        "exampleDe": "I have already eaten.",
+        "exampleEn": "أكلت بالفعل.",
+        "tags": [
+          "A2",
+          "adverb"
+        ]
+      },
+      {
+        "id": "en-0138",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "ما زال",
+        "german": "still",
+        "partOfSpeech": "adverb",
+        "exampleDe": "Are you still here?",
+        "exampleEn": "هل ما زلت هنا؟",
+        "tags": [
+          "A2",
+          "adverb"
+        ]
+      },
+      {
+        "id": "en-0139",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "لأن",
+        "german": "because",
+        "partOfSpeech": "conjunction",
+        "exampleDe": "I am staying at home because I am ill.",
+        "exampleEn": "أبقى في البيت لأني مريض.",
+        "tags": [
+          "A2",
+          "conjunction"
+        ]
+      },
+      {
+        "id": "en-0140",
+        "deckId": "en-words",
+        "type": "word",
+        "english": "خلال",
+        "german": "during",
+        "partOfSpeech": "preposition",
+        "exampleDe": "I slept during the film.",
+        "exampleEn": "نمت أثناء الفيلم.",
+        "tags": [
+          "A2",
+          "preposition"
+        ]
+      },
+      {
+        "id": "en-0501",
+        "deckId": "en-sentences",
+        "type": "sentence",
+        "english": "اسمي سارة.",
+        "german": "My name is Sara.",
+        "tags": [
+          "A1",
+          "sentence"
+        ]
+      },
+      {
+        "id": "en-0502",
+        "deckId": "en-sentences",
+        "type": "sentence",
+        "english": "كيف حالك؟",
+        "german": "How are you?",
+        "tags": [
+          "A1",
+          "sentence"
+        ]
+      },
+      {
+        "id": "en-0503",
+        "deckId": "en-sentences",
+        "type": "sentence",
+        "english": "أنا بخير، شكرا.",
+        "german": "I am fine, thank you.",
+        "tags": [
+          "A1",
+          "sentence"
+        ]
+      },
+      {
+        "id": "en-0504",
+        "deckId": "en-sentences",
+        "type": "sentence",
+        "english": "عمري خمسة وعشرون عاما.",
+        "german": "I am twenty-five years old.",
+        "tags": [
+          "A1",
+          "sentence"
+        ]
+      },
+      {
+        "id": "en-0505",
+        "deckId": "en-sentences",
+        "type": "sentence",
+        "english": "أنا من المغرب.",
+        "german": "I come from Morocco.",
+        "tags": [
+          "A1",
+          "sentence"
+        ]
+      },
+      {
+        "id": "en-0506",
+        "deckId": "en-sentences",
+        "type": "sentence",
+        "english": "أين الحمام؟",
+        "german": "Where is the bathroom?",
+        "tags": [
+          "A1",
+          "sentence"
+        ]
+      },
+      {
+        "id": "en-0507",
+        "deckId": "en-sentences",
+        "type": "sentence",
+        "english": "أريد قهوة من فضلك.",
+        "german": "I would like a coffee, please.",
+        "tags": [
+          "A1",
+          "sentence"
+        ]
+      },
+      {
+        "id": "en-0508",
+        "deckId": "en-sentences",
+        "type": "sentence",
+        "english": "بكم هذا؟",
+        "german": "How much is it?",
+        "tags": [
+          "A1",
+          "sentence"
+        ]
+      },
+      {
+        "id": "en-0509",
+        "deckId": "en-sentences",
+        "type": "sentence",
+        "english": "لا أفهم.",
+        "german": "I do not understand.",
+        "tags": [
+          "A1",
+          "sentence"
+        ]
+      },
+      {
+        "id": "en-0510",
+        "deckId": "en-sentences",
+        "type": "sentence",
+        "english": "هل يمكن أن تعيد من فضلك؟",
+        "german": "Can you say that again, please?",
+        "tags": [
+          "A1",
+          "sentence"
+        ]
+      },
+      {
+        "id": "en-0511",
+        "deckId": "en-sentences",
+        "type": "cloze",
+        "english": "أنا طالب.",
+        "german": "I {{am}} a student.",
+        "tags": [
+          "A1",
+          "sentence"
+        ]
+      },
+      {
+        "id": "en-0512",
+        "deckId": "en-sentences",
+        "type": "cloze",
+        "english": "عندنا كلب.",
+        "german": "We {{have}} a dog.",
+        "tags": [
+          "A1",
+          "sentence"
+        ]
+      },
+      {
+        "id": "en-0513",
+        "deckId": "en-sentences",
+        "type": "sentence",
+        "english": "الجو جميل اليوم.",
+        "german": "The weather is nice today.",
+        "tags": [
+          "A1",
+          "sentence"
+        ]
+      },
+      {
+        "id": "en-0514",
+        "deckId": "en-sentences",
+        "type": "sentence",
+        "english": "متى يغادر القطار؟",
+        "german": "What time does the train leave?",
+        "tags": [
+          "A1",
+          "sentence"
+        ]
+      },
+      {
+        "id": "en-0515",
+        "deckId": "en-sentences",
+        "type": "sentence",
+        "english": "تصبح على خير!",
+        "german": "Good night!",
+        "tags": [
+          "A1",
+          "sentence"
+        ]
+      },
+      {
+        "id": "en-0601",
+        "deckId": "en-sentences",
+        "type": "sentence",
+        "english": "عندي صداع.",
+        "german": "I have a headache.",
+        "tags": [
+          "A2",
+          "sentence"
+        ]
+      },
+      {
+        "id": "en-0602",
+        "deckId": "en-sentences",
+        "type": "sentence",
+        "english": "أريد أن آخذ موعدا.",
+        "german": "I would like to make an appointment.",
+        "tags": [
+          "A2",
+          "sentence"
+        ]
+      },
+      {
+        "id": "en-0603",
+        "deckId": "en-sentences",
+        "type": "sentence",
+        "english": "هل يمكن أن أدفع بالبطاقة؟",
+        "german": "Can I pay by card?",
+        "tags": [
+          "A2",
+          "sentence"
+        ]
+      },
+      {
+        "id": "en-0604",
+        "deckId": "en-sentences",
+        "type": "sentence",
+        "english": "في نهاية الأسبوع الماضي ذهبت إلى الشاطئ.",
+        "german": "Last weekend I went to the beach.",
+        "tags": [
+          "A2",
+          "sentence"
+        ]
+      },
+      {
+        "id": "en-0605",
+        "deckId": "en-sentences",
+        "type": "sentence",
+        "english": "أتعلم الإنجليزية منذ ستة أشهر.",
+        "german": "I have been learning English for six months.",
+        "tags": [
+          "A2",
+          "sentence"
+        ]
+      },
+      {
+        "id": "en-0606",
+        "deckId": "en-sentences",
+        "type": "cloze",
+        "english": "أمس أكلنا في مطعم.",
+        "german": "Yesterday we {{ate}} at a restaurant.",
+        "tags": [
+          "A2",
+          "sentence"
+        ]
+      },
+      {
+        "id": "en-0607",
+        "deckId": "en-sentences",
+        "type": "cloze",
+        "english": "غادرت في الساعة الثامنة.",
+        "german": "She {{left}} at eight o’clock.",
+        "tags": [
+          "A2",
+          "sentence"
+        ]
+      },
+      {
+        "id": "en-0608",
+        "deckId": "en-sentences",
+        "type": "sentence",
+        "english": "ماذا فعلت في نهاية الأسبوع؟",
+        "german": "What did you do at the weekend?",
+        "tags": [
+          "A2",
+          "sentence"
+        ]
+      },
+      {
+        "id": "en-0609",
+        "deckId": "en-sentences",
+        "type": "sentence",
+        "english": "يجب أن نحجز طاولة.",
+        "german": "We need to book a table.",
+        "tags": [
+          "A2",
+          "sentence"
+        ]
+      },
+      {
+        "id": "en-0610",
+        "deckId": "en-sentences",
+        "type": "sentence",
+        "english": "من فضلك، أين المحطة؟",
+        "german": "Excuse me, where is the station?",
+        "tags": [
+          "A2",
+          "sentence"
+        ]
+      }
+    ]
+  },
+  "stories": [
+    {
+      "id": "en-story-05",
+      "language": "en",
+      "title": "At the Doctor",
+      "text": "On Monday morning Jack woke up with a headache and a fever. He called the doctor and made an appointment for ten o'clock.\n\nThe doctor said, \"You have the flu. You must stay in bed for three days and drink a lot of water.\"\n\nJack went home, took his medicine and rested. By Thursday he was already feeling better.",
+      "translation": "يوم الاثنين صباحا استيقظ جاك وعنده صداع وحمى. اتصل بالطبيب وأخذ موعدا في الساعة العاشرة.\n\nقال الطبيب: «عندك زكام. يجب أن تبقى في السرير ثلاثة أيام وتشرب الماء كثيرا.»\n\nرجع جاك إلى البيت، وأخذ الدواء وارتاح. يوم الخميس كان قد تحسن.",
+      "level": "A2",
+      "tags": [
+        "starter",
+        "health"
+      ],
+      "topic": "English"
+    },
+    {
+      "id": "en-story-04",
+      "language": "en",
+      "title": "A Weekend by the Sea",
+      "text": "Last weekend Anna and her brother went to the seaside. They took the train at eight o'clock, and the trip took three hours.\n\nOn Saturday the weather was lovely. They swam in the sea and ate fish in a small restaurant. On Sunday it rained all day, so they visited a museum.\n\nThey came home tired but happy. It was a great weekend.",
+      "translation": "في نهاية الأسبوع الماضي ذهبت آنا وأخوها إلى البحر. ركبا القطار في الساعة الثامنة، واستغرقت الرحلة ثلاث ساعات.\n\nيوم السبت كان الطقس جميلا. سبحا في البحر وأكلا السمك في مطعم صغير. يوم الأحد نزل المطر طول اليوم، فزارا متحفا.\n\nرجعا إلى البيت متعبين لكن سعيدين. كانت عطلة رائعة.",
+      "level": "A2",
+      "tags": [
+        "starter",
+        "travel"
+      ],
+      "topic": "English"
+    },
+    {
+      "id": "en-story-03",
+      "language": "en",
+      "title": "Ben's Dog",
+      "text": "Ben has a dog. The dog is big and black. His name is Max.\n\nEvery morning Ben and Max go to the park. The sun is shining. Max likes playing with the children, and he runs very fast.\n\nAfter the park they go home. Max drinks some water and sleeps. Ben is happy.",
+      "translation": "عند بن كلب. الكلب كبير وأسود. اسمه ماكس.\n\nكل صباح يذهب بن وماكس إلى الحديقة. الشمس مشرقة. ماكس يحب اللعب مع الأطفال، ويجري بسرعة كبيرة.\n\nبعد الحديقة يرجعان إلى البيت. يشرب ماكس قليلا من الماء وينام. بن سعيد.",
+      "level": "A1",
+      "tags": [
+        "starter",
+        "animals"
+      ],
+      "topic": "English"
+    },
+    {
+      "id": "en-story-02",
+      "language": "en",
+      "title": "At the Café",
+      "text": "Sam and Nora are friends. On Saturdays they go to a café in town.\n\n\"Hello! A coffee and a tea, please,\" says Sam. Nora talks about her family. She has a brother and a sister.\n\nThe coffee is good. Sam pays and they say goodbye. \"See you next Saturday!\"",
+      "translation": "سام ونورة صديقان. يوم السبت يذهبان إلى مقهى في المدينة.\n\nيقول سام: «مرحبا! قهوة وشاي من فضلك.» تتكلم نورة عن عائلتها. عندها أخ وأخت.\n\nالقهوة جيدة. يدفع سام ويقولان مع السلامة. «إلى اللقاء يوم السبت القادم!»",
+      "level": "A1",
+      "tags": [
+        "starter",
+        "food"
+      ],
+      "topic": "English"
+    },
+    {
+      "id": "en-story-01",
+      "language": "en",
+      "title": "A Day in London",
+      "text": "Emma lives in London. She has a small flat and a cat. The cat is called Lucky.\n\nIn the morning Emma drinks coffee and eats bread with cheese. Then she takes the bus to work. She works in a school and she likes her job.\n\nIn the evening Emma goes home. She reads a book and Lucky sleeps on the bed. At ten o'clock Emma sleeps too.",
+      "translation": "تسكن إيما في لندن. عندها شقة صغيرة وقطة. اسم القطة لاكي.\n\nفي الصباح تشرب إيما القهوة وتأكل الخبز مع الجبن. ثم تركب الحافلة إلى العمل. تعمل في مدرسة وتحب عملها.\n\nفي المساء ترجع إيما إلى البيت. تقرأ كتابا ولاكي تنام على السرير. في الساعة العاشرة تنام إيما أيضا.",
+      "level": "A1",
+      "tags": [
+        "starter",
+        "everyday"
+      ],
+      "topic": "English"
+    }
+  ],
+  "questions": [
+    {
+      "id": "en-question-01",
+      "language": "en",
+      "set": "Introducing yourself",
+      "question": "What's your name?",
+      "english": "ما اسمك؟",
+      "suggested": "My name is Sara.",
+      "words": [
+        "My name is",
+        "I'm",
+        "first name",
+        "surname"
+      ],
+      "level": "A1",
+      "tags": [
+        "starter"
+      ]
+    },
+    {
+      "id": "en-question-02",
+      "language": "en",
+      "set": "Introducing yourself",
+      "question": "How old are you?",
+      "english": "كم عمرك؟",
+      "suggested": "I'm twenty-eight years old.",
+      "words": [
+        "I'm",
+        "years old",
+        "twenty",
+        "thirty"
+      ],
+      "level": "A1",
+      "tags": [
+        "starter"
+      ]
+    },
+    {
+      "id": "en-question-03",
+      "language": "en",
+      "set": "Introducing yourself",
+      "question": "Where are you from?",
+      "english": "من أين أنت؟",
+      "suggested": "I'm from Morocco.",
+      "words": [
+        "I'm from",
+        "Morocco",
+        "France",
+        "Spain"
+      ],
+      "level": "A1",
+      "tags": [
+        "starter"
+      ]
+    },
+    {
+      "id": "en-question-04",
+      "language": "en",
+      "set": "Introducing yourself",
+      "question": "Where do you live?",
+      "english": "أين تسكن؟",
+      "suggested": "I live in Casablanca.",
+      "words": [
+        "I live in",
+        "near",
+        "the city",
+        "since"
+      ],
+      "level": "A1",
+      "tags": [
+        "starter"
+      ]
+    },
+    {
+      "id": "en-question-05",
+      "language": "en",
+      "set": "Introducing yourself",
+      "question": "Which languages do you speak?",
+      "english": "ما اللغات التي تتكلمها؟",
+      "suggested": "I speak Arabic, French and a little English.",
+      "words": [
+        "I speak",
+        "a little",
+        "fluently",
+        "mother tongue"
+      ],
+      "level": "A1",
+      "tags": [
+        "starter"
+      ]
+    },
+    {
+      "id": "en-question-06",
+      "language": "en",
+      "set": "Introducing yourself",
+      "question": "Do you have any brothers or sisters?",
+      "english": "هل عندك إخوة؟",
+      "suggested": "Yes, I have one brother and one sister.",
+      "words": [
+        "brother",
+        "sister",
+        "only child",
+        "older"
+      ],
+      "level": "A1",
+      "tags": [
+        "starter"
+      ]
+    },
+    {
+      "id": "en-question-07",
+      "language": "en",
+      "set": "Free time",
+      "question": "What do you like doing?",
+      "english": "ماذا تحب أن تفعل؟",
+      "suggested": "I like reading and playing football.",
+      "words": [
+        "I like",
+        "reading",
+        "cooking",
+        "travelling",
+        "music"
+      ],
+      "level": "A1",
+      "tags": [
+        "starter"
+      ]
+    },
+    {
+      "id": "en-question-08",
+      "language": "en",
+      "set": "Free time",
+      "question": "Do you play any sports?",
+      "english": "هل تمارس الرياضة؟",
+      "suggested": "Yes, I play football on Saturdays.",
+      "words": [
+        "I play",
+        "I go",
+        "swimming",
+        "running"
+      ],
+      "level": "A1",
+      "tags": [
+        "starter"
+      ]
+    },
+    {
+      "id": "en-question-09",
+      "language": "en",
+      "set": "Free time",
+      "question": "What do you have for breakfast?",
+      "english": "ماذا تأكل في الفطور؟",
+      "suggested": "I have bread and a cup of coffee.",
+      "words": [
+        "bread",
+        "eggs",
+        "a cup of tea",
+        "orange juice"
+      ],
+      "level": "A1",
+      "tags": [
+        "starter"
+      ]
+    },
+    {
+      "id": "en-question-10",
+      "language": "en",
+      "set": "Free time",
+      "question": "Do you like cooking?",
+      "english": "هل تحب الطبخ؟",
+      "suggested": "Yes, I like cooking at the weekend.",
+      "words": [
+        "cooking",
+        "dish",
+        "recipe",
+        "at the weekend"
+      ],
+      "level": "A1",
+      "tags": [
+        "starter"
+      ]
+    },
+    {
+      "id": "en-question-11",
+      "language": "en",
+      "set": "Work and daily life",
+      "question": "What do you do?",
+      "english": "ما عملك؟",
+      "suggested": "I'm a software developer at a big company.",
+      "words": [
+        "I'm a",
+        "I work as",
+        "company",
+        "office"
+      ],
+      "level": "A2",
+      "tags": [
+        "starter"
+      ]
+    },
+    {
+      "id": "en-question-12",
+      "language": "en",
+      "set": "Work and daily life",
+      "question": "How do you get to work?",
+      "english": "كيف تذهب إلى العمل؟",
+      "suggested": "I take the bus. It takes twenty minutes.",
+      "words": [
+        "by car",
+        "on foot",
+        "I take the bus",
+        "it takes"
+      ],
+      "level": "A2",
+      "tags": [
+        "starter"
+      ]
+    },
+    {
+      "id": "en-question-13",
+      "language": "en",
+      "set": "Work and daily life",
+      "question": "What did you do last weekend?",
+      "english": "ماذا فعلت في نهاية الأسبوع الماضي؟",
+      "suggested": "I went to the cinema with some friends.",
+      "words": [
+        "I went",
+        "I saw",
+        "I visited",
+        "with friends"
+      ],
+      "level": "A2",
+      "tags": [
+        "starter"
+      ]
+    },
+    {
+      "id": "en-question-14",
+      "language": "en",
+      "set": "Work and daily life",
+      "question": "Where did you go on holiday?",
+      "english": "أين قضيت عطلتك؟",
+      "suggested": "I went to Spain with my family.",
+      "words": [
+        "I went to",
+        "on holiday",
+        "the beach",
+        "the mountains"
+      ],
+      "level": "A2",
+      "tags": [
+        "starter"
+      ]
+    },
+    {
+      "id": "en-question-15",
+      "language": "en",
+      "set": "Work and daily life",
+      "question": "How long have you been learning English?",
+      "english": "منذ متى تتعلم الإنجليزية؟",
+      "suggested": "I've been learning English for a year.",
+      "words": [
+        "I've been learning",
+        "for a year",
+        "six months",
+        "since"
+      ],
+      "level": "A2",
+      "tags": [
+        "starter"
+      ]
+    },
+    {
+      "id": "en-question-16",
+      "language": "en",
+      "set": "Work and daily life",
+      "question": "What do you do when you are ill?",
+      "english": "ماذا تفعل عندما تكون مريضا؟",
+      "suggested": "I stay in bed and drink a lot of tea.",
+      "words": [
+        "I stay",
+        "the doctor",
+        "medicine",
+        "I rest"
+      ],
+      "level": "A2",
+      "tags": [
+        "starter"
+      ]
+    }
+  ],
+  "grammarTopics": [
+    {
+      "id": "en-grammar-01",
+      "language": "en",
+      "title": "Am, is, are",
+      "english": "فعل الكون: am و is و are",
+      "group": "Verbs",
+      "level": "A1",
+      "summary": "ثلاثة أشكال لفعل to be في المضارع.",
+      "rule": "الفعل **to be** يعني يكون، وله ثلاثة أشكال في المضارع:\n\n| الضمير | to be |\n|---|---|\n| I | am |\n| he, she, it | is |\n| you, we, they | are |\n\n- في الكلام نختصر: I'm, he's, they're.\n- للنفي نضيف **not**: I am **not** tired.\n- للسؤال نقدم الفعل: **Are** you a student?",
+      "examples": [
+        {
+          "de": "I am a student.",
+          "en": "أنا طالب."
+        },
+        {
+          "de": "She is my sister.",
+          "en": "هي أختي."
+        },
+        {
+          "de": "We are at home.",
+          "en": "نحن في البيت."
+        },
+        {
+          "de": "Are you tired?",
+          "en": "هل أنت متعب؟"
+        }
+      ],
+      "exercises": [
+        {
+          "id": "en-grammar-01-01",
+          "text": "I {{am|is|are}} from Morocco.",
+          "why": "مع I نستعمل am."
+        },
+        {
+          "id": "en-grammar-01-02",
+          "text": "She {{is|am|are}} a doctor.",
+          "why": "مع she نستعمل is."
+        },
+        {
+          "id": "en-grammar-01-03",
+          "text": "They {{are|is|am}} my friends.",
+          "why": "مع they نستعمل are."
+        },
+        {
+          "id": "en-grammar-01-04",
+          "text": "The weather {{is}} nice today.",
+          "why": "the weather تعني it، فنستعمل is."
+        },
+        {
+          "id": "en-grammar-01-05",
+          "text": "We {{are}} not hungry.",
+          "why": "مع we نستعمل are، ثم not للنفي."
+        },
+        {
+          "id": "en-grammar-01-06",
+          "text": "My brother {{are>is}} tall.",
+          "why": "my brother تعني he، فنستعمل is."
+        },
+        {
+          "id": "en-grammar-01-07",
+          "text": "~ Are you a teacher?",
+          "why": "في السؤال يأتي الفعل أولا: Are you…?"
+        },
+        {
+          "id": "en-grammar-01-08",
+          "text": "I am not tired. (short form) => I'm not tired.",
+          "why": "I am تختصر إلى I'm."
+        }
+      ]
+    },
+    {
+      "id": "en-grammar-02",
+      "language": "en",
+      "title": "Present simple",
+      "english": "المضارع البسيط",
+      "group": "Verbs",
+      "level": "A1",
+      "summary": "للعادات والحقائق، مع s بعد he و she و it.",
+      "rule": "نستعمل **present simple** للعادات والأشياء الدائمة: I work in a bank.\n\n| | work |\n|---|---|\n| I, you, we, they | work |\n| he, she, it | work**s** |\n\n- للنفي: **don't** أو **doesn't** + الفعل: She **doesn't** work.\n- للسؤال: **Do** أو **Does** في البداية: **Does** he work?\n- بعد doesn't و does لا نضيف s: He doesn't work (وليس works).",
+      "examples": [
+        {
+          "de": "I live in Rabat.",
+          "en": "أسكن في الرباط."
+        },
+        {
+          "de": "She works in a hospital.",
+          "en": "هي تعمل في مستشفى."
+        },
+        {
+          "de": "He doesn't eat meat.",
+          "en": "هو لا يأكل اللحم."
+        },
+        {
+          "de": "Do you like coffee?",
+          "en": "هل تحب القهوة؟"
+        }
+      ],
+      "exercises": [
+        {
+          "id": "en-grammar-02-01",
+          "text": "She {{works|work|working}} in a bank.",
+          "why": "مع she نضيف s: works."
+        },
+        {
+          "id": "en-grammar-02-02",
+          "text": "We {{live|lives}} in a small flat.",
+          "why": "مع we لا نضيف s: live."
+        },
+        {
+          "id": "en-grammar-02-03",
+          "text": "{{Does|Do|Is}} he speak French?",
+          "why": "للسؤال مع he نستعمل Does."
+        },
+        {
+          "id": "en-grammar-02-04",
+          "text": "I {{don't|doesn't|not}} drink coffee.",
+          "why": "النفي مع I هو don't."
+        },
+        {
+          "id": "en-grammar-02-05",
+          "text": "My father {{reads}} the newspaper every day.",
+          "why": "my father تعني he، فنضيف s: reads."
+        },
+        {
+          "id": "en-grammar-02-06",
+          "text": "He doesn't {{likes>like}} fish.",
+          "why": "بعد doesn't لا نضيف s: like."
+        },
+        {
+          "id": "en-grammar-02-07",
+          "text": "~ Do you play football on Sundays?",
+          "why": "السؤال يبدأ بـ Do."
+        },
+        {
+          "id": "en-grammar-02-08",
+          "text": "She plays tennis. (negative) => She doesn't play tennis. / She does not play tennis.",
+          "why": "doesn't ثم الفعل بدون s."
+        }
+      ]
+    },
+    {
+      "id": "en-grammar-03",
+      "language": "en",
+      "title": "A, an, the",
+      "english": "أدوات التعريف والتنكير",
+      "group": "Nouns and articles",
+      "level": "A1",
+      "summary": "a و an لشيء غير محدد، و the لشيء معروف.",
+      "rule": "اللغة الإنجليزية ليس فيها مذكر ومؤنث للأشياء: **the** لكل الأسماء.\n\n| | قبل حرف ساكن | قبل حرف علة |\n|---|---|---|\n| غير محدد | a book | an apple |\n| محدد | the book | the apple |\n\n- نستعمل **an** قبل صوت حرف علة: an egg, an hour.\n- مع الجمع لا نستعمل a: books, apples.\n- نستعمل a مع المهن: She is **a** doctor.",
+      "examples": [
+        {
+          "de": "I have a cat.",
+          "en": "عندي قطة."
+        },
+        {
+          "de": "She eats an apple.",
+          "en": "هي تأكل تفاحة."
+        },
+        {
+          "de": "The cat is black.",
+          "en": "القطة سوداء."
+        },
+        {
+          "de": "He is a teacher.",
+          "en": "هو معلم."
+        }
+      ],
+      "exercises": [
+        {
+          "id": "en-grammar-03-01",
+          "text": "I want {{an|a|the}} orange.",
+          "why": "orange تبدأ بحرف علة: an."
+        },
+        {
+          "id": "en-grammar-03-02",
+          "text": "She has {{a|an}} new car.",
+          "why": "new تبدأ بحرف ساكن: a."
+        },
+        {
+          "id": "en-grammar-03-03",
+          "text": "My father is {{a|the|an}} doctor.",
+          "why": "مع المهن نستعمل a."
+        },
+        {
+          "id": "en-grammar-03-04",
+          "text": "Close {{the|a|an}} door, please.",
+          "why": "باب معروف لنا: the."
+        },
+        {
+          "id": "en-grammar-03-05",
+          "text": "We waited for {{an}} hour.",
+          "why": "h في hour لا تنطق، فنستعمل an."
+        },
+        {
+          "id": "en-grammar-03-06",
+          "text": "I eat {{a>an}} egg every morning.",
+          "why": "egg تبدأ بحرف علة: an."
+        },
+        {
+          "id": "en-grammar-03-07",
+          "text": "~ The book is on the table.",
+          "why": "the قبل كل اسم معروف."
+        },
+        {
+          "id": "en-grammar-03-08",
+          "text": "an apple (plural) => apples",
+          "why": "مع الجمع لا نستعمل a أو an."
+        }
+      ]
+    },
+    {
+      "id": "en-grammar-04",
+      "language": "en",
+      "title": "Past simple",
+      "english": "الماضي البسيط",
+      "group": "Verbs",
+      "level": "A2",
+      "summary": "ed للأفعال المنتظمة، وأشكال خاصة للأفعال الشاذة.",
+      "rule": "نستعمل **past simple** لما حدث في وقت انتهى: yesterday, last week.\n\n- الأفعال المنتظمة تأخذ **-ed**: work → worked, play → played.\n- الأفعال الشاذة لها شكل خاص يجب حفظه:\n\n| الفعل | الماضي |\n|---|---|\n| go | went |\n| have | had |\n| eat | ate |\n| see | saw |\n| buy | bought |\n\n- النفي والسؤال مع **did**، والفعل يرجع إلى أصله: I **didn't go**. **Did** you **see** it?",
+      "examples": [
+        {
+          "de": "I worked yesterday.",
+          "en": "عملت أمس."
+        },
+        {
+          "de": "We went to the beach.",
+          "en": "ذهبنا إلى الشاطئ."
+        },
+        {
+          "de": "She didn't call me.",
+          "en": "هي لم تتصل بي."
+        },
+        {
+          "de": "Did you see the film?",
+          "en": "هل شاهدت الفيلم؟"
+        }
+      ],
+      "exercises": [
+        {
+          "id": "en-grammar-04-01",
+          "text": "Yesterday I {{played|play|plays}} football.",
+          "why": "yesterday تعني الماضي: played."
+        },
+        {
+          "id": "en-grammar-04-02",
+          "text": "Last summer we {{went|go|goed}} to Spain.",
+          "why": "go فعل شاذ، ماضيه went."
+        },
+        {
+          "id": "en-grammar-04-03",
+          "text": "She {{bought}} a new dress.",
+          "why": "ماضي buy هو bought."
+        },
+        {
+          "id": "en-grammar-04-04",
+          "text": "I {{didn't|don't|wasn't}} see him yesterday.",
+          "why": "النفي في الماضي مع didn't."
+        },
+        {
+          "id": "en-grammar-04-05",
+          "text": "{{Did}} you eat breakfast?",
+          "why": "السؤال في الماضي يبدأ بـ Did."
+        },
+        {
+          "id": "en-grammar-04-06",
+          "text": "We {{eated>ate}} pizza last night.",
+          "why": "eat فعل شاذ، ماضيه ate."
+        },
+        {
+          "id": "en-grammar-04-07",
+          "text": "Did you {{saw>see}} the match?",
+          "why": "بعد did يرجع الفعل إلى أصله: see."
+        },
+        {
+          "id": "en-grammar-04-08",
+          "text": "~ We visited a museum last week.",
+          "why": "visit فعل منتظم: visited."
+        },
+        {
+          "id": "en-grammar-04-09",
+          "text": "I have a headache. (yesterday) => I had a headache yesterday. / Yesterday I had a headache.",
+          "why": "ماضي have هو had."
+        }
+      ]
+    },
+    {
+      "id": "en-grammar-05",
+      "language": "en",
+      "title": "Present continuous",
+      "english": "المضارع المستمر",
+      "group": "Verbs",
+      "level": "A2",
+      "summary": "am أو is أو are مع ing لما يحدث الآن.",
+      "rule": "نستعمل **present continuous** لما يحدث الآن: I **am reading** (أقرأ الآن).\n\n| | to be | الفعل + ing |\n|---|---|---|\n| I | am | working |\n| he, she, it | is | working |\n| you, we, they | are | working |\n\n- إذا انتهى الفعل بـ e نحذفها: write → writing.\n- قارن: I **work** every day (عادة)، I **am working** now (الآن).",
+      "examples": [
+        {
+          "de": "I am reading a book.",
+          "en": "أنا أقرأ كتابا الآن."
+        },
+        {
+          "de": "She is cooking dinner.",
+          "en": "هي تطبخ العشاء الآن."
+        },
+        {
+          "de": "They are playing in the garden.",
+          "en": "هم يلعبون في الحديقة الآن."
+        }
+      ],
+      "exercises": [
+        {
+          "id": "en-grammar-05-01",
+          "text": "Look! It {{is|are|am}} raining.",
+          "why": "مع it نستعمل is."
+        },
+        {
+          "id": "en-grammar-05-02",
+          "text": "We {{are|is|am}} watching a film now.",
+          "why": "مع we نستعمل are."
+        },
+        {
+          "id": "en-grammar-05-03",
+          "text": "I am {{writing|writeing|write}} an email.",
+          "why": "نحذف e من write: writing."
+        },
+        {
+          "id": "en-grammar-05-04",
+          "text": "She is {{talking}} on the phone.",
+          "why": "الفعل مع ing: talking."
+        },
+        {
+          "id": "en-grammar-05-05",
+          "text": "The children {{is>are}} sleeping.",
+          "why": "the children تعني they، فنستعمل are."
+        },
+        {
+          "id": "en-grammar-05-06",
+          "text": "~ My brother is working in the garden.",
+          "why": "is ثم الفعل مع ing."
+        },
+        {
+          "id": "en-grammar-05-07",
+          "text": "I read a book. (now) => I am reading a book. / I'm reading a book.",
+          "why": "للآن: am مع reading."
+        }
+      ]
+    },
+    {
+      "id": "en-grammar-06",
+      "language": "en",
+      "title": "Bigger, more expensive",
+      "english": "صيغة المقارنة",
+      "group": "Adjectives",
+      "level": "A2",
+      "summary": "er للصفات القصيرة، و more للطويلة، ثم than.",
+      "rule": "للمقارنة بين شيئين نستعمل الصفة ثم **than**:\n\n| الصفة | المقارنة |\n|---|---|\n| small | smaller than |\n| big | bigger than |\n| easy | easier than |\n| expensive | more expensive than |\n| good | better than |\n| bad | worse than |\n\n- الصفات القصيرة تأخذ **-er**، والطويلة تأخذ **more**.\n- good و bad شاذتان: better, worse.",
+      "examples": [
+        {
+          "de": "My brother is taller than me.",
+          "en": "أخي أطول مني."
+        },
+        {
+          "de": "The train is faster than the bus.",
+          "en": "القطار أسرع من الحافلة."
+        },
+        {
+          "de": "This hotel is more expensive.",
+          "en": "هذا الفندق أغلى."
+        }
+      ],
+      "exercises": [
+        {
+          "id": "en-grammar-06-01",
+          "text": "A car is {{faster|more fast|fastest}} than a bike.",
+          "why": "fast صفة قصيرة: faster."
+        },
+        {
+          "id": "en-grammar-06-02",
+          "text": "This book is {{more interesting|interestinger}} than the film.",
+          "why": "interesting صفة طويلة: more interesting."
+        },
+        {
+          "id": "en-grammar-06-03",
+          "text": "Today is {{better|gooder|more good}} than yesterday.",
+          "why": "good شاذة: better."
+        },
+        {
+          "id": "en-grammar-06-04",
+          "text": "My flat is {{bigger}} than yours.",
+          "why": "big تضاعف g: bigger."
+        },
+        {
+          "id": "en-grammar-06-05",
+          "text": "English is {{easier}} than Arabic for me.",
+          "why": "easy تصبح easier."
+        },
+        {
+          "id": "en-grammar-06-06",
+          "text": "She is older {{that>than}} her sister.",
+          "why": "بعد المقارنة نستعمل than."
+        },
+        {
+          "id": "en-grammar-06-07",
+          "text": "~ The weather is worse than yesterday.",
+          "why": "bad شاذة: worse."
+        },
+        {
+          "id": "en-grammar-06-08",
+          "text": "cheap (comparative) => cheaper",
+          "why": "cheap صفة قصيرة: cheaper."
+        }
+      ]
+    }
+  ]
+}

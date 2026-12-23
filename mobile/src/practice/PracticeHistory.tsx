@@ -6,6 +6,7 @@ import { History, Layers } from 'lucide-react-native'
 import { StyleSheet, Text, View } from 'react-native'
 import { useDecks } from '../cards/data'
 import { Screen } from '../components/Screen'
+import { useInLanguage, useLanguage } from '../data/learningLanguage'
 import { FadeInUp, RollingNumber } from '../motion'
 import { useLiveQuery } from '../store/live'
 import { numbers, useTheme } from '../theme'
@@ -13,10 +14,11 @@ import { EmptyState, GroupedList, Row, Tile } from '../ui'
 
 const KIND: Record<PracticeKind, string> = { due: 'Due cards', practice: 'Practice round', all: 'Whole deck', picked: 'Picked cards', card: 'One card' }
 
-/** Every practice round, newest first and by day: what, when, how many and how many right. */
+/** Every practice round of the current Learning language, newest first and by day: what, when, how many and how many right. */
 export function PracticeHistory() {
   const { colors, type, spacing, radius, shadow, fonts } = useTheme()
-  const runs = useLiveQuery(['practiceRuns'], (l) => l.list<PracticeRun>('practiceRuns').sort((a, b) => b.start - a.start), [])
+  const { name: language } = useLanguage()
+  const runs = useInLanguage(useLiveQuery(['practiceRuns'], (l) => l.list<PracticeRun>('practiceRuns').sort((a, b) => b.start - a.start), []))
   const decks = useDecks()
   const name = (id: string) => decks.find((d: Deck) => d.id === id)?.name ?? 'Deleted deck'
   const days: { day: string; runs: PracticeRun[] }[] = []
@@ -31,7 +33,7 @@ export function PracticeHistory() {
     <Screen title="Practice history">
       {runs.length === 0 ? (
         <FadeInUp>
-          <EmptyState icon={History} title="No practice yet" body="Rounds you finish or leave half-way show up here." />
+          <EmptyState icon={History} title={`No ${language} practice yet`} body="Rounds you finish or leave half-way show up here." />
         </FadeInUp>
       ) : (
         <>

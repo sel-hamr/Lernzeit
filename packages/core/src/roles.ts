@@ -26,12 +26,3 @@ export function canEditLibrary(role: Role | null): boolean {
 export function canMakePrivateTopics(role: Role | null): boolean {
   return role !== null
 }
-
-/**
- * Whether the app offers the starter (the welcome's German, the Starter buttons and Starter
- * content): only local-only use (`null`). A signed-in app never offers or seeds it, whatever the
- * role, because the cloud Library has it from the start (`npm run cloud:owner`, docs/cloud.md).
- */
-export function offersStarter(role: Role | null): boolean {
-  return role === null
-}

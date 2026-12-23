@@ -50,7 +50,7 @@ export function LoginPage() {
           >
             <div className="flex flex-col gap-1.5 pb-2">
               <h1 className="text-[24px] leading-tight font-semibold tracking-[-0.025em] lg:text-[28px]">Willkommen zurück</h1>
-              <p className="text-body text-muted">Sign in to carry on with your German.</p>
+              <p className="text-body text-muted">Sign in to carry on learning.</p>
             </div>
             <Field label="Email" htmlFor="login-email">
               <Input

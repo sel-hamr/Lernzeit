@@ -1,30 +1,35 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import clsx from 'clsx'
-import { ChevronDown, MessageCircleQuestionMark, Play, Plus, Sparkles } from 'lucide-react'
+import { ChevronDown, MessageCircleQuestionMark, Play, Plus } from 'lucide-react'
+import { LanguageTabs } from '@/components/LanguageTabs'
 import { Button } from '@/components/ui/Button'
 import { buttonClass } from '@/components/ui/buttonClass'
 import { Chip, EmptyState, PageHeader, Section } from '@/components/ui/primitives'
-import { useFeedback } from '@/components/ui/feedback'
-import { useCanEditLibrary, useOffersStarter } from '@/app/libraryAccess'
-import { useLanguage, useLearningText, useQuestions, useResponses } from '@/data/hooks'
-import { addStarterContent } from '@/data/languages'
+import { useCanEditLibrary } from '@/app/libraryAccess'
+import { useLanguage, useLearningText, useMeaningText, useQuestions, useResponses } from '@/data/hooks'
 import type { QuestionWithAnswer } from '@lernzeit/core/types'
 import { groupBySet } from '@lernzeit/core/questions'
 import { count } from '@lernzeit/core/text'
 import { practicePath } from './paths'
+import { Inline } from '@/features/grammar/RuleText'
 import { QuestionEditorDialog } from './QuestionEditor'
 
 /** A question in its set. With `onOpen` it is a button that opens the question's editor, or just the User's answer. */
 function QuestionRow({ question, responses, onOpen }: { question: QuestionWithAnswer; responses: number; onOpen?: () => void }) {
   const learning = useLearningText()
+  const meaningText = useMeaningText()
   const content = (
     <>
       <div className="flex min-w-0 flex-[999_1_240px] flex-col gap-0.5">
         <span {...learning} className="text-body font-medium">
           {question.question}
         </span>
-        {question.english && <span className="text-small text-muted">{question.english}</span>}
+        {question.english && (
+          <span {...meaningText} className="text-small text-muted">
+            <Inline text={question.english} />
+          </span>
+        )}
       </div>
       <div className="flex flex-[1_1_auto] items-center justify-end gap-2.5">
         {responses > 0 && <span className="text-chip text-muted tabular-nums">{count(responses, 'answer')}</span>}
@@ -51,18 +56,18 @@ export default function QuestionsPage() {
   const language = useLanguage()
   const questions = useQuestions()
   const responses = useResponses()
-  const { toast } = useFeedback()
   const canEdit = useCanEditLibrary()
-  const offersStarter = useOffersStarter()
   const [editing, setEditing] = useState<{ question?: QuestionWithAnswer; set?: string } | null>(null)
-  const [installing, setInstalling] = useState(false)
+  // Two Learning languages can have a set of the same name, so an open set is kept with its language.
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
+  const setKey = (set: string) => `${language.code}:${set}`
 
   const toggle = (set: string) =>
     setExpanded((current) => {
       const next = new Set(current)
-      if (next.has(set)) next.delete(set)
-      else next.add(set)
+      const key = setKey(set)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
       return next
     })
 
@@ -72,16 +77,6 @@ export default function QuestionsPage() {
     for (const r of responses ?? []) byQuestion.set(r.questionId, (byQuestion.get(r.questionId) ?? 0) + 1)
     return byQuestion
   }, [responses])
-
-  const addStarter = async () => {
-    setInstalling(true)
-    try {
-      const added = await addStarterContent('questions')
-      toast(added ? `Added ${count(added, 'starter question')}` : 'All starter questions are already here')
-    } finally {
-      setInstalling(false)
-    }
-  }
 
   const total = questions?.length ?? 0
   const prepared = questions?.filter((q) => q.myAnswer).length ?? 0
@@ -93,17 +88,6 @@ export default function QuestionsPage() {
         subtitle={`${count(total, 'question')} · ${prepared} with your answer`}
         actions={
           <>
-            {canEdit && offersStarter && total > 0 && (
-              <Button
-                variant="ghost"
-                disabled={installing}
-                icon={<Sparkles size={15} strokeWidth={1.8} />}
-                onClick={() => void addStarter()}
-                title="Adds the starter questions you do not have yet"
-              >
-                Starter questions
-              </Button>
-            )}
             {canEdit && (
               <Button variant="soft" icon={<Plus size={16} strokeWidth={1.8} />} onClick={() => setEditing({})}>
                 New question
@@ -119,23 +103,18 @@ export default function QuestionsPage() {
         }
       />
 
+      <LanguageTabs />
+
       {questions && !total ? (
         <div className="rounded-section border border-line">
           <EmptyState
             icon={<MessageCircleQuestionMark size={20} strokeWidth={1.6} />}
-            title="No questions yet"
+            title={`No ${language.name} questions yet`}
             action={
               canEdit && (
-                <div className="flex flex-wrap justify-center gap-2">
-                  {offersStarter && (
-                    <Button variant="outline" disabled={installing} icon={<Sparkles size={15} strokeWidth={1.8} />} onClick={() => void addStarter()}>
-                      Add starter questions
-                    </Button>
-                  )}
-                  <Button variant="soft" icon={<Plus size={16} strokeWidth={1.8} />} onClick={() => setEditing({})}>
-                    Write a question
-                  </Button>
-                </div>
+                <Button variant="soft" icon={<Plus size={16} strokeWidth={1.8} />} onClick={() => setEditing({})}>
+                  Write a question
+                </Button>
               )
             }
           >
@@ -147,7 +126,7 @@ export default function QuestionsPage() {
       ) : (
         <div className="flex flex-col gap-3">
           {groups.map(({ set, questions: items }) => {
-            const open = expanded.has(set)
+            const open = expanded.has(setKey(set))
             const withAnswer = items.filter((q) => q.myAnswer).length
             return (
               <Section key={set} className="overflow-hidden">

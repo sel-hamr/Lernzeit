@@ -1,25 +1,27 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import clsx from 'clsx'
-import { ArrowRight, BookA, Check, ChevronRight, Plus, RotateCcw, Sparkles } from 'lucide-react'
+import { ArrowRight, BookA, Check, ChevronRight, Plus, RotateCcw } from 'lucide-react'
+import { LanguageTabs } from '@/components/LanguageTabs'
+import { Meaning } from '@/components/Meaning'
 import { Button } from '@/components/ui/Button'
 import { buttonClass } from '@/components/ui/buttonClass'
 import { Segmented } from '@/components/ui/form'
 import { Chip, EmptyState, PageHeader, ProgressBar, Section } from '@/components/ui/primitives'
-import { useFeedback } from '@/components/ui/feedback'
-import { useCanEditLibrary, useOffersStarter } from '@/app/libraryAccess'
-import { addStarterContent } from '@/data/languages'
-import { useExerciseStats, useGrammarTopics, useLearningText, useNow } from '@/data/hooks'
+import { useCanEditLibrary } from '@/app/libraryAccess'
+import { useExerciseStats, useGrammarTopics, useLanguage, useLearningText, useMeaningText, useNow } from '@/data/hooks'
 import type { ExerciseStat, GrammarTopic } from '@lernzeit/core/types'
 import { useStoredToggle } from '@/lib/browser'
 import { dueExercises, groupTopics, levelGroups, nextTopic, topicProgress, type TopicProgress } from '@lernzeit/core/grammar'
 import { count } from '@lernzeit/core/text'
 import { formatNextReview, MINUTE } from '@lernzeit/core/time'
 import { practicePath, topicPath } from './paths'
+import { Inline } from './RuleText'
 import { TopicEditorDialog } from './TopicEditor'
 
 function TopicRow({ topic, progress }: { topic: GrammarTopic; progress: TopicProgress }) {
   const learning = useLearningText()
+  const meaningText = useMeaningText()
   return (
     <li>
       <Link to={topicPath(topic.id)} className="flex items-center gap-4 px-5 py-3.5 transition-colors hover:bg-soft">
@@ -29,9 +31,13 @@ function TopicRow({ topic, progress }: { topic: GrammarTopic; progress: TopicPro
             <span {...learning} className="text-body font-medium">
               {topic.title}
             </span>
-            {topic.english && <span className="text-small text-muted">{topic.english}</span>}
+            {topic.english && <Meaning text={topic.english} className="text-small text-muted" />}
           </span>
-          {topic.summary && <span className="text-small text-pretty text-muted">{topic.summary}</span>}
+          {topic.summary && (
+            <span {...meaningText} className="text-small text-pretty text-muted">
+              <Inline text={topic.summary} />
+            </span>
+          )}
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {progress.weak > 0 && <Chip tone="red">{progress.weak} to work on</Chip>}
@@ -98,7 +104,7 @@ function Course({ topics, stats, progressOf }: { topics: GrammarTopic[]; stats: 
                 {next.title}
               </h2>
               <p className="flex flex-wrap items-center gap-2 text-body text-muted">
-                {next.english}
+                {next.english && <Meaning text={next.english} />}
                 {next.level && <Chip tone="soft">{next.level}</Chip>}
               </p>
             </div>
@@ -159,30 +165,18 @@ function Course({ topics, stats, progressOf }: { topics: GrammarTopic[]; stats: 
 }
 
 export default function GrammarPage() {
+  const language = useLanguage()
   const topics = useGrammarTopics()
   const stats = useExerciseStats()
   const navigate = useNavigate()
-  const { toast } = useFeedback()
   const canEdit = useCanEditLibrary()
-  const offersStarter = useOffersStarter()
   const [editing, setEditing] = useState(false)
-  const [installing, setInstalling] = useState(false)
   const [bySection, setBySection] = useStoredToggle('lernzeit-grammar-sections', false)
 
   const statsById = useMemo(() => new Map((stats ?? []).map((s) => [s.id, s])), [stats])
   const progress = useMemo(() => new Map((topics ?? []).map((t) => [t.id, topicProgress(t, statsById)])), [topics, statsById])
   const progressOf = (t: GrammarTopic) => progress.get(t.id) ?? topicProgress(t, statsById)
   const groups = useMemo(() => (bySection ? groupTopics(topics ?? []) : levelGroups(topics ?? [])), [topics, bySection])
-
-  const addStarter = async () => {
-    setInstalling(true)
-    try {
-      const added = await addStarterContent('topics')
-      toast(added ? `Added ${count(added, 'starter topic')}` : 'All starter topics are already here')
-    } finally {
-      setInstalling(false)
-    }
-  }
 
   const total = topics?.length ?? 0
   const mastered = [...progress.values()].filter((p) => p.status === 'mastered').length
@@ -194,43 +188,31 @@ export default function GrammarPage() {
         subtitle={total ? `${mastered} of ${count(total, 'topic')} mastered` : undefined}
         actions={
           canEdit && (
-            <>
-              {offersStarter && total > 0 && (
-                <Button variant="ghost" disabled={installing} icon={<Sparkles size={15} strokeWidth={1.8} />} onClick={() => void addStarter()} title="Adds the starter topics you do not have yet">
-                  Starter topics
-                </Button>
-              )}
-              <Button variant="soft" icon={<Plus size={16} strokeWidth={1.8} />} onClick={() => setEditing(true)}>
-                New topic
-              </Button>
-            </>
+            <Button variant="soft" icon={<Plus size={16} strokeWidth={1.8} />} onClick={() => setEditing(true)}>
+              New topic
+            </Button>
           )
         }
       />
+
+      <LanguageTabs />
 
       {topics && !total ? (
         <div className="rounded-section border border-line">
           <EmptyState
             icon={<BookA size={20} strokeWidth={1.6} />}
-            title="No grammar topics yet"
+            title={`No ${language.name} grammar topics yet`}
             action={
               canEdit && (
-                <div className="flex flex-wrap justify-center gap-2">
-                  {offersStarter && (
-                    <Button variant="outline" disabled={installing} icon={<Sparkles size={15} strokeWidth={1.8} />} onClick={() => void addStarter()}>
-                      Add starter topics
-                    </Button>
-                  )}
-                  <Button variant="soft" icon={<Plus size={16} strokeWidth={1.8} />} onClick={() => setEditing(true)}>
-                    Write a topic
-                  </Button>
-                </div>
+                <Button variant="soft" icon={<Plus size={16} strokeWidth={1.8} />} onClick={() => setEditing(true)}>
+                  Write a topic
+                </Button>
               )
             }
           >
             {canEdit
-              ? `Each topic has the rule, examples and exercises.${offersStarter ? ' The starter topics cover A1 to B1.' : ''}`
-              :'Each topic has the rule, examples and exercises. They show up here once an Admin adds them.'}
+              ? 'Each topic has the rule, examples and exercises.'
+              : 'Each topic has the rule, examples and exercises. They show up here once an Admin adds them.'}
           </EmptyState>
         </div>
       ) : (

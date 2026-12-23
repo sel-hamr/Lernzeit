@@ -3,15 +3,16 @@
  * means, why it has this form, why it sits where it does, its forms, a tip and the grammar topic it
  * belongs to.
  */
-import { GENDER_LABEL } from '@lernzeit/core/german'
-import { lookupKey } from '@lernzeit/core/reader'
-import { baseFormText } from '@lernzeit/core/storyWords'
 import type { SentenceWord } from '@lernzeit/core/types'
+import { hasArabic } from '@lernzeit/core/meaning'
+import { noteKindLine, shownBaseForm } from '@lernzeit/core/wordCards'
 import { useRouter } from 'expo-router'
 import { ArrowRight, Lightbulb, Volume2, X } from 'lucide-react-native'
 import type { ReactNode } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
+import { Meaning } from '../components/Meaning'
 import { Inline } from '../components/RuleText'
+import { useLanguage } from '../data/learningLanguage'
 import { FadeInUp, Pressable } from '../motion'
 import { useTheme } from '../theme'
 import { IconButton } from '../ui'
@@ -50,10 +51,11 @@ export function SentenceNote({
   children?: ReactNode
 }) {
   const { colors, type, spacing, radius } = useTheme()
+  const { code, name } = useLanguage()
   // A split verb reads and sounds as one: "steigt … ein".
   const parts = note.alsoTap?.length ? [note.word, ...note.alsoTap] : [word]
-  const kind = [note.partOfSpeech, note.gender && GENDER_LABEL[note.gender]].filter(Boolean).join(', ')
-  const isBaseForm = lookupKey(note.baseForm) === lookupKey(note.word)
+  const kind = noteKindLine(note, code)
+  const baseForm = shownBaseForm(note, note.word, code)
   const rows: [string, string][] = [
     ['Form', note.whyHere.form],
     ['Position', note.whyHere.position],
@@ -66,10 +68,10 @@ export function SentenceNote({
         <View style={[styles.row, { gap: spacing.sm, alignItems: 'flex-start' }]}>
           <View style={[styles.grow, { gap: 2 }]}>
             <Text style={[type.headline, { color: colors.ink }]}>{parts.join(' … ')}</Text>
-            <Text style={[type.bodyMedium, { color: colors.accentInk }]}>{note.translation}</Text>
-            <Text style={[type.chip, { color: colors.muted }]}>{[kind, !isBaseForm && baseFormText(note)].filter(Boolean).join(' · ')}</Text>
+            <Meaning text={note.translation} style={[type.bodyMedium, { color: colors.accentInk }]} />
+            <Text style={[type.chip, { color: colors.muted }]}>{[kind, baseForm].filter(Boolean).join(' · ')}</Text>
           </View>
-          <IconButton icon={Volume2} label="Play German audio" variant="ghost" size={36} onPress={() => onSpeak(parts.join(' '))} />
+          <IconButton icon={Volume2} label={`Play ${name} audio`} variant="ghost" size={36} onPress={() => onSpeak(parts.join(' '))} />
           <IconButton icon={X} label="Close the note" variant="ghost" size={36} onPress={onClose} />
         </View>
 
@@ -85,7 +87,7 @@ export function SentenceNote({
         </View>
 
         {note.tip ? (
-          <View style={[styles.row, { gap: spacing.sm, alignItems: 'flex-start' }]}>
+          <View style={[styles.row, hasArabic(note.tip) && styles.reverse, { gap: spacing.sm, alignItems: 'flex-start' }]}>
             <Lightbulb size={14} strokeWidth={1.8} color={colors.muted} style={{ marginTop: 2 }} />
             <Inline text={note.tip} style={[type.chip, styles.grow, { color: colors.muted }]} />
           </View>
@@ -103,5 +105,6 @@ export function SentenceNote({
 const styles = StyleSheet.create({
   grow: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center' },
+  reverse: { flexDirection: 'row-reverse' },
   wrap: { flexWrap: 'wrap' },
 })

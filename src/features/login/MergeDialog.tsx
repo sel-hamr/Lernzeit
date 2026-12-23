@@ -5,12 +5,15 @@ import { Button } from '@/components/ui/Button'
 import { cancelSignIn, continueOffline, finishMerge, getMergeProgress, runMerge, useMergeProgress } from '@/sync/account'
 import { mergeSummaryText } from '@/sync/firstSignIn'
 
+/** When a merge that was put off runs again. */
+const JOINS_LATER = { online: 'once you’re back online', update: 'after the update' }
+
 /**
  * Blocks the app while this browser's library goes into the cloud on its first sign-in, then says
  * what was added and folded. A failed merge changed nothing here, so it can run again, or the
  * sign-in can be given up. Opening the app signed in but not yet merged (a closed tab, a failure)
- * starts the merge again. A merge that could not reach the cloud can be put off, to use this
- * browser's data meanwhile.
+ * starts the merge again. A merge that could not reach the cloud, or that needs an updated app, can
+ * be put off, to use this browser's data meanwhile.
  */
 export function MergeDialog() {
   const progress = useMergeProgress()
@@ -30,7 +33,7 @@ export function MergeDialog() {
       // Only the summary closes; while merging there is nothing to go back to.
       onClose={() => done && finishMerge()}
       size="sm"
-      title={done ? 'Your library is in the cloud' : failed ? 'The merge did not finish' : 'Signing in'}
+      title={done ? 'Your library is in the cloud' : progress.waitFor === 'update' ? 'Update needed' : failed ? 'The merge did not finish' : 'Signing in'}
       footer={
         done ? (
           <Button variant="primary" onClick={finishMerge}>
@@ -41,7 +44,7 @@ export function MergeDialog() {
             <Button variant="ghost" onClick={() => void cancelSignIn()}>
               Back to sign-in
             </Button>
-            {progress.offline && <Button onClick={() => continueOffline()}>Use offline for now</Button>}
+            {progress.waitFor && <Button onClick={() => continueOffline()}>Use offline for now</Button>}
             <Button variant="primary" onClick={() => void runMerge()}>
               Try again
             </Button>
@@ -56,7 +59,7 @@ export function MergeDialog() {
           <p role="alert">{progress.error}</p>
           <p className="text-small text-muted">
             Nothing in this browser was changed.
-            {progress.offline && ' You can use it offline meanwhile: it joins your cloud once you’re back online.'}
+            {progress.waitFor && ` You can use it offline meanwhile: it joins your cloud ${JOINS_LATER[progress.waitFor]}.`}
           </p>
         </div>
       ) : (

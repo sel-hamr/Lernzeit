@@ -2,7 +2,7 @@ import { SELF } from 'cloudflare:test'
 import { env } from 'cloudflare:workers'
 import { MAX_PULL_CHANGES, type PullResponse, type PushResponse, type SyncChange } from '@lernzeit/core/sync'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { clearSyncData, deviceToken, seedOwner } from './helpers.ts'
+import { clearSyncData, deviceToken, seedOwner, syncFetch } from './helpers.ts'
 
 let token: string
 
@@ -21,7 +21,7 @@ function tombstone(id: string, updatedAt: number, tbl = 'cards'): SyncChange {
 }
 
 function pushRaw(body: string, as = token, type = 'application/json'): Promise<Response> {
-  return SELF.fetch('https://x/api/sync/push', { method: 'POST', headers: { Authorization: `Bearer ${as}`, 'Content-Type': type }, body })
+  return syncFetch('https://x/api/sync/push', { method: 'POST', headers: { Authorization: `Bearer ${as}`, 'Content-Type': type }, body })
 }
 
 async function push(changes: unknown[], as = token): Promise<PushResponse> {
@@ -31,7 +31,7 @@ async function push(changes: unknown[], as = token): Promise<PushResponse> {
 }
 
 function pullRaw(query = '', as = token): Promise<Response> {
-  return SELF.fetch(`https://x/api/sync/pull${query}`, { headers: { Authorization: `Bearer ${as}` } })
+  return syncFetch(`https://x/api/sync/pull${query}`, { headers: { Authorization: `Bearer ${as}` } })
 }
 
 async function pull(cursor = '', limit?: number): Promise<PullResponse> {
@@ -56,7 +56,7 @@ async function pullAll(limit?: number): Promise<{ pages: PullResponse[]; changes
 }
 
 function reset(as = token): Promise<Response> {
-  return SELF.fetch('https://x/api/sync/reset', { method: 'POST', headers: { Authorization: `Bearer ${as}`, 'Content-Type': 'application/json' }, body: '{}' })
+  return syncFetch('https://x/api/sync/reset', { method: 'POST', headers: { Authorization: `Bearer ${as}`, 'Content-Type': 'application/json' }, body: '{}' })
 }
 
 describe('sync push and pull', () => {
@@ -318,7 +318,7 @@ describe('sync reset', () => {
   })
 
   it('reset without a JSON Content-Type → 415', async () => {
-    const response = await SELF.fetch('https://x/api/sync/reset', { method: 'POST', headers: { Authorization: `Bearer ${token}` } })
+    const response = await syncFetch('https://x/api/sync/reset', { method: 'POST', headers: { Authorization: `Bearer ${token}` } })
     expect(response.status).toBe(415)
   })
 })
@@ -344,6 +344,56 @@ describe('sync responses', () => {
     expect(bad.status).toBe(400)
     expect(bad.headers.get('Cache-Control')).toBe('no-store')
     expect((await reset()).headers.get('Cache-Control')).toBe('no-store')
+  })
+})
+
+describe('apps that are not updated', () => {
+  const MESSAGE = 'Update Lernzeit to keep syncing. Your changes are safe on this device.'
+  const json = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }
+  const routes: [string, RequestInit][] = [
+    ['/api/sync/pull', {}],
+    ['/api/sync/push', { ...json, body: JSON.stringify({ changes: [change('late', 5)] }) }],
+    ['/api/sync/reset', json],
+    ['/api/sync/reset-progress', json],
+  ]
+  const ask = (path: string, init: RequestInit, version?: string) => {
+    const headers = new Headers(init.headers)
+    headers.set('Authorization', `Bearer ${token}`)
+    if (version !== undefined) headers.set('X-Lernzeit-Sync', version)
+    return SELF.fetch(`https://x${path}`, { ...init, headers })
+  }
+
+  it.each([['no version', undefined], ['one that is too low', '0'], ['one that is not a number', 'new'], ['an empty one', '']])('are refused with 426 on every sync request with %s, and nothing is stored', async (_name, version) => {
+    await push([change('kept', 1)])
+    for (const [path, init] of routes) {
+      const response = await ask(path, init, version)
+      expect(response.status, path).toBe(426)
+      expect(await response.json(), path).toEqual({ error: MESSAGE })
+      expect(response.headers.get('Cache-Control'), path).toBe('no-store')
+    }
+    const { changes } = await pullAll()
+    expect(changes.map((c) => [c.id, c.deleted])).toEqual([['kept', false]])
+  })
+
+  it('sync again from the same cursor once updated', async () => {
+    await push([change('a', 1)])
+    const { cursor } = await pull()
+    await push([change('b', 2)])
+    expect((await ask(`/api/sync/pull?cursor=${cursor}`, {})).status).toBe(426)
+    expect((await pull(cursor)).changes.map((c) => c.id)).toEqual(['b'])
+  })
+
+  it('takes an app newer than the Worker', async () => {
+    expect((await ask('/api/sync/pull', {}, '999')).status).toBe(200)
+  })
+
+  it('can still sign in, ask who is signed in, and sign out', async () => {
+    const old = await deviceToken('Old phone')
+    const headers = { Authorization: `Bearer ${old}` }
+    expect(await (await SELF.fetch('https://x/api/auth/status', { headers })).json()).toMatchObject({ signedIn: true })
+    expect((await SELF.fetch('https://x/api/auth/logout', { method: 'POST', headers })).status).toBeLessThan(300)
+    // Signed out: an old app is told so, rather than to update.
+    expect((await SELF.fetch('https://x/api/sync/pull', { headers })).status).toBe(401)
   })
 })
 

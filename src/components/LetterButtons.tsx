@@ -1,6 +1,6 @@
 import { useLanguage } from '@/data/hooks'
 
-/** Buttons for the German letters a keyboard may not have: ä, ö, ü, ß. */
+/** Buttons for the letters of the Learning language a keyboard may not have: ä ö ü ß, é è ê … œ. English has none. */
 export function LetterButtons({ onLetter }: { onLetter: (letter: string) => void }) {
   const { letters } = useLanguage()
   if (!letters.length) return null

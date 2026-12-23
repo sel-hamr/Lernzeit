@@ -2,8 +2,9 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { LEARNING_LANGUAGES, type LanguageCode } from './languages'
 import { PRACTICE_RETURN } from './queue'
-import { STORY_THEMES } from './storyThemes'
+import { storyThemes } from './storyThemes'
 import { TOUR_STOPS, tourRoute, tourStops, tourTarget, type TourFacts, type TourStop } from './tour'
 
 const SRC = fileURLToPath(new URL('../../../src', import.meta.url))
@@ -18,10 +19,10 @@ function sources(dir: string): string[] {
 
 const code = sources(SRC).map((file) => readFileSync(file, 'utf8')).join('\n')
 const ALL_FEATURES = ['today', 'timer', 'flashcards', 'grammar', 'stories', 'sentences', 'questions', 'docs', 'history', 'board']
-const EVERYTHING: TourFacts = { cards: true, story: 'story-1', recall: true, wide: true }
-const NOTHING: TourFacts = { cards: false, recall: true, wide: true }
-const ids = (stops: TourStop[]) => stops.map((s) => s.id)
-const stop = (id: string) => TOUR_STOPS.find((s) => s.id === id)!
+const EVERYTHING: TourFacts = { language: 'de', cards: true, story: 'story-1', recall: true, wide: true }
+const NOTHING: TourFacts = { language: 'de', cards: false, recall: true, wide: true }
+const ids = (stops: Pick<TourStop, 'id'>[]) => stops.map((s) => s.id)
+const stop = (id: string, language: LanguageCode = 'de') => tourStops(ALL_FEATURES, { ...EVERYTHING, language }).find((s) => s.id === id)!
 
 describe('tour stops', () => {
   it('walks every part of the app, from a welcome to a send-off', () => {
@@ -75,7 +76,7 @@ describe('tour stops', () => {
 
   it('gives every stop a unique id, a title and a body', () => {
     expect(new Set(ids(TOUR_STOPS)).size).toBe(TOUR_STOPS.length)
-    for (const s of TOUR_STOPS) {
+    for (const s of tourStops(ALL_FEATURES, EVERYTHING)) {
       expect(s.title.trim()).not.toBe('')
       expect(s.body.trim()).not.toBe('')
     }
@@ -117,7 +118,24 @@ describe('tour stops', () => {
   it('tells the stories stop about several decks and the theme ideas', () => {
     const body = stop('stories').body
     expect(body).toContain('one, several or all')
-    expect(body).toContain(`${STORY_THEMES.length} theme ideas`)
+    expect(body).toContain(`${storyThemes('de').length} theme ideas`)
+  })
+
+  it('names the language you learn, and the one its meanings are in', () => {
+    expect(stop('flashcards').body).toContain('picture → German, English → German or German → English')
+    expect(stop('flashcards', 'fr').body).toContain('picture → French, English → French or French → English')
+    expect(stop('flashcards', 'en').body).toContain('picture → English, Arabic → English or English → Arabic')
+    expect(stop('reader').body).toContain('Haus')
+    expect(stop('reader').body).toContain('nouns take the colour of <span class="lz-tour-der">der</span>')
+    expect(stop('reader', 'fr').body).toContain('maison')
+    expect(stop('reader', 'fr').body).toContain('shows it in English')
+    expect(stop('reader', 'en').body).toContain('shows it in Arabic')
+  })
+
+  it('says nothing of German to someone who learns another language', () => {
+    for (const { code: language } of LEARNING_LANGUAGES.filter((l) => l.code !== 'de')) {
+      for (const s of tourStops(ALL_FEATURES, { ...EVERYTHING, language })) expect(`${s.title} ${s.body}`, s.id).not.toMatch(/German|Haus|gehen|Wald|lz-tour-(der|die|das)/)
+    }
   })
 
   it('builds the selector for a data-tour name', () => {

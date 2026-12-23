@@ -9,7 +9,7 @@ import { loadEnv, type Plugin } from 'vite'
  * `lz` serves the build on the dev server's port, so the build's service worker stays registered
  * there and would keep showing that build instead of the dev server. The browser checks /sw.js for
  * an update on every visit; the dev server answers with this one, which drops the build's cached
- * files (not the voice runtime), removes itself and reloads the open tabs.
+ * files, removes itself and reloads the open tabs.
  */
 const REMOVE_SERVICE_WORKER = `
 self.addEventListener('install', () => self.skipWaiting())
@@ -92,15 +92,8 @@ export default defineConfig(({ mode }) => ({
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: NAVIGATE_FALLBACK_DENYLIST,
-        // The Thorsten voice runtime (about 33 MB) is cached on first use, not at install,
-        // so only people who turn the voice on download it. File names are hashed.
         runtimeCaching: [
-          {
-            urlPattern: /\/assets\/[^/]+\.(?:wasm|data)$/,
-            handler: 'CacheFirst',
-            options: { cacheName: 'voice-runtime', expiration: { maxEntries: 6 } },
-          },
-          // The login photos are about 3 MB, so they are cached when first seen too.
+          // The login photos are about 3 MB, so they are cached when first seen, not at install.
           {
             urlPattern: /\/login\/[^/]+\.jpg$/,
             handler: 'CacheFirst',

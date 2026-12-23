@@ -1,7 +1,8 @@
-import { germanText, isPluralOnly } from '@lernzeit/core/german'
 import { pastelIndex } from '@lernzeit/core/today'
+import { cardTitle } from '@lernzeit/core/wordCards'
 import type { Card } from '@lernzeit/core/types'
 import { Image, StyleSheet, Text, View, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from 'react-native'
+import { useLanguage } from '../data/learningLanguage'
 import { useLiveQuery } from '../store/live'
 import { useTheme } from '../theme'
 
@@ -13,7 +14,7 @@ export const germanWrap = { android_hyphenationFrequency: 'full', textBreakStrat
 
 /** First letter of the word, skipping articles. */
 function initial(text: string): string {
-  const word = text.replace(/^(der|die|das)\s+/i, '').trim()
+  const word = text.replace(/^(?:(?:der|die|das|le|la|les|the)\s+|l['’])/i, '').trim()
   return [...word][0]?.toUpperCase() ?? ''
 }
 
@@ -39,20 +40,20 @@ export function CardPicture({ card, height = 120, style, emojiSize }: { card: Pi
   )
 }
 
-/** The German of a card, a noun's article in its colour. Long words hyphenate; `numberOfLines` clamps it in a list. */
+/**
+ * The word of a card in the screen's Learning language, the article in its gender's colour (French
+ * masculine in der's, feminine in die's), and "(f)" where the article hides the gender ("l'école").
+ * Long words hyphenate; `numberOfLines` clamps it in a list.
+ */
 export function GermanLine({ card, style, numberOfLines }: { card: Card; style?: StyleProp<TextStyle>; numberOfLines?: number }) {
   const { colors } = useTheme()
-  if (card.type === 'word' && card.gender && !isPluralOnly(card)) {
-    return (
-      <Text style={style} numberOfLines={numberOfLines} {...germanWrap}>
-        <Text style={{ color: colors[card.gender] }}>{card.gender}</Text>
-        {` ${card.german}`}
-      </Text>
-    )
-  }
+  const { code } = useLanguage()
+  const { article, word, colour, gender } = cardTitle(card, code)
   return (
     <Text style={style} numberOfLines={numberOfLines} {...germanWrap}>
-      {germanText(card)}
+      {article ? <Text style={colour ? { color: colors[colour] } : undefined}>{article}</Text> : null}
+      {article ? <Text>{word}</Text> : word}
+      {gender ? <Text style={{ color: colors.muted }}>{` (${gender})`}</Text> : null}
     </Text>
   )
 }

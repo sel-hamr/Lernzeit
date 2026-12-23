@@ -1,60 +1,40 @@
-import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router'
 import { AudioLines, ChevronDown } from 'lucide-react'
 import { updateSettings } from '@/db/db'
 import { useLanguage, useSettings, useVoices } from '@/data/hooks'
+import { useOpenRouterVoices } from '@/data/openRouterVoices'
 import { stopSpeaking } from '@/data/voice'
 import { shortVoiceName } from '@/lib/speech'
-import { isThorstenDownloaded, THORSTEN_SIZE_MB, thorstenSupported } from '@/lib/thorsten'
-import { THORSTEN, VOICE_ID } from '@/features/settings/VoiceField'
+import { OPENROUTER_CHOICE, openRouterOptionLabel, openRouterVoiceName } from '@lernzeit/core/openRouterVoices'
+import { chooseVoice } from '@lernzeit/core/voices'
 
-/**
- * The same choice of voice as in Settings, from any page: Thorsten (German only) or one of the
- * browser's voices. Thorsten is downloaded in Settings, so until then picking it opens the voice
- * card there.
- */
+/** The same choice of voice as in Settings, from any page, for the current Learning language. */
 function useVoiceSelect() {
   const settings = useSettings()
   const language = useLanguage()
-  const voices = useVoices(language.speech)
-  const navigate = useNavigate()
-  const offerThorsten = thorstenSupported()
-  const [downloaded, setDownloaded] = useState(false)
+  const voices = useVoices(language.code)
+  const openRouter = useOpenRouterVoices()[language.code]
 
-  // Settings changes the engine when Thorsten is downloaded or removed, so check again then.
-  useEffect(() => {
-    if (!offerThorsten) return
-    let live = true
-    void isThorstenDownloaded().then((ok) => {
-      if (live) setDownloaded(ok)
-    })
-    return () => {
-      live = false
-    }
-  }, [offerThorsten, settings.voiceEngine])
+  // Nothing to choose: the browser has no voice of this language, or picks its one voice.
+  if (voices.length === 0 && !openRouter) return null
 
-  // Nothing to choose: the browser picks its one voice.
-  if (!offerThorsten && voices.length === 0) return null
-
-  const thorstenOn = offerThorsten && downloaded && settings.voiceEngine === 'thorsten'
-  const value = thorstenOn ? THORSTEN : (settings.voiceURI ?? '')
-  const picked = voices.find((v) => v.voiceURI === settings.voiceURI)
-  const display = thorstenOn ? 'Thorsten' : picked ? shortVoiceName(picked.name) : 'Browser'
+  const value = settings.voices[language.code] ?? ''
+  const cloudLabel = openRouterOptionLabel(value, openRouter)
+  const picked = voices.find((v) => v.voiceURI === value)
+  const display = value === OPENROUTER_CHOICE ? (openRouter ? openRouterVoiceName(openRouter) : 'OpenRouter') : picked ? shortVoiceName(picked.name) : 'Automatic'
 
   const choose = (next: string) => {
     if (next === value) return
-    if (next === THORSTEN && !downloaded) return void navigate(`/settings#${VOICE_ID}`)
     stopSpeaking()
-    void updateSettings(next === THORSTEN ? { voiceEngine: 'thorsten' } : { voiceEngine: 'browser', voiceURI: next || undefined })
+    void updateSettings({ voices: chooseVoice(settings.voices, language.code, next) })
   }
 
   const options = (
     <>
-      {offerThorsten && <option value={THORSTEN}>Thorsten · natural, offline{downloaded ? '' : ` (download ${THORSTEN_SIZE_MB} MB in Settings)`}</option>}
-      <option value="">Browser · automatic</option>
+      <option value="">Automatic</option>
+      {cloudLabel && <option value={OPENROUTER_CHOICE}>{cloudLabel}</option>}
       {voices.map((v) => (
         <option key={v.voiceURI} value={v.voiceURI}>
-          Browser · {v.name} ({v.lang})
+          {v.name} ({v.lang})
         </option>
       ))}
     </>

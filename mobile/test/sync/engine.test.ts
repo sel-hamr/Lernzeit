@@ -1,5 +1,5 @@
 import { ACCOUNT_KEY } from '../../src/account'
-import { OfflineError, SignedOutError } from '../../src/api'
+import { OfflineError, SignedOutError, UpdateNeededError } from '../../src/api'
 import { CURSOR_KEY, MERGED_KEY, MISSING_IMAGES_KEY } from '../../src/sync/engine'
 import { LAST_SYNCED_KEY, getSyncStatus } from '../../src/sync/status'
 import { addImage, createCloud, createPhone, settle, type Cloud } from './phone'
@@ -254,6 +254,34 @@ describe('images', () => {
     expect(again.library.get('images', 'i1')).toEqual(meta)
     expect(again.files.files.get(again.library.imageFile('i1')!.path)).toEqual(new Uint8Array([5]))
     expect(again.library.getMeta(MISSING_IMAGES_KEY)).toEqual([])
+  })
+})
+
+describe('an app that is not updated', () => {
+  it('says so, keeps its changes, and carries on from its last position once updated', async () => {
+    const cloud = createCloud()
+    const phone = await syncedPhone(cloud)
+    await cloud.push([deck('before', 'Before', 10)])
+    await phone.engine.syncNow()
+    const cursor = phone.library.getMeta(CURSOR_KEY)
+    await cloud.push([deck('meanwhile', 'Meanwhile', 20)])
+
+    cloud.server.updateNeeded = true
+    phone.library.put('decks', { id: 'mine', name: 'Mine' })
+    await expect(phone.engine.syncNow()).rejects.toBeInstanceOf(UpdateNeededError)
+    expect(getSyncStatus()).toMatchObject({ state: 'updateNeeded' })
+    expect(phone.library.outbox()).toMatchObject([{ tbl: 'decks', id: 'mine' }])
+    expect(phone.library.outbox()[0].stuck).toBeUndefined()
+    expect(phone.library.getMeta(CURSOR_KEY)).toBe(cursor)
+    expect(phone.library.getMeta(ACCOUNT_KEY)).toBeDefined()
+
+    cloud.server.updateNeeded = false
+    // The updated app starts on the same data; only what is new since the cursor comes down.
+    const updated = phone.restart()
+    await expect(updated.engine.syncNow()).resolves.toEqual({ pushed: 1, pulled: 2 })
+    expect(updated.library.get('decks', 'meanwhile')).toBeDefined()
+    expect(cloud.data('decks', 'mine')).toEqual({ id: 'mine', name: 'Mine' })
+    expect(getSyncStatus().state).toBe('idle')
   })
 })
 

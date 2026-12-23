@@ -6,12 +6,15 @@ import { Button } from '@/components/ui/Button'
 import { Field, Input, Segmented, Select, Textarea } from '@/components/ui/form'
 import { useFeedback } from '@/components/ui/feedback'
 import { createDeck, deleteCard, INCOMPLETE_TAG, saveCard, type ImageChange } from '@/data/cards'
-import { useCard, useDecks, useLanguage, useLearningText, useSettings, useLibraryTopics } from '@/data/hooks'
-import type { Card, CardType, Gender, Tense } from '@lernzeit/core/types'
+import { useAllDecks, useCard, useDecks, useLanguage, useLearningText, useMeaningField, useLibraryTopics } from '@/data/hooks'
+import type { Card, CardType, Gender, NounGender, Tense } from '@lernzeit/core/types'
 import type { CardEditorRequest } from '@/app/ui'
+import { KeepLanguage } from '@/app/learningLanguage'
 import { tenseProblem, TENSES } from '@lernzeit/core/conjugation'
-import { parseCloze, splitArticle, stripCloze } from '@lernzeit/core/german'
-import { speak, voiceOptions } from '@/data/voice'
+import { parseCloze, stripCloze } from '@lernzeit/core/german'
+import { languageOf } from '@lernzeit/core/languages'
+import { cardExamples, cardProblems, cardText, kindFields, kindOf, normalizeWord, partOfSpeechFor, personNames, readWord, tenseName, tensesOf, type Kind, type KindField } from '@lernzeit/core/wordCards'
+import { useSay } from '@/components/useSay'
 import { ImagePicker } from './ImagePicker'
 
 const TYPE_OPTIONS: { value: CardType; label: string }[] = [
@@ -20,13 +23,22 @@ const TYPE_OPTIONS: { value: CardType; label: string }[] = [
   { value: 'cloze', label: 'Cloze' },
 ]
 
-const TENSE_FIELDS: Record<Tense, { label: string; example: string }> = {
-  present: { label: 'Present', example: 'gehe, gehst, geht, gehen, geht, gehen' },
-  past: { label: 'Past', example: 'ging, gingst, ging, gingen, gingt, gingen' },
-  perfect: { label: 'Perfect', example: 'bin gegangen, bist gegangen, ist gegangen, …' },
-}
+const KIND_OPTIONS: { value: Kind; label: string }[] = [
+  { value: 'noun', label: 'Noun' },
+  { value: 'verb', label: 'Verb' },
+  { value: 'adjective', label: 'Adjective' },
+  { value: 'other', label: 'Other' },
+]
 
 const GENDER_TEXT: Record<Gender, string> = { der: 'text-der!', die: 'text-die!', das: 'text-das!' }
+/** French masculine takes der's colour and feminine die's. */
+const NOUN_GENDER_TEXT: Record<NounGender, string> = { m: GENDER_TEXT.der, f: GENDER_TEXT.die }
+
+const NOUN_GENDER_OPTIONS: { value: NounGender | 'none'; label: React.ReactNode }[] = [
+  { value: 'none', label: '—' },
+  { value: 'm', label: <span className="text-der">masculine</span> },
+  { value: 'f', label: <span className="text-die">feminine</span> },
+]
 
 const GENDER_OPTIONS: { value: Gender | 'none'; label: React.ReactNode }[] = [
   { value: 'none', label: '—' },
@@ -37,10 +49,18 @@ const GENDER_OPTIONS: { value: Gender | 'none'; label: React.ReactNode }[] = [
 
 export function CardEditorDialog({ request, onClose }: { request: CardEditorRequest | null; onClose: () => void }) {
   const card = useCard(request?.cardId)
-  const loading = !!request?.cardId && !card
+  const decks = useAllDecks()
+  const loading = !decks || (!!request?.cardId && !card)
+  // A card stays in its Learning language, so the editor offers that language's decks.
+  const deckId = card?.deckId ?? request?.deckId
+  const language = deckId ? languageOf(decks?.find((d) => d.id === deckId)) : undefined
   return (
     <Dialog open={!!request} onClose={onClose} title={request?.cardId ? 'Edit card' : 'Add card'} size="lg">
-      {request && !loading && <CardForm key={request.cardId ?? 'new'} card={card} request={request} onDone={onClose} />}
+      {request && !loading && (
+        <KeepLanguage key={request.cardId ?? 'new'} language={language}>
+          <CardForm card={card} request={request} onDone={onClose} />
+        </KeepLanguage>
+      )}
     </Dialog>
   )
 }
@@ -48,14 +68,19 @@ export function CardEditorDialog({ request, onClose }: { request: CardEditorRequ
 interface FormState {
   type: CardType
   deckId: string
+  /** No Kind is picked on a new card, and none is needed. */
+  kind: Kind | 'none'
   english: string
   german: string
   gender: Gender | 'none'
+  nounGender: NounGender | 'none'
   plural: string
+  feminine: string
   verbForms: string
   present: string
   past: string
   perfect: string
+  future: string
   exampleDe: string
   exampleEn: string
   emoji: string
@@ -66,14 +91,19 @@ function initialState(card: Card | undefined, request: CardEditorRequest, fallba
   return {
     type: card?.type ?? request.type ?? 'word',
     deckId: card?.deckId ?? request.deckId ?? fallbackDeck,
+    // An existing card gets its Kind from what it holds.
+    kind: (card && kindOf(card)) ?? 'none',
     english: card?.english ?? '',
     german: card?.german ?? '',
     gender: card?.gender ?? 'none',
+    nounGender: card?.nounGender ?? 'none',
     plural: card?.plural ?? '',
+    feminine: card?.feminine ?? '',
     verbForms: card?.verbForms ?? '',
     present: card?.conjugation?.present ?? '',
     past: card?.conjugation?.past ?? '',
     perfect: card?.conjugation?.perfect ?? '',
+    future: card?.conjugation?.future ?? '',
     exampleDe: card?.exampleDe ?? '',
     exampleEn: card?.exampleEn ?? '',
     emoji: card?.emoji ?? '',
@@ -83,34 +113,55 @@ function initialState(card: Card | undefined, request: CardEditorRequest, fallba
 
 function CardForm({ card, request, onDone }: { card?: Card; request: CardEditorRequest; onDone: () => void }) {
   const learning = useLearningText()
+  const meaningField = useMeaningField()
   const language = useLanguage()
-  // Gender, conjugation and the examples are German; other languages write the article with the word.
+  const examples = cardExamples(language.code)
   const decks = useDecks()
   const topics = useLibraryTopics()
-  const settings = useSettings()
+  const say = useSay()
   const { toast, confirm } = useFeedback()
   const formRef = useRef<HTMLFormElement>(null)
   const germanRef = useRef<HTMLTextAreaElement>(null)
   const [state, setState] = useState<FormState>(() => initialState(card, request, decks[0]?.id ?? ''))
   const [image, setImage] = useState<ImageChange>({ kind: 'keep' })
   const [saving, setSaving] = useState(false)
-  const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({})
+  const [errors, setErrors] = useState<Partial<Record<keyof FormState | 'conjugation', string>>>({})
   const [newDeckName, setNewDeckName] = useState<string | null>(null)
   const [seed] = useState(() => card?.id ?? crypto.randomUUID())
 
   const deckId = state.deckId || decks[0]?.id || ''
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setState((s) => ({ ...s, [key]: value }))
-    setErrors((e) => ({ ...e, [key]: undefined }))
+    setErrors((e) => ({ ...e, [key]: undefined, ...(TENSES.includes(key as Tense) && { conjugation: undefined }) }))
   }
   const onImage = useCallback((change: ImageChange) => setImage(change), [])
 
+  /** The card as it would be saved, read in its Learning language. */
+  const cardFields = () =>
+    normalizeWord(
+      {
+        type: state.type,
+        english: state.english.trim(),
+        german: state.german,
+        gender: state.gender === 'none' ? undefined : state.gender,
+        nounGender: state.nounGender === 'none' ? undefined : state.nounGender,
+        partOfSpeech: partOfSpeechFor(state.type === 'word' && state.kind !== 'none' ? state.kind : undefined, card?.partOfSpeech),
+        feminine: state.feminine.trim() || undefined,
+        conjugation: { present: state.present, past: state.past, perfect: state.perfect, future: state.future },
+      },
+      language.code,
+    )
+
   const validate = (): boolean => {
     const next: typeof errors = {}
-    if (!state.english.trim()) next.english = state.type === 'word' ? `Add the ${language.native.name} word` : `Add the ${language.native.name} sentence`
+    if (!state.english.trim()) next.english = state.type === 'word' ? `Add the ${language.meaning.name} word` : `Add the ${language.meaning.name} sentence`
     if (!state.german.trim()) next.german = state.type === 'word' ? `Add the ${language.name} word` : `Add the ${language.name} sentence`
     if (state.type === 'cloze' && state.german.trim() && !parseCloze(state.german)) next.german = 'Mark the hidden word like {{this}}'
     if (state.type === 'word') for (const tense of TENSES) if (tenseProblem(state[tense])) next[tense] = tenseProblem(state[tense])
+    // What does not fit the language (core's wordCards.ts), under its field.
+    for (const { field, message } of cardProblems(cardFields(), language.code)) {
+      next[field] ??= message
+    }
     setErrors(next)
     return Object.keys(next).length === 0
   }
@@ -121,12 +172,12 @@ function CardForm({ card, request, onDone }: { card?: Card; request: CardEditorR
     try {
       let targetDeck = deckId
       if (newDeckName !== null) {
-        const deck = await createDeck({ name: newDeckName || 'New deck', topicId: topics[0]?.id })
+        const deck = await createDeck({ name: newDeckName || 'New deck', language: language.code, topicId: topics[0]?.id })
         targetDeck = deck.id
         setNewDeckName(null)
         set('deckId', deck.id)
       } else if (!targetDeck) {
-        const deck = await createDeck({ name: `${language.name} words`, topicId: topics[0]?.id })
+        const deck = await createDeck({ name: `${language.name} words`, language: language.code, topicId: topics[0]?.id })
         targetDeck = deck.id
         set('deckId', deck.id)
       }
@@ -136,14 +187,10 @@ function CardForm({ card, request, onDone }: { card?: Card; request: CardEditorR
       if (willHaveImage) tags = tags.filter((t) => t !== INCOMPLETE_TAG)
       await saveCard(
         {
+          ...cardFields(),
           deckId: targetDeck,
-          type: state.type,
-          english: state.english,
-          german: state.german,
-          gender: state.gender === 'none' ? undefined : state.gender,
           plural: state.plural,
           verbForms: state.verbForms,
-          conjugation: { present: state.present, past: state.past, perfect: state.perfect },
           exampleDe: state.exampleDe,
           exampleEn: state.exampleEn,
           emoji: state.emoji,
@@ -177,12 +224,33 @@ function CardForm({ card, request, onDone }: { card?: Card; request: CardEditorR
     onDone()
   }
 
-  // Typing "der Hund" fills in the gender and keeps just the word.
+  // Typing "der Hund" fills in the gender and keeps just the word; "la pomme" fills it in; both make
+  // it a Noun. English drops "the" from a Noun and "to" from a Verb.
   const onGermanBlur = () => {
     if (state.type !== 'word') return
-    const split = splitArticle(state.german)
-    if (split.gender) setState((s) => ({ ...s, german: split.word, gender: split.gender! }))
+    const read = readWord(language.code, state.german, state.kind === 'none' ? undefined : state.kind)
+    setState((s) => ({
+      ...s,
+      german: read.german,
+      gender: read.gender ?? s.gender,
+      nounGender: read.nounGender ?? s.nounGender,
+      kind: s.kind === 'none' && read.kind ? read.kind : s.kind,
+    }))
   }
+
+  // The fields of the card's Kind in its language; one with text in it stays after the Kind changes.
+  const fields = kindFields(language.code, state.kind === 'none' ? undefined : state.kind)
+  const tenses = [...tensesOf(language.code), ...TENSES.filter((t) => !tensesOf(language.code).includes(t) && state[t].trim())]
+  const filled: Record<KindField, boolean> = {
+    gender: state.gender !== 'none',
+    nounGender: state.nounGender !== 'none',
+    plural: !!state.plural.trim(),
+    feminine: !!state.feminine.trim(),
+    verbForms: !!state.verbForms.trim(),
+    conjugation: TENSES.some((t) => state[t].trim()),
+  }
+  const shows = (field: KindField) => fields.includes(field) || filled[field]
+  const wordColour = state.gender !== 'none' ? GENDER_TEXT[state.gender] : language.code === 'fr' && state.nounGender !== 'none' ? NOUN_GENDER_TEXT[state.nounGender] : undefined
 
   const hideSelection = () => {
     const el = germanRef.current
@@ -259,14 +327,14 @@ function CardForm({ card, request, onDone }: { card?: Card; request: CardEditorR
 
       <div className="grid gap-5 md:grid-cols-[1fr_240px]">
         <div className="flex flex-col gap-4">
-          <Field label={word ? language.native.name : `${language.native.name} sentence`} htmlFor="card-english" error={errors.english}>
+          <Field label={word ? language.meaning.name : `${language.meaning.name} sentence`} htmlFor="card-english" error={errors.english}>
             <Input
               id="card-english"
               autoFocus={!card}
               value={state.english}
               onChange={(e) => set('english', e.target.value)}
-              placeholder={(word ? 'dog' : 'The dog is playing in the garden.')}
-              dir="auto"
+              placeholder={word ? examples.meaning : examples.sentenceMeaning}
+              {...meaningField}
             />
           </Field>
 
@@ -278,9 +346,9 @@ function CardForm({ card, request, onDone }: { card?: Card; request: CardEditorR
               state.type === 'cloze'
                 ? cloze
                   ? `Shown as: ${cloze.masked} → ${cloze.answer}`
-                  : 'Example: Der Hund {{spielt}} im Garten.'
+                  : `Example: ${examples.cloze}`
                 : word
-                  ? 'Typing “der Hund” sets the gender for you.'
+                  ? examples.wordHint
                   : undefined
             }
           >
@@ -291,8 +359,8 @@ function CardForm({ card, request, onDone }: { card?: Card; request: CardEditorR
                   value={state.german}
                   onChange={(e) => set('german', e.target.value)}
                   onBlur={onGermanBlur}
-                  placeholder="Hund"
-                  className={clsx('flex-1', state.gender !== 'none' && GENDER_TEXT[state.gender])}
+                  placeholder={examples.word}
+                  className={clsx('flex-1', wordColour)}
                   autoComplete="off"
                   {...learning}
                 />
@@ -303,7 +371,7 @@ function CardForm({ card, request, onDone }: { card?: Card; request: CardEditorR
                   rows={2}
                   value={state.german}
                   onChange={(e) => set('german', e.target.value)}
-                  placeholder={(state.type === 'cloze' ? 'Der Hund {{spielt}} im Garten.' : 'Der Hund spielt im Garten.')}
+                  placeholder={state.type === 'cloze' ? examples.cloze : examples.sentence}
                   className="flex-1"
                   {...learning}
                 />
@@ -312,9 +380,7 @@ function CardForm({ card, request, onDone }: { card?: Card; request: CardEditorR
                 variant="outline"
                 iconOnly
                 aria-label="Listen"
-                onClick={() =>
-                  speak(word && state.gender !== 'none' ? `${state.gender} ${state.german}` : stripCloze(state.german), voiceOptions(settings))
-                }
+                onClick={() => say(cardText(cardFields(), language.code))}
               >
                 <Volume2 size={17} strokeWidth={1.8} />
               </Button>
@@ -330,30 +396,52 @@ function CardForm({ card, request, onDone }: { card?: Card; request: CardEditorR
 
           {word && (
             <>
-              <Field label="Gender (nouns)">
-                <Segmented label="Gender" options={GENDER_OPTIONS} value={state.gender} onChange={(v) => set('gender', v)} size="sm" className="self-start" />
+              <Field label="Kind" hint={state.kind === 'none' ? 'Not needed. Pick one to fill in its forms.' : undefined}>
+                <Segmented label="Kind" options={KIND_OPTIONS} value={state.kind} onChange={(v) => set('kind', v)} size="sm" className="self-start" />
               </Field>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Plural" htmlFor="card-plural">
-                  <Input id="card-plural" value={state.plural} onChange={(e) => set('plural', e.target.value)} placeholder="die Hunde" {...learning} />
+              {shows('gender') && (
+                <Field label="Gender" error={errors.gender}>
+                  <Segmented label="Gender" options={GENDER_OPTIONS} value={state.gender} onChange={(v) => set('gender', v)} size="sm" className="self-start" />
                 </Field>
-                <Field label="Verb forms" htmlFor="card-verb">
-                  <Input id="card-verb" value={state.verbForms} onChange={(e) => set('verbForms', e.target.value)} placeholder="gehen – ging – gegangen" {...learning} />
+              )}
+              {shows('nounGender') && (
+                <Field label="Gender" error={errors.nounGender ?? errors.gender} hint={state.nounGender === 'none' ? 'Pick it for l’ and les; it may stay empty.' : undefined}>
+                  <Segmented label="Gender" options={NOUN_GENDER_OPTIONS} value={state.nounGender} onChange={(v) => set('nounGender', v)} size="sm" className="self-start" />
                 </Field>
-              </div>
-              {(state.verbForms.trim() || TENSES.some((t) => state[t].trim())) && (
+              )}
+              {(shows('plural') || shows('feminine') || shows('verbForms')) && (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {shows('plural') && (
+                    <Field label="Plural" htmlFor="card-plural" hint={language.code === 'de' ? undefined : 'Only an irregular one.'}>
+                      <Input id="card-plural" value={state.plural} onChange={(e) => set('plural', e.target.value)} placeholder={examples.plural} {...learning} />
+                    </Field>
+                  )}
+                  {shows('feminine') && (
+                    <Field label="Feminine" htmlFor="card-feminine" error={errors.feminine} hint="When it differs from the masculine.">
+                      <Input id="card-feminine" value={state.feminine} onChange={(e) => set('feminine', e.target.value)} placeholder={examples.feminine} {...learning} />
+                    </Field>
+                  )}
+                  {shows('verbForms') && (
+                    <Field label="Verb forms" htmlFor="card-verb">
+                      <Input id="card-verb" value={state.verbForms} onChange={(e) => set('verbForms', e.target.value)} placeholder={examples.verbForms} {...learning} />
+                    </Field>
+                  )}
+                </div>
+              )}
+              {shows('conjugation') && (
                 <fieldset className="flex flex-col gap-3">
                   <legend className="mb-1.5 text-small font-medium text-ink-2">Conjugation</legend>
                   <p className="text-chip text-pretty text-muted">
-                    Six forms each, for ich, du, er/sie/es, wir, ihr, sie. Use – for a form that does not exist and / between two right spellings. Grammar practice asks these.
+                    Six forms each, for {personNames(language.code).join(', ') || 'the six persons'}. Use – for a form that does not exist and / between two right spellings. Grammar practice asks these.
                   </p>
-                  {TENSES.map((tense) => (
-                    <Field key={tense} label={TENSE_FIELDS[tense].label} htmlFor={`card-${tense}`} error={errors[tense]}>
+                  {errors.conjugation && <div className="text-chip text-red-ink">{errors.conjugation}</div>}
+                  {tenses.map((tense) => (
+                    <Field key={tense} label={tenseName(language.code, tense)} htmlFor={`card-${tense}`} error={errors[tense]}>
                       <Input
                         id={`card-${tense}`}
                         value={state[tense]}
                         onChange={(e) => set(tense, e.target.value)}
-                        placeholder={TENSE_FIELDS[tense].example}
+                        placeholder={examples.tenses[tense]}
                         aria-invalid={!!errors[tense]}
                         {...learning}
                       />
@@ -362,15 +450,15 @@ function CardForm({ card, request, onDone }: { card?: Card; request: CardEditorR
                 </fieldset>
               )}
               <Field label={`Example sentence (${language.name})`} htmlFor="card-ex-de">
-                <Input id="card-ex-de" value={state.exampleDe} onChange={(e) => set('exampleDe', e.target.value)} placeholder="Der Hund spielt im Garten." {...learning} />
+                <Input id="card-ex-de" value={state.exampleDe} onChange={(e) => set('exampleDe', e.target.value)} placeholder={examples.sentence} {...learning} />
               </Field>
-              <Field label={`Example sentence (${language.native.name})`} htmlFor="card-ex-en">
+              <Field label={`Example sentence (${language.meaning.name})`} htmlFor="card-ex-en">
                 <Input
                   id="card-ex-en"
                   value={state.exampleEn}
                   onChange={(e) => set('exampleEn', e.target.value)}
-                  placeholder="The dog is playing in the garden."
-                  dir="auto"
+                  placeholder={examples.sentenceMeaning}
+                  {...meaningField}
                 />
               </Field>
             </>

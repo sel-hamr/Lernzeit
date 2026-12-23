@@ -1,7 +1,9 @@
 /* eslint-disable react-hooks/purity, react-hooks/set-state-in-effect, react-hooks/preserve-manual-memoization --
    a practice round reads the clock when a card is shown or rated and resets its per-card state when the card changes, as the web ReviewPage does */
-import type { CheckResult } from '@lernzeit/core/answer'
-import { germanText, isPluralOnly, parseCloze, stripCloze, wordKind } from '@lernzeit/core/german'
+import { checkCardAnswer, expectedAnswer, type CardAnswer, type CheckResult } from '@lernzeit/core/answer'
+import { hasArabic } from '@lernzeit/core/meaning'
+import { parseCloze, stripCloze, wordKind } from '@lernzeit/core/german'
+import { cardText, isPluralOnly } from '@lernzeit/core/wordCards'
 import { addDeckTime, addRating, readPlan, type ReviewPlan } from '@lernzeit/core/practice'
 import { comesBackSoon, deckReturn, pickNextReview, requeueAfterRating, returnLabel, studiesAhead, type RoundReturn } from '@lernzeit/core/queue'
 import { GRADE_LABEL, GRADES, previewGrades } from '@lernzeit/core/srs'
@@ -17,9 +19,13 @@ import Svg, { Circle, G } from 'react-native-svg'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { CardPicture, GermanLine, germanWrap } from '../cards/CardPicture'
 import { gradeReview, recordReviewTime, removeReviewTime, savePracticeRun, undoGrade, useCards, useDecks, useReviews } from '../cards/data'
+import { KeepCardLanguage } from '../cards/KeepCardLanguage'
+import { Meaning, MeaningRun, useMeaningInputStyle } from '../components/Meaning'
+import { ARABIC_LINE_HEIGHT, ARABIC_SCALE, RLM, Inline } from '../components/RuleText'
+import { useLanguage } from '../data/learningLanguage'
 import { useSaveSettings, useSettings } from '../data/settings'
 import { newId } from '../data/ids'
-import { prepareSpeech, sayOptions, speak as speakText, stopSpeaking } from '../speech'
+import { stopSpeaking, useAutoSay, useSay } from '../speech'
 import { useCanEditLibrary } from '../libraryAccess'
 import { useLocalLibrary } from '../store/live'
 import { useActiveTimer } from '../timer/hooks'
@@ -27,7 +33,7 @@ import { zoneOf } from '../timer/timerStore'
 import { AnimatedBar, AnimatedCheck, FadeInUp, haptics, Pressable, RollingNumber, springs, SWEEP_DELAY_MS, timings } from '../motion'
 import { CHROME_FONT_SCALE, numbers, useTheme } from '../theme'
 import { Button, Chip, EmptyState, IconButton, Sheet, ToggleRow } from '../ui'
-import { checkTyped, expectedAnswer, pickedRound, practisesDeck, roundFor, startRound, type Progress } from './round'
+import { pickedRound, practisesDeck, roundFor, startRound, type Progress } from './round'
 import { dayWords } from './days'
 import { markExample } from './example'
 import { pictureHeights } from './layout'
@@ -50,9 +56,19 @@ const hasPicture = (c: Pick<Card, 'imageId' | 'emoji'>) => !!c.imageId || !!c.em
  * Practice, full screen (no tab bar), after the best flashcard apps: one card on a stack with the
  * rating counters above it (Quizlet). Show answer turns it over first, then the ratings show when
  * the card comes back in the round, as the web says it ("in 3 cards", "done"), on chunky tiles that press down (Duolingo). Once turned, the
- * card can be swiped too: right Good, left Again, up Easy. Before that a swipe only turns it.
+ * card can be swiped too: right Good, left Again, up Easy. Before that a swipe only turns it. The
+ * round runs to its end in the Learning language of its cards.
  */
 export function PracticeScreen() {
+  const { card, decks, language } = useLocalSearchParams<{ card?: string; decks?: string; language?: string }>()
+  return (
+    <KeepCardLanguage cardId={card} deckId={decks?.split(',')[0]} language={language}>
+      <Round />
+    </KeepCardLanguage>
+  )
+}
+
+function Round() {
   // `day`: practise every word of that practice day again (Practice days).
   const params = useLocalSearchParams<{ decks?: string; dirs?: string; cards?: string; card?: string; day?: string }>()
   const router = useRouter()
@@ -62,6 +78,8 @@ export function PracticeScreen() {
   const { colors, type, spacing, radius, scheme } = useTheme()
   const settings = useSettings()
   const saveSettings = useSaveSettings()
+  const language = useLanguage()
+  const meaningInput = useMeaningInputStyle()
   const cards = useCards()
   const decks = useDecks()
   const reviews = useReviews()
@@ -130,13 +148,9 @@ export function PracticeScreen() {
     if (progress?.current && (!review || !card)) setProgress((p) => (p ? pickNext(p, Date.now(), p.current) : p))
   }, [progress, review, card, pickNext])
 
-  const speak = useCallback(
-    (text: string, rate = settings.speechRate) => {
-      speakText(text, { ...sayOptions(settings), rate })
-    },
-    [settings],
-  )
-  const play = useCallback(() => card && speak(germanText(card)), [card, speak])
+  const speak = useSay()
+  const autoSay = useAutoSay()
+  const autoPlay = useCallback(() => card && autoSay(cardText(card, language.code)), [card, autoSay, language.code])
 
   // A new card (or the same card back again): its turn in the round. The answer state resets while
   // rendering, so the new card is never drawn turned over for a frame with the old card's state.
@@ -154,9 +168,7 @@ export function PracticeScreen() {
   useEffect(() => {
     rating.current = false
     shownAt.current = Date.now()
-    // The Thorsten clip is made while the card is read, so it plays at once on reveal.
-    if (card) prepareSpeech(germanText(card), sayOptions(settings))
-    const listen = turnKey && listening ? setTimeout(play, 250) : undefined
+    const listen = turnKey && listening ? setTimeout(autoPlay, 250) : undefined
     return () => {
       clearTimeout(listen)
       stopSpeaking()
@@ -167,19 +179,20 @@ export function PracticeScreen() {
   const reveal = () => {
     if (!card || !review || revealed) return
     if (typing) {
-      const result = checkTyped(typed, expectedAnswer(card, review.direction, listening))
+      const result = checkCardAnswer(typed, expectedAnswer(card, review.direction, listening, language.code), language.code)
       setCheck(result)
       if (result.verdict === 'wrong') haptics.warning()
       else haptics.success()
     } else haptics.select()
     setRevealed(true)
-    if (settings.autoPlayAudio && !listening) play()
+    if (settings.autoPlayAudio && !listening) autoPlay()
     inputRef.current?.blur()
   }
 
   const saveRound = (p: Omit<Progress, 'current'>) => {
     const run: PracticeRun = {
       id: p.roundId,
+      language: language.code,
       kind: p.kind,
       start: p.startedAt,
       end: p.lastAt,
@@ -279,12 +292,14 @@ export function PracticeScreen() {
 
   // A card's two faces. Only the top card's (`live`) has the answer field; the next one shows its shape.
   const faces = (c: Card, r: CardReview, live: boolean) => {
-    const german = expectedAnswer(c, r.direction, listening).german
-    const placeholder = german ? 'Type in German, e.g. der Hund' : 'Type in English'
+    const german = expectedAnswer(c, r.direction, listening, language.code).inLearningLanguage
+    const placeholder = german ? `Type in ${language.name}${language.code === 'de' ? ', e.g. der Hund' : ''}` : `Type in ${language.meaning.name}`
     const field = { borderRadius: radius.row, backgroundColor: colors.raised }
+    // A meaning is typed right to left in Arabic.
+    const direction = german ? undefined : meaningInput
     return {
       front: (
-        <Front card={c} review={r} listening={listening} typing={typing} onFlip={flipToReveal} onPlay={() => speak(germanText(c))}>
+        <Front card={c} review={r} listening={listening} typing={typing} onFlip={flipToReveal} onPlay={() => speak(cardText(c, language.code))}>
           {typing ? (
             <View style={{ gap: spacing.sm }}>
               {live ? (
@@ -303,25 +318,27 @@ export function PracticeScreen() {
                   autoCorrect={false}
                   autoFocus
                   returnKeyType="done"
-                  style={[type.section, styles.answerInput, field, { color: colors.ink }]}
+                  style={[type.section, styles.answerInput, field, { color: colors.ink }, direction]}
                 />
               ) : (
                 <View style={[styles.answerInput, field, styles.placeholder]}>
-                  <Text style={[type.section, { color: colors.muted }]} numberOfLines={1}>
+                  <Text style={[type.section, { color: colors.muted }, direction]} numberOfLines={1}>
                     {placeholder}
                   </Text>
                 </View>
               )}
-              <View style={[styles.row, { justifyContent: 'center', gap: spacing.sm }]}>
-                {['ä', 'ö', 'ü', 'ß'].map((ch) => (
-                  <Chip key={ch} label={ch} onPress={() => (setTyped((t) => t + ch), inputRef.current?.focus())} />
-                ))}
-              </View>
+              {language.code === 'de' ? (
+                <View style={[styles.row, { justifyContent: 'center', gap: spacing.sm }]}>
+                  {['ä', 'ö', 'ü', 'ß'].map((ch) => (
+                    <Chip key={ch} label={ch} onPress={() => (setTyped((t) => t + ch), inputRef.current?.focus())} />
+                  ))}
+                </View>
+              ) : null}
             </View>
           ) : null}
         </Front>
       ),
-      back: <Back card={c} review={r} listening={listening} onSpeak={speak} onPlay={() => speak(germanText(c))} />,
+      back: <Back card={c} review={r} listening={listening} onSpeak={speak} onPlay={() => speak(cardText(c, language.code))} />,
     }
   }
 
@@ -358,7 +375,7 @@ export function PracticeScreen() {
       <AnimatedBar value={pct} height={4} color={colors.primary} track={colors.track} label="Round progress" style={{ marginHorizontal: spacing.pageX }} />
 
       {over ? (
-        <Done progress={progress} moreLabel={progress.kind === 'picked' || progress.kind === 'all' ? 'Practise again' : 'Practise more'} onUndo={history.length ? undo : undefined} onMore={again && buildIds(again === 'all' ? 'all' : 'due').ids.length > 0 ? practiseMore : undefined} onLeave={leave} />
+        <Done progress={progress} noCards={cards.length === 0} moreLabel={progress.kind === 'picked' || progress.kind === 'all' ? 'Practise again' : 'Practise more'} onUndo={history.length ? undo : undefined} onMore={again && buildIds(again === 'all' ? 'all' : 'due').ids.length > 0 ? practiseMore : undefined} onLeave={leave} />
       ) : (
         <KeyboardAvoidingView style={styles.grow} behavior="padding">
           <View style={[styles.row, { paddingHorizontal: spacing.pageX, paddingTop: spacing.md, gap: spacing.sm }]}>
@@ -418,7 +435,7 @@ export function PracticeScreen() {
             <Feedback
               check={check}
               typed={typed}
-              answer={expectedAnswer(card, review.direction, listening).text}
+              answer={expectedAnswer(card, review.direction, listening, language.code)}
               onContinue={() => suggested && rateWith(suggested)}
               onRateSelf={() => setRateSelf(true)}
             />
@@ -440,7 +457,7 @@ export function PracticeScreen() {
             />
           ) : null}
           <ToggleRow label="Typing" hint="Type the answer before it shows" value={settings.typingMode} onChange={(v) => saveSettings({ typingMode: v })} />
-          <ToggleRow label="Listening" hint="Hear the German, type what you hear" value={listening} onChange={(v) => saveSettings({ listeningMode: v })} />
+          <ToggleRow label="Listening" hint={`Hear the ${language.name}, type what you hear`} value={listening} onChange={(v) => saveSettings({ listeningMode: v })} />
           <Text style={[type.small, { color: colors.muted, paddingTop: spacing.sm }]}>Speaking speed</Text>
           <View style={[styles.row, { gap: spacing.sm }]}>
             {SPEEDS.map((s) => (
@@ -450,7 +467,7 @@ export function PracticeScreen() {
                 selected={SPEEDS.reduce((best, x) => (Math.abs(x - settings.speechRate) < Math.abs(best - settings.speechRate) ? x : best)) === s}
                 onPress={() => {
                   saveSettings({ speechRate: s })
-                  if (card && (revealed || listening || review?.direction === 'deToEn')) speak(germanText(card), s)
+                  if (card && (revealed || listening || review?.direction === 'deToEn')) speak(cardText(card, language.code), s)
                 }}
               />
             ))}
@@ -591,6 +608,7 @@ const bigFor = (card: Card) => (card.type === 'word' ? { fontSize: 34, lineHeigh
 /** The front of the card: a big rounded picture when there is one, the prompt big in the middle, "Tap to flip" (or the answer field) at the bottom. */
 function Front({ card, review, listening, typing, onFlip, onPlay, children }: { card: Card; review: CardReview; listening: boolean; typing: boolean; onFlip: () => void; onPlay: () => void; children?: ReactNode }) {
   const { colors, type, spacing } = useTheme()
+  const { name } = useLanguage()
   const { height } = useWindowDimensions()
   const [hint, setHint] = useState(false)
   // Pictures fit the phone: smaller on a 640 dp screen, and with the answer field (and keyboard) below.
@@ -612,9 +630,12 @@ function Front({ card, review, listening, typing, onFlip, onPlay, children }: { 
       <View style={{ gap: spacing.lg }}>
         {picture(sized.large)}
         <View style={{ alignItems: 'center', gap: 6 }}>
-          <Text style={[type.section, { color: colors.ink, textAlign: 'center' }]}>What is this in German?</Text>
+          <Text style={[type.section, { color: colors.ink, textAlign: 'center' }]}>{`What is this in ${name}?`}</Text>
           {hint ? (
-            <Text style={[type.small, { color: colors.muted }]}>{`${wordKind(card)} · ${card.english}`}</Text>
+            <Text style={[type.small, { color: colors.muted }]}>
+              {`${wordKind(card)} · `}
+              <MeaningRun text={card.english} style={type.small} />
+            </Text>
           ) : (
             <Pressable onPress={() => setHint(true)} scaleTo={0.94} accessibilityRole="button" accessibilityLabel="Show a hint" hitSlop={12}>
               <Text style={[type.small, { color: colors.accentInk, textDecorationLine: 'underline' }]}>Show a hint</Text>
@@ -640,11 +661,13 @@ function Front({ card, review, listening, typing, onFlip, onPlay, children }: { 
           {cloze ? (
             <ClozeSentence text={card.german} reveal={false} style={big} />
           ) : (
-            <Text style={big} {...germanWrap}>
-              {card.english}
-            </Text>
+            <Meaning text={card.english} style={big} align="center" {...germanWrap} />
           )}
-          <Text style={[type.small, { color: colors.muted, textAlign: 'center' }]}>{cloze ? card.english : card.type === 'word' ? `${wordKind(card)} · in German` : 'Say it in German'}</Text>
+          {cloze ? (
+            <Meaning text={card.english} style={[type.small, { color: colors.muted, textAlign: 'center' }]} align="center" />
+          ) : (
+            <Text style={[type.small, { color: colors.muted, textAlign: 'center' }]}>{card.type === 'word' ? `${wordKind(card)} · in ${name}` : `Say it in ${name}`}</Text>
+          )}
         </View>
       </View>
     )
@@ -653,7 +676,7 @@ function Front({ card, review, listening, typing, onFlip, onPlay, children }: { 
     <>
       {review.direction === 'deToEn' && !listening ? (
         <View style={styles.corner}>
-          <IconButton icon={Volume2} label="Play German audio" variant="raised" size={44} onPress={onPlay} />
+          <IconButton icon={Volume2} label={`Play ${name} audio`} variant="raised" size={44} onPress={onPlay} />
         </View>
       ) : null}
       <View style={[styles.grow, { justifyContent: 'center', paddingVertical: spacing.lg }]}>{prompt}</View>
@@ -693,36 +716,41 @@ function ClozeSentence({ text, reveal, style }: { text: string; reveal: boolean;
   )
 }
 
-/** The back: the German big with its article in colour, the plural, the English and the example with the word marked; audio in the corner. */
+/** The back: the word big with its article in colour, the plural, the meaning and the example with the word marked; audio in the corner. */
 function Back({ card, review, listening, onSpeak, onPlay }: { card: Card; review: CardReview; listening: boolean; onSpeak: (text: string) => void; onPlay: () => void }) {
   const { colors, type, spacing, radius, fonts } = useTheme()
+  const { name, code } = useLanguage()
   const big = { ...type.title, ...bigFor(card), textAlign: 'center' as const, color: colors.ink }
   const line = [type.body, { color: colors.muted, textAlign: 'center' as const }]
   const english = review.direction === 'deToEn' && !listening
   return (
     <View style={styles.grow}>
       <View style={styles.corner}>
-        <IconButton icon={Volume2} label="Play German audio" variant="raised" size={44} onPress={onPlay} />
+        <IconButton icon={Volume2} label={`Play ${name} audio`} variant="raised" size={44} onPress={onPlay} />
       </View>
       <View style={[styles.grow, { justifyContent: 'center', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xxxl }]}>
         {hasPicture(card) ? <CardPicture card={card} height={88} emojiSize={42} style={[styles.thumb, { marginBottom: spacing.sm }]} /> : null}
         {english ? (
           <>
-            <Text style={big} {...germanWrap}>
-              {card.english}
-            </Text>
+            <Meaning text={card.english} style={big} align="center" {...germanWrap} />
             <GermanLine card={card} style={[type.section, { color: colors.ink2, textAlign: 'center' }]} />
           </>
         ) : (
           <>
             {card.type === 'cloze' ? <ClozeSentence text={card.german} reveal style={big} /> : <GermanLine card={card} style={big} />}
-            {card.type === 'word' && card.plural && !isPluralOnly(card) ? (
+            {card.type === 'word' && card.plural && !isPluralOnly(card, code) ? (
               <Text style={line}>
                 {'Plural '}
                 <Text style={{ color: colors.ink2, fontFamily: fonts.medium }}>{card.plural}</Text>
               </Text>
             ) : null}
-            {card.english ? <Text style={[type.section, { color: colors.ink2, textAlign: 'center', fontFamily: fonts.medium }]}>{card.english}</Text> : null}
+            {card.type === 'word' && card.feminine ? (
+              <Text style={line}>
+                {'Feminine '}
+                <Text style={{ color: colors.ink2, fontFamily: fonts.medium }}>{card.feminine}</Text>
+              </Text>
+            ) : null}
+            {card.english ? <Meaning text={card.english} style={[type.section, { color: colors.ink2, textAlign: 'center', fontFamily: fonts.medium }]} align="center" /> : null}
           </>
         )}
         {card.verbForms ? <Text style={line}>{card.verbForms}</Text> : null}
@@ -745,10 +773,11 @@ function Back({ card, review, listening, onSpeak, onPlay }: { card: Card; review
                 ),
               )}
             </Text>
-            {card.exampleEn ? <Text style={[type.small, { color: colors.muted }]}>{card.exampleEn}</Text> : null}
+            {card.exampleEn ? <Inline text={card.exampleEn} style={[type.small, { color: colors.muted }]} /> : null}
           </Pressable>
         ) : english && card.exampleEn ? (
-          <Text style={line}>{card.exampleEn}</Text>
+          // An Arabic translation is aligned right, so the line spans the card.
+          <Inline text={card.exampleEn} style={[line, { alignSelf: 'stretch' }]} />
         ) : null}
       </View>
     </View>
@@ -756,7 +785,7 @@ function Back({ card, review, listening, onSpeak, onPlay }: { card: Card; review
 }
 
 /** After Check, Duolingo's way: a panel slides up, green when right, red with the answer when not, and Continue rates it. */
-function Feedback({ check, typed, answer, onContinue, onRateSelf }: { check: CheckResult; typed: string; answer: string; onContinue: () => void; onRateSelf: () => void }) {
+function Feedback({ check, typed, answer, onContinue, onRateSelf }: { check: CheckResult; typed: string; answer: CardAnswer; onContinue: () => void; onRateSelf: () => void }) {
   const { colors, topics, type, spacing, radius, fonts } = useTheme()
   const insets = useSafeAreaInsets()
   const reduced = useReducedMotion()
@@ -764,6 +793,12 @@ function Feedback({ check, typed, answer, onContinue, onRateSelf }: { check: Che
   const tone = right ? { bg: topics.sage.soft, fg: topics.sage.ink, solid: topics.sage.dot } : { bg: colors.dangerSoft, fg: colors.dangerInk, solid: colors.danger }
   const Icon = right ? CircleCheck : CircleX
   const title = check.verdict === 'exact' ? 'Correct' : check.verdict === 'close' ? 'Almost' : 'Not quite'
+  const arabic = !answer.inLearningLanguage && hasArabic(answer.text)
+  const diff = check.diff.map((p, i) => (
+    <Text key={i} style={{ color: p.kind === 'ok' ? colors.ink : p.kind === 'missing' ? colors.muted : colors.dangerInk, textDecorationLine: p.kind === 'extra' ? 'line-through' : p.kind === 'missing' ? 'underline' : 'none' }}>
+      {p.text}
+    </Text>
+  ))
   return (
     <Animated.View
       entering={reduced ? FadeIn.duration(timings.fade.duration) : SlideInDown.springify().damping(springs.sheet.damping).stiffness(springs.sheet.stiffness).mass(springs.sheet.mass)}
@@ -777,22 +812,35 @@ function Feedback({ check, typed, answer, onContinue, onRateSelf }: { check: Che
       </View>
       {check.notes.length ? <Text style={[type.small, { color: tone.fg }]}>{check.notes.join(' · ')}</Text> : null}
       {check.verdict !== 'exact' ? (
-        <View style={{ gap: 2 }}>
-          <Text style={[type.small, { color: tone.fg }]}>Answer</Text>
-          <Text style={[type.section, { color: colors.ink, fontFamily: fonts.semibold }]} {...germanWrap}>
-            {answer}
-          </Text>
-          {typed.trim() ? (
-            <Text style={[type.body, { color: colors.ink2 }]}>
-              {'You typed '}
-              {check.diff.map((p, i) => (
-                <Text key={i} style={{ color: p.kind === 'ok' ? colors.ink : p.kind === 'missing' ? colors.muted : colors.dangerInk, textDecorationLine: p.kind === 'extra' ? 'line-through' : p.kind === 'missing' ? 'underline' : 'none' }}>
-                  {p.text}
+        arabic ? (
+          // An Arabic meaning: what was typed, right to left with its mistakes marked, and the whole answer under it.
+          <View style={{ gap: 2 }}>
+            {typed.trim() ? (
+              <>
+                <Text style={[type.small, { color: tone.fg }]}>You typed</Text>
+                <Text style={[type.body, { color: colors.ink2, fontFamily: fonts.arabic.regular, fontSize: type.body.fontSize * ARABIC_SCALE, lineHeight: Math.round(type.body.fontSize * ARABIC_LINE_HEIGHT), letterSpacing: 0, textAlign: 'right', writingDirection: 'rtl' }]}>
+                  {RLM}
+                  {diff}
                 </Text>
-              ))}
+              </>
+            ) : null}
+            <Text style={[type.small, { color: tone.fg }]}>Answer</Text>
+            <Meaning text={answer.text} style={[type.section, { color: colors.ink, fontFamily: fonts.semibold }]} />
+          </View>
+        ) : (
+          <View style={{ gap: 2 }}>
+            <Text style={[type.small, { color: tone.fg }]}>Answer</Text>
+            <Text style={[type.section, { color: colors.ink, fontFamily: fonts.semibold }]} {...germanWrap}>
+              {answer.text}
             </Text>
-          ) : null}
-        </View>
+            {typed.trim() ? (
+              <Text style={[type.body, { color: colors.ink2 }]}>
+                {'You typed '}
+                {diff}
+              </Text>
+            ) : null}
+          </View>
+        )
       ) : null}
       <Chunky label="Continue" bg={tone.solid} fg="#FFFFFF" round onPress={onContinue} />
       <Pressable onPress={onRateSelf} scaleTo={0.96} accessibilityRole="button" accessibilityLabel="Choose a rating" hitSlop={10} style={{ alignSelf: 'center' }}>
@@ -842,8 +890,9 @@ function Donut({ segments, colorOf, size = 184, stroke = 16, label, children }: 
 }
 
 /** The end of a round: the ring of ratings sweeps in around a check that draws itself, then a headline, the numbers and what next. */
-function Done({ progress, moreLabel, onUndo, onMore, onLeave }: { progress: Progress; moreLabel: string; onUndo?: () => void; onMore?: () => void; onLeave: () => void }) {
+function Done({ progress, noCards, moreLabel, onUndo, onMore, onLeave }: { progress: Progress; /** The Learning language has none at all. */ noCards: boolean; moreLabel: string; onUndo?: () => void; onMore?: () => void; onLeave: () => void }) {
   const { colors, type, spacing, radius, shadow, scheme } = useTheme()
+  const { name } = useLanguage()
   const insets = useSafeAreaInsets()
   const summary = roundSummary(progress.ratings)
   const reviewed = progress.reviewed
@@ -853,7 +902,7 @@ function Done({ progress, moreLabel, onUndo, onMore, onLeave }: { progress: Prog
   if (!reviewed) {
     return (
       <View style={[styles.grow, { padding: spacing.pageX, justifyContent: 'center' }]}>
-        <EmptyState icon={Layers} title="Nothing to practise" body="There are no cards for this round." action={<Button label="Done" onPress={onLeave} />} />
+        <EmptyState icon={Layers} title={noCards ? `No ${name} cards yet` : 'Nothing to practise'} body="There are no cards for this round." action={<Button label="Done" onPress={onLeave} />} />
       </View>
     )
   }

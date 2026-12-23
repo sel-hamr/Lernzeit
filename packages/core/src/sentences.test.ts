@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { matchesSentenceSearch, seenLabel, sentenceOrder, sentencePieces, sentenceSeen, withArrivals } from './sentences'
+import { matchesSentenceSearch, noSentencesText, saveSentencePrompt, seenLabel, sentenceOrder, sentencePieces, sentenceSeen, withArrivals } from './sentences'
 import type { Sentence, SentenceStudy } from './types'
 import { DAY } from './time'
 const at = (y: number, m: number, d: number, h = 12) => new Date(y, m - 1, d, h).getTime()
@@ -120,5 +120,18 @@ describe('seenLabel', () => {
     expect(seenLabel(study('s', at(2026, 10, 11, 23), 4), now)).toBe('Seen 4 times · last 3 days ago')
     expect(seenLabel(study('s', at(2026, 10, 13, 8), 1), now)).toBe('Seen once · last yesterday')
     expect(seenLabel(study('s', at(2026, 10, 14, 1), 2), now)).toBe('Seen 2 times · last today')
+  })
+})
+
+describe('saveSentencePrompt', () => {
+  it('names the current Learning language', () => {
+    expect(saveSentencePrompt('de')).toBe('Save this German sentence to Lernzeit: ')
+    expect(saveSentencePrompt('fr')).toBe('Save this French sentence to Lernzeit: ')
+    expect(saveSentencePrompt('en')).toBe('Save this English sentence to Lernzeit: ')
+  })
+
+  it('names it on the empty page too', () => {
+    expect(noSentencesText('de')).toBe('Give Claude a German sentence and it saves it here, corrected, with a note on every word.')
+    expect(noSentencesText('en')).toBe('Give Claude an English sentence and it saves it here, corrected, with a note on every word.')
   })
 })

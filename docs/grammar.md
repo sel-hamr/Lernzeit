@@ -1,6 +1,6 @@
 # Grammar
 
-A grammar course inside Lernzeit, from A1 to B1. Each topic teaches the **rule**, shows **examples**, and practises it with **exercises that explain every answer**. A path tells you what to learn next, and a spaced **review** brings back what you got wrong until it stays. Topics that fit your cards also practise on **your own words**, and you can write your own topics, or let Claude write them.
+A grammar course inside Lernzeit, in each [Learning language](languages.md). Each topic teaches the **rule**, shows **examples**, and practises it with **exercises that explain every answer**. A path tells you what to learn next, and a spaced **review** brings back what you got wrong until it stays. Topics that fit your cards also practise on **your own words**, and you can write your own topics, or let Claude write them.
 
 ## Where things live
 
@@ -29,14 +29,18 @@ A grammar course inside Lernzeit, from A1 to B1. Each topic teaches the **rule**
 
 Each has a rule with tables, 3 or 4 examples with their English, and 12 to 16 exercises, 384 in all: 176 with choices, 74 typed gaps, 63 mistakes to find, 29 sentences to put in order and 42 to write. Every exercise has its English (except rewrites) and a **why**.
 
+These are German's. The French Starter has 7 topics and the English one 6, for A1 and A2, in `public/starter/french.json` and `public/starter/english.json` ([languages.md](languages.md#french-and-english-starters)).
+
 ### Installing and updating
 
-- The starter topics are installed the first time the app opens with this feature, for new and existing users alike.
+- The starter topics are in the cloud Library from the start ([cloud.md](cloud.md#create-an-admin)). A signed-in app neither installs nor updates them, for any role.
+- The rest of this list is for a browser with the starter topics from an earlier version of Lernzeit that has never signed in. It keeps them up to date until its first sign-in.
 - When the app ships a new version of them (`STARTER_GRAMMAR_VERSION` in [src/data/grammar.ts](../src/data/grammar.ts)), every starter topic **you have not edited** is updated once. Exercise ids stay with their exercise, so your scores are kept; an exercise that was removed takes its score with it.
-- A topic you edited is never changed. A topic you deleted stays deleted; **Starter topics** on the Grammar page adds back any that are missing.
-- All of this is for a browser used without signing in. A signed-in app neither installs nor updates the starter topics and shows no **Starter topics**, for any role: the cloud Library has them from the start ([cloud.md](cloud.md#create-an-admin)).
+- A topic you edited is never changed. A topic you deleted stays deleted.
 
 ## The Grammar page
+
+Tabs under the title switch between German, French and English, on the web and Android. The path, **Continue** and **Review** hold only the topics of the current Learning language, and a new topic gets that one, for good ([languages.md](languages.md)). An open topic and a round stay in the topic's, with the words of the cards in it.
 
 - **Continue** shows the next topic on your path with its progress: the one you started and have not mastered, or else the first new one. **Practise** starts a round; for a new topic, **Start: read the rule** opens it first.
 - **Review** shows how many exercises are due, and when the next one is if none are. **Start review** practises them.
@@ -51,7 +55,7 @@ A topic is **mastered** when you know 80% of its exercises. You know an exercise
 - **The rule**, with its tables. On a phone a wide table scrolls on its own.
 - **Examples**, each with a speaker button.
 - **From your cards**, for a topic linked to a card drill: your words that fit it (your nouns in their gender colours, your plurals, your verbs with that tense's forms), or what to add to your cards when none fit yet.
-- **Exercises:** **Show all** lists every exercise solved, with its kind, its English and its why, to read before or after practising.
+- **Exercises:** **Show all** lists every exercise solved, with its kind, its meaning and its why, to read before or after practising.
 - **Edit** and **Practise**.
 
 ## Practice
@@ -74,7 +78,7 @@ After each answer:
 - The right sentence, with the answer in green, and its audio.
 - **Right**, **Almost** (a small slip, see below) or **Not quite**, with the letters you got wrong marked, the order you built, or the word you tapped.
 - **Why**: the exercise's explanation, such as *helfen takes the dative: dem Mann.* A verb question shows that tense's six forms from the card instead.
-- **Ask Claude why** (or **Ask Claude for more examples** after a right answer) opens a new Claude chat with the topic, the exercise, your answer, the right one and the why, asking for a simple explanation, two more examples and three sentences to try.
+- **Ask Claude why** (or **Ask Claude for more examples** after a right answer) opens a new Claude chat with the topic, the exercise, your answer, the right one and the why, asking for a simple explanation, two more examples and three sentences to try. It names the topic's language ("I'm learning French grammar: …"). German and French are explained in English; English is explained in simple Modern Standard Arabic, not a dialect, with English words in bold, and its examples and sentences to try are in English.
 
 A wrong answer comes back three questions later in the same round, at most twice. **Don't know** shows the answer and counts as wrong. At the end: how many you got right the first time, how far the topic moved (*Personalpronomen 0% → 53% known*, and *Mastered* when it gets there), and the ones to work on with their answers. **Practise again** starts a new round.
 
@@ -92,6 +96,8 @@ Typed answers are checked like typing mode, with one difference:
 
 Typing mode accepts a missing umlaut as a slip. Grammar does not, because the umlaut is often the point: *Äpfel*, *fährst*.
 
+French and English topics follow the table in [languages.md](languages.md#checking-answers): a missing French accent (*ecole*) and a missing English apostrophe (*dont*) are wrong here, *oe* for *œ* is a slip, *do not* for *don't* and British or American spelling are right, and an English article too many or missing is wrong. `ae`, `oe` and `ue` stand for an umlaut only in German.
+
 Word order is compared without capitals or punctuation, so any right order counts. When another right order starts with a different word, the first word's tile is shown in lowercase, so its capital does not give the start away; commas are left off the tiles because they move with the order.
 
 ## Review
@@ -105,7 +111,7 @@ Each exercise remembers when it is due again:
 | 2nd, 3rd, 4th, 5th time in a row | 3, 7, 16, 35 days later |
 | 6th time and after | 75 days later |
 
-**Review** practises up to 20 due exercises from every topic, most overdue first, in mixed order, each labelled with its topic. It works like practice, and only asks exercises you have practised before. Card questions are not reviewed here; your cards have their own schedule in Flashcards.
+**Review** practises up to 20 due exercises from every topic of the current Learning language, most overdue first, in mixed order, each labelled with its topic. It works like practice, and only asks exercises you have practised before. Card questions are not reviewed here; your cards have their own schedule in Flashcards.
 
 ## Writing a topic
 
@@ -113,13 +119,13 @@ Each exercise remembers when it is due again:
 
 | Field | Format |
 |---|---|
-| Title, English, Summary | One line each |
+| Title, meaning, Summary | One line each. The meaning field is named after the Meaning language: English, or Arabic for English topics |
 | Section | Pick one or type a new one. Empty means *My topics* |
 | Level | A1 to C2, or none. The path orders topics by it |
 | Rule | A blank line starts a new paragraph. `- ` lines make a list, `\| a \| b \|` lines a table (a `\|---\|---\|` line under the first row marks the header), `### ` a heading, `**bold**` and `*italic*` |
-| Examples | One per line: `German = English`. The English is optional |
-| Exercises | One per line: `exercise = English // why`. English and why are optional |
-| Also practise with my cards | None, der / die / das, plurals, or your verbs (every tense, or one) |
+| Examples | One per line: `German = English`, or the topic's Learning language = its Meaning language. The meaning is optional |
+| Exercises | One per line: `exercise = meaning // why`. The meaning and why are optional |
+| Also practise with my cards | Only the drills of the topic's language: None, der / die / das (le / la in French), plurals, French feminines, or your verbs (every tense, or one) |
 
 The four kinds of exercise:
 
@@ -160,8 +166,17 @@ Card questions come from the card's own fields, never from rules:
 
 - `–` marks a form that is not asked (*regnen*: `–, –, regnet, –, –, –`, shown with *es*), and `/` gives two right spellings.
 - A tense is asked only when its line has exactly six forms. A verb without a conjugation is not asked.
-- All 139 starter verbs have one. For your own verbs, write it in the card editor (**Conjugation**: Present, Past, Perfect), a card pack, a CSV (`present`, `past`, `perfect` columns), or let Claude fill it (`create_cards` takes `conjugation`).
+- All 139 starter verbs have one. For your own verbs, write it in the card editor (**Conjugation**: Present, Past, Perfect), a card pack, a CSV (`present`, `past`, `perfect` columns, and `future` for French), or let Claude fill it (`create_cards` takes `conjugation`).
 - Starter verbs saved before conjugations existed get the pack's table once, unless you changed their verb forms or gave them a table yourself.
+
+**French and English** ([languages.md](languages.md#drills-on-your-own-cards)), from `packages/core/src/drills.ts`:
+
+| Drill | French | English |
+|---|---|---|
+| Gender | `nounGender`: *le · masculine* or *la · feminine*, the word shown without its article (*école*). A noun without `nounGender` is not asked | – |
+| Plural | The irregular `plural` a card holds, *les* optional | The irregular `plural` a card holds |
+| Feminine | `feminine` of an adjective: *beau* → *belle* | – |
+| Verbs | `conjugation` in four tenses (présent, passé composé, imparfait, futur simple), for *je* to *ils/elles*, the pronoun optional (*j'irai* or *irai*); *suis allé/suis allée* takes both | The past and the participle from `verbForms`: *go* → *went*, *gone* |
 
 Card scores are kept per card and drill, and shared between topics: a noun you got wrong in *Der, die, das* comes first in any topic that asks about genders. Grammar never changes the flashcard schedule.
 
@@ -169,7 +184,7 @@ Card scores are kept per card and drill, and shared between topics: a noun you g
 
 | Table | Fields | Index |
 |---|---|---|
-| `grammarTopics` | `id`, `title`, `english`, `group`, `level`, `summary`, `rule`, `examples` (`de`, `en`), `exercises` (`id`, `text`, `en`, `why`), `drill` (`kind`, `tense`), `createdAt`, `updatedAt` | `id, group, createdAt` |
+| `grammarTopics` | `id`, `language` (none means German), `title`, `english`, `group`, `level`, `summary`, `rule`, `examples` (`de`, `en`), `exercises` (`id`, `text`, `en`, `why`), `drill` (`kind`, `tense`), `createdAt`, `updatedAt` | `id, group, createdAt` |
 | `exerciseStats` | `id` (the exercise id), `topicId`, `right`, `wrong`, `score`, `streak`, `lastAt`, `due` | `id, topicId` |
 | `drillStats` | `id` (`cardId:drill`), `cardId`, `drill`, `right`, `wrong`, `score`, `lastAt` | `id, cardId, drill` |
 
@@ -178,7 +193,7 @@ Card scores are kept per card and drill, and shared between topics: a noun you g
 - `grammarTopics` is in the shared Library, which only Admins change. `exerciseStats` and `drillStats` are each User's own Progress.
 - All three tables are in backups. Backups made before grammar restore without them.
 
-Practice and review time count toward the first deck's topic, for example German, like question practice does, unless a timer is already running for it. Each is saved as a session with a note such as *Grammar: Dativ* or *Grammar: Review*. **Settings → Count grammar practice as study time** turns it off.
+Practice and review time count toward the first deck's topic, for example German, whatever language you practise, like question practice does, unless a timer is already running for it. Each is saved as a session with a note such as *Grammar: Dativ* or *Grammar: Review*. **Settings → Count grammar practice as study time** turns it off.
 
 ## Later
 
@@ -194,5 +209,5 @@ German-only apps such as [KasusKnacker](https://apps.apple.com/app/id6757100358)
 
 - One gap per exercise.
 - Your own verbs need their conjugation written before they are asked.
-- The starter content stops at B1.
+- The starter content stops at B1 in German, and at A2 in French and English.
 - Ask Claude opens claude.ai; it needs a Claude account and leaves the app.

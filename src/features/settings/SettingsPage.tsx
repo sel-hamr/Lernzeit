@@ -17,16 +17,15 @@ import { END_SOUND_LABEL, playEndSound, unlockAudio } from '@/lib/sound'
 import { formatHM } from '@lernzeit/core/time'
 import { count } from '@lernzeit/core/text'
 import { useAccount } from '@/sync/account'
-import { useCanEditLibrary, useCanMakePrivateTopics, useOffersStarter } from '@/app/libraryAccess'
+import { useCanEditLibrary, useCanMakePrivateTopics } from '@/app/libraryAccess'
 import { AccountGroup } from './AccountGroup'
 import { DataGroup } from './DataGroup'
 import { ClaudeGroup } from './ClaudeGroup'
 import { FeaturesGroup } from './FeaturesGroup'
 import { Group } from './Group'
-import { LevelGroup } from './LevelGroup'
 import { TopicDialog } from './TopicDialog'
 import { UsersGroup } from './UsersGroup'
-import { VoiceField } from './VoiceField'
+import { VoiceFields } from './VoiceField'
 
 /* A list row that opens a dialog: an inset hover surface that leaves the dividers aligned, and a chevron. */
 const rowClass =
@@ -87,10 +86,11 @@ function TopicsGroup() {
   )
 }
 
-/** The decks. Only those who change the Library open a deck's settings, add one or import cards; others see the list. */
+/** The decks of the current Learning language. Only those who change the Library open a deck's settings, add one or import cards; others see the list. */
 function DecksGroup() {
   const decks = useDecks()
   const cards = useCards()
+  const language = useLanguage()
   const topics = useTopics(true)
   const canEdit = useCanEditLibrary()
   const [dialog, setDialog] = useState<{ id: string | null } | null>(null)
@@ -99,7 +99,7 @@ function DecksGroup() {
   return (
     <Group
       title="Decks"
-      description="Daily limits and practice directions are set per deck."
+      description={`Your ${language.name} decks. Switch the language in Flashcards. Daily limits and practice directions are set per deck.`}
       action={
         canEdit && (
           <div className="flex flex-wrap justify-end gap-2">
@@ -138,7 +138,7 @@ function DecksGroup() {
             </div>
           )
         })}
-        {decks.length === 0 && <p className="text-small text-muted">No decks yet.</p>}
+        {decks.length === 0 && <p className="text-small text-muted">No {language.name} decks yet.</p>}
       </div>
       {canEdit && (
         <>
@@ -185,8 +185,6 @@ export default function SettingsPage() {
   const [permission, setPermission] = useState(notificationPermission())
   const { hash } = useLocation()
   const role = useAccount()?.role
-  const canEdit = useCanEditLibrary()
-  const offersStarter = useOffersStarter()
 
   // Links such as /settings#claude open on that card. The cards above it grow as
   // their data loads, so it is kept in view until the layout settles.
@@ -222,7 +220,6 @@ export default function SettingsPage() {
 
       <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-5">
-          {canEdit && offersStarter && <LevelGroup />}
           <TopicsGroup />
           <DecksGroup />
 
@@ -260,7 +257,7 @@ export default function SettingsPage() {
             </div>
             <Switch
               label="Count flashcard reviews as study time"
-              description={`Review time goes to the deck's topic, for example ${language.name}.`}
+              description="Review time goes to the deck's topic, for example German."
               checked={settings.countReviewTime}
               onChange={(v) => void updateSettings({ countReviewTime: v })}
             />
@@ -272,19 +269,19 @@ export default function SettingsPage() {
             />
             <Switch
               label="Count question practice as study time"
-              description={`Active practice time goes to the first deck's topic, for example ${language.name}, unless a timer is already running for it.`}
+              description="Active practice time goes to the first deck's topic, for example German, unless a timer is already running for it."
               checked={settings.countQuestionTime}
               onChange={(v) => void updateSettings({ countQuestionTime: v })}
             />
             <Switch
               label="Count grammar practice as study time"
-              description={`Active practice time goes to the first deck's topic, for example ${language.name}, unless a timer is already running for it.`}
+              description="Active practice time goes to the first deck's topic, for example German, unless a timer is already running for it."
               checked={settings.countGrammarTime}
               onChange={(v) => void updateSettings({ countGrammarTime: v })}
             />
             <Switch
               label="Count sentence study as study time"
-              description={`Active time on Sentences goes to the first deck's topic, for example ${language.name}, unless a timer is already running for it.`}
+              description="Active time on Sentences goes to the first deck's topic, for example German, unless a timer is already running for it."
               checked={settings.countSentenceTime}
               onChange={(v) => void updateSettings({ countSentenceTime: v })}
             />
@@ -295,7 +292,7 @@ export default function SettingsPage() {
 
         <div className="flex min-w-0 flex-col gap-5">
           <Group id="flashcards-audio" title="Flashcards and audio">
-            <VoiceField />
+            <VoiceFields />
             <Field label={`Speaking speed · ${settings.speechRate.toFixed(2)}×`} htmlFor="rate">
               <input
                 id="rate"
@@ -329,7 +326,7 @@ export default function SettingsPage() {
             />
           </Group>
 
-          <Group title="Reminders" description={`A notification if a goal is still open at these times, for example “You still have 1:00 h of ${language.name} today”.`}>
+          <Group title="Reminders" description="A notification if a goal is still open at these times, for example “You still have 1:00 h of German today”.">
             <Switch
               label="Goal reminders"
               description={

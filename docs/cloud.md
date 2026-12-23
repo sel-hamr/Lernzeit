@@ -7,8 +7,8 @@ The Library and every User's Progress live in your own Cloudflare account, and e
 | Part | Where | Job |
 |---|---|---|
 | The app | `dist/`, served by the Worker | The same app you run locally |
-| `/api` | [worker/](../worker) (Hono) | Sign-in, sync, images, devices, Users |
-| Database | Cloudflare D1, named `lernzeit` | The Library, each User's Progress, every image, the Users and their devices |
+| `/api` | [worker/](../worker) (Hono) | Sign-in, sync, images, devices, Users, OpenRouter voices |
+| Database | Cloudflare D1, named `lernzeit` | The Library, each User's Progress, every image, the Users and their devices, OpenRouter audio of the Library |
 | Offline copy | IndexedDB in each browser | What the app reads and writes. Works with no connection |
 
 Images are stored in D1 too, so there is no R2 bucket to set up.
@@ -79,19 +79,31 @@ If the cloud no longer has the bytes of an image, the card or doc that uses it s
 
 A request that gets no answer gives up after 30 seconds (2 minutes for an image), and sync counts as offline until the next try.
 
+### Apps that are not updated
+
+The apps send a sync version number (`X-Lernzeit-Sync`) with every request to `/api/sync/*`. The Worker answers `426` when the number is missing or too low, before it reads or writes anything, so an app that would damage newer data cannot sync until it is updated.
+
+- The app then shows **Update needed**, with "Update Lernzeit to keep syncing. Your changes are safe on this device." Apps from before the number existed show **Sync failed**.
+- The app keeps working on its own copy, and its changes wait in the outbox. After the update they go up, and sync carries on from its last position.
+- A browser that signs in for the first time with an app that is too old can choose **Use offline for now**. It joins the cloud when the updated app starts.
+- Signing in, signing out and Claude are not blocked. Signing out removes the data on the device as always, so the app first asks when changes are still waiting.
+- **To raise the number**, change `SYNC_VERSION` in [packages/core/src/sync.ts](../packages/core/src/sync.ts), only when an older app could damage data. The apps and the Worker read the same constant. Deploy the Worker and the web app together, then install the new Android build on every phone.
+
 ## The first sign-in
 
 The first time a browser signs in, it merges what it already has into the cloud, and shows a summary.
 
 - Records that are only here are uploaded. Records that are only in the cloud are downloaded.
 - **The starter is shared.** Its decks, cards, stories, questions and grammar topics carry the same ids in every browser, so both sides hold the same records. Only the German topic (and images) get new ids in each browser.
-- **Duplicates are folded.** The same thing under different ids (the German topic, or a deck or card you added in both browsers) is folded into the cloud's copy: topics match by name, decks by name inside the topic, and cards by their words inside the deck. Stories, questions, grammar topics and docs with the same content fold too. The extra items that only this browser has stay.
+- **Duplicates are folded.** The same thing under different ids (the German topic, or a deck or card you added in both browsers) is folded into the cloud's copy: topics match by name, decks by name inside the topic, and cards by their words inside the deck. Stories, questions, grammar topics and docs with the same content fold too. Decks, stories, questions and grammar topics fold only inside one [Learning language](languages.md#the-first-sign-in). The extra items that only this browser has stay.
 - **Practice progress keeps the more-practised side.** For each card's review state (also for drill and grammar-exercise scores) the side with more reviews or answers is kept, the later one on a tie, whichever browser changed it last. Every review log from both sides is kept.
 - A question you answered yourself folds only into a copy with the same answer.
 - **It only adds.** An Admin's first sign-in never deletes this browser's data: a record the cloud deleted (after **Delete all data**, or a delete on another device) comes back if this browser still has it.
 - **A Normal user sends up only Progress.** They cannot change the Library, so their browser's Library items are not uploaded. Its Progress still folds onto the cloud's copies (reviews of starter cards, for example), and the browser ends up with the cloud's Library: decks, cards, stories and the like that only this browser had are gone from it.
 
 If the cloud can't be reached, the merge says so, and **Use offline for now** opens the app on this browser's data with sync off. The merge runs again when the browser is back online, or the next time the app starts.
+
+A User who has no current Learning language and has not studied is then asked what they want to learn ([languages.md](languages.md#the-first-sign-in)).
 
 Do this once per browser. After that, the normal rule applies (newest change wins).
 
@@ -100,18 +112,18 @@ Do this once per browser. After that, the normal rule applies (newest change win
 When both browsers were used before signing in, the merge decides record by record:
 
 - **Practice progress** (reviews, review logs, drill and exercise scores) keeps the more-practised side, as above.
-- **Topic goals and settings keep the cloud's version.**
+- **Topic goals, settings and the current Learning language keep the cloud's version.** This browser's are used where the cloud has none.
 - **A card, deck, story or grammar topic changed on both sides** (the same id) keeps one version whole, not a mix: the cloud's, unless this browser's edit is the later one. Edit it again afterwards if you wanted the other.
 
 ## What syncs and what stays on the device
 
 | Syncs to every User's devices (the Library) | Syncs to the User's own devices (Progress) | Stays on each device |
 |---|---|---|
-| Topics, decks and cards | Reviews, review logs, drill scores and practice history | The Thorsten voice and its speech-clip cache |
-| Stories, questions and grammar topics | Story reading, answers and grammar exercise scores | Voice engine and voice choice, speaking speed |
+| Topics, decks and cards | Reviews, review logs, drill scores and practice history | Saved speech clips |
+| Stories, questions and grammar topics | Story reading, answers and grammar exercise scores | The voice of each Learning language, speaking speed |
 | Doc folders, docs and their images | Doc reading state (read, pinned, position) | Theme |
 | | Goals, Private topics, Tasks and Study sessions | Reminders and their times |
-| | The other settings (features on and off, timer lengths) | The tour state |
+| | The current Learning language, and the other settings (features on and off, timer lengths) | The tour state |
 
 Only the device that started a timer rings when it ends, so two open browsers do not both play the bell.
 
@@ -135,6 +147,10 @@ Settings → Your data has three ways to start over. Each needs a sign-in and th
 
 - **Restore backup** and **Delete all data** act on the shared Library, so only Admins have them, and the cloud refuses them from a Normal user (`POST /api/sync/reset` answers 403). Delete all data needs you to type `reset`. Deleting a card deletes every User's Progress on it (its reviews, review logs and drill scores), as it does when an Admin deletes one card. A restore tells the cloud which cards its backup has, so everyone keeps their Progress on those cards; it goes only for cards the backup does not have. The rest of the other Users' Progress (Study sessions, Goals, Private topics, Tasks, answers, scores, settings) is theirs and is never touched.
 - **Reset my Progress** (`POST /api/sync/reset-progress`) deletes only your own Progress: card ratings, practice history, answers, scores, doc and story reading state, Study sessions, Goals, Private topics, Tasks and settings. The Library and everyone else stay as they are. Your devices make fresh reviews for the Library's cards at their next sync, so every card starts new.
+
+**Your current Learning language** stays after Delete all data and Reset my Progress. A restore replaces it with the backup's.
+
+**Restore backup** first says which Learning languages the backup has nothing in, and how much of each will be deleted for everyone. Backups are version 2 and hold every language; version 1 files still restore, as German ([languages.md](languages.md#backups-and-csv-import)).
 
 Local-only use (never signed in) is as before: it shows Restore backup and Delete all data, which ask you to sign in first, and no Reset my Progress.
 
@@ -171,7 +187,20 @@ npm run cloud:owner
 
 It makes the email an Admin: a new email becomes a new Admin, and an existing one (even a Normal user) becomes an Admin with the new password. It asks for the email and a password of at least 10 characters (typed twice, hidden). Only a hash of the password is stored.
 
-On a fresh database, the first Admin also gets the German starter (`public/starter/german.json`) put into the empty Library: its decks, cards with their pictures, stories, questions and grammar topics, under a German topic, with the same ids the apps give them. It belongs to no User and holds nobody's Progress, so every User sees it on their first sign-in and no signed-in app offers it. A database that already has Users or Library records is left alone: running `cloud:owner` again, even after **Delete all data**, does not bring the starter back. A browser used without signing in still offers the starter on its own.
+On a fresh database, the first Admin also gets the three Starters put into the empty Library: German (`public/starter/german.json`), French and English (`french.json`, `english.json`, see [languages.md](languages.md#french-and-english-starters)). Each brings its decks, cards (German's with their pictures), stories, questions and grammar topics, under a Topic of its own ("German", "French", "English"), with the ids in the file. They belong to no User and hold nobody's Progress, so every User sees them on their first sign-in. A database that already has Users or Library records is left alone: running `cloud:owner` again, even after **Delete all data**, does not bring a Starter back. The apps never add one themselves.
+
+## Add the French or English Starter
+
+A database set up before the French and English Starters existed gets them with:
+
+```bash
+npm run cloud:starter -- fr
+npm run cloud:starter -- en
+```
+
+Run it only after the Worker, the web app and every phone are updated (the order is in [languages.md](languages.md#apps-that-are-not-updated-and-shipping)): an older app must never receive French or English material. Add `--local` for the local database.
+
+It adds only records whose id was never in the Library (`scripts/starter-add-sql.ts`). A deleted record stays as a tombstone, so what an Admin deleted does not come back, a card whose Deck was deleted is not added, what an Admin edited is not overwritten, and after **Delete all data** it adds nothing. Running it again changes nothing, not even the change counter, so it is safe to run after cards are added to a file. Each Deck, story, Question and grammar topic stores its Learning language. Decks and stories count toward the Library's Topic named "French" or "English" (in any case), which the script makes, last in the list, when there is none. New Decks go after the Library's. Everything it adds is stamped with one new change number, so every device pulls it on its next sync.
 
 For the local database add `--local`:
 
@@ -188,7 +217,7 @@ With `--local`, it uses `LERNZEIT_OWNER_EMAIL` and `LERNZEIT_OWNER_PASSWORD` ins
 To work against a local Worker instead:
 
 1. Start it: `npm run worker:dev`. It applies the migrations to a local D1 (in `.wrangler/`) and serves the API on `http://127.0.0.1:8787`.
-2. Create a local Admin: `npm run cloud:owner -- --local`. On the empty local database it also puts the German starter in the Library.
+2. Create a local Admin: `npm run cloud:owner -- --local`. On the empty local database it also puts the three Starters in the Library.
 3. Create `.env.local` (not committed) with `LERNZEIT_CLOUD_URL=http://127.0.0.1:8787`. Vite reads `.env.local` after `.env`, so it wins. A `LERNZEIT_CLOUD_URL` set in the shell wins over both.
 4. Start `npm run dev` in another terminal, and restart it whenever you change the address.
 
@@ -204,7 +233,7 @@ npx wrangler d1 create lernzeit
 npx wrangler kv namespace create OAUTH_KV
 ```
 
-Put the printed `database_id` in [wrangler.jsonc](../wrangler.jsonc) under `d1_databases`, and the KV namespace's `id` under `kv_namespaces` (binding `OAUTH_KV`: it holds the sign-ins of the apps connected to `/mcp`, see [mcp.md](mcp.md)). Then create the tables (this applies every migration in `worker/migrations/`), deploy, and create the first Admin, which also puts the German starter in the Library:
+Put the printed `database_id` in [wrangler.jsonc](../wrangler.jsonc) under `d1_databases`, and the KV namespace's `id` under `kv_namespaces` (binding `OAUTH_KV`: it holds the sign-ins of the apps connected to `/mcp`, see [mcp.md](mcp.md)). Then create the tables (this applies every migration in `worker/migrations/`), deploy, and create the first Admin, which also puts the German, French and English Starters in the Library:
 
 ```bash
 npx wrangler d1 migrations apply lernzeit --remote
@@ -218,6 +247,42 @@ Each time after:
 
 - Code changed: `npm run build && npx wrangler deploy`.
 - A new file in `worker/migrations/`: `npx wrangler d1 migrations apply lernzeit --remote` first, then deploy.
+
+## OpenRouter voices
+
+Optional. The Worker can have OpenRouter read each Learning language ([voice.md](voice.md#openrouter-voices)). It is off until the owner sets all of this; there is no Admin page for it.
+
+1. **Listen to the voices** of `microsoft/mai-voice-2.1-flash` on [OpenRouter](https://openrouter.ai/microsoft/mai-voice-2.1-flash) and choose one per language. Its ids look like `de-DE-Klaus:MAI-Voice-2.1-Flash`; the German ones are Grant, Harper, Klaus and Mia, the French ones Grant, Harper, Marc and Soleil, and the American English ones Ethan, Grant, Harper, Iris, Jasper, Olivia and Sage.
+2. **Write them in [wrangler.jsonc](../wrangler.jsonc)** under `vars`: `OPENROUTER_VOICE_DE`, `OPENROUTER_VOICE_FR` and `OPENROUTER_VOICE_EN`. `OPENROUTER_MODEL` is already `microsoft/mai-voice-2.1-flash`; a voice must be one of that model's. A language left empty is not offered. Set them here rather than in the dashboard: `wrangler deploy` replaces the dashboard's variables with these.
+3. **Make a key** at [openrouter.ai/settings/keys](https://openrouter.ai/settings/keys) with a **credit limit** (the spending limit), and give it to the Worker as a secret. It never reaches the apps:
+
+   ```bash
+   npx wrangler secret put OPENROUTER_API_KEY
+   ```
+
+4. **Apply the migration and deploy:** `0007_speech_usage.sql` adds the daily count.
+
+   ```bash
+   npx wrangler d1 migrations apply lernzeit --remote
+   npm run build && npx wrangler deploy
+   ```
+
+The voices then show in each language's voice choice in Settings, on the web and Android. To turn it off, delete the secret (`npx wrangler secret delete OPENROUTER_API_KEY`) or empty a language's voice and deploy. A new model or voice makes audio again only for text someone plays.
+
+| What | Where |
+|---|---|
+| The key | The secret `OPENROUTER_API_KEY` |
+| The model and voices | `vars` in wrangler.jsonc |
+| Library audio, made once for every User | D1 `blobs`, partition `*voices` |
+| Each User's characters today (UTC), at most 20,000 | D1 `speech_usage` |
+
+The Worker keeps the audio of any text an app marks as Library material; it does not check the text against the Library. So a signed-in User could have other text kept in `*voices` for everyone. This is accepted: only an Admin adds Users, each User makes at most 20,000 characters of new audio a day, and kept audio is only ever played back for the same text. Nothing empties `*voices`, not even Delete all data, so audio of Library text that is gone stays until you empty it:
+
+```bash
+npx wrangler d1 execute lernzeit --remote --command "DELETE FROM blobs WHERE owner = '*voices'"
+```
+
+Played again, its text is made again and counts toward that User's day.
 
 ## Upgrading an existing deployment
 

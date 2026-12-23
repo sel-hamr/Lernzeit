@@ -16,7 +16,6 @@ jest.mock('../src/services', () => ({ createServices: () => mockServices }))
 function useServices() {
   const library = createLocalLibrary(nodeSqliteAdapter())
   library.setMeta('account', { email: 'a@b.c' })
-  library.put('kv', { key: 'starterOffer', value: 'done' })
   library.put('kv', { key: 'timeZone', value: 'Europe/Berlin' })
   const tokens = { get: async () => 'tok', set: async () => {}, clear: async () => {} }
   const api = { login: jest.fn(), logout: jest.fn(async () => {}), authStatus: jest.fn(async () => ({ signedIn: false })) }
@@ -29,7 +28,7 @@ beforeEach(() => setSyncStatus({ state: 'idle' }))
 describe('practice days', () => {
   it('lists each day, opens its words and practises them all again', async () => {
     const library = useServices()
-    const deck = createDeck(library, { name: 'A1' })
+    const deck = createDeck(library, { name: 'A1', language: 'de' })
     for (const [german, english] of [['der Hund', 'dog'], ['die Katze', 'cat'], ['das Haus', 'house']]) quickAddCard(library, { english, german, deckId: deck.id })
     const cards = library.list<Card>('cards')
     const byEnglish = (e: string) => cards.find((c) => c.english === e)!

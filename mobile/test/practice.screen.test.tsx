@@ -14,7 +14,6 @@ jest.mock('../src/services', () => ({ createServices: () => mockServices }))
 function useServices() {
   const library = createLocalLibrary(nodeSqliteAdapter())
   library.setMeta('account', { email: 'a@b.c' })
-  library.put('kv', { key: 'starterOffer', value: 'done' })
   library.put('kv', { key: 'timeZone', value: 'Europe/Berlin' })
   const tokens = { get: async () => 'tok', set: async () => {}, clear: async () => {} }
   const api = { login: jest.fn(), logout: jest.fn(async () => {}), authStatus: jest.fn(async () => ({ signedIn: false })) }
@@ -27,7 +26,7 @@ beforeEach(() => setSyncStatus({ state: 'idle' }))
 describe('the Cards filter', () => {
   it('filters from the sheet and shows one chip that removes it', async () => {
     const library = useServices()
-    const deck = createDeck(library, { name: 'A1' })
+    const deck = createDeck(library, { name: 'A1', language: 'de' })
     quickAddCard(library, { english: 'dog', german: 'der Hund', deckId: deck.id })
     library.put('cards', { id: 'c2', deckId: deck.id, type: 'word', german: 'Katze', gender: 'die', english: 'cat', tags: [], createdAt: 2 })
     await renderRouter(routes, { initialUrl: '/flashcards' })
@@ -46,7 +45,7 @@ describe('the Cards filter', () => {
 describe('practice', () => {
   it('shows the answer, rates it and ends on the summary', async () => {
     const library = useServices()
-    const deck = createDeck(library, { name: 'A1' })
+    const deck = createDeck(library, { name: 'A1', language: 'de' })
     quickAddCard(library, { english: 'dog', german: 'der Hund', deckId: deck.id })
     const card = library.list<{ id: string }>('cards')[0]!
     await renderRouter(routes, { initialUrl: `/practice?card=${card.id}` })
@@ -62,7 +61,7 @@ describe('practice', () => {
 
   it('says under each rating when the card comes back, and it comes back then', async () => {
     const library = useServices()
-    const deck = createDeck(library, { name: 'A1' })
+    const deck = createDeck(library, { name: 'A1', language: 'de' })
     const words = ['w0', 'w1', 'w2', 'w3', 'w4', 'w5']
     for (const w of words) quickAddCard(library, { english: w, german: `der ${w}`, deckId: deck.id })
     await renderRouter(routes, { initialUrl: `/practice?decks=${deck.id}&dirs=enToDe&cards=all` })

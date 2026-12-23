@@ -4,26 +4,30 @@
  * answer a User wrote about their own life is their Progress (the `answers` table, see core's personal.ts),
  * joined onto the Question for the screens.
  */
+import type { LanguageCode } from '@lernzeit/core/languages'
 import { normalizeQuestion, type QuestionInput } from '@lernzeit/core/questions'
 import { answerRecord, withAnswers } from '@lernzeit/core/personal'
 import type { Question, QuestionAnswer, QuestionResponse, QuestionWithAnswer } from '@lernzeit/core/types'
 import { newId } from '../data/ids'
+import { useInLanguage } from '../data/learningLanguage'
 import type { LocalLibrary } from '../store/library'
 import { useLiveQuery } from '../store/live'
 
 /** Every Question with the signed-in User's own answer. */
 export const readQuestions = (library: LocalLibrary): QuestionWithAnswer[] => withAnswers(library.list<Question>('questions'), library.list<QuestionAnswer>('answers'))
 
-export const useQuestions = (): QuestionWithAnswer[] => useLiveQuery(['questions', 'answers'], readQuestions, [])
+/** The Questions of this screen's Learning language. */
+export const useQuestions = (): QuestionWithAnswer[] => useInLanguage(useLiveQuery(['questions', 'answers'], readQuestions, []))
 export const useResponses = (): QuestionResponse[] => useLiveQuery(['responses'], (l) => l.list<QuestionResponse>('responses'), [])
 
-export function saveQuestion(library: LocalLibrary, input: QuestionInput, existingId?: string): Question {
+/** A new Question gets `language`; an edited one keeps the one it has. */
+export function saveQuestion(library: LocalLibrary, { language, ...input }: QuestionInput & { language: LanguageCode }, existingId?: string): Question {
   const data = normalizeQuestion(input)
   if (!data.question) throw new Error('A question needs some text')
   return library.write(() => {
     const now = Date.now()
     const previous = existingId ? library.get<Question>('questions', existingId) : undefined
-    const question: Question = { ...previous, ...data, id: previous?.id ?? newId(), createdAt: previous?.createdAt ?? now, updatedAt: now }
+    const question: Question = { ...(previous ?? { language }), ...data, id: previous?.id ?? newId(), createdAt: previous?.createdAt ?? now, updatedAt: now }
     library.put('questions', question)
     return question
   })

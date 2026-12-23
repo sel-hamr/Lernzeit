@@ -34,7 +34,6 @@ jest.mock('expo-file-system', () => ({
 function phoneAs(role: Role): { library: LocalLibrary; api: Api; cardId: string } {
   const library = createLocalLibrary(nodeSqliteAdapter())
   library.setMeta('account', { email: 'a@b.c', role })
-  library.put('kv', { key: 'starterOffer', value: 'done' })
   library.put('kv', { key: 'timeZone', value: 'Europe/Berlin' })
   const tokens = { get: async () => 'tok', set: async () => {}, clear: async () => {} }
   const api = {
@@ -45,7 +44,7 @@ function phoneAs(role: Role): { library: LocalLibrary; api: Api; cardId: string 
     resetProgress: jest.fn(async () => ({ at: 5_000 })),
   } as unknown as Api
   mockServices = { library, account: createAccountService({ library, api, tokens }), api, engine: undefined }
-  const deck = createDeck(library, { name: 'Tiere' })
+  const deck = createDeck(library, { name: 'Tiere', language: 'de' })
   const card = quickAddCard(library, { english: 'dog', german: 'der Hund', deckId: deck.id })
   library.put('tasks', { id: 'task1', title: 'Vokabeln', priority: 'medium', status: 'todo', order: 0, createdAt: 1 })
   return { library, api, cardId: card.id }
@@ -78,6 +77,20 @@ describe('Settings → Your data', () => {
 })
 
 describe('Restore from a backup', () => {
+  it('says which languages it would delete, with counts, before it does, and Cancel deletes nothing', async () => {
+    const { library, api } = phoneAs('admin')
+    mockPickedText = JSON.stringify(await exportBackup(library, createMemoryFiles()))
+    const french = createDeck(library, { name: 'Mots', language: 'fr' })
+    quickAddCard(library, { english: 'house', german: 'maison', deckId: french.id })
+    jest.mocked(DocumentPicker.getDocumentAsync).mockResolvedValue({ canceled: false, assets: [{ uri: 'file:///backup.json', name: 'backup.json', lastModified: 1 }] } as DocumentPicker.DocumentPickerResult)
+    const asked = answerAlert('Cancel')
+    await renderRouter(routes, { initialUrl: '/settings' })
+    await fireEvent.press(await screen.findByRole('button', { name: 'Restore from a backup' }))
+    await waitFor(() => expect(asked).toHaveBeenCalledWith('Restore this backup?', expect.stringMatching(/^This backup has no French\. 1 French card will be deleted for everyone\.\n\n/), expect.any(Array), expect.anything()))
+    expect(api.reset).not.toHaveBeenCalled()
+    expect(library.count('cards')).toBe(2)
+  })
+
   it("as an Admin names the backup's cards to the cloud, so every User's Progress on them stays", async () => {
     const { library, api, cardId } = phoneAs('admin')
     mockPickedText = JSON.stringify(await exportBackup(library, createMemoryFiles()))

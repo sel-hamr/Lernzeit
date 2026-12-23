@@ -9,9 +9,9 @@
  * cloud's fetch, files in memory, and a sync engine.
  */
 import type { SyncChange, SyncTable } from '@lernzeit/core/sync'
-import { createTestServer, type TestServer } from '../../../src/test/syncServer'
+import { SYNC_HEADERS, createTestServer, type TestServer } from '../../../src/test/syncServer'
 import { ACCOUNT_KEY, createAccountService } from '../../src/account'
-import { createApi } from '../../src/api'
+import { createApi, type Api } from '../../src/api'
 import type { SqlAdapter } from '../../src/store/adapter'
 import { createLocalLibrary, type LocalLibrary } from '../../src/store/library'
 import { createSyncEngine } from '../../src/sync/engine'
@@ -84,7 +84,7 @@ export function createCloud(): Cloud {
 
   const owner = issue()
   const call = async (path: string, init: RequestInit) => {
-    const response = await cloudFetch(`${BASE_URL}/api${path}`, { ...init, headers: { ...(init.headers as object), Authorization: `Bearer ${owner}` } })
+    const response = await cloudFetch(`${BASE_URL}/api${path}`, { ...init, headers: { ...(init.headers as object), Authorization: `Bearer ${owner}`, ...SYNC_HEADERS } })
     if (!response.ok) throw new Error(`The cloud answered ${response.status}: ${await response.text()}`)
   }
 
@@ -122,6 +122,7 @@ export interface Phone {
   sql: SqlAdapter
   files: MemoryFiles
   library: LocalLibrary
+  api: Api
   account: ReturnType<typeof createAccountService>
   engine: ReturnType<typeof createSyncEngine>
   token(): string | null
@@ -144,6 +145,7 @@ export function createPhone(cloud: Cloud, options: PhoneOptions = {}): Phone {
     sql,
     files,
     library,
+    api,
     account,
     engine,
     token: () => token,

@@ -1,10 +1,20 @@
 import { useMemo, useState } from 'react'
+import { KeepLanguage } from '@/app/learningLanguage'
 import { useCards, useExerciseStats, useGrammarTopics } from '@/data/hooks'
 import { buildReviewRound } from '@lernzeit/core/grammar'
 import { Round } from './Round'
 
-/** Today's review: the exercises from every topic that are due again. */
+/** Today's review. It runs to its end in the Learning language it started in, whatever another device switches to. */
 export default function ReviewPage() {
+  return (
+    <KeepLanguage>
+      <Review />
+    </KeepLanguage>
+  )
+}
+
+/** The exercises from every topic of the language that are due again. */
+function Review() {
   const topics = useGrammarTopics()
   const stats = useExerciseStats()
   const cards = useCards()

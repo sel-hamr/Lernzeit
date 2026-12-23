@@ -1,28 +1,34 @@
-import { isLibraryTable, isSynced, SYNCED_KV_KEYS, SYNC_TABLES, splitSettings } from '@lernzeit/core/sync'
+import { isLibraryTable, isSynced, keptByReset, LEARNING_LANGUAGE_KEY, SYNCED_KV_KEYS, SYNC_TABLES, splitSettings } from '@lernzeit/core/sync'
 import { OfflineError, SignedOutError, resetCloud, resetProgressCloud } from '@/sync/api'
 import { readAccount } from '@/sync/account'
 import { MERGED_KEY } from '@/sync/firstSignIn'
 import { MISSING_IMAGES_KEY, REVIEWS_CURSOR_KEY, stopSync, syncNow, withLock } from '@/sync/engine'
 import { applyRemote } from '@/sync/outbox'
+import { getLearningLanguage } from './learningLanguage'
 import { recordTimeZone } from './timeZone'
 import { db, getSettings, KV_KEYS, newId, type LernzeitDB, type OutboxEntry } from '@/db/db'
 import type { Card, Deck, KV, StoredImage, CardReview } from '@lernzeit/core/types'
 import { blobToDataUrl, dataUrlToBlob } from '@/lib/image'
 import { directionsFor, newReview } from '@lernzeit/core/srs'
-import { packCardRows, type CardPack } from '@lernzeit/core/cardPack'
+import { packCardRows, type CardPack, type CardPackDeck } from '@lernzeit/core/cardPack'
+import { inLanguage, isLanguageCode, languageOf, type LanguageCode } from '@lernzeit/core/languages'
 
 /* ---------------------------------------------------------------- CSV ---- */
 
-export { parseCardsCsv, type CsvPreview, type CsvRow } from '@lernzeit/core/csv'
+export { csvColumns, csvTemplate, parseCardsCsv, type CsvPreview, type CsvRow } from '@lernzeit/core/csv'
 import type { CsvRow } from '@lernzeit/core/csv'
 
-/** Imports parsed rows. Rows without a deck go to `fallbackDeckId`; unknown deck names are created. */
-export async function importCsvRows(rows: CsvRow[], fallbackDeckId: string, database: LernzeitDB = db): Promise<{ cards: number; newDecks: number }> {
+/**
+ * Imports parsed rows as cards of one Learning language, into its decks only. Rows without a deck go
+ * to `fallbackDeckId`; unknown deck names are created.
+ */
+export async function importCsvRows(rows: CsvRow[], fallbackDeckId: string, language: LanguageCode, database: LernzeitDB = db): Promise<{ cards: number; newDecks: number }> {
   return database.transaction('rw', [database.decks, database.cards, database.reviews], async () => {
-    const decks = await database.decks.toArray()
+    const all = await database.decks.toArray()
+    const decks = inLanguage(all, language)
     const byName = new Map(decks.map((d) => [d.name.toLowerCase(), d]))
     const fallback = decks.find((d) => d.id === fallbackDeckId) ?? decks[0]
-    let order = decks.reduce((max, d) => Math.max(max, d.order), -1) + 1
+    let order = all.reduce((max, d) => Math.max(max, d.order), -1) + 1
     let newDecks = 0
     const now = Date.now()
     const cards: Card[] = []
@@ -34,6 +40,7 @@ export async function importCsvRows(rows: CsvRow[], fallbackDeckId: string, data
         deck = {
           id: newId(),
           name: row.deck,
+          language,
           topicId: fallback?.topicId,
           newPerDay: 15,
           reviewsPerDay: 150,
@@ -53,7 +60,10 @@ export async function importCsvRows(rows: CsvRow[], fallbackDeckId: string, data
         english: row.english,
         german: row.german,
         gender: row.type === 'word' ? row.gender : undefined,
+        nounGender: row.type === 'word' ? row.nounGender : undefined,
+        partOfSpeech: row.partOfSpeech,
         plural: row.plural,
+        feminine: row.feminine,
         verbForms: row.verbForms,
         conjugation: row.conjugation,
         exampleDe: row.exampleDe,
@@ -72,9 +82,6 @@ export async function importCsvRows(rows: CsvRow[], fallbackDeckId: string, data
   })
 }
 
-export const CSV_TEMPLATE =
-  'english,german,gender,plural,example_de,example_en,tags,deck,emoji\n' +
-  'dog,Hund,der,die Hunde,Der Hund spielt im Garten.,The dog is playing in the garden.,"Animals, A1",German A1,🐕\n'
 
 /* --------------------------------------------------------- Card packs ---- */
 
@@ -89,6 +96,9 @@ export function isCardPack(value: unknown): value is CardPack {
 export function parseCardPack(value: unknown): CardPack {
   if (!isCardPack(value)) throw new Error('This file is not a Lernzeit card pack')
   if (value.version > 1) throw new Error('This card pack comes from a newer version of Lernzeit')
+  for (const d of value.decks) {
+    if (d.language !== undefined && !isLanguageCode(d.language)) throw new Error(`Deck "${d.name}" has an unknown language "${String(d.language)}"`)
+  }
   const deckIds = new Set(value.decks.map((d) => d.id))
   value.cards.forEach((c, i) => {
     if (!c || typeof c.english !== 'string' || typeof c.german !== 'string' || !c.english.trim() || !c.german.trim()) {
@@ -127,7 +137,13 @@ export interface PackResult {
   newDecks: number
 }
 
-/** Writes a prepared pack. Existing cards (same id) are left alone; decks are matched by id, then by name. */
+/** The deck a pack's deck stands for here: by id, then by name among the decks of its language (German when it names none). */
+export function deckOfPack(decks: Deck[], packDeck: Pick<CardPackDeck, 'id' | 'name' | 'language'>): Deck | undefined {
+  const name = packDeck.name.trim().toLowerCase()
+  return decks.find((d) => d.id === packDeck.id) ?? inLanguage(decks, languageOf(packDeck)).find((d) => d.name.toLowerCase() === name)
+}
+
+/** Writes a prepared pack. Existing cards (same id) are left alone; decks are matched with `deckOfPack`. */
 export async function writeCardPack(
   { pack, images }: PreparedPack,
   opts: { imageForCard?: (cardId: string) => string | undefined } = {},
@@ -142,11 +158,12 @@ export async function writeCardPack(
     let newDecks = 0
 
     for (const pd of pack.decks) {
-      let deck = decks.find((d) => d.id === pd.id) ?? decks.find((d) => d.name.toLowerCase() === pd.name.trim().toLowerCase())
+      let deck = deckOfPack(decks, pd)
       if (!deck) {
         deck = {
           id: pd.id,
           name: pd.name.trim(),
+          language: languageOf(pd),
           topicId: pd.topic ? topicByName.get(pd.topic.toLowerCase())?.id : undefined,
           newPerDay: pd.newPerDay ?? 15,
           reviewsPerDay: pd.reviewsPerDay ?? 150,
@@ -185,13 +202,13 @@ export async function writeCardPack(
 
 /* ------------------------------------------------------------- Backup ---- */
 
-import { assertBackup, assertUniqueIds, type Backup } from '@lernzeit/core/backup'
+import { readBackup, restoreWarning, type Backup } from '@lernzeit/core/backup'
 import { splitPersonalState, withPersonalState } from '@lernzeit/core/personal'
 
 export type { Backup }
 
 export async function exportBackup(database: LernzeitDB = db): Promise<Backup> {
-  const [topics, sessions, decks, cards, reviews, reviewLogs, tasks, stories, questions, responses, drillStats, grammarTopics, exerciseStats, practiceRuns, docFolders, docs, images, settings] = await Promise.all([
+  const [topics, sessions, decks, cards, reviews, reviewLogs, tasks, stories, questions, responses, drillStats, grammarTopics, exerciseStats, practiceRuns, docFolders, docs, images, settings, learningLanguage] = await Promise.all([
     database.topics.toArray(),
     database.sessions.toArray(),
     database.decks.toArray(),
@@ -210,13 +227,15 @@ export async function exportBackup(database: LernzeitDB = db): Promise<Backup> {
     database.docs.toArray(),
     database.images.toArray(),
     getSettings(database),
+    getLearningLanguage(database),
   ])
   const [privateTopics, goals, storyReading, answers, docReading] = await Promise.all([database.privateTopics.toArray(), database.goals.toArray(), database.storyReading.toArray(), database.answers.toArray(), database.docReading.toArray()])
   const [sentences, sentenceStudy] = await Promise.all([database.sentences.toArray(), database.sentenceStudy.toArray()])
   return {
     app: 'lernzeit',
-    version: 1,
+    version: 2,
     exportedAt: Date.now(),
+    learningLanguage,
     sessions,
     decks,
     cards,
@@ -262,6 +281,19 @@ async function queueAll(database: LernzeitDB, at: number): Promise<void> {
 }
 
 /**
+ * Deletes the synced kv keys here for a reset, but the current Learning language, which the cloud
+ * keeps too (its outbox entry, if any, is left to the caller). A User who never picked one has been
+ * in German: that is saved, so the app does not ask them what they want to learn once their Progress
+ * is gone. It is stamped 0, so a choice made on another device wins over it.
+ */
+async function resetSyncedKeys(database: LernzeitDB): Promise<void> {
+  await database.kv.bulkDelete(SYNCED_KV_KEYS.filter((key) => !keptByReset('kv', key)))
+  if (await database.kv.get(LEARNING_LANGUAGE_KEY)) return
+  await database.kv.put({ key: LEARNING_LANGUAGE_KEY, value: await getLearningLanguage(database) })
+  await database.outbox.put({ tbl: 'kv', id: LEARNING_LANGUAGE_KEY, at: 0 })
+}
+
+/**
  * Empties the cloud, then this device, as one change that is not recorded in the outbox (the other
  * devices learn of it from the cloud). Runs holding the sync lock, so no sync pushes the old library
  * back in between. `write` adds the new library in the same local transaction; everything it needs
@@ -274,6 +306,7 @@ async function queueAll(database: LernzeitDB, at: number): Promise<void> {
  *
  * Kept: `meta` (this device's id, the account, the pull cursor: pulling the cloud's tombstones for
  * what is gone is harmless) and every kv key that does not sync, such as this device's settings.
+ * Delete all data keeps the current Learning language too; a restore writes the backup's.
  * The new rows wait in the outbox, stamped after the cloud's reset (its clock, not this device's),
  * so the reset can never win over them. The caller starts the upload. A restore names the backup's
  * cards in `keepCards`, so every User's Progress on them stays in the cloud.
@@ -295,11 +328,11 @@ async function replaceLibrary(database: LernzeitDB, task: string, failed: string
         await applyRemote(database, async () => {
           await Promise.all([
             ...SYNC_TABLES.filter((tbl) => tbl !== 'kv').map((tbl) => database.table(tbl).clear()),
-            database.kv.bulkDelete([...SYNCED_KV_KEYS]),
-            database.outbox.clear(),
+            database.outbox.filter((entry) => !!write || !keptByReset(entry.tbl, entry.id)).delete(),
             database.meta.delete(MISSING_IMAGES_KEY),
           ])
-          if (!write) return
+          if (!write) return resetSyncedKeys(database)
+          await database.kv.bulkDelete([...SYNCED_KV_KEYS])
           await write()
           await queueAll(database, at)
         })
@@ -329,15 +362,33 @@ async function replaceLibrary(database: LernzeitDB, task: string, failed: string
 }
 
 /**
+ * What a restore of this file would delete because the backup has nothing in its Learning language,
+ * to say before it runs, or undefined for nothing. Syncs first where it can, so that it counts what
+ * the cloud has. Throws a readable error for a file that cannot be restored.
+ */
+export async function restoreWarningFor(raw: unknown, database: LernzeitDB = db): Promise<string | undefined> {
+  const backup = readBackup(raw)
+  if ((await readAccount(database))?.merged) await syncNow(database).catch(() => {})
+  const [decks, cards, stories, questions, grammarTopics, sentences] = await Promise.all([
+    database.decks.toArray(),
+    database.cards.toArray(),
+    database.stories.toArray(),
+    database.questions.toArray(),
+    database.grammarTopics.toArray(),
+    database.sentences.toArray(),
+  ])
+  return restoreWarning({ decks, cards, stories, questions, grammarTopics, sentences }, backup)
+}
+
+/**
  * Replaces the library on every device with the backup: the cloud is emptied first, then the backup
  * is written here and waits in the outbox; the upload to the cloud starts in the background through
  * the sync engine, which retries it when it fails. Resolves once the backup is stored on this device.
- * This device keeps its own settings (voice, theme, reminders).
+ * This device keeps its own settings (voice, theme, reminders). The User's current Learning
+ * language becomes the backup's.
  */
 export async function restoreBackup(raw: unknown, database: LernzeitDB = db): Promise<{ cards: number; sessions: number; tasks: number }> {
-  assertBackup(raw)
-  const backup = raw
-  assertUniqueIds(backup)
+  const backup = readBackup(raw)
   const images: StoredImage[] = await Promise.all(
     backup.images.map(async (img) => ({ id: img.id, width: img.width, height: img.height, fit: img.fit, blob: await dataUrlToBlob(img.dataUrl) })),
   )
@@ -365,7 +416,10 @@ export async function restoreBackup(raw: unknown, database: LernzeitDB = db): Pr
     await database.sentenceStudy.bulkAdd(backup.sentenceStudy ?? [])
     for (const { tbl, row } of own.progress) await database.table(tbl).put(row)
     await database.images.bulkAdd(images)
-    const kv: KV[] = [{ key: KV_KEYS.seeded, value: Date.now() }]
+    const kv: KV[] = [
+      { key: KV_KEYS.seeded, value: Date.now() },
+      { key: LEARNING_LANGUAGE_KEY, value: backup.learningLanguage },
+    ]
     if (backup.settings) {
       const { shared, device } = splitSettings(backup.settings)
       kv.push({ key: KV_KEYS.settings, value: shared })
@@ -381,7 +435,7 @@ export async function restoreBackup(raw: unknown, database: LernzeitDB = db): Pr
   return { cards: backup.cards.length, sessions: backup.sessions.length, tasks: backup.tasks.length }
 }
 
-/** Deletes the library on every device; the app starts empty again. Needs a sign-in and the cloud. */
+/** Deletes the library on every device; the app starts empty again, in the same Learning language. Needs a sign-in and the cloud. */
 export async function resetAllData(database: LernzeitDB = db) {
   await replaceLibrary(database, 'reset your library', 'Reset failed.')
   await recordTimeZone(database).catch(() => {})
@@ -392,8 +446,9 @@ export async function resetAllData(database: LernzeitDB = db) {
  * Resets the signed-in User's Progress on every device and leaves the Library alone: the cloud
  * empties their Progress first, then this browser deletes its copy, as one change that is not
  * recorded in the outbox (their other devices pull the deletes). Library edits still waiting in the
- * outbox stay. The next sync makes fresh review records for the Library's cards. Needs a sign-in
- * and the cloud; if the cloud cannot be reset nothing changes here.
+ * outbox stay, and so does the current Learning language. The next sync makes fresh review records
+ * for the Library's cards. Needs a sign-in and the cloud; if the cloud cannot be reset nothing
+ * changes here.
  */
 export async function resetMyProgress(database: LernzeitDB = db): Promise<void> {
   const task = 'reset your Progress'
@@ -411,10 +466,10 @@ export async function resetMyProgress(database: LernzeitDB = db): Promise<void> 
       await applyRemote(database, async () => {
         await Promise.all([
           ...[...progress].filter((tbl) => tbl !== 'kv').map((tbl) => database.table(tbl).clear()),
-          database.kv.bulkDelete([...SYNCED_KV_KEYS]),
-          database.outbox.filter((entry) => progress.has(entry.tbl)).delete(),
+          database.outbox.filter((entry) => progress.has(entry.tbl) && !keptByReset(entry.tbl, entry.id)).delete(),
           database.meta.delete(REVIEWS_CURSOR_KEY),
         ])
+        await resetSyncedKeys(database)
       })
     })
   } finally {

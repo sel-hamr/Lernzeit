@@ -2,6 +2,7 @@ import { useId, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { ExternalLink, Plus, Volume2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
+import { Meaning } from '@/components/Meaning'
 import { Chip } from '@/components/ui/primitives'
 import { Field, Input, Select } from '@/components/ui/form'
 import { useFeedback } from '@/components/ui/feedback'
@@ -10,15 +11,15 @@ import { CardGerman } from '@/components/GermanWord'
 import { useUI } from '@/app/ui'
 import { useCanEditLibrary } from '@/app/libraryAccess'
 import { createDeck, INCOMPLETE_TAG, saveCard } from '@/data/cards'
-import { useDecks, useLanguage, useLearningText, useSettings, useLibraryTopics } from '@/data/hooks'
+import { useDecks, useLanguage, useLearningText, useMeaningField, useLibraryTopics } from '@/data/hooks'
+import { setLearningLanguage } from '@/data/learningLanguage'
 import { STORY_TAG } from '@/data/stories'
 import type { Card, StoryWord, TopicColor } from '@lernzeit/core/types'
 import { LAST_DECK_KEY } from '@/features/flashcards/QuickAdd'
 import { storage } from '@/lib/browser'
-import { GENDER_LABEL, germanText, wordKind } from '@lernzeit/core/german'
+import { cardForms, cardFromNote, cardText, kindLine, noteBaseForm } from '@lernzeit/core/wordCards'
 import { lookupKey, type Knowledge } from '@lernzeit/core/reader'
-import { baseFormText } from '@lernzeit/core/storyWords'
-import { speak, voiceOptions } from '@/data/voice'
+import { useSay } from '@/components/useSay'
 import type { Vocabulary } from './vocabulary'
 
 /** The chip matches the word's highlight in the text. */
@@ -29,7 +30,7 @@ const KNOWLEDGE_CHIP: Record<Knowledge, { label: string; color?: TopicColor }> =
 }
 
 /** The AI's note on a word where it stands: in its story sentence, or in the User's Sentence. */
-export type PanelNote = Pick<StoryWord, 'alsoTap' | 'baseForm' | 'gender' | 'partOfSpeech' | 'translation'>
+export type PanelNote = Pick<StoryWord, 'alsoTap' | 'baseForm' | 'gender' | 'nounGender' | 'partOfSpeech' | 'translation'>
 
 /** Where the tapped word is read, for the panel's wording. */
 export type WordSource = 'story' | 'sentence'
@@ -54,10 +55,9 @@ export function WordPanel({
   note?: PanelNote
   from?: WordSource
 }) {
-  const settings = useSettings()
   // A word added here has no form that matches the text when it was saved in its base form.
   const [addedId, setAddedId] = useState<string>()
-  const say = (text: string) => speak(text, voiceOptions(settings))
+  const say = useSay()
   // The "ein" of "steigt ... ein" is part of the verb, whatever cards share its spelling.
   const partOfVerb = note?.alsoTap?.some((part) => lookupKey(part) === lookupKey(word))
   const matched = partOfVerb ? [] : cardIds
@@ -72,7 +72,8 @@ export function WordPanel({
 
 function WordCards({ word, cards, vocabulary, from, onSpeak }: { word: string; cards: Card[]; vocabulary: Vocabulary; from: WordSource; onSpeak: (text: string) => void }) {
   const learning = useLearningText()
-  const isForm = cards.every((c) => ![c.german, germanText(c)].some((text) => lookupKey(text) === lookupKey(word)))
+  const { code } = useLanguage()
+  const isForm = cards.every((c) => ![c.german, cardText(c, code)].some((text) => lookupKey(text) === lookupKey(word)))
   return (
     <div className="flex flex-col gap-5">
       {isForm && (
@@ -95,10 +96,13 @@ function CardBlock({ card, knowledge, compact, onSpeak }: { card: Card; knowledg
   const language = useLanguage()
   const navigate = useNavigate()
   const chip = KNOWLEDGE_CHIP[knowledge]
-  const kind = [wordKind(card), card.gender && GENDER_LABEL[card.gender]].filter(Boolean).join(', ')
-  const rows: [string, string][] = []
-  if (card.plural) rows.push(['Plural', card.plural])
-  if (card.verbForms) rows.push(['Verb forms', card.verbForms])
+  const kind = kindLine(card, language.code)
+  // Flashcards shows the current language, which another device may have switched since this text was opened.
+  const openCard = async () => {
+    await setLearningLanguage(language.code)
+    navigate(`/flashcards?card=${card.id}`)
+  }
+  const rows = cardForms(card, language.code, { tenses: false })
   if (card.exampleDe) rows.push(['Example', card.exampleDe])
 
   return (
@@ -110,10 +114,10 @@ function CardBlock({ card, knowledge, compact, onSpeak }: { card: Card; knowledg
             <CardGerman card={card} />
           </h3>
           <div className="text-small text-muted">
-            {card.english} · {kind}
+            <Meaning text={card.english} /> · {kind}
           </div>
         </div>
-        <Button variant="outline" iconOnly aria-label={`Play ${language.name} audio`} onClick={() => onSpeak(germanText(card))}>
+        <Button variant="outline" iconOnly aria-label={`Play ${language.name} audio`} onClick={() => onSpeak(cardText(card, language.code))}>
           <Volume2 size={18} strokeWidth={1.8} />
         </Button>
       </div>
@@ -139,7 +143,7 @@ function CardBlock({ card, knowledge, compact, onSpeak }: { card: Card; knowledg
           ))}
         </dl>
       )}
-      <Button variant="outline" className="mx-2" onClick={() => navigate(`/flashcards?card=${card.id}`)}>
+      <Button variant="outline" className="mx-2" onClick={() => void openCard()}>
         Open card
       </Button>
     </article>
@@ -178,8 +182,8 @@ function UnknownWord({
           <Volume2 size={18} strokeWidth={1.8} />
         </Button>
       </div>
-      {/* A note from another sentence may mean something else here, so the dictionary stays one tap away. */}
-      {!note && (
+      {/* A note from another sentence may mean something else here, so the dictionary (LEO's is German) stays one tap away. */}
+      {!note && language.code === 'de' && (
         <a
           href={`https://dict.leo.org/englisch-deutsch/${encodeURIComponent(word)}`}
           target="_blank"
@@ -197,13 +201,14 @@ function UnknownWord({
 /** Adds the word as a card, with its sentence as the example. A note about this sentence fills the form in. */
 function AddWordForm({ word, sentence, note, from, onAdded }: { word: string; sentence: string; note?: PanelNote; from: WordSource; onAdded: (cardId: string) => void }) {
   const learning = useLearningText()
+  const meaningField = useMeaningField()
   const language = useLanguage()
   const decks = useDecks()
   const topics = useLibraryTopics()
   const { toast } = useFeedback()
   const { openCardEditor } = useUI()
   const id = useId()
-  const [german, setGerman] = useState(note ? baseFormText(note) : word)
+  const [german, setGerman] = useState(note ? noteBaseForm(note) : word)
   const [english, setEnglish] = useState(note?.translation ?? '')
   const [deckId, setDeckId] = useState(() => storage.get(LAST_DECK_KEY) ?? '')
   const [saving, setSaving] = useState(false)
@@ -215,13 +220,14 @@ function AddWordForm({ word, sentence, note, from, onAdded }: { word: string; se
     if (!ready) return
     setSaving(true)
     try {
-      const target = effectiveDeck || (await createDeck({ name: `${language.name} words`, topicId: topics[0]?.id })).id
+      const target = effectiveDeck || (await createDeck({ name: `${language.name} words`, language: language.code, topicId: topics[0]?.id })).id
       const card = await saveCard(
-        { deckId: target, type: 'word', english, german, partOfSpeech: note?.partOfSpeech, exampleDe: sentence, tags: from === 'story' ? [INCOMPLETE_TAG, STORY_TAG] : [INCOMPLETE_TAG] },
+        // The word, meaning, gender and Kind from the note; plural, feminine and conjugation stay empty.
+        { deckId: target, type: 'word', english, german, ...(note && cardFromNote(note, german)), exampleDe: sentence, tags: from === 'story' ? [INCOMPLETE_TAG, STORY_TAG] : [INCOMPLETE_TAG] },
         { kind: 'keep' },
       )
       storage.set(LAST_DECK_KEY, target)
-      toast(`Added “${germanText(card)}”`, { action: { label: 'Edit', onClick: () => openCardEditor({ cardId: card.id }) } })
+      toast(`Added “${cardText(card, language.code)}”`, { action: { label: 'Edit', onClick: () => openCardEditor({ cardId: card.id }) } })
       onAdded(card.id)
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Could not add the word', { tone: 'error' })
@@ -233,11 +239,11 @@ function AddWordForm({ word, sentence, note, from, onAdded }: { word: string; se
   return (
     <form onSubmit={submit} className="flex flex-col gap-3.5 rounded-row border border-line bg-soft p-4">
       <div className="text-small font-medium">Add it to a deck</div>
-      <Field label={language.name} htmlFor={`${id}-de`} hint="The base form, with the article for a noun: der Hund, gehen">
+      <Field label={language.name} htmlFor={`${id}-de`} hint={language.code === 'de' ? 'The base form, with the article for a noun: der Hund, gehen' : undefined}>
         <Input id={`${id}-de`} value={german} onChange={(e) => setGerman(e.target.value)} autoComplete="off" {...learning} />
       </Field>
-      <Field label={language.native.name} htmlFor={`${id}-en`}>
-        <Input id={`${id}-en`} value={english} onChange={(e) => setEnglish(e.target.value)} placeholder="Meaning" autoComplete="off" dir="auto" />
+      <Field label={language.meaning.name} htmlFor={`${id}-en`}>
+        <Input id={`${id}-en`} value={english} onChange={(e) => setEnglish(e.target.value)} placeholder="Meaning" autoComplete="off" {...meaningField} />
       </Field>
       {decks.length > 1 && (
         <Field label="Deck" htmlFor={`${id}-deck`}>

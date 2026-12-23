@@ -8,15 +8,18 @@ import { PillToggle } from '@/components/ui/form'
 import { EmptyState, Kbd } from '@/components/ui/primitives'
 import { Diff } from '@/components/Diff'
 import { useCanEditLibrary } from '@/app/libraryAccess'
-import { useDecks, useLearningText, useQuestions, useResponses, useSettings, useTopics } from '@/data/hooks'
+import { KeepLanguage } from '@/app/learningLanguage'
+import { Meaning } from '@/components/Meaning'
+import { Inline } from '@/features/grammar/RuleText'
+import { useLanguage, useLearningText, useMeaningText, useQuestions, useResponses, useSettings } from '@/data/hooks'
 import { saveResponse } from '@/data/questions'
-import { pickStoryTopic } from '@/data/stories'
-import { useActiveStudyTime, type ActiveRun } from '@/data/studyTime'
+import { useActiveStudyTime, useStudyTopicId, type ActiveRun } from '@/data/studyTime'
 import { recordQuestionTime } from '@/data/timer'
 import type { QuestionResponse, QuestionWithAnswer } from '@lernzeit/core/types'
 import { isTypingTarget, useStoredToggle } from '@/lib/browser'
 import { compareWithAnswer, hintWords, lastAnswered, practiceOrder, type Comparison } from '@lernzeit/core/questions'
-import { speak, stopSpeaking, voiceOptions, warmUpVoice } from '@/data/voice'
+import { stopSpeaking } from '@/data/voice'
+import { useSay } from '@/components/useSay'
 import { count } from '@lernzeit/core/text'
 import { dateKey, formatDayMonthShort } from '@lernzeit/core/time'
 import { QuestionEditorDialog } from './QuestionEditor'
@@ -32,7 +35,16 @@ interface Tally {
   skipped: number
 }
 
+/** A round of questions. It runs to its end in the Learning language it started in, whatever another device switches to. */
 export default function PracticePage() {
+  return (
+    <KeepLanguage>
+      <Rounds />
+    </KeepLanguage>
+  )
+}
+
+function Rounds() {
   const [params] = useSearchParams()
   const set = params.get('set') ?? undefined
   const questions = useQuestions()
@@ -54,10 +66,10 @@ export default function PracticePage() {
 
 function Practice({ set, questions, responses, onAgain }: { set?: string; questions: QuestionWithAnswer[]; responses: QuestionResponse[]; onAgain: () => void }) {
   const learning = useLearningText()
+  const meaningText = useMeaningText()
+  const language = useLanguage()
   const navigate = useNavigate()
   const settings = useSettings()
-  const decks = useDecks()
-  const topics = useTopics()
   // The order is fixed when the round starts; edits still show, because questions are looked up live.
   const [order] = useState(() => practiceOrder(set ? questions.filter((q) => q.set === set) : questions, lastAnswered(responses)).map((q) => q.id))
   const [index, setIndex] = useState(0)
@@ -78,7 +90,7 @@ function Practice({ set, questions, responses, onAgain }: { set?: string; questi
   while (at < order.length && !byId.has(order[at])) at++
   const question = byId.get(order[at] ?? '')
 
-  const topicId = pickStoryTopic(decks, topics)
+  const topicId = useStudyTopicId()
   const saveTime = useCallback((run: ActiveRun) => recordQuestionTime({ ...run, set }), [set])
   useActiveStudyTime({ kind: 'questions', id: set ?? 'all', topicId, enabled: settings.countQuestionTime, save: saveTime })
 
@@ -90,9 +102,7 @@ function Practice({ set, questions, responses, onAgain }: { set?: string; questi
     else nextRef.current?.focus()
   }, [phase, at])
 
-  const say = (text: string) => speak(text, voiceOptions(settings))
-  // Loads the offline voice now, so the first word you tap plays without waiting.
-  useEffect(() => warmUpVoice({ engine: settings.voiceEngine }), [settings.voiceEngine])
+  const say = useSay()
 
   const reset = useCallback(() => {
     setPhase('ask')
@@ -166,7 +176,7 @@ function Practice({ set, questions, responses, onAgain }: { set?: string; questi
               </Button>
             }
           >
-            {set ? `The set "${set}" has no questions.` : 'Add a question or the starter questions first.'}
+            {set ? `The set "${set}" has no questions.` : 'Add a question first.'}
           </EmptyState>
         </div>
       </Shell>
@@ -181,7 +191,7 @@ function Practice({ set, questions, responses, onAgain }: { set?: string; questi
     )
   }
 
-  const comparison = phase === 'answered' && question.myAnswer && response ? compareWithAnswer(response.text, question.myAnswer) : undefined
+  const comparison = phase === 'answered' && question.myAnswer && response ? compareWithAnswer(response.text, question.myAnswer, language.code) : undefined
   const used = new Set(typed.toLowerCase().split(/\s+/))
 
   return (
@@ -207,7 +217,11 @@ function Practice({ set, questions, responses, onAgain }: { set?: string; questi
           <h2 {...learning} className="text-[26px] leading-tight font-semibold tracking-[-0.01em] text-balance sm:text-[30px]">
             {question.question}
           </h2>
-          {phase === 'ask' && showEnglish && question.english && <p className="text-body text-muted">{question.english}</p>}
+          {phase === 'ask' && showEnglish && question.english && (
+            <p {...meaningText} className="text-body text-muted">
+              <Inline text={question.english} />
+            </p>
+          )}
         </div>
 
         {phase === 'ask' ? (
@@ -222,7 +236,7 @@ function Practice({ set, questions, responses, onAgain }: { set?: string; questi
               <div className="flex flex-wrap justify-center gap-2 pb-1">
                 {question.english && (
                   <PillToggle pressed={showEnglish} onChange={setShowEnglish} icon={<Languages size={15} strokeWidth={1.8} aria-hidden />}>
-                    English
+                    {language.meaning.name}
                   </PillToggle>
                 )}
                 {hints.length > 0 && (
@@ -306,8 +320,8 @@ function Practice({ set, questions, responses, onAgain }: { set?: string; questi
                 </Row>
               )}
               {question.english && (
-                <Row label="English">
-                  <span className="text-muted">{question.english}</span>
+                <Row label={language.meaning.name}>
+                  <Meaning text={question.english} className="text-muted" />
                 </Row>
               )}
             </dl>

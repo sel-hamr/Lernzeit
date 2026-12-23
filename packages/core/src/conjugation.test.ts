@@ -24,10 +24,12 @@ describe('conjugation tables', () => {
     expect(cleanConjugation({ present: '  fahre,fährst , fährt,fahren, fahrt,  fahren ', past: ' ', perfect: undefined })).toEqual({
       present: 'fahre, fährst, fährt, fahren, fahrt, fahren',
     })
+    // French keeps its futur simple in `future`.
+    expect(cleanConjugation({ future: 'irai,iras,ira,irons,irez,iront' })).toEqual({ future: 'irai, iras, ira, irons, irez, iront' })
     expect(cleanConjugation({ past: '' })).toBeUndefined()
     expect(cleanConjugation(undefined)).toBeUndefined()
     // Anything that is not a table of strings is ignored.
-    expect(cleanConjugation({ present: 3, future: 'x' })).toBeUndefined()
+    expect(cleanConjugation({ present: 3, subjonctif: 'x' })).toBeUndefined()
     expect(cleanConjugation('fahre')).toBeUndefined()
   })
 

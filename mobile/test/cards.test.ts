@@ -9,7 +9,7 @@ import { nodeSqliteAdapter } from './store/nodeSqlite'
 function setup() {
   const library = createLocalLibrary(nodeSqliteAdapter())
   library.put('kv', { key: 'timeZone', value: 'Europe/Berlin' })
-  return { library, deck: createDeck(library, { name: 'German A1' }) }
+  return { library, deck: createDeck(library, { name: 'German A1', language: 'de' }) }
 }
 
 describe('cards', () => {
@@ -35,11 +35,21 @@ describe('cards', () => {
 
   it('moves a card with its progress to another deck', () => {
     const { library, deck } = setup()
-    const other = createDeck(library, { name: 'Verbs' })
+    const other = createDeck(library, { name: 'Verbs', language: 'de' })
     const card = quickAddCard(library, { english: 'dog', german: 'Hund', deckId: deck.id })
     moveCard(library, card.id, other.id)
     expect(library.get<Card>('cards', card.id)?.deckId).toBe(other.id)
     expect(library.list<CardReview>('reviews', { cardId: card.id }).every((r) => r.deckId === other.id)).toBe(true)
+  })
+
+  it('keeps a card in its Learning language', () => {
+    const { library, deck } = setup()
+    library.put('decks', { ...deck, id: 'mots', name: 'Mots', language: 'fr' })
+    const card = quickAddCard(library, { english: 'dog', german: 'Hund', deckId: deck.id })
+    const refusal = 'Cards move only between decks of the same language: "Mots" is French, and the card is German.'
+    expect(() => moveCard(library, card.id, 'mots')).toThrow(refusal)
+    expect(() => saveCard(library, { deckId: 'mots', type: 'word', english: 'dog', german: 'Hund', tags: [] }, { kind: 'keep' }, card.id)).toThrow(refusal)
+    expect(library.get<Card>('cards', card.id)?.deckId).toBe(deck.id)
   })
 
   it('rates a review, logs it, and undo restores it', () => {
@@ -66,12 +76,35 @@ describe('cards', () => {
 
   it('imports a CSV with the web rules: deck column creates decks, articles move to gender', () => {
     const { library, deck } = setup()
-    const preview = parseCardsCsv('english,german,deck\ndog,der Hund,\ncat,die Katze,Animals\n,broken,\n')
+    const preview = parseCardsCsv('english,german,deck\ndog,der Hund,\ncat,die Katze,Animals\n,broken,\n', 'de')
     expect(preview.skipped).toHaveLength(1)
-    expect(importCsvRows(library, preview.rows, deck.id)).toEqual({ cards: 2, newDecks: 1 })
+    expect(importCsvRows(library, preview.rows, deck.id, 'de')).toEqual({ cards: 2, newDecks: 1 })
     const cards = library.list<Card>('cards')
     expect(cards.map((c) => c.gender).sort()).toEqual(['der', 'die'])
     expect(library.list<Deck>('decks').map((d) => d.name).sort()).toEqual(['Animals', 'German A1'])
+  })
+
+  it('imports a CSV into the decks of one language: a deck of that name in another is not its own', () => {
+    const { library, deck } = setup()
+    const rows = parseCardsCsv('french,english,deck\nle chien,dog,German A1\nbeau,beautiful,\n', 'fr').rows
+    const mots = createDeck(library, { name: 'Mots', language: 'fr' })
+    expect(importCsvRows(library, rows, deck.id, 'fr')).toEqual({ cards: 2, newDecks: 1 })
+    const made = library.list<Deck>('decks').find((d) => d.name === 'German A1' && d.id !== deck.id)!
+    expect(made).toMatchObject({ language: 'fr', order: 2 })
+    expect(library.list<Card>('cards').map((c) => [c.german, c.deckId])).toEqual(expect.arrayContaining([['le chien', made.id], ['beau', mots.id]]))
+  })
+
+  it('imports the French fields of a CSV row: kind, nounGender, feminine and future', () => {
+    const { library } = setup()
+    const mots = createDeck(library, { name: 'Mots', language: 'fr' })
+    const csv = 'text,meaning,kind,gender,feminine,future\nla pomme,apple,,f,,\nbeau,beautiful,adjective,,belle,\naller,to go,verb,,,"irai, iras, ira, irons, irez, iront"\n'
+    const { rows, skipped } = parseCardsCsv(csv, 'fr')
+    expect(skipped).toEqual([])
+    importCsvRows(library, rows, mots.id, 'fr')
+    const cards = library.list<Card>('cards')
+    expect(cards.find((c) => c.german === 'la pomme')).toMatchObject({ nounGender: 'f', partOfSpeech: 'noun' })
+    expect(cards.find((c) => c.german === 'beau')).toMatchObject({ feminine: 'belle', partOfSpeech: 'adjective' })
+    expect(cards.find((c) => c.german === 'aller')).toMatchObject({ partOfSpeech: 'verb', conjugation: { future: 'irai, iras, ira, irons, irez, iront' } })
   })
 
   it('a deck round holds every review of the deck', () => {

@@ -117,7 +117,7 @@ describe('the MCP endpoint', () => {
   })
 
   it('creates a deck and lists it, in the shared Library', async () => {
-    const created = await call('create_deck', { name: 'Küche' })
+    const created = await call('create_deck', { language: 'de', name: 'Küche' })
     expect(created.isError).toBeUndefined()
     expect(JSON.parse(textOf(created))).toMatchObject({ created: true })
     const listed = JSON.parse(textOf(await call('list_decks', {})))
@@ -127,17 +127,17 @@ describe('the MCP endpoint', () => {
   })
 
   it('answers a bad input and an unknown deck as tool errors', async () => {
-    const bad = await call('create_deck', { name: '' })
+    const bad = await call('create_deck', { language: 'de', name: '' })
     expect(bad.isError).toBe(true)
-    const missing = await call('create_cards', { deck: 'Nowhere', cards: [{ german: 'Hund', english: 'dog' }] })
+    const missing = await call('create_cards', { deck: 'Nowhere', cards: [{ text: 'Hund', meaning: 'dog', partOfSpeech: 'noun' }] })
     expect(missing.isError).toBe(true)
     expect(textOf(missing)).toMatch(/Nowhere.*\[deck_not_found\]/s)
   })
 
   it('answers a commit that is too large as a tool error that says to split the request', async () => {
-    await call('create_deck', { name: 'Big' })
+    await call('create_deck', { language: 'de', name: 'Big' })
     const filler = 'x'.repeat(7_500)
-    const cards = Array.from({ length: 100 }, (_, i) => ({ german: `Wort${i}`, english: 'word', exampleDe: filler, exampleEn: filler, tags: [filler] }))
+    const cards = Array.from({ length: 100 }, (_, i) => ({ text: `Wort${i}`, meaning: 'word', partOfSpeech: 'noun', example: filler, exampleMeaning: filler, tags: [filler] }))
     const result = await call('create_cards', { deck: 'Big', cards })
     expect(result.isError).toBe(true)
     expect(textOf(result)).toMatch(/too large.*Split the request/s)
@@ -173,14 +173,14 @@ describe("Claude follows the User's role", () => {
   })
 
   it.each([
-    ['create_deck', { name: 'Bad' }],
-    ['create_cards', { deck: 'Küche', cards: [{ german: 'Gabel', english: 'fork' }] }],
+    ['create_deck', { language: 'de', name: 'Bad' }],
+    ['create_cards', { deck: 'Küche', cards: [{ text: 'Gabel', meaning: 'fork', partOfSpeech: 'noun' }] }],
     ['move_cards', { deck: 'Küche', to: 'Bad', cards: ['c1'] }],
     ['delete_cards', { deck: 'Küche', cards: ['c1'] }],
     ['delete_deck', { deck: 'Küche', cardCount: 1 }],
-    ['create_story', { title: 'Im Café', text: 'Ich trinke Kaffee.' }],
-    ['create_questions', { set: 'Arbeit', questions: [{ question: 'Wo arbeitest du?' }] }],
-    ['add_grammar', { topic: 'Dativ', rule: 'helfen takes the dative.' }],
+    ['create_story', { language: 'de', title: 'Im Café', text: 'Ich trinke Kaffee.' }],
+    ['create_questions', { language: 'de', set: 'Arbeit', questions: [{ question: 'Wo arbeitest du?' }] }],
+    ['add_grammar', { language: 'de', topic: 'Dativ', rule: 'helfen takes the dative.' }],
     ['create_doc', { body: '# Notes' }],
   ])("a Normal user's Claude is refused %s, as a tool error that says why, and the Library stays as it was", async (tool, args) => {
     const before = await libraryRows()
@@ -191,7 +191,7 @@ describe("Claude follows the User's role", () => {
   })
 
   it("an Admin's Claude still changes the Library", async () => {
-    expect((await call('create_cards', { deck: 'Küche', cards: [{ german: 'Gabel', english: 'fork' }] })).isError).toBeUndefined()
+    expect((await call('create_cards', { deck: 'Küche', cards: [{ text: 'Gabel', meaning: 'fork', partOfSpeech: 'noun' }] })).isError).toBeUndefined()
     expect((await call('delete_cards', { deck: 'Küche', cards: ['c1'] })).isError).toBeUndefined()
   })
 
@@ -199,7 +199,7 @@ describe("Claude follows the User's role", () => {
     const { questions } = JSON.parse(textOf(await callAs(SAM, 'list_questions', {})))
     expect(questions).toMatchObject([{ id: 'q1', question: 'Was machst du?', myAnswer: 'Ich lerne Deutsch.' }])
     expect(JSON.parse(textOf(await call('list_questions', {}))).questions[0].myAnswer).toBe('Ich bin Admin.')
-    expect(JSON.parse(textOf(await callAs(SAM, 'list_cards', {}))).cards).toMatchObject([{ german: 'Löffel' }])
+    expect(JSON.parse(textOf(await callAs(SAM, 'list_cards', {}))).cards).toMatchObject([{ text: 'Löffel', language: 'de' }])
   })
 
   it("a Normal user's Claude reads their own Tasks, study time and Goals only", async () => {
@@ -252,7 +252,7 @@ describe("Claude follows the User's role", () => {
     })
 
     it('a Library item cannot count toward a Private topic', async () => {
-      const refused = await call('create_deck', { name: 'Openings', topic: 'Chess' })
+      const refused = await call('create_deck', { language: 'de', name: 'Openings', topic: 'Chess' })
       expect(refused.isError).toBe(true)
       expect(textOf(refused)).toMatch(/No topic named "Chess"/)
     })
@@ -268,21 +268,21 @@ describe("Claude follows the User's role", () => {
       whyHere: { form: 'Its form.', position: 'Its place.' },
     })
     const sentence = {
-      german: 'Wo ist der Bahnhof?',
+      text: 'Wo ist der Bahnhof?',
       translation: 'Where is the station?',
       grammar: [{ rule: 'A W-question starts with the question word.', why: 'Wo asks for a place.' }],
       words: ['Wo', 'ist', 'der', 'Bahnhof'].map(note),
     }
 
     it("a Normal user's Claude saves a Sentence to their own Progress and reads it back, and no other User sees it", async () => {
-      const created = await callAs(SAM, 'create_sentences', { sentences: [sentence] })
+      const created = await callAs(SAM, 'create_sentences', { language: 'de', sentences: [sentence] })
       expect(created.isError).toBeUndefined()
       const { saved } = JSON.parse(textOf(created))
-      expect(saved).toEqual([{ id: expect.any(String), german: 'Wo ist der Bahnhof?' }])
+      expect(saved).toEqual([{ id: expect.any(String), text: 'Wo ist der Bahnhof?' }])
       const row = await env.DB.prepare("SELECT owner FROM records WHERE tbl = 'sentences'").first<{ owner: string }>()
       expect(row?.owner).toBe('sam')
 
-      expect(JSON.parse(textOf(await callAs(SAM, 'list_sentences', {}))).sentences).toMatchObject([{ id: saved[0].id, german: 'Wo ist der Bahnhof?', seenCount: 0 }])
+      expect(JSON.parse(textOf(await callAs(SAM, 'list_sentences', {}))).sentences).toMatchObject([{ id: saved[0].id, text: 'Wo ist der Bahnhof?', seenCount: 0 }])
       expect(JSON.parse(textOf(await callAs(SAM, 'read_sentence', { sentence: 'wo ist der bahnhof' }))).words).toHaveLength(4)
       expect(JSON.parse(textOf(await call('list_sentences', {})))).toMatchObject({ total: 0, sentences: [] })
       const missing = await call('read_sentence', { sentence: saved[0].id })
@@ -290,13 +290,13 @@ describe("Claude follows the User's role", () => {
     })
 
     it('answers a Sentence without a note on every word as a tool error that names the word', async () => {
-      const refused = await callAs(SAM, 'create_sentences', { sentences: [{ ...sentence, words: sentence.words.slice(0, 3) }] })
+      const refused = await callAs(SAM, 'create_sentences', { language: 'de', sentences: [{ ...sentence, words: sentence.words.slice(0, 3) }] })
       expect(refused.isError).toBe(true)
       expect(textOf(refused)).toMatch(/Sentence 1.*"Bahnhof".*\[invalid_input\]/s)
     })
 
     it("a Normal user's Claude changes and deletes their own Sentences, the seen count kept and the study record deleted with it", async () => {
-      const { saved } = JSON.parse(textOf(await callAs(SAM, 'create_sentences', { sentences: [sentence] })))
+      const { saved } = JSON.parse(textOf(await callAs(SAM, 'create_sentences', { language: 'de', sentences: [sentence] })))
       const id = saved[0].id
       await seedLibrary('sam', { sentenceStudy: [{ id, seenCount: 2, seenAt: 1, updatedAt: 1 }] })
 
@@ -307,14 +307,14 @@ describe("Claude follows the User's role", () => {
       expect(textOf(other)).toMatch(/\[sentence_not_found\]/)
 
       const deleted = await callAs(SAM, 'delete_sentences', { sentences: ['wo ist der bahnhof', 'Gibt es nicht.'] })
-      expect(JSON.parse(textOf(deleted))).toEqual({ deleted: [{ id, german: 'Wo ist der Bahnhof?' }], notFound: ['Gibt es nicht.'] })
+      expect(JSON.parse(textOf(deleted))).toEqual({ deleted: [{ id, text: 'Wo ist der Bahnhof?' }], notFound: ['Gibt es nicht.'] })
       const live = await env.DB.prepare("SELECT tbl FROM records WHERE tbl IN ('sentences', 'sentenceStudy') AND deleted = 0").all()
       expect(live.results).toEqual([])
     })
 
     it('refuses to change a Sentence into German another one has, naming it', async () => {
-      const whereAreYou = { ...sentence, german: 'Wo bist du?', words: ['Wo', 'bist', 'du'].map(note) }
-      const { saved } = JSON.parse(textOf(await callAs(SAM, 'create_sentences', { sentences: [sentence, whereAreYou] })))
+      const whereAreYou = { ...sentence, text: 'Wo bist du?', words: ['Wo', 'bist', 'du'].map(note) }
+      const { saved } = JSON.parse(textOf(await callAs(SAM, 'create_sentences', { language: 'de', sentences: [sentence, whereAreYou] })))
       const refused = await callAs(SAM, 'update_sentence', { sentence: saved[1].id, ...sentence })
       expect(refused.isError).toBe(true)
       expect(textOf(refused)).toContain(saved[0].id)
@@ -336,5 +336,107 @@ describe("Claude follows the User's role", () => {
     expect(normal.instructions).toMatch(/create_task, log_study_time and the Sentence tools/)
     expect(normal.instructions).toMatch(/create_sentences, update_sentence, delete_sentences/)
     expect((await rpc('initialize', hello)).instructions).not.toMatch(/Normal user/)
+  })
+})
+
+describe('Claude with several Learning languages', () => {
+  it('refuses the old field names, saving nothing, and names the new ones and language', async () => {
+    await call('create_deck', { language: 'de', name: 'Küche' })
+    const old = await call('create_cards', { deck: 'Küche', cards: [{ german: 'Löffel', english: 'spoon', exampleDe: 'Ein Löffel.', partOfSpeech: 'noun' }] })
+    expect(old.isError).toBe(true)
+    expect(textOf(old)).toMatch(/send text instead of german, meaning instead of english, example instead of exampleDe\. Nothing was saved\./)
+    const sentence = await call('create_sentences', { sentences: [{ german: 'Ich bin da.', translation: 'I am here.', grammar: [], words: [] }] })
+    expect(textOf(sentence)).toMatch(/send text instead of german, and name the Learning language in language \(de, fr or en\)/)
+    const grammar = await call('add_grammar', { language: 'de', topic: 'Dativ', rule: 'mir', examples: [{ de: 'Hilf mir.', en: 'Help me.' }] })
+    expect(textOf(grammar)).toMatch(/send text instead of de, meaning instead of en/)
+    const question = await call('create_questions', { language: 'de', set: 'Arbeit', questions: [{ question: 'Wo?', english: 'Where?' }] })
+    expect(textOf(question)).toMatch(/send meaning instead of english/)
+    expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM records WHERE tbl IN ('cards', 'sentences', 'grammarTopics', 'questions')").first('n')).toBe(0)
+  })
+
+  it('needs language on the tools that add material', async () => {
+    const result = await call('create_story', { title: 'Im Café', text: 'Ich trinke Kaffee.' })
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toMatch(/language/)
+  })
+
+  it("reads the user's current Learning language, synced in their Progress, and says how much the others hold", async () => {
+    await call('create_deck', { language: 'de', name: 'Küche' })
+    await call('create_deck', { language: 'fr', name: 'Cuisine' })
+    expect(JSON.parse(textOf(await call('list_decks', {})))).toMatchObject({ language: 'de', otherLanguages: { fr: 1, en: 0 }, decks: [{ name: 'Küche', language: 'de' }] })
+    await seedLibrary(OWNER.id, { kv: [{ key: 'learningLanguage', value: 'fr' }] } as never)
+    expect(JSON.parse(textOf(await call('list_decks', {})))).toMatchObject({ language: 'fr', otherLanguages: { de: 1, en: 0 }, decks: [{ name: 'Cuisine', language: 'fr' }] })
+    expect(JSON.parse(textOf(await call('list_decks', { language: 'all' }))).decks).toHaveLength(2)
+  })
+})
+
+describe('what Claude is told about the Learning languages', () => {
+  it('serves one guide with a common part and a section per language, with the rules for Arabic meanings', async () => {
+    const { contents } = await rpc('resources/read', { uri: 'lernzeit://guide' })
+    const guide: string = contents[0].text
+    const [common] = guide.split('## German (de)')
+    expect(common).toMatch(/\| English \| en \| Modern Standard Arabic \|/)
+    for (const section of ['## German (de)', '## French (fr)', '## English (en)']) expect(guide).toContain(section)
+    const english = guide.slice(guide.indexOf('## English (en)'))
+    expect(english).toMatch(/never Darija/)
+    expect(english).toMatch(/without "ال"/)
+    expect(english).toMatch(/past form \("ذهب"\)/)
+    expect(guide.slice(guide.indexOf('## French (fr)'), guide.indexOf('## English (en)'))).toMatch(/elision/)
+  })
+
+  it('tells Claude about the three languages without assuming German', async () => {
+    const result = await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } })
+    expect(result.instructions).toMatch(/\| French \| fr \| English \|/)
+    expect(result.instructions).not.toMatch(/German sentences|German cards|flashcards for German/)
+    const { tools } = await rpc('tools/list')
+    expect(JSON.stringify(tools)).not.toMatch(/German unless|English unless|German sentences|German questions|Check the German/)
+  })
+
+  it('names the prompts without German, with an optional language except on save_sentence', async () => {
+    const { prompts } = await rpc('prompts/list')
+    const titles = prompts.map((p: { title: string }) => p.title)
+    expect(titles.filter((t: string) => /German/.test(t))).toEqual([])
+    const withLanguage = prompts.filter((p: { arguments?: { name: string; required?: boolean }[] }) => p.arguments?.some((a) => a.name === 'language' && !a.required))
+    expect(withLanguage.map((p: { name: string }) => p.name)).toEqual(['make_cards', 'write_story', 'make_questions', 'make_grammar'])
+  })
+
+  it('writes the language into the request and attaches only its section, the current one by default', async () => {
+    const french = await rpc('prompts/get', { name: 'make_cards', arguments: { theme: 'kitchen', language: 'fr' } })
+    expect(french.messages[1].content.text).toMatch(/^Make 10 French flashcards about "kitchen"/)
+    expect(french.messages[1].content.text).toMatch(/language "fr"/)
+    expect(french.messages[0].content.resource.text).toContain('## French (fr)')
+    expect(french.messages[0].content.resource.text).not.toContain('## English (en)')
+
+    await seedLibrary(OWNER.id, { kv: [{ key: 'learningLanguage', value: 'en' }] } as never)
+    const story = await rpc('prompts/get', { name: 'write_story', arguments: { theme: 'the market' } })
+    expect(story.messages[1].content.text).toMatch(/^Write an English story of about 150 words/)
+    expect(story.messages[1].content.text).toMatch(/simple Modern Standard Arabic/)
+    expect(story.messages[0].content.resource.text).toContain('## English (en)')
+
+    const sentence = await rpc('prompts/get', { name: 'save_sentence', arguments: { sentence: 'Je suis là.' } })
+    expect(sentence.messages[1].content.text).toMatch(/Tell its Learning language \(German, French or English\) from the sentence/)
+  })
+})
+
+describe('the tools that refuse old field names', () => {
+  it('still show Claude their real fields', async () => {
+    const { tools } = await rpc('tools/list')
+    const schema = (name: string) => tools.find((t: { name: string }) => t.name === name).inputSchema
+    expect(schema('create_cards').properties.cards.items.properties).toHaveProperty('text')
+    expect(schema('create_cards').properties.cards.items.properties).toHaveProperty('nounGender')
+    expect(schema('create_cards').required).toEqual(['deck', 'cards'])
+    expect(schema('create_sentences').properties.language.enum).toEqual(['de', 'fr', 'en'])
+    expect(schema('create_questions').properties.questions.items.properties).toHaveProperty('meaning')
+    expect(schema('add_grammar').properties.examples.items.properties).toHaveProperty('text')
+    expect(schema('update_sentence').properties).toHaveProperty('text')
+    expect(schema('list_decks').properties.language.enum).toEqual(['de', 'fr', 'en', 'all'])
+  })
+
+  it('skip only the story note whose gender does not fit, saving the story', async () => {
+    const text = 'Je mange la pomme.'
+    const note = { word: 'pomme', sentence: text, baseForm: 'la pomme', partOfSpeech: 'noun', translation: 'apple' }
+    const result = await call('create_story', { language: 'fr', title: 'La pomme', text, words: [{ ...note, gender: 'le' }, { ...note, word: 'mange', baseForm: 'manger', partOfSpeech: 'verb', translation: 'eat' }] })
+    expect(result.isError).toBeUndefined()
+    expect(JSON.parse(textOf(result)).words).toMatchObject({ saved: 1, skipped: [{ word: 'pomme', reason: expect.stringMatching(/French nouns use nounGender/) }] })
   })
 })

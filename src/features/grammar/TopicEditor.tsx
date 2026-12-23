@@ -5,22 +5,17 @@ import { Button } from '@/components/ui/Button'
 import { Field, Input, Select, Textarea } from '@/components/ui/form'
 import { useFeedback } from '@/components/ui/feedback'
 import { DEFAULT_GROUP, deleteTopic, saveTopic } from '@/data/grammar'
-import { useGrammarTopics, useLanguage, useLearningText } from '@/data/hooks'
+import { KeepLanguage } from '@/app/learningLanguage'
+import { useGrammarTopics, useLanguage, useLearningText, useMeaningField } from '@/data/hooks'
 import { parseLevel, STORY_LEVELS } from '@/data/stories'
 import { newId } from '@/db/db'
+import { languageOf, type LanguageCode } from '@lernzeit/core/languages'
+import { drillOptions } from '@lernzeit/core/drills'
 import type { GrammarTopic, TopicDrill } from '@lernzeit/core/types'
 import { exerciseProblem, formatLines, groupTopics, mergeExercises, parseLines } from '@lernzeit/core/grammar'
 
-/** The card drills a topic can add, as select values. */
-const DRILLS: { value: string; label: string; drill?: TopicDrill }[] = [
-  { value: '', label: 'No, only this topic’s exercises' },
-  { value: 'gender', label: 'der / die / das of my nouns', drill: { kind: 'gender' } },
-  { value: 'plural', label: 'Plurals of my nouns', drill: { kind: 'plural' } },
-  { value: 'verbs', label: 'My verbs, every tense', drill: { kind: 'verbs' } },
-  { value: 'verbs:present', label: 'My verbs, present', drill: { kind: 'verbs', tense: 'present' } },
-  { value: 'verbs:past', label: 'My verbs, past', drill: { kind: 'verbs', tense: 'past' } },
-  { value: 'verbs:perfect', label: 'My verbs, perfect', drill: { kind: 'verbs', tense: 'perfect' } },
-]
+/** The card drills a topic of a language can add, as select values (core's drillOptions). */
+const drillsOf = (language: LanguageCode) => drillOptions(language).map((d) => (d.value ? d : { ...d, label: 'No, only this topic’s exercises' }))
 
 function drillValue(drill?: TopicDrill): string {
   return drill ? [drill.kind, drill.tense].filter(Boolean).join(':') : ''
@@ -35,15 +30,24 @@ interface EditorProps {
   onDeleted?: () => void
 }
 
-/** Adds a grammar topic, or edits `topic`. */
+/** Adds a grammar topic in the current Learning language, or edits `topic`. */
 export function TopicEditorDialog(props: EditorProps) {
   // A fresh form each time it opens, so a closed draft never comes back.
-  return <TopicEditor key={props.open ? (props.topic?.id ?? 'new') : 'closed'} {...props} />
+  return (
+    <KeepLanguage key={props.open ? (props.topic?.id ?? 'new') : 'closed'} language={props.topic && languageOf(props.topic)}>
+      <TopicEditor {...props} />
+    </KeepLanguage>
+  )
 }
 
 function TopicEditor({ open, topic, onClose, onCreated, onDeleted }: EditorProps) {
   const learning = useLearningText()
+  const meaningField = useMeaningField()
   const language = useLanguage()
+  // The examples are German with English meanings.
+  const examplesFit = language.code === 'de'
+  // Only the drills of the topic's language.
+  const drills = drillsOf(language.code)
   const topics = useGrammarTopics()
   const { toast, confirm } = useFeedback()
   const formId = useId()
@@ -73,6 +77,7 @@ function TopicEditor({ open, topic, onClose, onCreated, onDeleted }: EditorProps
     try {
       const saved = await saveTopic(
         {
+          language: language.code,
           title,
           english,
           group,
@@ -81,7 +86,7 @@ function TopicEditor({ open, topic, onClose, onCreated, onDeleted }: EditorProps
           rule,
           examples: parseLines(examples),
           exercises: mergeExercises(topic?.exercises ?? [], parseLines(exercises), newId),
-          drill: DRILLS.find((d) => d.value === drill)?.drill,
+          drill: drills.find((d) => d.value === drill)?.drill,
         },
         topic?.id,
       )
@@ -137,16 +142,16 @@ function TopicEditor({ open, topic, onClose, onCreated, onDeleted }: EditorProps
       >
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Title" htmlFor="topic-title">
-            <Input id="topic-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Der Dativ" autoComplete="off" {...learning} autoFocus={!topic} />
+            <Input id="topic-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={examplesFit ? 'Der Dativ' : undefined} autoComplete="off" {...learning} autoFocus={!topic} />
           </Field>
-          <Field label={`${language.native.name} (optional)`} htmlFor="topic-english">
+          <Field label={`${language.meaning.name} (optional)`} htmlFor="topic-english">
             <Input
               id="topic-english"
               value={english}
               onChange={(e) => setEnglish(e.target.value)}
-              placeholder="The dative case"
+              placeholder={examplesFit ? 'The dative case' : undefined}
               autoComplete="off"
-              dir="auto"
+              {...meaningField}
             />
           </Field>
         </div>
@@ -171,19 +176,19 @@ function TopicEditor({ open, topic, onClose, onCreated, onDeleted }: EditorProps
           </Field>
         </div>
         <Field label="Summary (optional)" htmlFor="topic-summary" hint="One line under the title.">
-          <Input id="topic-summary" value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="To whom? dem, der, dem, den." autoComplete="off" dir="auto" />
+          <Input id="topic-summary" value={summary} onChange={(e) => setSummary(e.target.value)} placeholder={examplesFit ? 'To whom? dem, der, dem, den.' : undefined} autoComplete="off" {...meaningField} />
         </Field>
         <Field
           label="Rule"
           htmlFor="topic-rule"
           hint="A blank line starts a new paragraph. Lines starting with - make a list, lines like | a | b | a table, ### a heading. **bold**, *italic*."
         >
-          <Textarea id="topic-rule" rows={8} value={rule} onChange={(e) => setRule(e.target.value)} placeholder={'The dative answers *Wem?*\n\n| | masculine | feminine |\n|---|---|---|\n| Dativ | dem | der |'}
-            dir="auto"
+          <Textarea id="topic-rule" rows={8} value={rule} onChange={(e) => setRule(e.target.value)} placeholder={examplesFit ? 'The dative answers *Wem?*\n\n| | masculine | feminine |\n|---|---|---|\n| Dativ | dem | der |' : undefined}
+            {...meaningField}
           />
         </Field>
-        <Field label="Examples" htmlFor="topic-examples" hint={`One per line: ${language.name} = ${language.native.name}. The ${language.native.name} is optional.`}>
-          <Textarea id="topic-examples" rows={4} value={examples} onChange={(e) => setExamples(e.target.value)} placeholder="Ich helfe dem Mann. = I help the man." {...learning} />
+        <Field label="Examples" htmlFor="topic-examples" hint={`One per line: ${language.name} = ${language.meaning.name}. The ${language.meaning.name} is optional.`}>
+          <Textarea id="topic-examples" rows={4} value={examples} onChange={(e) => setExamples(e.target.value)} placeholder={examplesFit ? 'Ich helfe dem Mann. = I help the man.' : undefined} {...learning} />
         </Field>
         <Field
           label="Exercises"
@@ -191,7 +196,7 @@ function TopicEditor({ open, topic, onClose, onCreated, onDeleted }: EditorProps
           error={exerciseError}
           hint={
             <>
-              One per line, then <code>= {language.native.name}</code> and <code>{'// why'}</code> if you like. Fill the gap: <code>{'{{dem}}'}</code> typed, <code>{'{{dem|den|der}}'}</code> choices, the first
+              One per line, then <code>= {language.meaning.name}</code> and <code>{'// why'}</code> if you like. Fill the gap: <code>{'{{dem}}'}</code> typed, <code>{'{{dem|den|der}}'}</code> choices, the first
               one right. Find the mistake: <code>{'{{den>dem}}'}</code>. Word order: start with <code>~</code>. Write a sentence: <code>{'prompt => answer'}</code>.
             </>
           }
@@ -201,19 +206,23 @@ function TopicEditor({ open, topic, onClose, onCreated, onDeleted }: EditorProps
             rows={8}
             value={exercises}
             onChange={(e) => setExercises(e.target.value)}
-            placeholder={[
-              'Ich helfe {{dem|den|der}} Mann. = I help the man. // helfen takes the dative.',
-              'Ich danke {{den>dem}} Arzt. = I thank the doctor. // danken takes the dative.',
-              '~ Ich gebe dem Mann das Buch. = I give the man the book.',
-              'die Kinder: Ich helfe … => Ich helfe den Kindern.',
-            ].join('\n')}
+            placeholder={
+              examplesFit
+                ? [
+                    'Ich helfe {{dem|den|der}} Mann. = I help the man. // helfen takes the dative.',
+                    'Ich danke {{den>dem}} Arzt. = I thank the doctor. // danken takes the dative.',
+                    '~ Ich gebe dem Mann das Buch. = I give the man the book.',
+                    'die Kinder: Ich helfe … => Ich helfe den Kindern.',
+                  ].join('\n')
+                : undefined
+            }
             aria-invalid={!!exerciseError}
             {...learning}
           />
         </Field>
         <Field label="Also practise with my cards" htmlFor="topic-drill" hint="Adds questions about your own words to this topic's practice.">
           <Select id="topic-drill" value={drill} onChange={(e) => setDrill(e.target.value)}>
-            {DRILLS.map((d) => (
+            {drills.map((d) => (
               <option key={d.value} value={d.value}>
                 {d.label}
               </option>

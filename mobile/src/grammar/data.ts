@@ -5,23 +5,39 @@
  */
 import { nextStat } from '@lernzeit/core/drills'
 import { nextExerciseStat, normalizeTopic, type TopicInput } from '@lernzeit/core/grammar'
+import type { LanguageCode } from '@lernzeit/core/languages'
 import type { DrillKind, DrillStat, ExerciseStat, GrammarTopic } from '@lernzeit/core/types'
+import { useMemo } from 'react'
 import { newId } from '../data/ids'
+import { useInLanguage } from '../data/learningLanguage'
 import type { LocalLibrary } from '../store/library'
 import { useLiveQuery } from '../store/live'
 
-export const useGrammarTopics = (): GrammarTopic[] => useLiveQuery(['grammarTopics'], (l) => l.list<GrammarTopic>('grammarTopics').sort((a, b) => a.createdAt - b.createdAt), [])
+/** The grammar topics of this screen's Learning language. */
+export const useGrammarTopics = (): GrammarTopic[] => useInLanguage(useLiveQuery(['grammarTopics'], (l) => l.list<GrammarTopic>('grammarTopics').sort((a, b) => a.createdAt - b.createdAt), []))
 export const useGrammarTopic = (id: string): GrammarTopic | undefined => useLiveQuery(['grammarTopics'], (l) => l.get<GrammarTopic>('grammarTopics', id), [id])
-export const useExerciseStats = (): ExerciseStat[] => useLiveQuery(['exerciseStats'], (l) => l.list<ExerciseStat>('exerciseStats'), [])
+
+/** How each exercise in those topics has gone. */
+export function useExerciseStats(): ExerciseStat[] {
+  const topics = useGrammarTopics()
+  const stats = useLiveQuery(['exerciseStats'], (l) => l.list<ExerciseStat>('exerciseStats'), [])
+  return useMemo(() => {
+    const ids = new Set(topics.map((t) => t.id))
+    return stats.filter((s) => ids.has(s.topicId))
+  }, [topics, stats])
+}
+
+/** How each card does in each drill: of every Learning language, so pair it with useCards. */
 export const useDrillStats = (): DrillStat[] => useLiveQuery(['drillStats'], (l) => l.list<DrillStat>('drillStats'), [])
 
-export function saveTopic(library: LocalLibrary, input: TopicInput, existingId?: string): GrammarTopic {
+/** A new topic gets `language`; an edited one keeps the one it has. */
+export function saveTopic(library: LocalLibrary, { language, ...input }: TopicInput & { language: LanguageCode }, existingId?: string): GrammarTopic {
   const data = normalizeTopic(input)
   if (!data.title) throw new Error('A topic needs a title')
   return library.write(() => {
     const now = Date.now()
     const previous = existingId ? library.get<GrammarTopic>('grammarTopics', existingId) : undefined
-    const topic: GrammarTopic = { ...data, id: previous?.id ?? newId(), createdAt: previous?.createdAt ?? now, updatedAt: now }
+    const topic: GrammarTopic = { ...(previous ?? { language }), ...data, id: previous?.id ?? newId(), createdAt: previous?.createdAt ?? now, updatedAt: now }
     if (!topic.drill) delete topic.drill
     library.put('grammarTopics', topic)
     if (previous) {

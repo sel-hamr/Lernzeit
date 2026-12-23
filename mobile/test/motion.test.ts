@@ -17,6 +17,7 @@ describe('stack transitions', () => {
   it('fades search and the sign-in switch', () => {
     expect(stackAnimation('search', false)).toBe('fade')
     expect(stackAnimation('sign-in', false)).toBe('fade')
+    expect(stackAnimation('learn', false)).toBe('fade')
     expect(stackAnimation('(tabs)', false)).toBe('fade')
   })
 

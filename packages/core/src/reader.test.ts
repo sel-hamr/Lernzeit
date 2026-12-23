@@ -123,16 +123,13 @@ describe('other languages', () => {
   const found = (text: string, lexicon: ReturnType<typeof buildLexicon>) => matches(annotate(text, lexicon)).filter(([, ids]) => ids.length)
 
   it('finds a noun written with its article on its own, and with an elided article', () => {
-    const lexicon = buildLexicon([
-      card('chien', 'le chien', { partOfSpeech: 'noun' }),
-      card('ecole', "l'école", { partOfSpeech: 'noun' }),
-      card('perro', 'el perro', { partOfSpeech: 'noun' }),
-    ])
-    expect(found("Mon chien va à l'école avec un chien.", lexicon)).toEqual([
+    const french = buildLexicon([card('chien', 'le chien', { partOfSpeech: 'noun' }), card('ecole', "l'école", { partOfSpeech: 'noun' })], 'fr')
+    expect(found("Mon chien va à l'école avec un chien.", french)).toEqual([
       ['chien', ['chien']],
       ['école', ['ecole']],
       ['chien', ['chien']],
     ])
+    const lexicon = buildLexicon([card('perro', 'el perro', { partOfSpeech: 'noun' })])
     expect(found('Los perros y el perro.', lexicon)).toEqual([
       ['perros', ['perro']],
       ['el perro', ['perro']],

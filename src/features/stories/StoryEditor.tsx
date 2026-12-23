@@ -4,13 +4,15 @@ import { Dialog } from '@/components/ui/Dialog'
 import { Button } from '@/components/ui/Button'
 import { Field, Input, Select, Textarea } from '@/components/ui/form'
 import { useFeedback } from '@/components/ui/feedback'
-import { useDecks, useLanguage, useLearningText, useLibraryTopics } from '@/data/hooks'
+import { useDecks, useLanguage, useLearningText, useMeaningField, useLibraryTopics } from '@/data/hooks'
 import { deleteStory, parseLevel, pickStoryTopic, saveStory, STORY_LEVELS } from '@/data/stories'
+import { KeepLanguage } from '@/app/learningLanguage'
+import { languageOf } from '@lernzeit/core/languages'
 import type { Story } from '@lernzeit/core/types'
 import { countWords, splitParagraphs } from '@lernzeit/core/reader'
 import { count } from '@lernzeit/core/text'
 
-/** Adds a story, or edits `story`. */
+/** Adds a story in the current Learning language, or edits `story`. */
 export function StoryEditorDialog({
   open,
   story,
@@ -26,14 +28,21 @@ export function StoryEditorDialog({
 }) {
   return (
     <Dialog open={open} onClose={onClose} title={story ? 'Edit story' : 'New story'} size="lg">
-      {open && <StoryForm key={story?.id ?? 'new'} story={story} onClose={onClose} onSaved={onSaved} onDeleted={onDeleted} />}
+      {open && (
+        <KeepLanguage key={story?.id ?? 'new'} language={story && languageOf(story)}>
+          <StoryForm story={story} onClose={onClose} onSaved={onSaved} onDeleted={onDeleted} />
+        </KeepLanguage>
+      )}
     </Dialog>
   )
 }
 
 function StoryForm({ story, onClose, onSaved, onDeleted }: { story?: Story; onClose: () => void; onSaved?: (story: Story) => void; onDeleted?: () => void }) {
   const learning = useLearningText()
+  const meaningField = useMeaningField()
   const language = useLanguage()
+  // The examples are German with English meanings.
+  const examplesFit = language.code === 'de'
   const decks = useDecks()
   const topics = useLibraryTopics()
   const { toast, confirm } = useFeedback()
@@ -54,7 +63,7 @@ function StoryForm({ story, onClose, onSaved, onDeleted }: { story?: Story; onCl
     if (!ready) return
     setSaving(true)
     try {
-      const saved = await saveStory({ title, text, translation, level: parseLevel(level), topicId: topic, tags: story?.tags ?? [] }, story?.id)
+      const saved = await saveStory({ language: language.code, title, text, translation, level: parseLevel(level), topicId: topic, tags: story?.tags ?? [] }, story?.id)
       toast(story ? 'Story saved' : 'Story added')
       onSaved?.(saved)
       onClose()
@@ -84,7 +93,7 @@ function StoryForm({ story, onClose, onSaved, onDeleted }: { story?: Story; onCl
       className="flex flex-col gap-5"
     >
       <Field label="Title" htmlFor="story-title">
-        <Input id="story-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ein Tag in Berlin" autoComplete="off" {...learning} autoFocus={!story} />
+        <Input id="story-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={examplesFit ? 'Ein Tag in Berlin' : undefined} autoComplete="off" {...learning} autoFocus={!story} />
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Level" htmlFor="story-level">
@@ -111,12 +120,12 @@ function StoryForm({ story, onClose, onSaved, onDeleted }: { story?: Story; onCl
       <Field
         label={`${language.name} text`}
         htmlFor="story-text"
-        hint={text.trim() ? `${count(paragraphs, 'paragraph')} · ${count(countWords(text), 'word')}. Leave an empty line between paragraphs.` : 'Leave an empty line between paragraphs.'}
+        hint={text.trim() ? `${count(paragraphs, 'paragraph')} · ${count(countWords(text, language.code), 'word')}. Leave an empty line between paragraphs.` : 'Leave an empty line between paragraphs.'}
       >
-        <Textarea id="story-text" rows={10} value={text} onChange={(e) => setText(e.target.value)} {...learning} placeholder="Anna wohnt in Berlin. Sie hat einen Hund." />
+        <Textarea id="story-text" rows={10} value={text} onChange={(e) => setText(e.target.value)} {...learning} placeholder={examplesFit ? 'Anna wohnt in Berlin. Sie hat einen Hund.' : undefined} />
       </Field>
       <Field
-        label={`${language.native.name} translation (optional)`}
+        label={`${language.meaning.name} translation (optional)`}
         htmlFor="story-translation"
         hint={
           translation.trim() && translated !== paragraphs
@@ -129,8 +138,8 @@ function StoryForm({ story, onClose, onSaved, onDeleted }: { story?: Story; onCl
           rows={6}
           value={translation}
           onChange={(e) => setTranslation(e.target.value)}
-          placeholder="Anna lives in Berlin. She has a dog."
-          dir="auto"
+          placeholder={examplesFit ? 'Anna lives in Berlin. She has a dog.' : undefined}
+          {...meaningField}
         />
       </Field>
 

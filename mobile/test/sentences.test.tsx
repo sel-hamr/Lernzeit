@@ -13,6 +13,7 @@ import { createAccountService } from '../src/account'
 import type { Api } from '../src/api'
 import { createDeck, quickAddCard } from '../src/cards/data'
 import { createTopic } from '../src/data/topics'
+import { phoneVoices } from '../src/speech'
 import type { Services } from '../src/services'
 import { createLocalLibrary, type LocalLibrary } from '../src/store/library'
 import { setSyncStatus } from '../src/sync/status'
@@ -75,7 +76,6 @@ function connector(apps: number): Pick<Api, 'connectedApps' | 'mcpInfo'> {
 function servicesWith({ apps = 1, hidden }: { apps?: number; hidden?: string[] } = {}): LocalLibrary {
   const library = createLocalLibrary(nodeSqliteAdapter())
   library.setMeta('account', { email: 'a@b.c' })
-  library.put('kv', { key: 'starterOffer', value: 'done' })
   library.put('kv', { key: 'timeZone', value: 'Europe/Berlin' })
   if (hidden) library.put('kv', { key: 'settings', value: { hiddenFeatures: hidden } })
   const tokens = { get: async () => 'tok', set: async () => {}, clear: async () => {} }
@@ -114,12 +114,23 @@ describe('with no Sentences', () => {
     servicesWith()
     const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined)
     await open()
-    expect(await screen.findByText('No sentences yet')).toBeTruthy()
+    expect(await screen.findByText('No German sentences yet')).toBeTruthy()
     expect(screen.getByText('Give Claude a German sentence and it saves it here, corrected, with a note on every word.')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Add with Claude' })).toBeTruthy()
     expect(screen.getByText(/save_sentence/)).toBeTruthy()
     await fireEvent.press(await screen.findByRole('button', { name: 'Open Claude' }))
     expect(openURL).toHaveBeenCalledWith(`https://claude.ai/new?q=${encodeURIComponent('Save this German sentence to Lernzeit: ')}`)
+  })
+
+  it('opens Claude with a sentence of the current Learning language', async () => {
+    servicesWith().put('kv', { key: 'learningLanguage', value: 'fr' })
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined)
+    await open()
+    expect(await screen.findByText('No French sentences yet')).toBeTruthy()
+    expect(screen.getByText('Give Claude a French sentence and it saves it here, corrected, with a note on every word.')).toBeTruthy()
+    expect(screen.getByText('Claude opens with “Save this French sentence to Lernzeit:”. Finish it with your sentence.')).toBeTruthy()
+    await fireEvent.press(screen.getByRole('button', { name: 'Add with Claude' }))
+    expect(openURL).toHaveBeenCalledWith(`https://claude.ai/new?q=${encodeURIComponent('Save this French sentence to Lernzeit: ')}`)
   })
 
   it('asks to connect Claude first when it is not connected', async () => {
@@ -175,7 +186,25 @@ describe('studying', () => {
     await open()
     await screen.findByText('Are you getting on here?')
     await fireEvent.press(screen.getByRole('button', { name: 'Play the German sentence' }))
-    expect(Speech.speak).toHaveBeenLastCalledWith('Steigst du hier ein?', expect.objectContaining({ language: 'de-DE' }))
+    await waitFor(() => expect(Speech.speak).toHaveBeenLastCalledWith('Steigst du hier ein?', expect.objectContaining({ language: 'de', voice: 'de-de-x-local' })))
+  })
+
+  it('says when the phone has no German voice, with a way to Settings, and reads nothing', async () => {
+    withSentences()
+    await open()
+    await screen.findByText('Are you getting on here?')
+    const voices = Speech.getAvailableVoicesAsync as jest.Mock
+    const before = voices.getMockImplementation()!
+    voices.mockResolvedValue([{ identifier: 'fr-fr-x-local', name: 'fr-fr-x-local', language: 'fr-FR', quality: 'Default' }])
+    await phoneVoices(true)
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
+    ;(Speech.speak as jest.Mock).mockClear()
+    await fireEvent.press(screen.getByRole('button', { name: 'Play the German sentence' }))
+    await waitFor(() => expect(alert).toHaveBeenCalledWith('No German voice on this device', expect.any(String), expect.arrayContaining([expect.objectContaining({ text: 'Settings' })])))
+    expect(Speech.speak).not.toHaveBeenCalled()
+    voices.mockImplementation(before)
+    await phoneVoices(true)
+    alert.mockRestore()
   })
 })
 
@@ -210,7 +239,7 @@ describe('word notes and cards', () => {
 
   it('underlines words with a card and shows the card in a sheet', async () => {
     const library = withSentences()
-    const deck = createDeck(library, { name: 'Küche' })
+    const deck = createDeck(library, { name: 'Küche', language: 'de' })
     quickAddCard(library, { english: 'salt', german: 'das Salz', deckId: deck.id })
     await open()
     await fireEvent.press(await screen.findByRole('button', { name: 'Next' }))
@@ -225,14 +254,14 @@ describe('word notes and cards', () => {
 
   it('adds a word without a card to a deck, filled in from its note', async () => {
     const library = withSentences()
-    createDeck(library, { name: 'Küche' })
+    createDeck(library, { name: 'Küche', language: 'de' })
     await open()
     await fireEvent.press(await screen.findByRole('button', { name: 'Next' }))
     await screen.findByText('Pass me the salt.')
     await fireEvent.press(screen.getByText('Salz'))
     await fireEvent.press(await screen.findByRole('button', { name: 'Add to a deck' }))
     expect(await screen.findByText('Not in your decks yet.')).toBeTruthy()
-    expect(screen.getByLabelText('English').props.value).toBe('salt')
+    expect(screen.getAllByLabelText('English').at(-1)!.props.value).toBe('salt')
     await fireEvent.press(screen.getByRole('button', { name: 'Add card' }))
     await waitFor(() => expect(library.list<Card>('cards')).toEqual([expect.objectContaining({ german: 'Salz', gender: 'das', english: 'salt', exampleDe: 'Gib mir das Salz.', tags: ['incomplete'] })]))
   })
@@ -282,7 +311,7 @@ describe('study time', () => {
   function withTopic(options?: Parameters<typeof servicesWith>[0]) {
     const library = withSentences(options)
     const topic = createTopic(library, { name: 'Deutsch', color: 'blue', goals: uniformGoals(30) }, '2026-12-01')
-    createDeck(library, { name: 'Wörter', topicId: topic.id })
+    createDeck(library, { name: 'Wörter', language: 'de', topicId: topic.id })
     return { library, topic }
   }
 

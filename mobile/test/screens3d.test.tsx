@@ -17,7 +17,6 @@ jest.mock('../src/services', () => ({ createServices: () => mockServices }))
 function useServices(hidden?: string[]) {
   const library = createLocalLibrary(nodeSqliteAdapter())
   library.setMeta('account', { email: 'a@b.c' })
-  library.put('kv', { key: 'starterOffer', value: 'done' })
   library.put('kv', { key: 'timeZone', value: 'Europe/Berlin' })
   if (hidden) library.put('kv', { key: 'settings', value: { hiddenFeatures: hidden } })
   const tokens = { get: async () => 'tok', set: async () => {}, clear: async () => {} }
@@ -41,7 +40,7 @@ describe('stories', () => {
 
   it('shows a tapped word’s card, or adds an unknown one', async () => {
     const library = useServices()
-    const deck = createDeck(library, { name: 'A1' })
+    const deck = createDeck(library, { name: 'A1', language: 'de' })
     quickAddCard(library, { english: 'dog', german: 'der Hund', deckId: deck.id })
     library.put('stories', story)
     await renderRouter(routes, { initialUrl: '/story/s1' })
@@ -62,12 +61,13 @@ describe('stories', () => {
     const speak = Speech.speak as jest.Mock
     speak.mockClear()
     await fireEvent.press(await screen.findByRole('button', { name: 'Listen to the story' }))
-    expect(speak).toHaveBeenLastCalledWith('Der Hund spielt.', expect.objectContaining({ language: 'de-DE' }))
+    await waitFor(() => expect(speak).toHaveBeenLastCalledWith('Der Hund spielt.', expect.objectContaining({ language: 'de', voice: 'de-de-x-local' })))
     expect(screen.getByText('Paragraph 1 of 2')).toBeTruthy()
     await fireEvent.press(screen.getByRole('button', { name: 'Next paragraph' }))
-    expect(speak).toHaveBeenLastCalledWith('Die Katze schläft.', expect.anything())
+    await waitFor(() => expect(speak).toHaveBeenLastCalledWith('Die Katze schläft.', expect.anything()))
     expect(screen.getByText('Paragraph 2 of 2')).toBeTruthy()
     await fireEvent.press(screen.getByRole('button', { name: 'Speed 1 times' }))
+    await waitFor(() => expect(speak).toHaveBeenCalledTimes(3))
     expect(speak.mock.calls.at(-1)?.[1].rate).toBeCloseTo(speak.mock.calls.at(-2)?.[1].rate * 1.25)
     await fireEvent.press(screen.getByRole('button', { name: 'Pause' }))
     expect(screen.getByText('Paused')).toBeTruthy()

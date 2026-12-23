@@ -3,7 +3,7 @@ import type { PullResponse, SyncChange } from '@lernzeit/core/sync'
 import { env } from 'cloudflare:workers'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createD1Store } from '../src/store.ts'
-import { PASSWORD, clearSyncData, deviceToken, login, seedOwner, seedUser } from './helpers.ts'
+import { PASSWORD, clearSyncData, deviceToken, login, seedOwner, seedUser, syncFetch } from './helpers.ts'
 
 // One shared Library that only Admins change, and Progress per User (docs/adr/0001).
 let admin: string
@@ -26,10 +26,11 @@ beforeEach(async () => {
 })
 
 const card = (id: string, updatedAt = 1): SyncChange => ({ tbl: 'cards', id, data: { id, deckId: 'd1', german: id }, updatedAt, deleted: false })
+const learning = (value: string, updatedAt = 1): SyncChange => ({ tbl: 'kv', id: 'learningLanguage', data: { key: 'learningLanguage', value }, updatedAt, deleted: false })
 const task = (id: string, updatedAt = 1): SyncChange => ({ tbl: 'tasks', id, data: { id, title: id }, updatedAt, deleted: false })
 
 function push(changes: SyncChange[], as: string): Promise<Response> {
-  return SELF.fetch('https://x/api/sync/push', {
+  return syncFetch('https://x/api/sync/push', {
     method: 'POST',
     headers: { Authorization: `Bearer ${as}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ changes }),
@@ -41,7 +42,7 @@ async function pulled(as: string): Promise<string[]> {
   const ids: string[] = []
   let cursor = ''
   for (;;) {
-    const response = await SELF.fetch(`https://x/api/sync/pull?cursor=${cursor}&limit=2`, { headers: { Authorization: `Bearer ${as}` } })
+    const response = await syncFetch(`https://x/api/sync/pull?cursor=${cursor}&limit=2`, { headers: { Authorization: `Bearer ${as}` } })
     expect(response.status).toBe(200)
     const page = await response.json<PullResponse>()
     ids.push(...page.changes.map((change) => `${change.tbl}/${change.id}`))
@@ -52,7 +53,7 @@ async function pulled(as: string): Promise<string[]> {
 
 /** The changes the User pulls after `cursor` (one page), and the cursor after them. */
 async function changesAfter(cursor: string, as: string): Promise<{ changes: PullResponse['changes']; cursor: string }> {
-  const response = await SELF.fetch(`https://x/api/sync/pull?cursor=${cursor}`, { headers: { Authorization: `Bearer ${as}` } })
+  const response = await syncFetch(`https://x/api/sync/pull?cursor=${cursor}`, { headers: { Authorization: `Bearer ${as}` } })
   const page = await response.json<PullResponse>()
   return { changes: page.changes, cursor: page.cursor }
 }
@@ -109,9 +110,22 @@ describe('the shared Library', () => {
   it('two Users can hold Progress records with the same id', async () => {
     await push([task('same')], sam)
     await push([{ ...task('same', 2), data: { id: 'same', title: 'Lea’s' } }], lea)
-    const response = await SELF.fetch('https://x/api/sync/pull', { headers: { Authorization: `Bearer ${sam}` } })
+    const response = await syncFetch('https://x/api/sync/pull', { headers: { Authorization: `Bearer ${sam}` } })
     const page = await response.json<PullResponse>()
     expect(page.changes.map((change) => change.data)).toEqual([{ id: 'same', title: 'same' }])
+  })
+})
+
+describe('the current Learning language', () => {
+  const learns = (language: string): SyncChange => ({ tbl: 'kv', id: 'learningLanguage', data: { key: 'learningLanguage', value: language }, updatedAt: 1, deleted: false })
+
+  it('is saved per User, whatever their role', async () => {
+    expect((await push([learns('fr')], sam)).status).toBe(200)
+    expect((await push([learns('en')], admin)).status).toBe(200)
+    const language = async (as: string) => (await changesAfter('', as)).changes.filter((c) => c.id === 'learningLanguage').map((c) => c.data)
+    expect(await language(sam)).toEqual([{ key: 'learningLanguage', value: 'fr' }])
+    expect(await language(admin)).toEqual([{ key: 'learningLanguage', value: 'en' }])
+    expect(await language(lea)).toEqual([])
   })
 })
 
@@ -149,7 +163,7 @@ describe('Sentences', () => {
   })
   const study = (id: string): SyncChange => ({ tbl: 'sentenceStudy', id, data: { id, seenCount: 1, seenAt: 1, updatedAt: 1 }, updatedAt: 1, deleted: false })
   function resetProgress(as: string): Promise<Response> {
-    return SELF.fetch('https://x/api/sync/reset-progress', { method: 'POST', headers: { Authorization: `Bearer ${as}`, 'Content-Type': 'application/json' }, body: '{}' })
+    return syncFetch('https://x/api/sync/reset-progress', { method: 'POST', headers: { Authorization: `Bearer ${as}`, 'Content-Type': 'application/json' }, body: '{}' })
   }
 
   it("a Normal user's Sentence, with how often they saw it, is their Progress: the push is taken and reaches their own devices", async () => {
@@ -185,7 +199,7 @@ describe('Sentences', () => {
   it("Delete all data clears the Admin's own, and keeps a Normal user's", async () => {
     await push([sentence('s1', 'Wo ist der Bahnhof?'), study('s1')], sam)
     await push([sentence('s2', 'Ich habe Hunger.'), study('s2')], admin)
-    const response = await SELF.fetch('https://x/api/sync/reset', { method: 'POST', headers: { Authorization: `Bearer ${admin}`, 'Content-Type': 'application/json' }, body: '{}' })
+    const response = await syncFetch('https://x/api/sync/reset', { method: 'POST', headers: { Authorization: `Bearer ${admin}`, 'Content-Type': 'application/json' }, body: '{}' })
     expect(response.status).toBe(200)
     expect(await live(admin)).toEqual([])
     expect(await live(sam)).toEqual(['sentenceStudy/s1', 'sentences/s1'])
@@ -259,7 +273,7 @@ describe('deleting a Library card', () => {
 
 describe('Delete all data and restore (POST /api/sync/reset)', () => {
   function reset(as: string, body: unknown = {}): Promise<Response> {
-    return SELF.fetch('https://x/api/sync/reset', { method: 'POST', headers: { Authorization: `Bearer ${as}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    return syncFetch('https://x/api/sync/reset', { method: 'POST', headers: { Authorization: `Bearer ${as}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
   }
 
   it('is refused for a Normal user, and nothing changes', async () => {
@@ -300,6 +314,17 @@ describe('Delete all data and restore (POST /api/sync/reset)', () => {
     expect(await live(sam)).toEqual(['cards/c1', ...progressIds('c1')])
   })
 
+  it("keeps the Admin's current Learning language, which a restore then replaces with the backup's", async () => {
+    await push([card('c1'), learning('fr')], admin)
+    await push([learning('en')], sam)
+    const { at } = await (await reset(admin)).json<{ at: number }>()
+    expect(await live(admin)).toEqual(['kv/learningLanguage'])
+    expect(await live(sam)).toEqual(['kv/learningLanguage'])
+
+    await push([learning('de', at + 1)], admin)
+    expect((await changesAfter('', admin)).changes.find((change) => change.tbl === 'kv')).toMatchObject({ data: { value: 'de' } })
+  })
+
   it('refuses keepCards that is not a list of card ids', async () => {
     for (const body of [{ keepCards: 'c1' }, { keepCards: [1] }, { keepCards: [''] }]) {
       expect((await reset(admin, body)).status, JSON.stringify(body)).toBe(400)
@@ -309,7 +334,7 @@ describe('Delete all data and restore (POST /api/sync/reset)', () => {
 
 describe('Reset my Progress (POST /api/sync/reset-progress)', () => {
   function resetProgress(as: string): Promise<Response> {
-    return SELF.fetch('https://x/api/sync/reset-progress', { method: 'POST', headers: { Authorization: `Bearer ${as}`, 'Content-Type': 'application/json' }, body: '{}' })
+    return syncFetch('https://x/api/sync/reset-progress', { method: 'POST', headers: { Authorization: `Bearer ${as}`, 'Content-Type': 'application/json' }, body: '{}' })
   }
 
   beforeEach(async () => {
@@ -334,6 +359,13 @@ describe('Reset my Progress (POST /api/sync/reset-progress)', () => {
     expect(await live(sam)).toEqual(['cards/c1'])
     expect(await live(lea)).toEqual(['cards/c1', ...progressIds('c1'), 'tasks/lea-task'].sort())
     expect(await live(admin)).toEqual(['cards/c1', ...progressIds('c1'), 'tasks/admin-task'].sort())
+  })
+
+  it("keeps the User's current Learning language, and none of their other settings", async () => {
+    const settings: SyncChange = { tbl: 'kv', id: 'settings', data: { key: 'settings', value: {} }, updatedAt: 1, deleted: false }
+    await push([learning('fr'), settings], sam)
+    expect((await resetProgress(sam)).status).toBe(200)
+    expect(await live(sam)).toEqual(['cards/c1', 'kv/learningLanguage'])
   })
 
   it("clears an Admin's own Progress and keeps the Library", async () => {

@@ -2,21 +2,24 @@ import { Link, useNavigate } from 'react-router'
 import clsx from 'clsx'
 import { Check, Clock3, ListTodo, Play, Plus, Volume2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
+import { Meaning } from '@/components/Meaning'
 import { Chip, Dot, EmptyState, PageHeader, PriorityChip, ProgressBar, Section, SectionHeader, StatStrip } from '@/components/ui/primitives'
+import { LanguageTabs } from '@/components/LanguageTabs'
 import { CardImage } from '@/components/CardImage'
 import { CardGerman } from '@/components/GermanWord'
 import { useUI } from '@/app/ui'
 import { useCanEditLibrary } from '@/app/libraryAccess'
-import { useLanguage, usePracticeRuns, useSettings, useTasks, useTopics } from '@/data/hooks'
+import { useLanguage, usePracticeRuns, useTasks, useToday, useTopics } from '@/data/hooks'
 import { useTodayProgress, type TopicProgress } from '@/data/progress'
 import { todaySubtitle } from '@lernzeit/core/today'
 import { useStreaks, useWordOfTheDay } from '@/data/stats'
 import { isDueToday, isOverdue, toggleTaskDone } from '@/data/tasks'
 import { useStartTimer } from '@/features/timer/useStartTimer'
 import { PRIORITY_ORDER } from '@/lib/colors'
-import { germanText } from '@lernzeit/core/german'
+import { cardText } from '@lernzeit/core/wordCards'
 import { formatPracticeTime, practiceTotals } from '@lernzeit/core/practice'
-import { speak, voiceOptions } from '@/data/voice'
+import { count } from '@lernzeit/core/text'
+import { useSay } from '@/components/useSay'
 import { dateKey, formatClock, formatDayMonthShort, formatHM } from '@lernzeit/core/time'
 import { isPaused } from '@lernzeit/core/timer'
 
@@ -64,7 +67,6 @@ function GoalRow({ row, running, onStart }: { row: TopicProgress; running: boole
 }
 
 function DailyGoals() {
-  const language = useLanguage()
   const progress = useTodayProgress()
   const startTimer = useStartTimer()
   const navigate = useNavigate()
@@ -74,7 +76,7 @@ function DailyGoals() {
       <SectionHeader title="Daily goals" action={<span className="text-small text-muted">Resets at midnight</span>} className="pb-2" />
       {progress.topics.length === 0 ? (
         <EmptyState title="No topics yet" action={canEdit && <Button onClick={() => navigate('/settings')}>Add a topic</Button>}>
-          Topics hold your daily goals, for example {language.name} 30 min a day.
+          Topics hold your daily goals, for example 30 min a day.
         </EmptyState>
       ) : (
         progress.topics.map((row) => (
@@ -141,7 +143,7 @@ function TodaysSessions() {
 
 function WordOfTheDay() {
   const { card, loaded } = useWordOfTheDay()
-  const settings = useSettings()
+  const say = useSay()
   const language = useLanguage()
   const { openCardEditor } = useUI()
   const canEdit = useCanEditLibrary()
@@ -166,9 +168,9 @@ function WordOfTheDay() {
           <div className="text-[24px] font-semibold tracking-[-0.01em]">
             <CardGerman card={card} />
           </div>
-          <div className="self-start text-body text-muted" dir="auto">
+          <div className="self-start text-body text-muted">
             {card.gender ? 'the ' : ''}
-            {card.english}
+            <Meaning text={card.english} />
             {card.plural && (
               <>
                 {' · plural '}
@@ -186,12 +188,31 @@ function WordOfTheDay() {
           variant="outline"
           iconOnly
           aria-label={`Play ${language.name} audio`}
-          onClick={() => speak(germanText(card), voiceOptions(settings))}
+          onClick={() => say(cardText(card, language.code))}
         >
           <Volume2 size={18} strokeWidth={1.8} />
         </Button>
       </div>
     </Section>
+  )
+}
+
+/** Today's practice runs of the current Learning language, added up. */
+function PractisedToday() {
+  const language = useLanguage()
+  const today = useToday()
+  const practised = practiceTotals((usePracticeRuns() ?? []).filter((r) => r.day === today))
+  return (
+    <StatStrip
+      items={[
+        {
+          value: formatPracticeTime(practised.ms),
+          label: `${language.name} flashcards practised · ${count(practised.reviewed, 'card')}`,
+          to: '/flashcards',
+          title: 'Open your decks',
+        },
+      ]}
+    />
   )
 }
 
@@ -258,8 +279,6 @@ function TodoToday() {
 
 export function TodayPage() {
   const progress = useTodayProgress()
-  const runs = usePracticeRuns()
-  const practisedToday = practiceTotals((runs ?? []).filter((r) => r.day === progress.today))
   const streaks = useStreaks()
   const { openCardEditor } = useUI()
   const canEdit = useCanEditLibrary()
@@ -292,12 +311,6 @@ export function TodayPage() {
         items={[
           { value: `${formatHM(progress.totalDone)} h`, label: `studied of ${formatHM(progress.totalGoal)} h today` },
           {
-            value: formatPracticeTime(practisedToday.ms),
-            label: `flashcards practised · ${practisedToday.reviewed} ${practisedToday.reviewed === 1 ? 'card' : 'cards'}`,
-            to: '/flashcards',
-            title: 'Open your decks',
-          },
-          {
             value: `${streak} ${streak === 1 ? 'day' : 'days'}`,
             label: mainTopic ? `${mainTopic.name} streak` : 'streak',
           },
@@ -310,7 +323,12 @@ export function TodayPage() {
           <TodaysSessions />
         </div>
         <div className="flex min-w-0 flex-[2_1_300px] flex-col gap-5">
-          <WordOfTheDay />
+          {/* The parts that follow the Learning language, under its tabs. Everything else here covers them all. */}
+          <div className="flex flex-col gap-3">
+            <LanguageTabs />
+            <WordOfTheDay />
+            <PractisedToday />
+          </div>
           <TodoToday />
         </div>
       </div>

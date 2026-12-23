@@ -1,5 +1,5 @@
 /*
- * The Grammar page, as the web's: the next topic on your path and today's review on top, then
+ * The Grammar page, as the web's: the Learning language tabs, then the next topic on your path and today's review on top, then
  * every topic by level (your path) or by section, each with a ring that fills as you learn it.
  */
 import { dueExercises, groupTopics, levelGroups, nextTopic, topicProgress, type TopicProgress } from '@lernzeit/core/grammar'
@@ -7,56 +7,48 @@ import { count } from '@lernzeit/core/text'
 import { formatNextReview, MINUTE } from '@lernzeit/core/time'
 import type { ExerciseStat, GrammarTopic } from '@lernzeit/core/types'
 import { useRouter } from 'expo-router'
-import { ArrowRight, BookA, Check, Ellipsis, Plus, RotateCcw, Sparkles } from 'lucide-react-native'
+import { ArrowRight, BookA, Check, Plus, RotateCcw } from 'lucide-react-native'
 import { useMemo, useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
+import { LanguageTabs } from '../components/LanguageTabs'
+import { MeaningRun } from '../components/Meaning'
+import { Inline } from '../components/RuleText'
 import { Screen } from '../components/Screen'
+import { useLanguage } from '../data/learningLanguage'
 import { AnimatedBar, AnimatedRing, FadeInUp, RollingNumber } from '../motion'
-import { useStarterPart } from '../starter/useStarterPart'
 import { useNow } from '../timer/hooks'
-import { useCanEditLibrary, useOffersStarter } from '../libraryAccess'
+import { useCanEditLibrary } from '../libraryAccess'
 import { numbers, useTheme } from '../theme'
-import { Badge, Button, Card, EmptyState, GroupedList, IconButton, OptionRow, Row, SectionHeader, Segmented, Sheet, Tile } from '../ui'
+import { Badge, Button, Card, EmptyState, GroupedList, IconButton, Row, SectionHeader, Segmented } from '../ui'
 import { useExerciseStats, useGrammarTopics } from './data'
 
 export function GrammarScreen() {
-  const { colors, spacing } = useTheme()
+  const { spacing } = useTheme()
   const router = useRouter()
+  const { name } = useLanguage()
   const topics = useGrammarTopics()
   const stats = useExerciseStats()
   const [bySection, setBySection] = useState(false)
-  const [menu, setMenu] = useState(false)
   const canEdit = useCanEditLibrary()
-  const offersStarter = useOffersStarter()
-  const starter = useStarterPart('grammarTopics', ['topic', 'topics'])
   const statsById = useMemo(() => new Map(stats.map((s) => [s.id, s])), [stats])
   const progress = useMemo(() => new Map(topics.map((t) => [t.id, topicProgress(t, statsById)])), [topics, statsById])
   const progressOf = (t: GrammarTopic) => progress.get(t.id) ?? topicProgress(t, statsById)
   const groups = useMemo(() => (bySection ? groupTopics(topics) : levelGroups(topics)), [topics, bySection])
   const mastered = [...progress.values()].filter((p) => p.status === 'mastered').length
 
-  const right = canEdit ? (
-    <View style={[styles.row, { gap: spacing.sm }]}>
-      <IconButton icon={Plus} label="New topic" onPress={() => router.push('/grammar/edit')} />
-      {offersStarter ? <IconButton icon={Ellipsis} label="More" onPress={() => setMenu(true)} /> : null}
-    </View>
-  ) : undefined
+  const right = canEdit ? <IconButton icon={Plus} label="New topic" onPress={() => router.push('/grammar/edit')} /> : undefined
 
   return (
     <Screen title="Grammar" right={right}>
+      <LanguageTabs />
       {!topics.length ? (
         <FadeInUp>
           <EmptyState
             icon={BookA}
-            title="No grammar topics yet"
-            body={canEdit ? `Each topic has the rule, examples and exercises.${offersStarter ? ' The starter topics cover A1 to B1.' : ''}` : 'An Admin adds the topics. Each has the rule, examples and exercises.'}
+            title={`No ${name} grammar topics yet`}
+            body={canEdit ? 'Each topic has the rule, examples and exercises.' : 'An Admin adds the topics. Each has the rule, examples and exercises.'}
             action={
-              canEdit ? (
-                <View style={{ gap: spacing.sm, alignItems: 'center' }}>
-                  {offersStarter ? <Button label="Add starter topics" icon={<Sparkles size={15} strokeWidth={1.8} color={colors.onPrimary} />} busy={starter.busy} onPress={starter.install} /> : null}
-                  <Button label="Write a topic" variant="soft" size="sm" onPress={() => router.push('/grammar/edit')} />
-                </View>
-              ) : undefined
+              canEdit ? <Button label="Write a topic" variant="soft" size="sm" onPress={() => router.push('/grammar/edit')} /> : undefined
             }
           />
         </FadeInUp>
@@ -85,21 +77,6 @@ export function GrammarScreen() {
           ))}
         </>
       )}
-      <Sheet open={canEdit && offersStarter && menu} onClose={() => setMenu(false)} title="Grammar">
-        <OptionRow
-          label={starter.busy ? 'Adding starter topics…' : 'Add starter topics'}
-          detail="The ones you do not have yet"
-          icon={
-            <Tile bg={colors.raised}>
-              <Sparkles size={20} strokeWidth={1.8} color={colors.ink} />
-            </Tile>
-          }
-          onPress={() => {
-            setMenu(false)
-            starter.install()
-          }}
-        />
-      </Sheet>
     </Screen>
   )
 }
@@ -126,7 +103,11 @@ function Course({ topics, progressOf, statsById, mastered }: { topics: GrammarTo
             <>
               <View style={{ gap: 2 }}>
                 <Text style={[type.title, { color: colors.ink }]}>{next.title}</Text>
-                <Text style={[type.body, { color: colors.muted }]}>{[next.english, next.level].filter(Boolean).join(' · ')}</Text>
+                <Text style={[type.body, { color: colors.muted }]}>
+                  {next.english ? <MeaningRun text={next.english} style={type.body} /> : null}
+                  {next.english && next.level ? ' · ' : ''}
+                  {next.level}
+                </Text>
               </View>
               <AnimatedBar value={p.share} color={colors.accent} track={colors.track} label={`${next.title} progress`} />
               <Text style={[type.small, numbers, { color: colors.muted }]}>{`${p.known} of ${count(p.total, 'exercise')} known`}</Text>
@@ -178,10 +159,15 @@ function TopicRow({ topic, progress, onPress }: { topic: GrammarTopic; progress:
       title={
         <Text style={[type.bodyMedium, { color: colors.ink }]} numberOfLines={1}>
           {topic.title}
-          {topic.english ? <Text style={[type.small, { color: colors.muted }]}>{`  ${topic.english}`}</Text> : null}
+          {topic.english ? (
+            <Text style={[type.small, { color: colors.muted }]}>
+              {'  '}
+              <MeaningRun text={topic.english} style={type.small} />
+            </Text>
+          ) : null}
         </Text>
       }
-      subtitle={topic.summary}
+      subtitle={topic.summary ? <Inline text={topic.summary} numberOfLines={2} style={[type.small, { color: colors.muted }]} /> : undefined}
       right={progress.weak > 0 ? <Badge label={`${progress.weak} to work on`} tone="danger" /> : progress.status === 'learning' ? <Text style={[type.small, numbers, { color: colors.muted }]}>{`${Math.round(progress.share * 100)}%`}</Text> : undefined}
     />
   )

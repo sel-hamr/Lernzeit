@@ -3,10 +3,11 @@
  * words from your decks carry a thin underline for how well you know them and nouns take their
  * article's colour. A mini player at the bottom reads the story aloud paragraph by paragraph with
  * expo-speech (hold a paragraph to start there). Active reading time counts toward the story's
- * topic, and "Mark as read" counts the read.
+ * topic, and "Mark as read" counts the read. The story and its words stay in its Learning language.
  */
+import { languageOf } from '@lernzeit/core/languages'
 import { readingMinutes, sentenceAt, splitParagraphs, type Piece } from '@lernzeit/core/reader'
-import { indexStoryWords, storyWordAt } from '@lernzeit/core/storyWords'
+import { GENDER_KEY, HIGHLIGHT_SAMPLES, indexStoryWords, storyWordAt } from '@lernzeit/core/storyWords'
 import { count } from '@lernzeit/core/text'
 import type { StoryWithReading } from '@lernzeit/core/types'
 import { useLocalSearchParams, useRouter } from 'expo-router'
@@ -15,10 +16,12 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Pressable as RNPressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { Inline } from '../components/RuleText'
+import { KeepLanguage, useLanguage } from '../data/learningLanguage'
 import { useSettings } from '../data/settings'
 import { FadeInUp, haptics, listEnter, listExit, Pressable } from '../motion'
 import { notice } from '../notice'
-import { prepareSpeech, sayOptions, speak, stopSpeaking, useSay } from '../speech'
+import { explainNoVoice, sayOptions, speak, stopSpeaking, useSay } from '../speech'
 import { useCanEditLibrary } from '../libraryAccess'
 import { useLocalLibrary } from '../store/live'
 import { useActiveStudyTime } from '../study/studyTime'
@@ -47,7 +50,11 @@ export function StoryReaderPage() {
       </View>
     )
   }
-  return <Reader key={story.id} story={story} />
+  return (
+    <KeepLanguage key={story.id} language={languageOf(story)}>
+      <Reader story={story} />
+    </KeepLanguage>
+  )
 }
 
 /**
@@ -56,6 +63,7 @@ export function StoryReaderPage() {
  */
 function useStoryPlayer(paragraphs: string[]) {
   const settings = useSettings()
+  const language = useLanguage()
   const [playing, setPlaying] = useState(false)
   const [current, setCurrent] = useState<number | null>(null)
   const [speed, setSpeed] = useState<(typeof SPEEDS)[number]>(1)
@@ -65,7 +73,7 @@ function useStoryPlayer(paragraphs: string[]) {
     (start: number, at: number = speed) => {
       const token = ++run.current
       stopSpeaking()
-      const voice = sayOptions(settings)
+      const voice = sayOptions(settings, language.code)
       const rate = voice.rate * at
       const go = (k: number) => {
         if (token !== run.current) return
@@ -75,21 +83,23 @@ function useStoryPlayer(paragraphs: string[]) {
           return
         }
         setCurrent(k)
-        speak(paragraphs[k]!, {
+        void speak(paragraphs[k]!, {
           ...voice,
           rate,
           onDone: () => go(k + 1),
           onError: () => {
             if (token === run.current) setPlaying(false)
           },
+        }).then((spoken) => {
+          if (spoken || token !== run.current) return
+          setPlaying(false)
+          explainNoVoice(language.code)
         })
-        // The next paragraph is made while this one plays, so there is no gap between them.
-        if (k + 1 < paragraphs.length) prepareSpeech(paragraphs[k + 1]!, { ...voice, rate })
       }
       setPlaying(true)
       go(Math.max(0, Math.min(start, paragraphs.length - 1)))
     },
-    [paragraphs, settings, speed],
+    [paragraphs, settings, speed, language.code],
   )
   const pause = useCallback(() => {
     run.current++
@@ -132,7 +142,7 @@ function Reader({ story }: { story: StoryWithReading }) {
   const annotated = useMemo(() => annotateStory(story, vocabulary), [story, vocabulary])
   const units = useMemo(() => annotated.paragraphs.map((p) => flowUnits(p.pieces)), [annotated])
   const texts = useMemo(() => annotated.paragraphs.map((p) => p.text), [annotated])
-  const storyWords = useMemo(() => indexStoryWords(splitParagraphs(story.text), story.words), [story.text, story.words])
+  const storyWords = useMemo(() => indexStoryWords(splitParagraphs(story.text), story.words, languageOf(story)), [story])
   const { coverage } = annotated
   const level = difficulty(coverage)
   const player = useStoryPlayer(texts)
@@ -253,13 +263,13 @@ function Reader({ story }: { story: StoryWithReading }) {
                   onSelect={select}
                   onHold={holdParagraph}
                 />
-                {translation && annotated.translation ? <Text style={[type.body, { color: colors.muted }]}>{annotated.translation[index]}</Text> : null}
+                {translation && annotated.translation ? <Inline text={annotated.translation[index]} style={[type.body, { color: colors.muted }]} /> : null}
               </View>
             ))}
             {translation && story.translation && !annotated.translation ? (
               <View style={{ gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: spacing.lg }}>
                 <Text style={[type.small, { color: colors.muted }]}>Translation</Text>
-                <Text style={[type.body, { color: colors.muted }]}>{story.translation}</Text>
+                <Inline text={story.translation} style={[type.body, { color: colors.muted }]} />
               </View>
             ) : null}
           </View>
@@ -405,11 +415,15 @@ function MiniPlayer({ player, total, minutes, bottom }: { player: ReturnType<typ
 function HighlightKey() {
   const theme = useTheme()
   const { colors, type, spacing } = theme
+  const { code } = useLanguage()
+  // New, learning, known, not in your decks, in the story's language.
+  const [fresh, learning, known, unknown] = HIGHLIGHT_SAMPLES[code]
+  const genders = GENDER_KEY[code]
   const rows = [
-    { sample: 'gehen', status: 'learning', text: 'Learning' },
-    { sample: 'Haus', status: 'new', text: 'In a deck, not studied yet' },
-    { sample: 'Nudeln', status: 'unknown', text: 'Not in your decks: tap it to add it' },
-    { sample: 'gut', status: 'known', text: 'Known: no mark' },
+    { sample: learning, status: 'learning', text: 'Learning' },
+    { sample: fresh, status: 'new', text: 'In a deck, not studied yet' },
+    { sample: unknown, status: 'unknown', text: 'Not in your decks: tap it to add it' },
+    { sample: known, status: 'known', text: 'Known: no mark' },
   ] as const
   return (
     <View style={{ gap: spacing.sm, paddingVertical: spacing.md }}>
@@ -428,13 +442,21 @@ function HighlightKey() {
           <Text style={[type.small, styles.grow, { color: colors.muted }]}>{row.text}</Text>
         </View>
       ))}
-      <View style={[styles.row, { gap: spacing.xs }]}>
-        <Languages size={14} strokeWidth={1.8} color={colors.muted} />
-        <Text style={[type.small, { color: colors.muted }]}>
-          {'Nouns take their article’s colour: '}
-          <Text style={{ color: colors.der }}>der</Text>, <Text style={{ color: colors.die }}>die</Text>, <Text style={{ color: colors.das }}>das</Text>.
-        </Text>
-      </View>
+      {genders.length ? (
+        <View style={[styles.row, { gap: spacing.xs }]}>
+          <Languages size={14} strokeWidth={1.8} color={colors.muted} />
+          <Text style={[type.small, { color: colors.muted }]}>
+            {'Nouns take their article’s colour: '}
+            {genders.map(({ article, colour }, i) => (
+              <Text key={article}>
+                {i ? ', ' : ''}
+                <Text style={{ color: colors[colour] }}>{article}</Text>
+              </Text>
+            ))}
+            .
+          </Text>
+        </View>
+      ) : null}
     </View>
   )
 }

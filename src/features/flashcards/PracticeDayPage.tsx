@@ -1,13 +1,15 @@
 import { useDeferredValue, useMemo, useState, type ReactNode } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { ArrowLeft, ChevronLeft, ChevronRight, Play, Search, X } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
+import { Meaning } from '@/components/Meaning'
 import { Chip, EmptyState, PageHeader, Section } from '@/components/ui/primitives'
 import { CardImage } from '@/components/CardImage'
 import { CardGerman } from '@/components/GermanWord'
 import { useUI } from '@/app/ui'
 import { useCanEditLibrary } from '@/app/libraryAccess'
-import { useDecks, useToday, useTopics } from '@/data/hooks'
+import { KeepPageLanguage } from '@/app/learningLanguage'
+import { useDecks, useLanguage, useToday, useTopics } from '@/data/hooks'
 import type { Card, Deck, Topic } from '@lernzeit/core/types'
 import { stripCloze, wordKind } from '@lernzeit/core/german'
 import { formatPracticeDay, formatPracticeDayLong, matchesWord, wordCount } from '@lernzeit/core/practiceDays'
@@ -20,12 +22,17 @@ const PAGE = 60
 /** One practice day: all its words as cards, to practise again together. */
 export default function PracticeDayPage() {
   const { day = '' } = useParams()
-  // A fresh filter and page for every day.
-  return <DayView key={day} day={day} />
+  // A fresh filter and page for every day opened, in the Learning language it was opened from.
+  return (
+    <KeepPageLanguage key={useLocation().key}>
+      <DayView day={day} />
+    </KeepPageLanguage>
+  )
 }
 
 function DayView({ day }: { day: string }) {
   const list = useDayWords()
+  const { code } = useLanguage()
   const today = useToday()
   const practise = usePractise()
   const decks = useDecks()
@@ -42,7 +49,7 @@ function DayView({ day }: { day: string }) {
   if (!list) return <div className="h-60" aria-busy="true" />
 
   const back = (
-    <Link to="/flashcards/days" className="-mb-3 flex items-center gap-1 self-start text-small font-medium text-muted transition-colors hover:text-ink">
+    <Link to="/flashcards/days" state={{ language: code }} className="-mb-3 flex items-center gap-1 self-start text-small font-medium text-muted transition-colors hover:text-ink">
       <ArrowLeft size={15} strokeWidth={1.8} aria-hidden />
       Practice days
     </Link>
@@ -138,10 +145,11 @@ function DayView({ day }: { day: string }) {
 
 /** The previous or next practice day, or a quiet placeholder at either end. */
 function DayStep({ to, label, children }: { to?: string; label?: string; children: ReactNode }) {
+  const { code } = useLanguage()
   const cls = 'flex size-10 items-center justify-center rounded-full transition-colors'
   if (!to) return <span aria-hidden className={`${cls} text-line-strong`}>{children}</span>
   return (
-    <Link to={`/flashcards/days/${to}`} aria-label={label} title={label} className={`${cls} text-ink-2 hover:bg-field hover:text-ink`}>
+    <Link to={`/flashcards/days/${to}`} state={{ language: code }} aria-label={label} title={label} className={`${cls} text-ink-2 hover:bg-field hover:text-ink`}>
       {children}
     </Link>
   )
@@ -164,7 +172,7 @@ function WordCard({ card, deck, topics }: { card: Card; deck?: Deck; topics: Top
         <div className="flex min-w-0 flex-col gap-0.5 px-1.5">
           <CardGerman card={{ ...card, german: stripCloze(card.german) }} className={card.type === 'word' ? 'truncate text-[15px] font-semibold' : 'line-clamp-2 text-small font-semibold'} />
           <span className="truncate text-small text-muted">
-            {card.english}
+            <Meaning text={card.english} />
             {card.type === 'word' && ` · ${wordKind(card)}`}
           </span>
         </div>

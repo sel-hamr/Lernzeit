@@ -7,13 +7,16 @@ import { EmptyState, PageHeader, Section } from '@/components/ui/primitives'
 import { PillToggle } from '@/components/ui/form'
 import { useFeedback } from '@/components/ui/feedback'
 import { useCanEditLibrary } from '@/app/libraryAccess'
-import { useLanguage, useLearningText, useSettings, useStory } from '@/data/hooks'
+import { KeepLanguage } from '@/app/learningLanguage'
+import { useLanguage, useLearningText, useMeaningText, useSettings, useStory } from '@/data/hooks'
 import { markStoryOpened, markStoryRead } from '@/data/stories'
+import { languageOf } from '@lernzeit/core/languages'
 import type { StoryWithReading } from '@lernzeit/core/types'
 import { isTypingTarget, useMediaQuery, useStoredToggle } from '@/lib/browser'
 import { readingMinutes, sentenceAt, splitParagraphs } from '@lernzeit/core/reader'
 import { indexStoryWords, storyWordAt } from '@lernzeit/core/storyWords'
-import { speak, stopSpeaking, voiceOptions, warmUpVoice } from '@/data/voice'
+import { stopSpeaking } from '@/data/voice'
+import { useSay } from '@/components/useSay'
 import { count } from '@lernzeit/core/text'
 import { CoverageBar, CoverageLegend, DifficultyChip } from './Coverage'
 import { percent } from './difficulty'
@@ -28,6 +31,7 @@ import { WordPanel } from './WordPanel'
 function Reader({ story }: { story: StoryWithReading }) {
   const language = useLanguage()
   const learning = useLearningText()
+  const meaningText = useMeaningText()
   const vocabulary = useVocabulary()
   const settings = useSettings()
   const navigate = useNavigate()
@@ -49,7 +53,7 @@ function Reader({ story }: { story: StoryWithReading }) {
   // After an edit the selected word may no longer be there; then nothing is selected.
   const paragraph = selected ? annotated.paragraphs[selected.paragraph] : undefined
   const piece = paragraph?.pieces.find((p) => p.words && p.start === selected?.start)
-  const storyWords = useMemo(() => indexStoryWords(splitParagraphs(story.text), story.words), [story.text, story.words])
+  const storyWords = useMemo(() => indexStoryWords(splitParagraphs(story.text), story.words, languageOf(story)), [story])
   const match = piece && selected ? storyWordAt(storyWords, selected.paragraph, piece) : undefined
   const closeNote = useCallback(() => setNoteClosed(true), [])
 
@@ -77,9 +81,7 @@ function Reader({ story }: { story: StoryWithReading }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [piece])
 
-  const say = (text: string) => speak(text, voiceOptions(settings))
-  // Loads the offline voice now, so the first word you tap plays without waiting.
-  useEffect(() => warmUpVoice({ engine: settings.voiceEngine }), [settings.voiceEngine])
+  const say = useSay()
 
   const finish = async () => {
     await markStoryRead(story.id)
@@ -196,7 +198,9 @@ function Reader({ story }: { story: StoryWithReading }) {
           {showTranslation && story.translation && !annotated.translation && (
             <div className="flex flex-col gap-2 border-t border-line pt-6">
               <h2 className="text-small font-medium text-muted">Translation</h2>
-              <p className="text-body whitespace-pre-line text-muted">{story.translation}</p>
+              <p {...meaningText} className="text-body whitespace-pre-line text-muted">
+                {story.translation}
+              </p>
             </div>
           )}
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
@@ -219,8 +223,8 @@ function Reader({ story }: { story: StoryWithReading }) {
                   <h2 className="text-section font-semibold">Tap a word</h2>
                   <p className="text-small text-muted">
                     {story.words?.length
-                      ? `See what it means and why it has this form, with its card and the ${language.native.name}.`
-                      : `See its card with the picture and the ${language.native.name}, or add it to a deck.`}
+                      ? `See what it means and why it has this form, with its card and the ${language.meaning.name}.`
+                      : `See its card with the picture and the ${language.meaning.name}, or add it to a deck.`}
                   </p>
                 </div>
                 <HighlightKey />
@@ -247,6 +251,7 @@ function Reader({ story }: { story: StoryWithReading }) {
   )
 }
 
+/** An open story. It is read in its own Learning language, whichever one the User is in. */
 export default function ReaderPage() {
   const { storyId } = useParams()
   const story = useStory(storyId)
@@ -268,5 +273,9 @@ export default function ReaderPage() {
       </div>
     )
   }
-  return <Reader key={story.id} story={story} />
+  return (
+    <KeepLanguage key={story.id} language={languageOf(story)}>
+      <Reader story={story} />
+    </KeepLanguage>
+  )
 }

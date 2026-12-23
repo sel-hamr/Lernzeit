@@ -75,14 +75,39 @@ describe('Settings → Your data', () => {
 })
 
 describe('Restore backup', () => {
-  it("as an Admin names the backup's cards to the cloud, so every User's Progress on them stays", async () => {
-    const backup = await exportBackup()
-    const page = await settingsAs('admin')
+  /** Picks a file with this backup in it. */
+  async function pick(page: Screen, backup: unknown) {
     const input = page.container.querySelector<HTMLInputElement>('input[type="file"]')!
     // jsdom's File has no text(), so the picked file is one that has.
     const picked = { name: 'backup.json', text: async () => JSON.stringify(backup) }
     Object.defineProperty(input, 'files', { value: [picked], configurable: true })
     await act(async () => input.dispatchEvent(new Event('change', { bubbles: true })))
+  }
+
+  it('says which languages it would delete, with counts, before it does, and Cancel deletes nothing', async () => {
+    const backup = await exportBackup()
+    await db.decks.put({ ...deck, id: 'fr', name: 'Mots', language: 'fr' })
+    await db.cards.bulkPut([{ ...card, id: 'f1', deckId: 'fr' }, { ...card, id: 'f2', deckId: 'fr' }])
+    const page = await settingsAs('admin')
+    await pick(page, backup)
+    await page.findText('Restore this backup?')
+    await page.findText('This backup has no French. 2 French cards will be deleted for everyone.')
+    await page.click('Cancel')
+    expect(await db.cards.count()).toBe(3)
+    expect(server.resets).toEqual([])
+  })
+
+  it('refuses a file that is no backup without asking', async () => {
+    const page = await settingsAs('admin')
+    await pick(page, { app: 'other' })
+    await page.findText('not a Lernzeit backup file')
+    expect(server.resets).toEqual([])
+  })
+
+  it("as an Admin names the backup's cards to the cloud, so every User's Progress on them stays", async () => {
+    const backup = await exportBackup()
+    const page = await settingsAs('admin')
+    await pick(page, backup)
     await page.findText('Restore this backup?')
     await page.click('Replace my data')
     await page.findText('Restored 1 card')

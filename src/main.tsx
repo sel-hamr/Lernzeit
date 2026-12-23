@@ -7,6 +7,7 @@ import './index.css'
 import './lib/install'
 import { setUpServiceWorkerUpdates } from './lib/updates'
 import { App } from './app/App'
+import { removeThorsten } from './data/voice'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -15,3 +16,5 @@ createRoot(document.getElementById('root')!).render(
 )
 
 void setUpServiceWorkerUpdates()
+// The offline Thorsten voice is gone; delete what it left in this browser.
+void removeThorsten().catch(() => undefined)

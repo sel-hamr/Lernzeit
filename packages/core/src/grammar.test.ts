@@ -140,8 +140,8 @@ describe('questions', () => {
     const q = question('Ich helfe {{dem|den|der}} Mann.', 'I help the man.', 'helfen takes the dative.')
     expect(q).toMatchObject({ kind: 'exercise', exerciseId: 'e1', english: 'I help the man.', why: 'helfen takes the dative.' })
     expect(q.form.type === 'gap' && [...q.form.options!].sort()).toEqual(['dem', 'den', 'der'])
-    expect(checkQuestion(q, 'dem').correct).toBe(true)
-    expect(checkQuestion(q, 'den').correct).toBe(false)
+    expect(checkQuestion(q, 'dem', 'de').correct).toBe(true)
+    expect(checkQuestion(q, 'den', 'de').correct).toBe(false)
     expect(filledSentence(q)).toBe('Ich helfe dem Mann.')
     expect(spokenQuestion(q)).toBe('Ich helfe dem Mann.')
     expect(questionKey(q)).toBe('exercise:e1')
@@ -149,16 +149,16 @@ describe('questions', () => {
 
   it('checks a typed gap: ue for ü is fine, a missing umlaut is not', () => {
     const q = question('Du {{fährst}} zu schnell.')
-    expect(checkQuestion(q, 'fährst').check?.verdict).toBe('exact')
-    expect(checkQuestion(q, 'faehrst').correct).toBe(true)
-    expect(checkQuestion(q, 'fahrst').correct).toBe(false)
+    expect(checkQuestion(q, 'fährst', 'de').check?.verdict).toBe('exact')
+    expect(checkQuestion(q, 'faehrst', 'de').correct).toBe(true)
+    expect(checkQuestion(q, 'fahrst', 'de').correct).toBe(false)
   })
 
   it('splits a mistake sentence into words to tap', () => {
     const q = question('Gestern {{bin>habe}} ich Pizza gegessen.')
     expect(q.form).toMatchObject({ type: 'mistake', words: ['Gestern', 'bin', 'ich', 'Pizza', 'gegessen.'], wrongIndex: 1 })
-    expect(checkQuestion(q, '1').correct).toBe(true)
-    expect(checkQuestion(q, '3').correct).toBe(false)
+    expect(checkQuestion(q, '1', 'de').correct).toBe(true)
+    expect(checkQuestion(q, '3', 'de').correct).toBe(false)
     expect(filledSentence(q)).toBe('Gestern habe ich Pizza gegessen.')
     // Punctuation stays with its word.
     expect(question('Ich helfe {{den>dem}}.').form).toMatchObject({ words: ['Ich', 'helfe', 'den.'], wrongIndex: 2 })
@@ -170,24 +170,24 @@ describe('questions', () => {
     expect(q.form.type === 'order' && [...q.form.words].sort()).toEqual(['Pizza', 'gegessen', 'gestern', 'habe', 'ich'])
     expect(q.form.type === 'order' && q.form.words.join(' ')).not.toBe('ich habe gestern Pizza gegessen')
     expect(q.form).toMatchObject({ end: '.' })
-    expect(checkQuestion(q, 'Ich habe gestern Pizza gegessen').correct).toBe(true)
-    expect(checkQuestion(q, 'gestern habe Ich Pizza gegessen').correct).toBe(true)
-    expect(checkQuestion(q, 'Ich gestern habe Pizza gegessen').correct).toBe(false)
+    expect(checkQuestion(q, 'Ich habe gestern Pizza gegessen', 'de').correct).toBe(true)
+    expect(checkQuestion(q, 'gestern habe Ich Pizza gegessen', 'de').correct).toBe(true)
+    expect(checkQuestion(q, 'Ich gestern habe Pizza gegessen', 'de').correct).toBe(false)
     // Commas are left off the words, because they move with the order.
     const comma = question('~ Wenn es regnet, bleiben wir zu Hause. / Wir bleiben zu Hause, wenn es regnet.')
     expect(comma.form.type === 'order' && [...comma.form.words].sort()).toEqual(['Hause', 'bleiben', 'es', 'regnet', 'wenn', 'wir', 'zu'])
-    expect(checkQuestion(comma, 'wir bleiben zu Hause wenn es regnet').correct).toBe(true)
+    expect(checkQuestion(comma, 'wir bleiben zu Hause wenn es regnet', 'de').correct).toBe(true)
   })
 
   it('checks a written sentence like a typed answer', () => {
     const q = question('Ich esse Pizza. (Perfekt) => Ich habe Pizza gegessen. / Ich hab Pizza gegessen.')
-    expect(checkQuestion(q, 'Ich habe Pizza gegessen').check?.verdict).toBe('exact')
-    expect(checkQuestion(q, 'ich hab pizza gegessen').correct).toBe(true)
-    expect(checkQuestion(q, 'Ich bin Pizza gegessen').correct).toBe(false)
+    expect(checkQuestion(q, 'Ich habe Pizza gegessen', 'de').check?.verdict).toBe('exact')
+    expect(checkQuestion(q, 'ich hab pizza gegessen', 'de').correct).toBe(true)
+    expect(checkQuestion(q, 'Ich bin Pizza gegessen', 'de').correct).toBe(false)
   })
 
   it('checks card questions the way the drills do', () => {
-    expect(checkQuestion({ kind: 'gender', cardId: 'c1', answer: 'der' }, 'der').correct).toBe(true)
+    expect(checkQuestion({ kind: 'gender', cardId: 'c1', answer: 'der' }, 'der', 'de').correct).toBe(true)
     expect(questionKey({ kind: 'gender', cardId: 'c1', answer: 'der' })).toBe('card:c1')
   })
 })
@@ -310,5 +310,16 @@ describe('asking Claude', () => {
     const q = question('Gestern {{bin>habe}} ich gegessen.')
     expect(askClaudePrompt({ topic: topic({}), question: q, answer: '2', correct: false })).toContain('My answer: ich (wrong)')
     expect(askClaudePrompt({ topic: topic({}), question: question('Du {{bist}} da.'), answer: '', correct: false })).toContain('I did not know the answer.')
+  })
+
+  it('names the topic’s language, and asks for English explained in simple Modern Standard Arabic', () => {
+    const french = askClaudePrompt({ topic: topic({ title: 'Le passé composé', language: 'fr' }), question: question('J’{{ai}} mangé.'), answer: 'ai', correct: true })
+    expect(french).toContain('I\'m learning French grammar: "Le passé composé".')
+    expect(french).toContain('Explain simply, in English, why the right answer is right.')
+    const english = askClaudePrompt({ topic: topic({ title: 'The past simple', language: 'en' }), question: question('I {{went}} home.'), answer: 'go', correct: false })
+    expect(english).toContain('I\'m learning English grammar: "The past simple".')
+    expect(english).toContain(
+      'Explain in simple Modern Standard Arabic, not a dialect, with English words in bold, why the right answer is right and what was wrong with mine. Then give two more example sentences and three short sentences for me to try, in English, with the answers at the end.',
+    )
   })
 })

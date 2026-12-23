@@ -1,181 +1,121 @@
 /*
- * The Thorsten voice and speak(): which voice speaks, clips made once per text and speed, and a
- * download that leaves either a working voice or nothing.
+ * speak(): each Learning language is read by a phone voice of its own, never by another language's,
+ * and expo-speech gets the bare language code and a voice id, since it drops tags such as "fr-FR".
+ * Also what the Thorsten voice left on a phone is deleted.
  */
 import type * as SpeechModule from '../src/speech'
-import type * as ThorstenModule from '../src/voice/thorsten'
+import type * as RemoveModule from '../src/removeThorsten'
+import type { LocalLibrary } from '../src/store/library'
 
-// expo-file-system as a set of URIs: enough for the voice's files and marks.
+// expo-file-system as a set of URIs: enough for the folders Thorsten left.
 const mockDisk = new Map<string, string>()
 jest.mock('expo-file-system', () => {
   const join = (parts: unknown[]) => parts.map((part) => (typeof part === 'string' ? part : (part as { uri: string }).uri)).join('/')
-  class Entry {
+  class Directory {
     uri: string
     constructor(...parts: unknown[]) {
       this.uri = join(parts)
     }
     get exists() {
-      return [...mockDisk.keys()].some((k) => k === this.uri || k.startsWith(`${this.uri}/`))
+      return [...mockDisk.keys()].some((k) => k.startsWith(`${this.uri}/`))
     }
     delete() {
-      for (const k of [...mockDisk.keys()]) if (k === this.uri || k.startsWith(`${this.uri}/`)) mockDisk.delete(k)
+      for (const k of [...mockDisk.keys()]) if (k.startsWith(`${this.uri}/`)) mockDisk.delete(k)
     }
   }
-  class File extends Entry {
-    size = 1
-    modificationTime = 0
-    write(text: string) {
-      mockDisk.set(this.uri, text)
-    }
-    static downloadFileAsync = jest.fn(async (_url: string, to: { uri: string }) => {
-      mockDisk.set(to.uri, 'archive')
-      return to
-    })
-  }
-  class Directory extends Entry {
-    create() {}
-    list() {
-      return []
-    }
-  }
-  return { File, Directory, Paths: { document: { uri: 'file:///data/files' }, cache: { uri: 'file:///data/cache' } } }
+  return { Directory, Paths: { document: { uri: 'file:///data/files' }, cache: { uri: 'file:///data/cache' } } }
 })
 
-const MODEL = 'file:///data/files/voices/vits-piper-de_DE-thorsten-medium'
-const READY = 'file:///data/files/voices/vits-piper-de_DE-thorsten-medium.ready'
+const PHONE = [
+  { identifier: 'de-de-x-deb-network', name: 'de-de-x-deb-network', language: 'de-DE', quality: 'Default' },
+  { identifier: 'de-de-x-nfh-local', name: 'de-de-x-nfh-local', language: 'de-DE', quality: 'Default' },
+  { identifier: 'en-gb-x-gba-local', name: 'en-gb-x-gba-local', language: 'en-GB', quality: 'Default' },
+  { identifier: 'en-us-x-sfg-local', name: 'en-us-x-sfg-local', language: 'en-US', quality: 'Default' },
+  { identifier: 'en-GB-language', name: 'en-GB-language', language: 'en-GB', quality: 'Default' },
+]
 
-let Speech: { speak: jest.Mock; stop: jest.Mock }
-let tts: { createTTS: jest.Mock; saveAudioToFile: jest.Mock }
-let extraction: { extractArchive: jest.Mock }
-let audio: { createAudioPlayer: jest.Mock }
-let generateSpeech: jest.Mock
+let Speech: { speak: jest.Mock; stop: jest.Mock; getAvailableVoicesAsync: jest.Mock }
 let speech: typeof SpeechModule
-let thorsten: typeof ThorstenModule
+let removal: typeof RemoveModule
 
 const flush = () => new Promise((r) => setTimeout(r, 0))
 
-// Fresh modules per test: the voice keeps its status and loaded engine in module state.
+// Fresh modules per test: the voice list is kept in module state.
 /* eslint-disable @typescript-eslint/no-require-imports */
 beforeEach(() => {
   jest.resetModules()
   mockDisk.clear()
   Speech = require('expo-speech')
-  tts = require('react-native-sherpa-onnx/tts')
-  extraction = require('react-native-sherpa-onnx/extraction')
-  audio = require('expo-audio')
-  generateSpeech = jest.fn(async () => ({ samples: [0, 0.1], sampleRate: 22050 }))
-  tts.createTTS.mockImplementation(async () => ({ generateSpeech, destroy: jest.fn(async () => {}) }))
-  // Saving a clip writes its file, as the native code does.
-  tts.saveAudioToFile.mockImplementation(async (_audio: unknown, path: string) => {
-    mockDisk.set(`file://${path}`, 'wav')
-    return path
-  })
-  extraction.extractArchive.mockImplementation(async () => {
-    mockDisk.set(`${MODEL}/tokens.txt`, 'tokens')
-    mockDisk.set(`${MODEL}/de_DE-thorsten-medium.onnx`, 'model')
-    return { success: true }
-  })
+  Speech.getAvailableVoicesAsync.mockResolvedValue(PHONE)
   speech = require('../src/speech')
-  thorsten = require('../src/voice/thorsten')
+  removal = require('../src/removeThorsten')
 })
 /* eslint-enable @typescript-eslint/no-require-imports */
 
-function downloaded() {
-  mockDisk.set(READY, 'yes')
-  mockDisk.set(`${MODEL}/tokens.txt`, 'tokens')
-}
-
 describe('speak', () => {
-  it('uses the phone voice when the phone voice is chosen', () => {
-    downloaded()
-    speech.speak('der Hund', { engine: 'browser', voice: 'de-x', rate: 0.9 })
-    expect(Speech.speak).toHaveBeenCalledWith('der Hund', expect.objectContaining({ language: 'de-DE', rate: 0.9, voice: 'de-x' }))
-    expect(tts.createTTS).not.toHaveBeenCalled()
+  it('passes the bare language code and a voice of that language, never a tag such as de-DE', async () => {
+    expect(await speech.speak('der Hund', { language: 'de', rate: 0.9 })).toBe(true)
+    expect(Speech.speak).toHaveBeenCalledWith('der Hund', expect.objectContaining({ language: 'de', voice: 'de-de-x-nfh-local', rate: 0.9 }))
   })
 
-  it('uses the phone voice while Thorsten is not downloaded', () => {
-    speech.speak('der Hund', { engine: 'thorsten', rate: 1 })
-    expect(Speech.speak).toHaveBeenCalled()
-    expect(tts.createTTS).not.toHaveBeenCalled()
+  it("picks the phone's default voice of the language, and one that needs no internet before one that does", async () => {
+    Speech.getAvailableVoicesAsync.mockResolvedValue([...PHONE, { identifier: 'de-DE-language', name: 'de-DE-language', language: 'de-DE', quality: 'Default' }])
+    await speech.speak('der Hund', { language: 'de', rate: 1 })
+    expect(Speech.speak).toHaveBeenLastCalledWith('der Hund', expect.objectContaining({ voice: 'de-DE-language' }))
   })
 
-  it('makes a Thorsten clip once per text and speed, and plays it', async () => {
-    downloaded()
-    speech.speak('der Hund', { engine: 'thorsten', rate: 0.95 })
-    await flush()
-    expect(tts.createTTS).toHaveBeenCalledWith(expect.objectContaining({ modelPath: { type: 'file', path: '/data/files/voices/vits-piper-de_DE-thorsten-medium' }, modelType: 'vits' }))
-    expect(generateSpeech).toHaveBeenCalledWith('der Hund', { sid: 0, speed: 0.95 })
-    expect(audio.createAudioPlayer).toHaveBeenCalledTimes(1)
-    expect(audio.createAudioPlayer.mock.calls[0][0]).toMatch(/^file:\/\/\/data\/cache\/voice-clips\/\w+\.wav$/)
+  it('reads English with an American voice unless another one is chosen', async () => {
+    await speech.speak('the dog', { language: 'en', rate: 1 })
+    expect(Speech.speak).toHaveBeenLastCalledWith('the dog', expect.objectContaining({ language: 'en', voice: 'en-us-x-sfg-local' }))
+    await speech.speak('the dog', { language: 'en', voice: 'en-gb-x-gba-local', rate: 1 })
+    expect(Speech.speak).toHaveBeenLastCalledWith('the dog', expect.objectContaining({ voice: 'en-gb-x-gba-local' }))
+  })
+
+  it("never reads a language with another language's voice", async () => {
+    expect(await speech.speak('le chien', { language: 'fr', voice: 'de-de-x-nfh-local', rate: 1 })).toBe(false)
     expect(Speech.speak).not.toHaveBeenCalled()
-
-    speech.speak('der Hund', { engine: 'thorsten', rate: 0.95 })
-    await flush()
-    expect(generateSpeech).toHaveBeenCalledTimes(1)
-    expect(audio.createAudioPlayer).toHaveBeenCalledTimes(2)
-
-    speech.speak('der Hund', { engine: 'thorsten', rate: 1.2 })
-    await flush()
-    expect(generateSpeech).toHaveBeenCalledTimes(2)
   })
 
-  it('says when a clip has played to the end', async () => {
-    downloaded()
-    const onDone = jest.fn()
-    speech.speak('Guten Tag', { engine: 'thorsten', rate: 1, onDone })
-    await flush()
-    const player = audio.createAudioPlayer.mock.results[0]!.value
-    const [, listener] = player.addListener.mock.calls[0]
-    listener({ didJustFinish: false })
-    expect(onDone).not.toHaveBeenCalled()
-    listener({ didJustFinish: true })
-    expect(onDone).toHaveBeenCalledTimes(1)
+  it('asks for the voices again before saying there is none, for a voice installed since', async () => {
+    await speech.speak('der Hund', { language: 'de', rate: 1 })
+    Speech.getAvailableVoicesAsync.mockResolvedValue([...PHONE, { identifier: 'fr-fr-x-frc-local', name: 'fr-fr-x-frc-local', language: 'fr-FR', quality: 'Default' }])
+    expect(await speech.speak('le chien', { language: 'fr', rate: 1 })).toBe(true)
+    expect(Speech.speak).toHaveBeenLastCalledWith('le chien', expect.objectContaining({ language: 'fr', voice: 'fr-fr-x-frc-local' }))
   })
 
-  it('never plays a clip that arrives after a newer speak or a stop', async () => {
-    downloaded()
-    speech.speak('eins', { engine: 'thorsten', rate: 1 })
+  it('never starts speech that waited for the voices after a stop', async () => {
+    void speech.speak('eins', { language: 'de', rate: 1 })
     speech.stopSpeaking()
     await flush()
-    expect(audio.createAudioPlayer).not.toHaveBeenCalled()
+    expect(Speech.speak).not.toHaveBeenCalled()
   })
 
-  it('falls back to the phone voice when Thorsten fails', async () => {
-    downloaded()
-    generateSpeech.mockRejectedValue(new Error('broken'))
-    speech.speak('der Hund', { engine: 'thorsten', rate: 1 })
-    await flush()
-    expect(Speech.speak).toHaveBeenCalledWith('der Hund', expect.objectContaining({ language: 'de-DE' }))
+  it('does not report a missing voice for speech stopped while the voices loaded', async () => {
+    const said = speech.speak('le chien', { language: 'fr', voice: 'de-de-x-nfh-local', rate: 1 })
+    speech.stopSpeaking()
+    expect(await said).toBe(true)
+  })
+
+  it('reads the voices chosen in Settings, one per language', () => {
+    expect(speech.sayOptions({ voices: { fr: 'fr-fr-x-frc-local' }, speechRate: 0.8 }, 'fr')).toEqual({ language: 'fr', voice: 'fr-fr-x-frc-local', rate: 0.8 })
+    expect(speech.sayOptions({ voices: { fr: 'fr-fr-x-frc-local' }, speechRate: 0.8 }, 'de')).toEqual({ language: 'de', voice: undefined, rate: 0.8 })
   })
 })
 
-describe('the Thorsten download', () => {
-  it('downloads, unpacks and checks the voice, then marks it ready', async () => {
-    expect(thorsten.thorstenStatus()).toEqual({ state: 'none' })
-    expect(await thorsten.downloadThorsten()).toBe(true)
-    expect(extraction.extractArchive).toHaveBeenCalledWith(
-      expect.objectContaining({ archivePath: '/data/cache/vits-piper-de_DE-thorsten-medium.tar.bz2', format: 'tar.bz2' }),
-      '/data/files/voices',
-      expect.anything(),
-    )
-    expect(generateSpeech).toHaveBeenCalledWith('Hallo', { sid: 0, speed: 1 })
-    expect(thorsten.thorstenStatus()).toEqual({ state: 'ready' })
-    expect(mockDisk.has(READY)).toBe(true)
-    expect(mockDisk.has('file:///data/cache/vits-piper-de_DE-thorsten-medium.tar.bz2')).toBe(false)
-  })
-
-  it('leaves nothing behind when the model does not load', async () => {
-    tts.createTTS.mockRejectedValue(new Error('TTS initialization failed'))
-    expect(await thorsten.downloadThorsten()).toBe(false)
-    expect(thorsten.thorstenStatus()).toEqual({ state: 'error', message: 'TTS initialization failed' })
-    expect([...mockDisk.keys()]).toEqual([])
-  })
-
-  it('removes the voice and its clips', async () => {
-    downloaded()
+describe('removeThorsten', () => {
+  it('deletes its model, clips and settings, and its phone voice becomes the German one', () => {
+    mockDisk.set('file:///data/files/voices/vits-piper-de_DE-thorsten-medium/tokens.txt', 'tokens')
+    mockDisk.set('file:///data/files/voices/vits-piper-de_DE-thorsten-medium.ready', 'yes')
     mockDisk.set('file:///data/cache/voice-clips/abc.wav', 'wav')
-    await thorsten.removeThorsten()
-    expect([...mockDisk.keys()]).toEqual([])
-    expect(thorsten.thorstenStatus()).toEqual({ state: 'none' })
+    mockDisk.set('file:///data/files/lernzeit.db', 'db')
+    const rows = new Map<string, unknown>([['deviceSettings', { key: 'deviceSettings', value: { voiceEngine: 'thorsten', voiceURI: 'de-de-x-nfh-local', theme: 'dark' } }]])
+    const library = {
+      get: (_tbl: string, id: string) => rows.get(id),
+      put: (_tbl: string, row: { key: string }) => rows.set(row.key, row),
+      write: (fn: () => void) => fn(),
+    } as unknown as LocalLibrary
+    removal.removeThorsten(library)
+    expect([...mockDisk.keys()]).toEqual(['file:///data/files/lernzeit.db'])
+    expect(rows.get('deviceSettings')).toEqual({ key: 'deviceSettings', value: { voices: { de: 'de-de-x-nfh-local' }, theme: 'dark' } })
   })
 })

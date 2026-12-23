@@ -435,3 +435,55 @@ describe('uploadTime', () => {
     expect(uploadTime('kv', { key: 'seeded', value: true })).toBe(0)
   })
 })
+
+describe('folding and Learning languages', () => {
+  const french = (row: Row): Row => ({ ...row, language: 'fr' })
+
+  it('folds a Deck, story, Question and grammar topic only into a copy of the same language', () => {
+    const cloud: Library = {
+      decks: [deck('dC', 'Food')],
+      cards: [card('cC', 'dC', 'Restaurant', 'restaurant')],
+      stories: [story('sC', 'Paris', 'Paris')],
+      questions: [question('qC', 'Sport?')],
+      grammarTopics: [grammar('gC', ['e1'])],
+    }
+    const local: Library = {
+      decks: [french(deck('dL', 'Food'))],
+      cards: [card('cL', 'dL', 'Restaurant', 'restaurant')],
+      stories: [french(story('sL', 'Paris', 'Paris'))],
+      questions: [french(question('qL', 'Sport?'))],
+      grammarTopics: [french(grammar('gL', ['e1']))],
+    }
+    const apart = foldLibraries(local, cloud)
+    expect(apart.summary.folded).toEqual({})
+    expect(apart.dropLocal).toEqual([])
+    // The card stays in its own Deck.
+    expect(apart.upload).toMatchObject(local)
+
+    const frenchCloud: Library = {
+      ...cloud,
+      decks: [...cloud.decks!, french(deck('dF', 'Food'))],
+      cards: [...cloud.cards!, card('cF', 'dF', 'Restaurant', 'restaurant')],
+      stories: [...cloud.stories!, french(story('sF', 'Paris', 'Paris'))],
+      questions: [...cloud.questions!, french(question('qF', 'Sport?'))],
+      grammarTopics: [...cloud.grammarTopics!, french(grammar('gF', ['e1']))],
+    }
+    const { upload, summary } = foldLibraries({ ...local, reviews: [review('cL', 'dL', 'enToDe', 2)] }, frenchCloud)
+    expect(summary.folded).toEqual({ decks: 1, cards: 1, stories: 1, questions: 1, grammarTopics: 1, reviews: 1 })
+    expect(upload.reviews).toMatchObject([{ id: 'cF:enToDe', cardId: 'cF', deckId: 'dF' }])
+  })
+
+  it('takes a record without a language for German', () => {
+    const local: Library = { decks: [deck('dL', 'Food')], stories: [{ ...story('sL', 'Berlin', 'Berlin'), language: 'de' }] }
+    const cloud: Library = { decks: [french(deck('dF', 'Food')), { ...deck('dC', 'Food'), language: 'de' }], stories: [story('sC', 'Berlin', 'Berlin')] }
+    const { upload, dropLocal } = foldLibraries({ ...local, cards: [card('cL', 'dL', 'Brot', 'bread')] }, cloud)
+    expect(dropLocal).toEqual([{ tbl: 'decks', id: 'dL' }, { tbl: 'stories', id: 'sL' }])
+    expect(upload.cards).toMatchObject([{ id: 'cL', deckId: 'dC' }])
+  })
+
+  it("keeps the account's current Learning language, and takes this device's when the account has none", () => {
+    const current = (value: string): Row => ({ key: 'learningLanguage', value })
+    expect(foldLibraries({ kv: [current('fr')] }, { kv: [current('en')] }).upload.kv).toBeUndefined()
+    expect(foldLibraries({ kv: [current('fr')] }, {}).upload.kv).toEqual([current('fr')])
+  })
+})

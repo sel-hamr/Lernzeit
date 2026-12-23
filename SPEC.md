@@ -27,7 +27,7 @@ Main use: learning **German** (my learning language) and **AI** (a study topic).
 | Spaced repetition | **ts-fsrs** (the FSRS algorithm used by modern Anki) |
 | Drag and drop | **dnd-kit** |
 | Charts | **Recharts** |
-| Audio | Browser `speechSynthesis` with a German voice (`de-DE`), or the offline Thorsten voice (Piper in a Web Worker), both free with no API |
+| Audio | Browser `speechSynthesis`, a voice per Learning language, free with no API; OpenRouter voices through the Worker when the owner sets a key |
 | Phone | PWA (installable on my phone, works offline) |
 
 Requirements:
@@ -45,9 +45,12 @@ Requirements:
 |---|---|---|
 | English | yes | dog |
 | German | yes | Hund |
-| Gender (for nouns) | no | der / die / das |
-| Plural (for nouns) | no | die Hunde |
+| Kind | no | Noun, Verb, Adjective or Other |
+| Gender (for nouns) | no | der / die / das; French `m` or `f` |
+| Plural (for nouns) | no | die Hunde; French and English only irregular ones |
+| Feminine (French adjectives) | no | belle |
 | Verb forms (for verbs) | no | gehen – ging – gegangen |
+| Conjugation (German and French verbs) | no | six forms per tense |
 | Image | recommended | photo of a dog |
 | Example sentence (German) | no | Der Hund spielt im Garten. |
 | Example sentence (English) | no | The dog is playing in the garden. |
@@ -79,7 +82,7 @@ One card can create up to 3 practice directions. Each can be turned on or off pe
 - The same word (any direction) is never shown twice in a row while another word is left in the session. A card rated Again, or another direction of the word just shown, waits for the next word.
 - **Show answer** is on the Space key.
 - When the answer is shown, the German audio plays automatically. There is also a 🔊 button to replay it.
-- **Thorsten voice** (optional, Settings): an offline German voice. The model downloads once (63 MB) and stays in the browser. Clips are saved per text (up to 100 MB, least recently used dropped first, not in backups) and play at the chosen speed without changing pitch. Review makes the current and next card's audio ahead. Until the voice is downloaded, or if it fails, the browser voice speaks.
+- **Voices** (Settings): one browser voice per Learning language, its OpenRouter voice when the cloud offers one, or automatic. Text is never read with another language's voice ([docs/voice.md](docs/voice.md)).
 - **Typing mode** (optional toggle): I type the answer.
   - It accepts small mistakes like `ue` for `ü` or a missing umlaut, but always shows the correct spelling.
   - It highlights wrong letters.
@@ -91,6 +94,8 @@ Show the German word in color everywhere, by gender:
 - **der** = blue
 - **die** = red
 - **das** = green
+
+A French noun takes der's colour when masculine and die's when feminine. English has none. What each Learning language's cards hold is in [docs/languages.md](docs/languages.md#cards).
 
 ### 3.6 Adding images
 
@@ -107,10 +112,10 @@ A small "+" button that is always visible.
 
 ### 3.8 Import / export
 
-- Import from CSV with columns: `english, german, gender, plural, example_de, example_en, tags, deck`
-- Export all data (cards, images, history, tasks) to one JSON backup file, and import it back
-- First visit with no data: a two-step welcome. Step 1 picks topics (German, AI, or your own name); step 2 sets a daily goal for each (15/30/45/60/90 min, default 30, or Custom: hours and minutes up to 12 h). Each pick becomes a topic in its shown colour. German also installs `public/starter/german.json` (made by `scripts/make-starter.ts` from a backup, learning content only, fetched only when chosen): its decks and stories count toward the German topic, every card starts new. **Start empty** skips it. The answer is kept in the `starterOffer` key, so it shows once; closing it without answering shows it again next visit, and a reset shows it again
-- After the welcome (set up or **Start empty**) comes a tour of the app, built with driver.js (`src/app/Tour.tsx`, stops in `src/lib/tour.ts`). It dims the page and walks from page to page, pointing at one thing per stop: Today's daily goals; the deck tabs; Practise (with a drawn forgetting curve); the practice screen at `/flashcards/review?cards=all`, first the card ("answer from memory first"), then the rating buttons after the tour presses **Show answer** itself, with the real Again/Hard/Good gaps; Write with AI on Stories (the four steps); the story it opens on the list; the reader with its highlight colours; a word with a note, which the tour taps to open the note; and, where the reader is at least 1100 px wide, the word's card beside the story. Then the timer clock, Add task on the Board, the History stats, New doc on Docs, and Settings → AI connection, Flashcards and audio, and Features. Each stop has a "Why it helps" line. Stops are left out for features you turned off, practice without cards or with typing or listening mode on, reading without a story, and the word card on narrower screens. The tour opens the story highest in the Stories list that has word notes (`getTourFacts`). Rating a card is what saves a practice session, and the tour only reveals one, so nothing is saved; while it runs, the page under it gets no key presses, so Enter or Esc cannot rate a card or leave a page. A stop whose page action finds nothing (no word with a note) is skipped. Buttons or arrow keys move, Esc or × ends it, a click on the dimmed page does nothing. The `tour` key holds `pending` until the tour is finished or closed, then `seen`, so a reload mid-tour starts it again. **Settings → Tour → Take the tour** sets it back to `pending`
+- Import from CSV into the current Learning language, with columns `text, meaning` or the languages' names (`german, english`; `french, english`; `english, arabic`), plus `kind, gender, plural, feminine, example, example_meaning, tags, deck` and the tenses. A row that does not fit the language is skipped with its line and reason, and a file for another language imports nothing ([docs/languages.md](docs/languages.md#backups-and-csv-import))
+- Export all data (cards, images, history, tasks) to one JSON backup file (version 2, with every Learning language and the current one), and import it back. Version 1 files still restore, as German. Before a restore the app says which languages the backup would delete, with counts
+- First visit: the sign-in page, then **What do you want to learn?** once, after the first sync, for a User with no current Learning language and no Progress from studying (`src/app/FirstLanguage.tsx`, [docs/languages.md](docs/languages.md#the-first-sign-in)); the app then opens on Today and the tour starts. The German starter `public/starter/german.json` (made by `scripts/make-starter.ts` from a backup, learning content only) is put into the cloud Library by `npm run cloud:owner`, not by the apps
+- **Settings → Tour → Take the tour** starts a tour of the app, which also starts by itself once a new User has picked what they learn, and names that language. It is built with driver.js (`src/app/Tour.tsx`, stops in `packages/core/src/tour.ts`). It dims the page and walks from page to page, pointing at one thing per stop: Today's daily goals; the deck tabs; Practise (with a drawn forgetting curve); the practice screen at `/flashcards/review?cards=all`, first the card ("answer from memory first"), then the rating buttons after the tour presses **Show answer** itself, with the real Again/Hard/Good gaps; Write with AI on Stories (the four steps); the story it opens on the list; the reader with its highlight colours; a word with a note, which the tour taps to open the note; and, where the reader is at least 1100 px wide, the word's card beside the story. Then the timer clock, Add task on the Board, the History stats, New doc on Docs, and Settings → AI connection, Flashcards and audio, and Features. Each stop has a "Why it helps" line. Stops are left out for features you turned off, practice without cards or with typing or listening mode on, reading without a story, and the word card on narrower screens. The tour opens the story highest in the Stories list that has word notes (`getTourFacts`). Rating a card is what saves a practice session, and the tour only reveals one, so nothing is saved; while it runs, the page under it gets no key presses, so Enter or Esc cannot rate a card or leave a page. A stop whose page action finds nothing (no word with a note) is skipped. Buttons or arrow keys move, Esc or × ends it, a click on the dimmed page does nothing. The `tour` key holds `pending` until the tour is finished or closed, then `seen`, so a reload mid-tour starts it again
 
 ---
 
@@ -152,7 +157,7 @@ A small "+" button that is always visible.
 - **Streaks**: current and longest streak of hitting the goal, per topic.
 - **Charts**: hours per topic per week and per month.
 - **Weekly review**: "This week: 18h studied of 31h goal (58%)".
-- **Flashcard stats**:
+- **Flashcard stats**, for one Learning language at a time, with the language tabs on their box:
   - total cards
   - cards learned
   - cards due today
@@ -184,7 +189,7 @@ A small "+" button that is always visible.
 - **Settings**:
   - daily card limits
   - Pomodoro lengths
-  - German voice choice: the offline Thorsten voice (downloaded the first time it is picked, can be removed) or a browser voice
+  - A voice for each Learning language: automatic, its OpenRouter voice when the cloud offers one, or one of the browser's voices of that language
   - theme
   - backup/restore
 
@@ -224,6 +229,7 @@ type ActiveTimer = {
 type Deck = {
   id: string;
   name: string;
+  language?: "de" | "fr" | "en"; // its Learning language, fixed once created; none means German (docs/languages.md)
   newPerDay: number;
   reviewsPerDay: number;
   directions: { imageToDe: boolean; enToDe: boolean; deToEn: boolean };
@@ -235,9 +241,13 @@ type Card = {
   type: "word" | "sentence" | "cloze";
   english: string;
   german: string;              // cloze uses {{word}} markers
-  gender?: "der" | "die" | "das";
+  gender?: "der" | "die" | "das";  // German only
+  nounGender?: "m" | "f";          // French only
   plural?: string;
+  feminine?: string;               // French adjectives
   verbForms?: string;
+  conjugation?: { present?: string; past?: string; perfect?: string; future?: string };
+  partOfSpeech?: string;           // the Kind
   exampleDe?: string;
   exampleEn?: string;
   imageId?: string;            // points to Image table
@@ -398,15 +408,16 @@ Each topic gets its own color set (dot, bar, soft block, border, text). New topi
    - title "Today"
    - subtitle with the date and time left, for example "Wednesday, 14 October · 2:25 h left to reach your goals"
    - buttons: "Add card" (soft yellow) and "Start timer" (dark)
-2. **Stats strip**: one bordered card split into 3 parts by thin vertical lines:
+2. **Stats strip**: one bordered card split into 2 parts by a thin vertical line, the same in every Learning language:
    - "2:05 h / studied of 4:30 h today"
-   - "38 / cards due · 12 new"
    - "12 days / German streak"
 3. **Left column**:
    - **Daily goals** card: one row per topic with the dot, name, "1:10 of 2:30 h", a rounded progress bar, "1:20 left", and an outlined "Start" button.
    - **Today's sessions** card: time range, topic, note, and a duration chip.
 4. **Right column**:
+   - **Language tabs**, above the two parts that follow them: the word of the day and the practice.
    - **Word of the day** card: image on a soft background, the colored article plus the word, English and plural, and an example sentence.
+   - **Practice**: "12m / German flashcards practised · 38 cards".
    - **To do today** card: checkbox, title, and a priority chip.
 
 **Focus timer**
@@ -425,20 +436,21 @@ Each topic gets its own color set (dot, bar, soft block, border, text). New topi
    - title "Flashcards"
    - subtitle "214 cards in 3 decks · 38 due today"
    - buttons: "Add card" (soft yellow) and "Review 38 cards" (dark)
-2. **Tabs**: a pill tab group on `bg-field` with counts: All 214, German A1 120, German A2 64, AI terms 30. On the right, a sort menu, "Due first". On a phone the tabs are one select-style button with the open deck and its count ("All decks · 898", a long name cut short); it opens the deck search menu as a sheet from the bottom, listing every deck with the open one ticked.
-3. **Grid of cards**, about 170px minimum each:
+2. **Language tabs**: German, French, English, a round pill group on `bg-track` directly under the title. They switch the Learning language; an open deck closes ([docs/languages.md](docs/languages.md)).
+3. **Tabs**: a pill tab group on `bg-field` with counts: All 214, German A1 120, German A2 64, AI terms 30. On the right, a sort menu, "Due first". On a phone the tabs are one select-style button with the open deck and its count ("All decks · 898", a long name cut short); it opens the deck search menu as a sheet from the bottom, listing every deck with the open one ticked.
+4. **Grid of cards**, about 170px minimum each:
    - the image on a soft colored background (radius 10px)
    - the German word with its colored article
    - "apple · noun"
    - a bottom row with the due status ("Due today" in red-ink, otherwise for example "in 3 days") and a deck chip
-4. **Selected card**: soft background and a `line-strong` border.
-5. **Detail panel on the right**:
+5. **Selected card**: soft background and a `line-strong` border.
+6. **Detail panel on the right**:
    - a big image
    - the word with its colored article, plus an audio button
    - a details list: English, Plural, Example, Translation, Next review, Reviews (for example "6 · 83% correct")
    - "Practice directions" chips: active ones in sage, inactive in grey
    - buttons: "Edit card" (outlined) and "Review now" (dark)
-6. **Sidebar**: on this page, the "Goals today" section is replaced by "Decks", each name on one line with its card count and practice time. It lists the first 5 decks (the open deck always among them); the rest sit behind "9 more decks", which opens the same centred deck search menu as the tabs' **More** button.
+7. **Sidebar**: on this page, the "Goals today" section is replaced by "Decks", each name on one line with its card count and practice time. It lists the first 5 decks (the open deck always among them); the rest sit behind "9 more decks", which opens the same centred deck search menu as the tabs' **More** button.
 
 **Review session** (Phase 2), in the same style:
 - a big centered card with the image on top and the answer below, as described in section 3
@@ -455,6 +467,7 @@ Each topic gets its own color set (dot, bar, soft block, border, text). New topi
    - each study session is a rounded block in its topic color, showing the topic and duration
 4. **Bottom left: "Daily goals"**: one row per topic, for example "German, 2:30 h every day", with a chip like "Hit 3 of 7".
 5. **Bottom right: "Last 16 weeks" heatmap**: square cells, 13px with radius 3px, on a 5-step sage scale from `#F1F1EC` to `#4E7A3E`, with the streak shown.
+6. **Below, "German flashcards"**: the flashcard stats, with the language tabs under the box's title.
 
 **Board** (Phase 3), in the same style:
 - columns are `bg-soft` panels with rounded corners

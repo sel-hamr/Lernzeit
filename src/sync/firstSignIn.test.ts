@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getSettings, LernzeitDB } from '@/db/db'
 import { SYNC_TABLES, imageMeta } from '@lernzeit/core/sync'
 import type { Card, CardReview, Deck, Direction, ReviewLog, StoredImage, Topic } from '@lernzeit/core/types'
-import { createTestServer, type TestServer } from '@/test/syncServer'
+import { SYNC_HEADERS, createTestServer, type TestServer } from '@/test/syncServer'
 import { setFetch } from './api'
 import { stopSync, syncNow } from './engine'
 import { mergeIntoCloud, mergeSummaryText } from './firstSignIn'
@@ -241,11 +241,31 @@ describe('mergeIntoCloud', () => {
       if (raced || method !== 'POST' || path !== '/api/sync/push') return
       raced = true
       const changes = [{ tbl: 'cards', id: 'c2', data: card('c2', 'd1', 'Maus', 'the mouse'), updatedAt: 99_000, deleted: false }]
-      await server.fetch('/api/sync/push', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ changes }) })
+      await server.fetch('/api/sync/push', { method: 'POST', headers: { 'Content-Type': 'application/json', ...SYNC_HEADERS }, body: JSON.stringify({ changes }) })
     }
     const summary = await mergeIntoCloud(a)
     expect(summary.added).toEqual({ cards: 1 })
     expect((await a.cards.get('c2'))?.english).toBe('the mouse')
+  })
+
+  it("keeps decks of one name in two Learning languages apart, and the account's current one wins once it has one", async () => {
+    await a.topics.put(topic('tA'))
+    await a.decks.bulkPut([deck('dA', 'tA'), { ...deck('dA-fr', 'tA'), language: 'fr' }])
+    await a.cards.put(card('cA', 'dA', 'Restaurant', 'restaurant'))
+    await a.kv.put({ key: 'learningLanguage', value: 'fr' })
+    await mergeIntoCloud(a)
+    // The account had none: this browser's is used.
+    expect(server.record('kv', 'learningLanguage')).toMatchObject({ data: { value: 'fr' } })
+
+    await b.topics.put(topic('tB'))
+    await b.decks.put({ ...deck('dB', 'tB'), language: 'en' })
+    await b.cards.put(card('cB', 'dB', 'Restaurant', 'restaurant'))
+    await b.kv.put({ key: 'learningLanguage', value: 'en' })
+    vi.setSystemTime(2_000)
+    await mergeIntoCloud(b)
+    expect((await b.kv.get('learningLanguage'))?.value).toBe('fr')
+    expect((await b.decks.toArray()).map((d) => [d.id, d.language]).sort()).toEqual([['dA', undefined], ['dA-fr', 'fr'], ['dB', 'en']])
+    expect(live('cards').map((r) => r.id).sort()).toEqual(['cA', 'cB'])
   })
 
   it('a failure while pushing leaves local data unchanged and merged unset', async () => {

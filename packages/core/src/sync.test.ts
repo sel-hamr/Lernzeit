@@ -5,8 +5,8 @@ describe('what syncs', () => {
   it('lists the synced tables with kv last', () => {
     expect(SYNC_TABLES).toHaveLength(25)
     expect(SYNC_TABLES[SYNC_TABLES.length - 1]).toBe('kv')
-    expect(SYNCED_KV_KEYS).toHaveLength(7)
-    expect(DEVICE_SETTING_KEYS).toHaveLength(6)
+    expect(SYNCED_KV_KEYS).toHaveLength(8)
+    expect(DEVICE_SETTING_KEYS).toHaveLength(7)
   })
 
   it("keeps Sentences and how often they were seen in the User's own Progress", () => {
@@ -21,6 +21,8 @@ describe('what syncs', () => {
     expect(isSynced('kv', 'settings')).toBe(true)
     // The owner's time zone has a record of its own, so writing it never rewrites the settings.
     expect(isSynced('kv', 'timeZone')).toBe(true)
+    // So has the current Learning language.
+    expect(isSynced('kv', 'learningLanguage')).toBe(true)
     expect(isSynced('cards', 'x')).toBe(true)
     expect(isSynced('clips', 'x')).toBe(false)
     expect(isSynced('outbox', 'x')).toBe(false)
@@ -44,9 +46,9 @@ describe('wins', () => {
 describe('splitSettings', () => {
   it('keeps voice, theme and reminders on the device', () => {
     expect(splitSettings({ theme: 'dark', pomodoroFocus: 30 })).toEqual({ shared: { pomodoroFocus: 30 }, device: { theme: 'dark' } })
-    expect(splitSettings({ voiceEngine: 'thorsten', speechRate: 0.9, reminderTimes: ['09:00'], typingMode: true })).toEqual({
+    expect(splitSettings({ voices: { de: 'anna' }, speechRate: 0.9, reminderTimes: ['09:00'], typingMode: true })).toEqual({
       shared: { typingMode: true },
-      device: { voiceEngine: 'thorsten', speechRate: 0.9, reminderTimes: ['09:00'] },
+      device: { voices: { de: 'anna' }, speechRate: 0.9, reminderTimes: ['09:00'] },
     })
   })
 })

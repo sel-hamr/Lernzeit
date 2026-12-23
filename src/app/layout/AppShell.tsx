@@ -5,7 +5,7 @@ import { ChevronRight, Menu, Plus, Search, Settings } from 'lucide-react'
 import { Logo, LogoMark } from '@/components/Logo'
 import { Dot, GroupLabel } from '@/components/ui/primitives'
 import { Dialog } from '@/components/ui/Dialog'
-import { useCards, usePracticeDays, useToday, useTopics } from '@/data/hooks'
+import { useCards, useLanguage, usePracticeDays, useToday, useTopics } from '@/data/hooks'
 import { useTodayProgress } from '@/data/progress'
 import { goalFor } from '@lernzeit/core/goals'
 import { formatPracticeDay, livingCards, wordCount } from '@lernzeit/core/practiceDays'
@@ -54,6 +54,7 @@ const SIDEBAR_DAYS = 5
 function PracticeDaysList() {
   const days = usePracticeDays()
   const cards = useCards()
+  const language = useLanguage()
   const today = useToday()
   const { pathname } = useLocation()
   const open = pathname.startsWith('/flashcards/days/') ? pathname.slice('/flashcards/days/'.length) : ''
@@ -62,7 +63,7 @@ function PracticeDaysList() {
   return (
     <div className="flex flex-col gap-3 px-3">
       <GroupLabel aside={list.length || undefined}>Practice days</GroupLabel>
-      {days && !list.length && <span className="text-chip text-pretty text-muted">The words you practise show up here, grouped by day.</span>}
+      {days && !list.length && <span className="text-chip text-pretty text-muted">The {language.name} words you practise show up here, grouped by day.</span>}
       {list.slice(0, SIDEBAR_DAYS).map((d) => (
         <Link key={d.day} to={`/flashcards/days/${d.day}`} aria-current={open === d.day ? 'page' : undefined} className="group flex min-w-0 gap-2.5">
           <span aria-hidden className={clsx('mt-1.25 inline-block size-2 shrink-0 rounded-full', d.day === today ? 'bg-sage-dot' : 'bg-line-strong')} />

@@ -1,12 +1,15 @@
 /*
  * A grammar round, as the web's Round: one topic's exercises with questions about your own cards,
- * or the review of what is due from every topic. One question at a time: pick a choice, type, tap
- * the wrong word or build the sentence from words. A wrong answer comes back later in the round;
- * every answer updates its score. The end shows what to work on.
+ * or the review of what is due from every topic of the current Learning language. It runs to its end
+ * in that language. One question at a time: pick a choice, type, tap the wrong word or build the
+ * sentence from words. A wrong answer comes back later in the round; every answer updates its score.
+ * The end shows what to work on.
  */
 import { buildReviewRound, buildTopicRound, checkQuestion, claudeChatUrl, askClaudePrompt, filledSentence, questionKey, spokenQuestion, topicProgress, type ExerciseQuestion, type RoundItem, type RoundQuestion } from '@lernzeit/core/grammar'
-import { requeue, TENSE_LABEL, type DrillResult } from '@lernzeit/core/drills'
-import { germanText } from '@lernzeit/core/german'
+import { asksWordForm, drillTenseLabel, genderPrompt, personLabel, requeue, WORD_FORM_ASK, type DrillResult } from '@lernzeit/core/drills'
+import { cardText } from '@lernzeit/core/wordCards'
+import { hasArabic } from '@lernzeit/core/meaning'
+import { languageOf } from '@lernzeit/core/languages'
 import type { Card, GrammarTopic } from '@lernzeit/core/types'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { ArrowRight, BookA, Check, Delete, Lightbulb, MessageCircle, Volume2 } from 'lucide-react-native'
@@ -15,21 +18,34 @@ import { KeyboardAvoidingView, Linking, ScrollView, StyleSheet, Text, TextInput,
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { CardPicture, GermanLine } from '../cards/CardPicture'
 import { useCards } from '../cards/data'
+import { MeaningRun } from '../components/Meaning'
+import { Inline } from '../components/RuleText'
 import { DiffText, RoundDone, RoundEmpty, RoundTop } from '../components/RoundParts'
+import { KeepLanguage, useLanguage } from '../data/learningLanguage'
 import { useSettings } from '../data/settings'
 import { AnimatedBar, FadeInUp, haptics, Pressable } from '../motion'
-import { useSay } from '../speech'
+import { useAutoSay, useSay } from '../speech'
 import { defaultStoryTopicId } from '../stories/data'
 import { useLocalLibrary } from '../store/live'
 import { useActiveStudyTime } from '../study/studyTime'
 import { numbers, useTheme } from '../theme'
 import { Badge, Button, Chip, IconButton } from '../ui'
-import { saveDrillAnswer, saveExerciseAnswer, useDrillStats, useExerciseStats, useGrammarTopics } from './data'
-import { articleOf, choicesOf, modeOf, otherAnswers, placeholderOf, pronounOf, questionLabel, wrongLabel } from './model'
+import { saveDrillAnswer, saveExerciseAnswer, useDrillStats, useExerciseStats, useGrammarTopic, useGrammarTopics } from './data'
+import { articleOf, choicesOf, modeOf, otherAnswers, placeholderOf, questionLabel, wrongLabel } from './model'
 
 const NO_TILES: string[] = []
 
 export function GrammarRoundPage() {
+  const { topic: id } = useLocalSearchParams<{ topic?: string }>()
+  const topic = useGrammarTopic(String(id ?? ''))
+  return (
+    <KeepLanguage language={topic && languageOf(topic)}>
+      <Rounds />
+    </KeepLanguage>
+  )
+}
+
+function Rounds() {
   const params = useLocalSearchParams<{ topic?: string; review?: string }>()
   const topics = useGrammarTopics()
   const [round, setRound] = useState(0)
@@ -47,6 +63,8 @@ function Round({ topic, review, topics, onAgain }: { topic?: GrammarTopic; revie
   const exerciseStats = useExerciseStats()
   const drillStats = useDrillStats()
   const say = useSay()
+  const autoSay = useAutoSay()
+  const { code } = useLanguage()
   const cards = useMemo(() => new Map(cardList.map((c) => [c.id, c])), [cardList])
   const topicsById = useMemo(() => new Map(topics.map((t) => [t.id, t])), [topics])
   const statsMap = () => new Map(exerciseStats.map((s) => [s.id, s]))
@@ -74,12 +92,12 @@ function Round({ topic, review, topics, onAgain }: { topic?: GrammarTopic; revie
   const choices = question ? choicesOf(question) : undefined
   const mode = question ? modeOf(question) : 'type'
   const tiles = question?.kind === 'exercise' && question.form.type === 'order' ? question.form.words : NO_TILES
-  const spoken = question ? (question.kind === 'gender' && card ? germanText(card) : spokenQuestion(question)) : ''
+  const spoken = question ? (question.kind === 'gender' && card ? cardText(card, code) : spokenQuestion(question, code)) : ''
   const leave = () => (router.canGoBack() ? router.back() : router.replace('/more/grammar'))
 
   const answer = (value: string) => {
     if (!question || result) return
-    const checked = checkQuestion(question, value)
+    const checked = checkQuestion(question, value, code)
     setResult(checked)
     setGiven(value)
     if (checked.correct) haptics.tap()
@@ -88,7 +106,7 @@ function Round({ topic, review, topics, onAgain }: { topic?: GrammarTopic; revie
     if (!checked.correct) setItems((list) => requeue(list, at))
     if (question.kind === 'exercise') saveExerciseAnswer(library, question.topicId, question.exerciseId, checked.correct)
     else saveDrillAnswer(library, question.cardId, question.kind, checked.correct)
-    if (settings.autoPlayAudio) say(spoken)
+    if (settings.autoPlayAudio) autoSay(spoken)
   }
   const next = () => {
     setIndex(at + 1)
@@ -157,7 +175,7 @@ function Round({ topic, review, topics, onAgain }: { topic?: GrammarTopic; revie
           <FadeInUp key={`${questionKey(question)}:${at}`} style={[styles.card, { backgroundColor: colors.card, borderRadius: radius.card, padding: spacing.lg, gap: spacing.lg }, shadow.card]}>
             <View style={[styles.row, { gap: spacing.sm }]}>
               <Text style={[type.chip, styles.grow, { color: colors.muted }]} numberOfLines={1}>
-                {questionLabel(question, card, questionTopic, review)}
+                {questionLabel(question, card, questionTopic, review, code)}
               </Text>
               {result ? <IconButton icon={Volume2} label="Play the answer" variant="raised" size={36} onPress={() => say(spoken)} /> : <View style={{ height: 36 }} />}
             </View>
@@ -173,7 +191,7 @@ function Round({ topic, review, topics, onAgain }: { topic?: GrammarTopic; revie
                   value={typed}
                   onChangeText={setTyped}
                   onSubmitEditing={() => typed.trim() && answer(typed)}
-                  placeholder={placeholderOf(question)}
+                  placeholder={placeholderOf(question, code)}
                   placeholderTextColor={colors.muted}
                   accessibilityLabel="Your answer"
                   autoCapitalize="none"
@@ -184,11 +202,13 @@ function Round({ topic, review, topics, onAgain }: { topic?: GrammarTopic; revie
                   cursorColor={colors.ink}
                   style={[type.section, styles.input, { color: colors.ink, backgroundColor: colors.raised, borderRadius: radius.row }]}
                 />
-                <View style={[styles.row, { justifyContent: 'center', gap: spacing.sm }]}>
-                  {['ä', 'ö', 'ü', 'ß'].map((ch) => (
-                    <Chip key={ch} label={ch} onPress={() => (setTyped((t) => t + ch), inputRef.current?.focus())} />
-                  ))}
-                </View>
+                {code === 'de' ? (
+                  <View style={[styles.row, { justifyContent: 'center', gap: spacing.sm }]}>
+                    {['ä', 'ö', 'ü', 'ß'].map((ch) => (
+                      <Chip key={ch} label={ch} onPress={() => (setTyped((t) => t + ch), inputRef.current?.focus())} />
+                    ))}
+                  </View>
+                ) : null}
               </View>
             ) : null}
           </FadeInUp>
@@ -240,7 +260,7 @@ function ExercisePrompt({ question, answered, given, built, onTap }: { question:
   const { colors, type, spacing, radius, fonts } = useTheme()
   const { form } = question
   const big = [type.title, BIG, { color: colors.ink }]
-  const english = question.english ? <Text style={[type.body, styles.center, { color: colors.muted }]}>{question.english}</Text> : null
+  const english = question.english ? <Inline text={question.english} style={[type.body, styles.center, { color: colors.muted }]} align="center" /> : null
   if (form.type === 'gap') {
     return (
       <View style={{ gap: spacing.xs }}>
@@ -340,28 +360,32 @@ function WordBank({ tiles, used, onPick, onUndo, onClear }: { tiles: string[]; u
 
 function CardPrompt({ question, card, answered }: { question: Exclude<RoundQuestion, ExerciseQuestion>; card?: Card; answered: boolean }) {
   const { colors, type, spacing } = useTheme()
+  const { code } = useLanguage()
   if (!card) return null
   const big = [type.title, BIG, { color: colors.ink }]
-  if (question.kind === 'gender') return answered ? <GermanLine card={card} style={big} /> : <Text style={big}>{`___ ${card.german}`}</Text>
-  if (question.kind === 'plural') {
+  // A French noun is shown without its article, which would give the answer away.
+  if (question.kind === 'gender') return answered ? <GermanLine card={card} style={big} /> : <Text style={big}>{`___ ${genderPrompt(card, code)}`}</Text>
+  if (asksWordForm(question)) {
     return (
       <View style={{ gap: spacing.xs }}>
         <GermanLine card={card} style={big} />
-        <Text style={[type.body, styles.center, { color: colors.muted }]}>Plural?</Text>
+        <Text style={[type.body, styles.center, { color: colors.muted }]}>{WORD_FORM_ASK[question.kind]}</Text>
       </View>
     )
   }
+  const pronoun = personLabel(question, code)
   return (
     <View style={{ gap: spacing.xs }}>
       <Text style={big}>
-        {`${pronounOf(question)} `}
+        {pronoun ? `${pronoun} ` : ''}
         <Text style={{ color: answered ? colors.accentInk : colors.muted }}>{answered ? question.answers[0] : '___'}</Text>
       </Text>
       <Text style={[type.body, styles.center, { color: colors.muted }]}>
         <Text style={{ color: colors.ink2 }}>{question.infinitive}</Text>
-        {card.english ? ` · ${card.english}` : ''}
+        {card.english ? ' · ' : ''}
+        {card.english ? <MeaningRun text={card.english} style={type.body} /> : null}
       </Text>
-      {answered && card.conjugation?.[question.tense] ? <Text style={[type.small, styles.center, { color: colors.muted }]}>{`${TENSE_LABEL[question.tense]}: ${card.conjugation[question.tense]}`}</Text> : null}
+      {answered && card.conjugation?.[question.tense] ? <Text style={[type.small, styles.center, { color: colors.muted }]}>{`${drillTenseLabel(code, question.tense)}: ${card.conjugation[question.tense]}`}</Text> : null}
     </View>
   )
 }
@@ -383,7 +407,7 @@ function Feedback({ question, result, given, typed }: { question: RoundQuestion;
           <Text style={{ color: colors.dangerInk }}>{given}</Text>
         </Text>
       ) : null}
-      {question.kind === 'plural' ? <Text style={[type.title, { fontSize: 22, color: colors.ink }]}>{question.answer}</Text> : null}
+      {asksWordForm(question) ? <Text style={[type.title, { fontSize: 22, color: colors.ink }]}>{question.answer}</Text> : null}
       {others.length ? <Text style={[type.small, styles.center, { color: colors.muted }]}>{`Also right: ${others.join(' · ')}`}</Text> : null}
     </View>
   )
@@ -397,9 +421,9 @@ function Explain({ question, topic, given, correct }: { question: ExerciseQuesti
   return (
     <View style={{ backgroundColor: colors.raised, borderRadius: radius.block, padding: spacing.lg, gap: spacing.sm }}>
       {question.why ? (
-        <View style={[styles.row, { gap: spacing.sm, alignItems: 'flex-start' }]}>
+        <View style={[styles.row, hasArabic(question.why) && styles.reverse, { gap: spacing.sm, alignItems: 'flex-start' }]}>
           <Lightbulb size={16} strokeWidth={1.8} color={colors.accentInk} style={{ marginTop: 2 }} />
-          <Text style={[type.body, styles.grow, { color: colors.ink }]}>{question.why}</Text>
+          <Inline text={question.why} style={[type.body, styles.grow, { color: colors.ink }]} />
         </View>
       ) : null}
       {href ? <Button label={correct ? 'Ask Claude for more examples' : 'Ask Claude why'} variant="ghost" size="sm" icon={<MessageCircle size={14} strokeWidth={1.8} color={colors.ink} />} onPress={() => void Linking.openURL(href)} style={{ alignSelf: 'flex-start' }} /> : null}
@@ -409,16 +433,18 @@ function Explain({ question, topic, given, correct }: { question: ExerciseQuesti
 
 function MissedRow({ question, card }: { question: RoundQuestion; card?: Card }) {
   const { colors, type } = useTheme()
+  const { code } = useLanguage()
   const style = [type.body, { color: colors.ink }]
   if (question.kind === 'exercise') return <Text style={style}>{filledSentence(question)}</Text>
   if (!card) return null
   if (question.kind === 'gender') return <GermanLine card={card} style={style} />
-  if (question.kind === 'plural') return <Text style={style}>{`${germanText(card)} → ${question.answer}`}</Text>
+  if (asksWordForm(question)) return <Text style={style}>{`${cardText(card, code)} → ${question.answer}`}</Text>
+  const pronoun = personLabel(question, code)
   return (
     <Text style={style}>
-      <Text style={{ color: colors.muted }}>{`${pronounOf(question)} ___ (${question.infinitive}) → `}</Text>
+      <Text style={{ color: colors.muted }}>{`${pronoun ? `${pronoun} ` : ''}___ (${question.infinitive}) → `}</Text>
       {question.answers[0]}
-      <Text style={[type.chip, { color: colors.muted }]}>{`  ${TENSE_LABEL[question.tense].toLowerCase()}`}</Text>
+      <Text style={[type.chip, { color: colors.muted }]}>{`  ${drillTenseLabel(code, question.tense).toLowerCase()}`}</Text>
     </Text>
   )
 }
@@ -426,6 +452,7 @@ function MissedRow({ question, card }: { question: RoundQuestion; card?: Card })
 const styles = StyleSheet.create({
   grow: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center' },
+  reverse: { flexDirection: 'row-reverse' },
   center: { textAlign: 'center' },
   card: { flexGrow: 1, justifyContent: 'center' },
   input: { height: 56, textAlign: 'center', paddingHorizontal: 16 },

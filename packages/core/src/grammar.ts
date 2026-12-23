@@ -1,5 +1,6 @@
 import type { Card, DrillStat, ExerciseStat, GrammarExercise, GrammarTopic, StoryLevel } from './types'
-import { checkAnswer, type CheckResult } from './answer'
+import { bestCheck, checkAnswer } from './answer'
+import { ARABIC_FOR_CLAUDE, languageOf, learningLanguage, type LanguageCode } from './languages'
 import { checkDrill, orderByNeed, pickQuestion, pickRound, scoreAfter, shuffle, spokenAnswer, type DrillQuestion, type DrillResult } from './drills'
 import { parseLevel } from './stories'
 import { DAY, MINUTE } from './time'
@@ -208,41 +209,8 @@ export function parseRule(text: string): RuleBlock[] {
   return blocks
 }
 
-export interface InlinePart {
-  text: string
-  bold?: boolean
-  italic?: boolean
-}
-
-/**
- * **bold** and *italic*, also inside each other: "*mit den Kinder**n***".
- * Markers that do not pair up leave the text as it is.
- */
-export function parseInline(text: string): InlinePart[] {
-  const parts: InlinePart[] = []
-  let bold = false
-  let italic = false
-  let run = ''
-  const push = () => {
-    if (run) parts.push({ text: run, ...(bold ? { bold } : {}), ...(italic ? { italic } : {}) })
-    run = ''
-  }
-  for (let i = 0; i < text.length; ) {
-    if (text.startsWith('**', i)) {
-      push()
-      bold = !bold
-      i += 2
-    } else if (text[i] === '*') {
-      push()
-      italic = !italic
-      i += 1
-    } else {
-      run += text[i++]
-    }
-  }
-  push()
-  return bold || italic ? [{ text }] : parts
-}
+// In a module of its own so the meaning helpers can use it without importing all of grammar.
+export { parseInline, type InlinePart } from './inline'
 
 /* --------------------------------------------------------- Questions ---- */
 
@@ -329,12 +297,10 @@ export function questionKey(question: RoundQuestion): string {
   return question.kind === 'exercise' ? `exercise:${question.exerciseId}` : `card:${question.cardId}`
 }
 
-const RANK: Record<CheckResult['verdict'], number> = { exact: 0, close: 1, wrong: 2 }
-
 /** The best check of a typed answer against each right one; a wrong answer is compared with the first. */
-function checkTyped(typed: string, answers: string[]): DrillResult {
-  const checks = answers.map((a) => checkAnswer(typed, a, { missingUmlaut: false }))
-  const best = checks.reduce((a, b) => (RANK[b.verdict] < RANK[a.verdict] ? b : a))
+function checkTyped(typed: string, answers: string[], language: LanguageCode): DrillResult {
+  const checks = answers.map((a) => checkAnswer(typed, a, { language, exercise: true }))
+  const best = bestCheck(checks)
   const check = best.verdict === 'wrong' ? checks[0] : best
   return { correct: check.verdict !== 'wrong', check }
 }
@@ -344,13 +310,13 @@ function checkTyped(typed: string, answers: string[]): DrillResult {
  * mistake), the words in the order tapped, or typed text. Typed text may have
  * small slips, but not a missing umlaut.
  */
-export function checkQuestion(question: RoundQuestion, answer: string): DrillResult {
-  if (question.kind !== 'exercise') return checkDrill(question, answer)
+export function checkQuestion(question: RoundQuestion, answer: string, language: LanguageCode): DrillResult {
+  if (question.kind !== 'exercise') return checkDrill(question, answer, language)
   const { form } = question
-  if (form.type === 'gap') return form.options ? { correct: form.answers.includes(answer) } : checkTyped(answer, form.answers)
+  if (form.type === 'gap') return form.options ? { correct: form.answers.includes(answer) } : checkTyped(answer, form.answers, language)
   if (form.type === 'mistake') return { correct: Number(answer) === form.wrongIndex }
   if (form.type === 'order') return { correct: form.answers.some((a) => plain(a) === plain(answer)) }
-  return checkTyped(answer, form.answers)
+  return checkTyped(answer, form.answers, language)
 }
 
 /** The right sentence of an exercise question. */
@@ -361,8 +327,8 @@ export function filledSentence(question: ExerciseQuestion): string {
 }
 
 /** What to say aloud after answering. */
-export function spokenQuestion(question: RoundQuestion): string {
-  return question.kind === 'exercise' ? filledSentence(question) : spokenAnswer(question)
+export function spokenQuestion(question: RoundQuestion, language: LanguageCode = 'de'): string {
+  return question.kind === 'exercise' ? filledSentence(question) : spokenAnswer(question, language)
 }
 
 /** Spreads `extra` evenly through `main`: a few card questions among the exercises. */
@@ -413,8 +379,9 @@ export function buildTopicRound({
   if (drill) {
     const stats = new Map(drillStats.filter((s) => s.drill === drill.kind).map((s) => [s.cardId, s]))
     const size = exercises.length ? CARDS_PER_ROUND : undefined
-    fromCards = pickRound(cards, drill.kind, stats, random, size, drill.tense).flatMap((card) => {
-      const question = pickQuestion(card, drill.kind, random, drill.tense)
+    const language = languageOf(topic)
+    fromCards = pickRound(cards, drill.kind, stats, random, size, drill.tense, language).flatMap((card) => {
+      const question = pickQuestion(card, drill.kind, random, drill.tense, language)
       return question ? [question] : []
     })
   }
@@ -529,7 +496,10 @@ export function levelGroups(topics: GrammarTopic[]): { group: string; topics: Gr
 
 /* ---------------------------------------------------------------- AI ---- */
 
-/** A message for Claude about one answer: the exercise, your answer, the right one and the topic's rule. */
+/**
+ * A message for Claude about one answer: the exercise, your answer, the right one and the topic's rule.
+ * It names the topic's language and asks for the explanation in its Meaning language.
+ */
 export function askClaudePrompt({
   topic,
   question,
@@ -551,15 +521,17 @@ export function askClaudePrompt({
           ? `Put the words in order: ${form.words.join(' / ')}`
           : form.prompt
   const mine = form.type === 'mistake' ? form.words[Number(answer)] : answer
+  const { name, meaning } = learningLanguage(languageOf(topic))
+  const arabic = meaning.code === 'ar'
   const facts = [
-    `I'm learning German grammar: "${topic.title}"${topic.english ? ` (${topic.english})` : ''}${topic.level ? `, level ${topic.level}` : ''}.`,
+    `I'm learning ${name} grammar: "${topic.title}"${topic.english ? ` (${topic.english})` : ''}${topic.level ? `, level ${topic.level}` : ''}.`,
     `Exercise: ${shown}`,
     question.english && `Meaning: ${question.english}`,
     mine?.trim() ? `My answer: ${mine.trim()}${correct ? ' (right)' : ' (wrong)'}` : 'I did not know the answer.',
     `Right answer: ${filledSentence(question)}`,
     question.why && `The app says: ${question.why}`,
   ]
-  const ask = `Explain simply, in English, why the right answer is right${correct ? '' : ' and what was wrong with mine'}. Then give two more example sentences and three short sentences for me to try, with the answers at the end.`
+  const ask = `Explain ${arabic ? `in ${ARABIC_FOR_CLAUDE}` : `simply, in ${meaning.name}`}, why the right answer is right${correct ? '' : ' and what was wrong with mine'}. Then give two more example sentences and three short sentences for me to try${arabic ? `, in ${name}` : ''}, with the answers at the end.`
   return `${facts.filter(Boolean).join('\n')}\n\n${ask}`
 }
 

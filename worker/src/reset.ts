@@ -9,16 +9,18 @@
  *   those stays. The rest of the other Users' Progress (Study sessions, Goals, Tasks, answers,
  *   settings) is theirs and stays.
  * - `resetProgress` (Reset my Progress, for every User): the User's own Progress, nothing else.
+ *
+ * Both keep the User's current Learning language (docs/languages.md). A restore uploads the backup's after it.
  */
-import { MAX_ID_LENGTH } from '@lernzeit/core/sync'
+import { LEARNING_LANGUAGE_KEY, MAX_ID_LENGTH } from '@lernzeit/core/sync'
 import { BUMP_COUNTER, CURRENT_SEQ, ChangeError, D1_MAX_VALUE_BYTES, tombstoneCardProgress } from './changes.ts'
 import { LIBRARY } from './partition.ts'
 
 const encoder = new TextEncoder()
 
-/** Tombstones every live record of the partition ?1 at ?2. */
+/** Tombstones every live record of the partition ?1 at ?2, but the User's current Learning language (`keptByReset`). */
 const TOMBSTONE_ALL = `UPDATE records SET data = NULL, deleted = 1, updated_at = ?2, seq = ${CURRENT_SEQ}
-WHERE owner = ?1 AND deleted = 0`
+WHERE owner = ?1 AND deleted = 0 AND NOT (tbl = 'kv' AND id = '${LEARNING_LANGUAGE_KEY}')`
 
 /** Every User's live card Progress at ?1, but on the cards in the JSON array ?2. */
 const TOMBSTONE_CARD_PROGRESS = tombstoneCardProgress('?1', `json_extract(data, '$.cardId') NOT IN (SELECT value FROM json_each(?2))`)

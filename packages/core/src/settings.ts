@@ -1,12 +1,13 @@
 import { splitSettings } from './sync'
 import type { Settings } from './types'
+import { readVoiceChoices, THORSTEN_SETTING_KEYS } from './voices'
 
 export const DEFAULT_SETTINGS: Settings = {
   defaultTimerMode: 'countdown',
   pomodoroFocus: 25,
   pomodoroBreak: 5,
   endSound: 'bell',
-  voiceEngine: 'browser',
+  voices: {},
   speechRate: 0.95,
   autoPlayAudio: true,
   countReviewTime: true,
@@ -28,6 +29,9 @@ export function mergeSettings(shared: unknown, device: unknown): Settings {
   const s = (shared as Partial<Settings> | undefined) ?? {}
   const d = (device as Partial<Settings> | undefined) ?? {}
   const legacy = splitSettings(s).device
-  return { ...DEFAULT_SETTINGS, ...s, ...legacy, ...d }
+  const merged: Record<string, unknown> = { ...DEFAULT_SETTINGS, ...s, ...legacy, ...d, voices: readVoiceChoices({ ...legacy, ...d }) }
+  // The Thorsten voice is gone; its keys may still be saved on a device that had it.
+  for (const key of THORSTEN_SETTING_KEYS) delete merged[key]
+  return merged as unknown as Settings
 }
 

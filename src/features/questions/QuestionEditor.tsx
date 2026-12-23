@@ -4,9 +4,11 @@ import { Dialog } from '@/components/ui/Dialog'
 import { Button } from '@/components/ui/Button'
 import { Field, Input, Select, Textarea } from '@/components/ui/form'
 import { useFeedback } from '@/components/ui/feedback'
-import { useLanguage, useLearningText, useQuestions } from '@/data/hooks'
+import { KeepLanguage } from '@/app/learningLanguage'
+import { useLanguage, useLearningText, useMeaningField, useQuestions } from '@/data/hooks'
 import { DEFAULT_SET, deleteQuestion, parseWords, saveMyAnswer, saveQuestion } from '@/data/questions'
 import { parseLevel, STORY_LEVELS } from '@/data/stories'
+import { languageOf } from '@lernzeit/core/languages'
 import type { QuestionWithAnswer } from '@lernzeit/core/types'
 import { groupBySet } from '@lernzeit/core/questions'
 
@@ -20,19 +22,25 @@ interface EditorProps {
 }
 
 /**
- * Adds a question, or edits `question`. The question is in the Library, and `answerOnly` (for those
- * who do not change it, a Normal user) leaves just the User's own answer to write, their Progress.
+ * Adds a question in the current Learning language, or edits `question`. The question is in the
+ * Library, and `answerOnly` (for those who do not change it, a Normal user) leaves just the User's
+ * own answer to write, their Progress.
  */
 export function QuestionEditorDialog({ answerOnly, ...props }: EditorProps & { answerOnly?: boolean }) {
   // A fresh form each time it opens, so a closed draft never comes back.
   const key = props.open ? (props.question?.id ?? 'new') : 'closed'
-  if (answerOnly) return props.question ? <AnswerEditor key={key} {...props} question={props.question} /> : null
-  return <QuestionEditor key={key} {...props} />
+  if (answerOnly && !props.question) return null
+  return (
+    <KeepLanguage key={key} language={props.question && languageOf(props.question)}>
+      {answerOnly && props.question ? <AnswerEditor {...props} question={props.question} /> : <QuestionEditor {...props} />}
+    </KeepLanguage>
+  )
 }
 
 /** The User's own answer to a question, and nothing of the question itself. */
 function AnswerEditor({ open, question, onClose }: EditorProps & { question: QuestionWithAnswer }) {
   const learning = useLearningText()
+  const language = useLanguage()
   const { toast } = useFeedback()
   const formId = useId()
   const [myAnswer, setMyAnswer] = useState(question.myAnswer ?? '')
@@ -76,7 +84,7 @@ function AnswerEditor({ open, question, onClose }: EditorProps & { question: Que
         }}
       >
         <Field label="Your answer" htmlFor="answer-mine" hint="Your real answer, about your life. This is the one you practise.">
-          <Textarea id="answer-mine" rows={3} value={myAnswer} onChange={(e) => setMyAnswer(e.target.value)} placeholder="Ich bin Softwareentwickler." autoFocus {...learning} />
+          <Textarea id="answer-mine" rows={3} value={myAnswer} onChange={(e) => setMyAnswer(e.target.value)} placeholder={language.code === 'de' ? 'Ich bin Softwareentwickler.' : undefined} autoFocus {...learning} />
         </Field>
       </form>
     </Dialog>
@@ -85,7 +93,10 @@ function AnswerEditor({ open, question, onClose }: EditorProps & { question: Que
 
 function QuestionEditor({ open, question, set: startSet, onClose, onDeleted }: EditorProps) {
   const learning = useLearningText()
+  const meaningField = useMeaningField()
   const language = useLanguage()
+  // The examples are German with English meanings.
+  const examplesFit = language.code === 'de'
   const questions = useQuestions()
   const { toast, confirm } = useFeedback()
   const formId = useId()
@@ -107,7 +118,7 @@ function QuestionEditor({ open, question, set: startSet, onClose, onDeleted }: E
     setSaving(true)
     try {
       const saved = await saveQuestion(
-        { question: text, english, suggested, words: parseWords(words), set, level: parseLevel(level), tags: question?.tags ?? [] },
+        { language: language.code, question: text, english, suggested, words: parseWords(words), set, level: parseLevel(level), tags: question?.tags ?? [] },
         question?.id,
       )
       // The answer is the User's own, kept apart from the shared question.
@@ -162,26 +173,26 @@ function QuestionEditor({ open, question, set: startSet, onClose, onDeleted }: E
         className="flex flex-col gap-5"
       >
         <Field label="Question" htmlFor="question-text">
-          <Input id="question-text" value={text} onChange={(e) => setText(e.target.value)} placeholder="Was ist dein Beruf?" autoComplete="off" {...learning} autoFocus={!question} />
+          <Input id="question-text" value={text} onChange={(e) => setText(e.target.value)} placeholder={examplesFit ? 'Was ist dein Beruf?' : undefined} autoComplete="off" {...learning} autoFocus={!question} />
         </Field>
-        <Field label={`${language.native.name} (optional)`} htmlFor="question-english">
+        <Field label={`${language.meaning.name} (optional)`} htmlFor="question-english">
           <Input
             id="question-english"
             value={english}
             onChange={(e) => setEnglish(e.target.value)}
-            placeholder="What is your job?"
+            placeholder={examplesFit ? 'What is your job?' : undefined}
             autoComplete="off"
-            dir="auto"
+            {...meaningField}
           />
         </Field>
         <Field label="Your answer" htmlFor="question-mine" hint="Your real answer, about your life. This is the one you practise.">
-          <Textarea id="question-mine" rows={2} value={myAnswer} onChange={(e) => setMyAnswer(e.target.value)} placeholder="Ich bin Softwareentwickler." {...learning} />
+          <Textarea id="question-mine" rows={2} value={myAnswer} onChange={(e) => setMyAnswer(e.target.value)} placeholder={examplesFit ? 'Ich bin Softwareentwickler.' : undefined} {...learning} />
         </Field>
         <Field label="Suggested answer (optional)" htmlFor="question-suggested" hint="An example answer that shows the sentence pattern.">
-          <Textarea id="question-suggested" rows={2} value={suggested} onChange={(e) => setSuggested(e.target.value)} placeholder="Ich arbeite als Lehrerin." {...learning} />
+          <Textarea id="question-suggested" rows={2} value={suggested} onChange={(e) => setSuggested(e.target.value)} placeholder={examplesFit ? 'Ich arbeite als Lehrerin.' : undefined} {...learning} />
         </Field>
         <Field label="Useful words (optional)" htmlFor="question-words" hint="Separate them with commas. Practice offers them as hints, with the words of your answer.">
-          <Input id="question-words" value={words} onChange={(e) => setWords(e.target.value)} placeholder="Lehrer, die Ärztin, arbeiten als" autoComplete="off" {...learning} />
+          <Input id="question-words" value={words} onChange={(e) => setWords(e.target.value)} placeholder={examplesFit ? 'Lehrer, die Ärztin, arbeiten als' : undefined} autoComplete="off" {...learning} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Set" htmlFor="question-set">

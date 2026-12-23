@@ -25,6 +25,12 @@ import GrammarTopicPage from '@/features/grammar/TopicPage'
 import DocsRoutes from '@/features/docs/DocsRoutes'
 import SettingsPage from '@/features/settings/SettingsPage'
 import { TodayPage } from '@/features/today/TodayPage'
+import { LoginPage } from '@/features/login/LoginPage'
+import { MergeDialog } from '@/features/login/MergeDialog'
+import { finishMerge, getMergeProgress } from '@/sync/account'
+import { setFetch } from '@/sync/api'
+import { setSyncStatus } from '@/sync/status'
+import { createTestServer } from '@/test/syncServer'
 
 const topic: Topic = { id: 't1', name: 'Deutsch', color: 'blue', archived: false, order: 0, createdAt: 1 }
 const goal: TopicGoal = { id: 't1', goalMinutes: uniformGoals(30), goalHistory: [], updatedAt: 1 }
@@ -254,6 +260,7 @@ describe('Settings', () => {
   it('lets an Admin add and edit topics and decks', async () => {
     const page = await show(SettingsPage, 'admin')
     await page.findText('Tiere')
+    await page.findText('Deutsch')
     expect(page.controls()).toEqual(expect.arrayContaining(['Add topic', 'New deck', 'Import']))
     await page.click(page.controls().find((name) => name.startsWith('Deutsch'))!)
     await page.findText('Every day')
@@ -262,8 +269,43 @@ describe('Settings', () => {
   })
 })
 
+describe('the sync state in Settings', () => {
+  afterEach(() => setSyncStatus({ state: 'idle' }))
+
+  it('says to update an app that is too old, and that nothing is lost', async () => {
+    setSyncStatus({ state: 'updateNeeded' })
+    const page = await show(SettingsPage, 'normal')
+    await page.findText('Update needed')
+    await page.findText('Update Lernzeit to keep syncing. Your changes are safe on this device.')
+  })
+})
+
+describe('the sign-in page', () => {
+  it('invites you to carry on learning, whatever the language', async () => {
+    const page = await show(LoginPage, 'local')
+    await page.findText('Sign in to carry on learning.')
+  })
+
+  it('lets an app that is too old to join the cloud open on its own data', async () => {
+    const server = createTestServer()
+    server.updateNeeded = true
+    setFetch(server.fetch)
+    try {
+      const page = await show(MergeDialog, 'admin')
+      await page.findText('Update Lernzeit to keep syncing. Your changes are safe on this device.')
+      await page.findText('Update needed')
+      await page.click('Use offline for now')
+      expect(getMergeProgress().state).toBe('offline')
+    } finally {
+      finishMerge()
+      setSyncStatus({ state: 'idle' })
+      setFetch()
+    }
+  })
+})
+
 describe('the starter', () => {
-  // The cloud Library has the starter from the start (`npm run cloud:owner`): signed-in apps never offer it.
+  // The cloud Library has the starter from the start (`npm run cloud:owner`), so the apps never offer it.
   const OFFERS = ['Starter stories', 'Starter questions', 'Starter topics', 'Add a level']
   const EMPTY_OFFERS = ['Add starter stories', 'Add starter questions', 'Add starter topics']
 
@@ -281,7 +323,7 @@ describe('the starter', () => {
 
   const emptyOffersOn = async (viewer: Viewer) => {
     const offered: string[] = []
-    for (const [page, text] of [[StoriesPage, 'No stories yet'], [QuestionsPage, 'No questions yet'], [GrammarPage, 'No grammar topics yet']] as const) {
+    for (const [page, text] of [[StoriesPage, 'No German stories yet'], [QuestionsPage, 'No German questions yet'], [GrammarPage, 'No German grammar topics yet']] as const) {
       const shown = await show(page, viewer)
       await shown.findText(text)
       offered.push(...shown.controls().filter((name) => EMPTY_OFFERS.includes(name)))
@@ -293,16 +335,11 @@ describe('the starter', () => {
 
   const emptyLibrary = () => Promise.all([db.stories.clear(), db.questions.clear(), db.grammarTopics.clear()])
 
-  it('is offered to no signed-in User, Admin or Normal user', async () => {
-    for (const viewer of ['admin', 'normal'] as const) expect(await offersOn(viewer)).toEqual([])
+  it('is offered to nobody, signed in or not', async () => {
+    const viewers = ['admin', 'normal', 'local'] as const
+    for (const viewer of viewers) expect(await offersOn(viewer), viewer).toEqual([])
     await emptyLibrary()
-    for (const viewer of ['admin', 'normal'] as const) expect(await emptyOffersOn(viewer)).toEqual([])
-  })
-
-  it('is offered as today without signing in', async () => {
-    expect(await offersOn('local')).toEqual(OFFERS)
-    await emptyLibrary()
-    expect(await emptyOffersOn('local')).toEqual(EMPTY_OFFERS)
+    for (const viewer of viewers) expect(await emptyOffersOn(viewer), viewer).toEqual([])
   })
 })
 

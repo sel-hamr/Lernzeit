@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { exerciseProblem, parseExercise, parseInline, parseRule, wordsOf } from '@lernzeit/core/grammar'
 import { parseCloze } from '@lernzeit/core/german'
 import { alignTranslation } from '@lernzeit/core/reader'
-import { LEVELS, levelSummary, loadPack, PACK as info } from '.'
+import { LEVELS, loadPack, PACK as info } from '.'
 
 /* The German pack, checked the way the app will read it. */
 
@@ -22,20 +22,16 @@ describe('the German pack', () => {
     expect(twice).toEqual([])
   })
 
-  it('describes itself: name, voice and levels in order', () => {
-    expect(info.name && info.sample).toBeTruthy()
-    expect(info.speech).toBe('de-DE')
+  it('describes itself: name and levels in order', () => {
+    expect(info.name).toBeTruthy()
     expect(info.levels.length).toBeGreaterThan(0)
     expect(info.levels).toEqual(LEVELS.filter((l) => info.levels.includes(l)))
   })
 
   it('has something to learn at every level it offers, and nothing at others', () => {
-    for (const level of info.levels) {
-      const summary = levelSummary(content, level)
-      expect(Object.values(summary).reduce((a, b) => a + b), level).toBeGreaterThan(0)
-    }
     const levels = new Set<string>(info.levels)
     const items = [...content.cards, ...content.stories, ...content.questions, ...content.grammar]
+    for (const level of info.levels) expect(items.some((x) => x.level === level), level).toBe(true)
     expect(items.filter((x) => !levels.has(x.level)).map((x) => x.id)).toEqual([])
   })
 

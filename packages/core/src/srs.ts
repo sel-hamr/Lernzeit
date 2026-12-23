@@ -1,6 +1,7 @@
 import { createEmptyCard, fsrs, generatorParameters, Rating, State, type Card as FsrsCard, type Grade as FsrsGrade } from 'ts-fsrs'
 import type { Card, CardReview, Deck, Direction, Grade, StoredFsrs } from './types'
 import { isNoun } from './german'
+import type { LearningLanguage } from './languages'
 import { DAY, HOUR, MINUTE } from './time'
 
 export { State }
@@ -98,14 +99,14 @@ export function directionsFor(card: Pick<Card, 'type' | 'imageId' | 'emoji' | 'g
 }
 
 /**
- * "English → German". The ids say German and English from before language
- * packs; they stand for the language you learn and your own.
+ * "English → German", or "Arabic → English" for someone learning English. The ids say German and
+ * English from before there were several; they stand for the Learning language and its Meaning language.
  */
-export function directionLabel(direction: Direction, names: { learning: string; native: string }): string {
+export function directionLabel(direction: Direction, { name, meaning }: Pick<LearningLanguage, 'name' | 'meaning'>): string {
   return {
-    imageToDe: `Image → ${names.learning}`,
-    enToDe: `${names.native} → ${names.learning}`,
-    deToEn: `${names.learning} → ${names.native}`,
+    imageToDe: `Image → ${name}`,
+    enToDe: `${meaning.name} → ${name}`,
+    deToEn: `${name} → ${meaning.name}`,
     cloze: 'Cloze',
   }[direction]
 }

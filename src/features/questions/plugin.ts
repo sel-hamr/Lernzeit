@@ -8,7 +8,7 @@ export const questionsPlugin = definePlugin({
   short: 'Q&A',
   icon: MessageCircleQuestionMark,
   path: '/questions',
-  description: 'Questions to answer in German.',
+  description: 'Questions to answer in the language you learn.',
   routes: [
     { path: '/questions', page: lazy(() => import('./QuestionsPage')) },
     { path: '/questions/practice', page: lazy(() => import('./PracticePage')) },

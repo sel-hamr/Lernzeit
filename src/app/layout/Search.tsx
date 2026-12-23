@@ -4,28 +4,33 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import clsx from 'clsx'
 import { FileText, ListTodo, Search } from 'lucide-react'
 import { db } from '@/db/db'
-import type { Card, DocWithReading, Task } from '@lernzeit/core/types'
+import type { Card, Deck, DocWithReading, Task } from '@lernzeit/core/types'
 import { CardImage } from '@/components/CardImage'
+import { Meaning } from '@/components/Meaning'
 import { CardGerman } from '@/components/GermanWord'
 import { Kbd, PriorityChip } from '@/components/ui/primitives'
 import { DOC_STATUS_LABEL, filterDocs } from '@lernzeit/core/docs'
 import { wordKind } from '@lernzeit/core/german'
+import { inDecksOf } from '@lernzeit/core/languages'
 import { foldText as fold } from '@lernzeit/core/text'
+import { useLanguage } from '@/data/hooks'
 import { STATUS_LABEL } from '@/data/tasks'
 import { readDocs } from '@/data/docs'
 
 type Result = { kind: 'card'; card: Card } | { kind: 'task'; task: Task } | { kind: 'doc'; doc: DocWithReading }
 
+/** Finds tasks, docs, and the cards of the current Learning language. */
 function useSearch(query: string): Result[] {
   const q = fold(query.trim())
+  const { code } = useLanguage()
   const data = useLiveQuery(async () => {
-    if (!q) return { cards: [] as Card[], tasks: [] as Task[], docs: [] as DocWithReading[] }
-    const [cards, tasks, docs] = await Promise.all([db.cards.toArray(), db.tasks.toArray(), readDocs(db)])
-    return { cards, tasks, docs }
+    if (!q) return { cards: [] as Card[], decks: [] as Deck[], tasks: [] as Task[], docs: [] as DocWithReading[] }
+    const [cards, decks, tasks, docs] = await Promise.all([db.cards.toArray(), db.decks.toArray(), db.tasks.toArray(), readDocs(db)])
+    return { cards, decks, tasks, docs }
   }, [q])
   return useMemo(() => {
     if (!q || !data) return []
-    const cardHits = data.cards
+    const cardHits = inDecksOf(data.cards, data.decks, code)
       .map((card) => {
         const fields = [card.german, card.english, card.gender ? `${card.gender} ${card.german}` : '', card.plural ?? '', card.exampleDe ?? '', card.exampleEn ?? '', card.tags.join(' ')]
         const main = fold(`${card.german} ${card.english}`)
@@ -46,7 +51,7 @@ function useSearch(query: string): Result[] {
       ...taskHits.map((task) => ({ kind: 'task' as const, task })),
       ...docHits.map((doc) => ({ kind: 'doc' as const, doc })),
     ]
-  }, [data, q])
+  }, [data, q, code])
 }
 
 /** "Search cards, tasks, docs" with a results list. Used in the sidebar (dropdown) and on phones (inline). */
@@ -162,7 +167,7 @@ export function SearchBox({ inline = false, autoFocus = false, onDone }: { inlin
                         <CardGerman card={r.card} />
                       </span>
                       <span className="truncate text-chip text-muted">
-                        {r.card.english} · {wordKind(r.card)}
+                        <Meaning text={r.card.english} /> · {wordKind(r.card)}
                       </span>
                     </span>
                   </>

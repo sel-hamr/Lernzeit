@@ -20,7 +20,8 @@
  * two calls at once would each rewrite a record from what they read, and one's changes would vanish.
  */
 import { checkFilter, stageWrites, type Filter, type LibraryReader, type LibraryStore } from '@lernzeit/core/library'
-import { MAX_PUSH_CHANGES, SYNC_TABLES, isLibraryTable, type SyncChange, type SyncTable } from '@lernzeit/core/sync'
+import { readLanguageCode, type LanguageCode } from '@lernzeit/core/languages'
+import { LEARNING_LANGUAGE_KEY, MAX_PUSH_CHANGES, SYNC_TABLES, isLibraryTable, type SyncChange, type SyncTable } from '@lernzeit/core/sync'
 import type { Role } from '@lernzeit/core/roles'
 import { CURRENT_SEQ, applyChanges, validateChanges } from './changes.ts'
 import { partitionOf } from './partition.ts'
@@ -177,4 +178,10 @@ export async function createD1Store(db: D1Database, userId: string, role: Role, 
     timeZone,
     now,
   }
+}
+
+/** The User's current Learning language (`kv/learningLanguage` in their Progress): German until they pick one. */
+export async function currentLanguageOf(db: D1Database, userId: string): Promise<LanguageCode> {
+  const row = await storedReader(db, userId).get<{ value?: unknown }>('kv', LEARNING_LANGUAGE_KEY)
+  return readLanguageCode(row?.value)
 }

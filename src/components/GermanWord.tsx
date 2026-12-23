@@ -1,7 +1,7 @@
 import clsx from 'clsx'
-import { useLearningText } from '@/data/hooks'
+import { useLanguage, useLearningText } from '@/data/hooks'
 import type { Card, Gender } from '@lernzeit/core/types'
-import { germanText } from '@lernzeit/core/german'
+import { cardTitle } from '@lernzeit/core/wordCards'
 
 const genderClass: Record<Gender, string> = {
   der: 'text-der',
@@ -20,13 +20,26 @@ export function GermanWord({ word, gender, className }: { word: string; gender?:
   )
 }
 
-/** A card's word or sentence as a title: coloured article for German nouns, "die Leute" for plural-only nouns, plain text otherwise. */
-export function CardGerman({ card, className }: { card: Pick<Card, 'type' | 'german' | 'gender' | 'plural' | 'partOfSpeech'>; className?: string }) {
+type ShownCard = Pick<Card, 'type' | 'german' | 'gender' | 'plural' | 'partOfSpeech'> & Partial<Pick<Card, 'nounGender'>>
+
+/**
+ * A card's word or sentence as a title, in the page's Learning language: the article coloured by
+ * gender ("der Hund", "le chien", French masculine in der's colour and feminine in die's), "(f)"
+ * after a French noun whose article hides it ("l'école"), "die Leute" for a German plural-only noun.
+ */
+export function CardGerman({ card, className }: { card: ShownCard; className?: string }) {
   const learning = useLearningText()
-  if (card.type === 'word' && card.gender) return <GermanWord word={card.german} gender={card.gender} className={className} />
+  const { code } = useLanguage()
+  const { article, word, colour, gender } = cardTitle(card, code)
   return (
     <span className={className} {...learning}>
-      {germanText(card)}
+      {article && <span className={clsx(colour && genderClass[colour])}>{article}</span>}
+      {word}
+      {gender && (
+        <span className="font-normal text-muted" lang="en">
+          {' '}({gender})
+        </span>
+      )}
     </span>
   )
 }

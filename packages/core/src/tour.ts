@@ -1,10 +1,11 @@
+import { learningLanguage, type LanguageCode, type LearningLanguage } from './languages'
 import { PRACTICE_RETURN } from './queue'
-import { STORY_THEMES } from './storyThemes'
+import { storyThemes } from './storyThemes'
 
 /**
- * The tour of the app that follows the welcome screen, and that Settings can
- * start again. Each stop points at one part of a page and says why it helps
- * you learn. src/app/Tour.tsx runs it with driver.js.
+ * The tour of the app: it starts once a new User has picked what they learn, and
+ * Settings can start it again. Each stop points at one part of a page and says
+ * why it helps you learn. src/app/Tour.tsx runs it with driver.js.
  */
 export interface TourStop {
   id: string
@@ -25,6 +26,9 @@ export interface TourStop {
   body: string
 }
 
+/** A stop as it is written below. A body that names the Learning language, or shows its words, is made for it. */
+type TourTemplate = Omit<TourStop, 'body'> & { body: string | ((language: LearningLanguage) => string) }
+
 /**
  * cards: there are cards to practise. story: there is a story to open.
  * recall: practice shows Show answer, not a typing box. wide: the reader has
@@ -37,6 +41,8 @@ export type TourAction = 'reveal-answer' | 'open-word-note'
 
 /** What this browser has, which decides the stops that make sense. */
 export interface TourFacts {
+  /** The User's current Learning language. */
+  language: LanguageCode
   cards: boolean
   /** The story the tour opens: the first one in the list with word notes, else the first one. */
   story?: string
@@ -75,23 +81,36 @@ export const FORGETTING_CURVE = `<figure class="lz-tour-figure">
 
 const [AGAIN, HARD, GOOD] = [PRACTICE_RETURN[1], PRACTICE_RETURN[2], PRACTICE_RETURN[3]]
 
-/** How a story from your decks gets written, step by step. */
+/** How a story from your decks gets written, step by step. Every language has as many theme ideas as German. */
 const STORY_STEPS = `<ol class="lz-tour-steps">
 <li>Tick the decks: one, several or all of them.</li>
-<li>Pick a level and a length, and say what it is about, or take one of ${STORY_THEMES.length} theme ideas.</li>
+<li>Pick a level and a length, and say what it is about, or take one of ${storyThemes('de').length} theme ideas.</li>
 <li>Copy the prompt and paste it into Claude.</li>
 <li>Claude saves the story to your library, and it syncs here.</li>
 </ol>`
 
-/** The reader's highlight colours, drawn with its own classes. */
-const WORD_COLOURS = `<div class="lz-tour-words">
-<span><span class="lz-tour-word lz-tour-word-new">Haus</span>in a deck, not studied yet</span>
-<span><span class="lz-tour-word lz-tour-word-learning">gehen</span>learning</span>
-<span><span class="lz-tour-word lz-tour-word-known">gut</span>known</span>
-<span><span class="lz-tour-word">Wald</span>not in a deck: tap to add</span>
-</div>`
+/** A word of each language for each highlight colour: new, learning, known and not in a deck. */
+const SAMPLE_WORDS: Record<LanguageCode, [string, string, string, string]> = {
+  de: ['Haus', 'gehen', 'gut', 'Wald'],
+  fr: ['maison', 'aller', 'bon', 'forêt'],
+  en: ['house', 'go', 'good', 'forest'],
+}
 
-export const TOUR_STOPS: TourStop[] = [
+/** The reader's highlight colours, drawn with its own classes. */
+function wordColours(code: LanguageCode): string {
+  const [fresh, learning, known, unknown] = SAMPLE_WORDS[code]
+  return `<div class="lz-tour-words">
+<span><span class="lz-tour-word lz-tour-word-new">${fresh}</span>in a deck, not studied yet</span>
+<span><span class="lz-tour-word lz-tour-word-learning">${learning}</span>learning</span>
+<span><span class="lz-tour-word lz-tour-word-known">${known}</span>known</span>
+<span><span class="lz-tour-word">${unknown}</span>not in a deck: tap to add</span>
+</div>`
+}
+
+/** The reader colours German nouns by their article. */
+const ARTICLE_COLOURS = ', and nouns take the colour of <span class="lz-tour-der">der</span>, <span class="lz-tour-die">die</span> or <span class="lz-tour-das">das</span>'
+
+export const TOUR_STOPS: TourTemplate[] = [
   {
     id: 'welcome',
     title: 'Welcome to Lernzeit',
@@ -130,10 +149,10 @@ export const TOUR_STOPS: TourStop[] = [
     side: 'bottom',
     align: 'end',
     title: 'Practise: words that stay',
-    body:
+    body: ({ name, meaning }) =>
       '<p>You forget most of a new word within a few days. Each time you pull it back from memory, just as it starts to fade, it stays longer. This is spaced recall, the best-tested way to remember.</p>' +
       FORGETTING_CURVE +
-      '<p><b>Practise deck</b> asks every card of the open deck, and <b>Practise</b> on All asks every deck. First you pick the directions: picture → German, English → German or German → English.</p>',
+      `<p><b>Practise deck</b> asks every card of the open deck, and <b>Practise</b> on All asks every deck. First you pick the directions: picture → ${name}, ${meaning.name} → ${name} or ${name} → ${meaning.name}.</p>`,
   },
   {
     id: 'practice-card',
@@ -198,10 +217,10 @@ export const TOUR_STOPS: TourStop[] = [
     side: 'top',
     align: 'start',
     title: 'Read with your decks',
-    body:
-      '<p>Words from your decks light up by how well you know them, and nouns take the colour of <span class="lz-tour-der">der</span>, <span class="lz-tour-die">die</span> or <span class="lz-tour-das">das</span>.</p>' +
-      WORD_COLOURS +
-      '<p>The speaker next to each paragraph reads it out loud, and <b>Translation</b> shows it in English.</p>',
+    body: ({ code, meaning }) =>
+      `<p>Words from your decks light up by how well you know them${code === 'de' ? ARTICLE_COLOURS : ''}.</p>` +
+      wordColours(code) +
+      `<p>The speaker next to each paragraph reads it out loud, and <b>Translation</b> shows it in ${meaning.name}.</p>`,
   },
   {
     id: 'word-note',
@@ -327,13 +346,14 @@ function hasNeed(need: TourNeed, facts: TourFacts): boolean {
 
 /**
  * The stops to show: without those for features that are turned off or that
- * need what this browser lacks, with `:story` filled in.
+ * need what this browser lacks, with `:story` filled in and in the words of the Learning language.
  */
-export function tourStops(enabledFeatures: readonly string[], facts: TourFacts, stops: readonly TourStop[] = TOUR_STOPS): TourStop[] {
+export function tourStops(enabledFeatures: readonly string[], facts: TourFacts, stops: readonly TourTemplate[] = TOUR_STOPS): TourStop[] {
+  const language = learningLanguage(facts.language)
   const fill = (text?: string) => (text && facts.story ? text.replaceAll(':story', facts.story) : text)
   return stops
     .filter((stop) => (!stop.feature || enabledFeatures.includes(stop.feature)) && (stop.needs ?? []).every((need) => hasNeed(need, facts)))
-    .map((stop) => ({ ...stop, path: fill(stop.path), target: fill(stop.target) }))
+    .map((stop) => ({ ...stop, path: fill(stop.path), target: fill(stop.target), body: typeof stop.body === 'string' ? stop.body : stop.body(language) }))
 }
 
 /** Where the tour has to go before it can show a stop, or undefined to stay on this page. */

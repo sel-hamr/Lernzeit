@@ -9,10 +9,14 @@
  * their pack ids, so the same review id sits on both sides, and the copy that
  * was practised more is kept whichever side last wrote it.
  *
+ * Decks, stories, Questions and grammar topics fold only inside one Learning language, and cards
+ * follow their Deck (docs/languages.md). The current one is a kv row: the account's wins.
+ *
  * A User's own state on a Library record (a Question's answer, doc and story reading, a Topic's
  * Goal) has the Library record's id, so it follows its record onto the cloud's copy; where the
  * cloud already holds the User's state for that copy, newest-wins settles it like any same id.
  */
+import { languageOf, type LanguageCode } from './languages'
 import { isSynced, recordId, SYNC_TABLES, type SyncTable } from './sync'
 import type { PracticeDeckTime, StoredFsrs } from './types'
 
@@ -47,6 +51,8 @@ const num = (v: unknown): number | undefined => (typeof v === 'number' ? v : und
 const str = (v: unknown): string => (typeof v === 'string' ? v : '')
 const norm = (v: unknown): string => str(v).trim().toLowerCase()
 const key = (...parts: unknown[]): string => JSON.stringify(parts)
+/** A record's Learning language, for the keys of what has one. */
+const lang = (r: Row): LanguageCode => languageOf(r as { language?: LanguageCode })
 /** An id pointed through a map, or left as it is. */
 const via = (map: IdMap, id: unknown): unknown => (typeof id === 'string' ? (map.get(id) ?? id) : id)
 
@@ -134,12 +140,12 @@ export function foldLibraries(local: Library, cloud: Library): FoldResult {
     return map
   }
 
-  // 1–3: topics by name, decks by name in the same topic, cards by their words in the same deck.
+  // 1–3: topics by name, decks by name in the same topic and language, cards by their words in the same deck.
   const topicMap = match('topics', (r) => norm(r.name))
   const deckMap = match(
     'decks',
-    (r) => key(norm(r.name), via(topicMap, r.topicId)),
-    (r) => key(norm(r.name), r.topicId),
+    (r) => key(lang(r), norm(r.name), via(topicMap, r.topicId)),
+    (r) => key(lang(r), norm(r.name), r.topicId),
   )
   const cardMap = match(
     'cards',
@@ -148,11 +154,11 @@ export function foldLibraries(local: Library, cloud: Library): FoldResult {
   )
 
   // 4: content that is the same on both sides is dropped here.
-  const storyMap = match('stories', (r) => key(r.title, r.text))
+  const storyMap = match('stories', (r) => key(lang(r), r.title, r.text))
   const answerOf = (lib: Library, id: unknown) => str(rows(lib, 'answers').find((a) => a.id === id)?.text).trim()
   const questionMap = match(
     'questions',
-    (r) => key(r.set, r.question),
+    (r) => key(lang(r), r.set, r.question),
     undefined,
     // The User's own answers are theirs: a question folds into a copy they answered only with the same answer.
     (l, c) => {
@@ -161,7 +167,7 @@ export function foldLibraries(local: Library, cloud: Library): FoldResult {
       return mine === '' || theirs === '' || mine === theirs
     },
   )
-  const grammarMap = match('grammarTopics', (r) => key(r.title, r.rule))
+  const grammarMap = match('grammarTopics', (r) => key(lang(r), r.title, r.rule))
   // Folders fold top-down: a folder matches once its parent has.
   const folderMap: IdMap = new Map()
   for (let size = -1; folderMap.size > size; ) {

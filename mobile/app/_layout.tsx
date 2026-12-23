@@ -2,6 +2,9 @@
 import { Geist_400Regular } from '@expo-google-fonts/geist/400Regular'
 import { Geist_500Medium } from '@expo-google-fonts/geist/500Medium'
 import { Geist_600SemiBold } from '@expo-google-fonts/geist/600SemiBold'
+import { NotoNaskhArabic_400Regular } from '@expo-google-fonts/noto-naskh-arabic/400Regular'
+import { NotoNaskhArabic_500Medium } from '@expo-google-fonts/noto-naskh-arabic/500Medium'
+import { NotoNaskhArabic_600SemiBold } from '@expo-google-fonts/noto-naskh-arabic/600SemiBold'
 import { useFonts } from 'expo-font'
 import { Stack, type ErrorBoundaryProps } from 'expo-router'
 import * as SplashScreen from 'expo-splash-screen'
@@ -17,9 +20,15 @@ import { CrashScreen } from '../src/components/CrashScreen'
 import { stackAnimation } from '../src/motion'
 import { createServices } from '../src/services'
 import { followRoleOnSync } from '../src/role'
+import { removeThorsten } from '../src/removeThorsten'
+import { connectOpenRouter } from '../src/openRouterVoices'
+import { expoClipFiles } from '../src/clipFiles'
 import { useCanEditLibrary } from '../src/libraryAccess'
+import { OpeningProvider, useOpening } from '../src/data/firstLanguage'
+import { LearningLanguageProvider } from '../src/data/learningLanguage'
 import { LocalLibraryProvider } from '../src/store/live'
 import { SyncEngineProvider } from '../src/sync/engineContext'
+import { LAST_SYNCED_KEY } from '../src/sync/status'
 import { startSyncTriggers } from '../src/sync/triggers'
 import { useLiveQuery } from '../src/store/live'
 import { ThemeProvider, useTheme, type ThemePreference } from '../src/theme'
@@ -42,13 +51,14 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   return <CrashScreen error={error} onRetry={retry} />
 }
 
-// The splash stays up until Geist is loaded, so no text shows in the fallback font first.
+// The splash stays up until Geist and Noto Naskh Arabic are loaded, so no text shows in the fallback font first.
 SplashScreen.preventAutoHideAsync().catch(() => {})
 
 export default function RootLayout() {
-  const [loaded, error] = useFonts({ Geist_400Regular, Geist_500Medium, Geist_600SemiBold })
+  const [loaded, error] = useFonts({ Geist_400Regular, Geist_500Medium, Geist_600SemiBold, NotoNaskhArabic_400Regular, NotoNaskhArabic_500Medium, NotoNaskhArabic_600SemiBold })
   // Opened once, on the first render: the library, the cloud client and the account.
   const [services] = useState(createServices)
+  const [syncedBefore] = useState(() => services.library.getMeta<number>(LAST_SYNCED_KEY))
   const ready = loaded || error !== null
 
   useEffect(() => {
@@ -57,6 +67,12 @@ export default function RootLayout() {
 
   // Phones that signed in before the other-account guard learn who they belong to.
   useEffect(() => backfillLastAccount(services.library), [services])
+  // The offline Thorsten voice is gone; delete what it left on this phone.
+  useEffect(() => removeThorsten(services.library), [services])
+  // OpenRouter voices come through the cloud client.
+  useEffect(() => {
+    if (services.api) connectOpenRouter({ api: services.api, library: services.library, files: expoClipFiles })
+  }, [services])
 
   // Sync from the start, on local data: the screens never wait for the cloud. Each sync asks for the role again.
   useEffect(() => {
@@ -78,9 +94,13 @@ export default function RootLayout() {
         <LocalLibraryProvider library={services.library}>
           <AccountProvider service={services.account}>
             <SyncEngineProvider engine={services.engine}>
-              <SettingsTheme>
-                <Screens />
-              </SettingsTheme>
+              <LearningLanguageProvider>
+                <SettingsTheme>
+                  <OpeningProvider syncedBefore={syncedBefore}>
+                    <Screens />
+                  </OpeningProvider>
+                </SettingsTheme>
+              </LearningLanguageProvider>
             </SyncEngineProvider>
           </AccountProvider>
         </LocalLibraryProvider>
@@ -93,6 +113,8 @@ function Screens() {
   const { scheme, colors } = useTheme()
   // An account in the store means signed in, even offline; only its absence shows the sign-in screen.
   const signedIn = useAccount() !== null
+  // A new User first says what they want to learn (app/learn.tsx).
+  const opens = useOpening() === 'app'
   const canEditLibrary = useCanEditLibrary()
 
   // The window behind the screens (seen during transitions and the keyboard) matches the theme.
@@ -109,7 +131,7 @@ function Screens() {
       <NavigationBar style={scheme === 'dark' ? 'light' : 'dark'} />
       {/* Pages slide in from the right, practice and editors rise from the bottom, search fades (motion/transitions.ts). */}
       <Stack screenOptions={({ route }) => ({ headerShown: false, contentStyle: { backgroundColor: colors.canvas }, animation: stackAnimation(route.name, reduced) })}>
-        <Stack.Protected guard={signedIn}>
+        <Stack.Protected guard={signedIn && opens}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="more/[id]" />
           <Stack.Screen name="search" />
@@ -133,6 +155,9 @@ function Screens() {
             <Stack.Screen name="grammar/edit" />
             <Stack.Screen name="doc/edit" />
           </Stack.Protected>
+        </Stack.Protected>
+        <Stack.Protected guard={signedIn && !opens}>
+          <Stack.Screen name="learn" />
         </Stack.Protected>
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="sign-in" />

@@ -1,12 +1,12 @@
+import { languageOf } from '@lernzeit/core/languages'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { BookOpen, Plus, Sparkles, WandSparkles } from 'lucide-react'
+import { BookOpen, Plus, WandSparkles } from 'lucide-react'
+import { LanguageTabs } from '@/components/LanguageTabs'
 import { Button } from '@/components/ui/Button'
 import { Chip, EmptyState, PageHeader } from '@/components/ui/primitives'
-import { useFeedback } from '@/components/ui/feedback'
-import { useCanEditLibrary, useOffersStarter } from '@/app/libraryAccess'
+import { useCanEditLibrary } from '@/app/libraryAccess'
 import { useLanguage, useLearningText, useStories } from '@/data/hooks'
-import { addStarterContent } from '@/data/languages'
 import type { StoryWithReading } from '@lernzeit/core/types'
 import { countWords, readingMinutes, splitParagraphs } from '@lernzeit/core/reader'
 import { count } from '@lernzeit/core/text'
@@ -43,7 +43,7 @@ function StoryTile({ story, vocabulary }: { story: StoryWithReading; vocabulary:
         <div className="flex justify-between gap-3 text-chip text-muted tabular-nums">
           <span>{vocabulary.loaded ? `${percent(coverage.words - coverage.unknown, coverage.words)}% in your decks` : null}</span>
           <span>
-            {count(coverage.words, 'word')} · {readingMinutes(countWords(story.text))} min
+            {count(coverage.words, 'word')} · {readingMinutes(countWords(story.text, languageOf(story)))} min
           </span>
         </div>
       </div>
@@ -56,22 +56,9 @@ export default function StoriesPage() {
   const stories = useStories()
   const vocabulary = useVocabulary()
   const navigate = useNavigate()
-  const { toast } = useFeedback()
   const canEdit = useCanEditLibrary()
-  const offersStarter = useOffersStarter()
   const [editorOpen, setEditorOpen] = useState(false)
   const [aiOpen, setAiOpen] = useState(false)
-  const [installing, setInstalling] = useState(false)
-
-  const addStarter = async () => {
-    setInstalling(true)
-    try {
-      const added = await addStarterContent('stories')
-      toast(added ? `Added ${count(added, 'starter story', 'starter stories')}` : 'All starter stories are already here')
-    } finally {
-      setInstalling(false)
-    }
-  }
 
   const total = stories?.length ?? 0
 
@@ -83,17 +70,6 @@ export default function StoriesPage() {
         actions={
           canEdit && (
             <>
-              {offersStarter && total > 0 && (
-                <Button
-                  variant="ghost"
-                  disabled={installing}
-                  icon={<Sparkles size={15} strokeWidth={1.8} />}
-                  onClick={() => void addStarter()}
-                  title="Adds the starter stories you do not have yet"
-                >
-                  Starter stories
-                </Button>
-              )}
               <Button data-tour="stories-ai" variant="outline" icon={<WandSparkles size={15} strokeWidth={1.8} />} onClick={() => setAiOpen(true)}>
                 Write with AI
               </Button>
@@ -105,19 +81,16 @@ export default function StoriesPage() {
         }
       />
 
+      <LanguageTabs />
+
       {stories && !stories.length ? (
         <div className="rounded-section border border-line">
           <EmptyState
             icon={<BookOpen size={20} strokeWidth={1.6} />}
-            title="No stories yet"
+            title={`No ${language.name} stories yet`}
             action={
               canEdit && (
                 <div className="flex flex-wrap justify-center gap-2">
-                  {offersStarter && (
-                    <Button variant="outline" disabled={installing} icon={<Sparkles size={15} strokeWidth={1.8} />} onClick={() => void addStarter()}>
-                      Add starter stories
-                    </Button>
-                  )}
                   <Button variant="outline" icon={<WandSparkles size={15} strokeWidth={1.8} />} onClick={() => setAiOpen(true)}>
                     Write with AI
                   </Button>

@@ -1,34 +1,53 @@
-import { MAX_CARDS_PER_CALL, MAX_DECK_DELETE_CARDS, type CreateDeckParams, type CreateDeckResult, type DeckSummary, type DeleteDeckParams, type DeleteDeckResult } from '../protocol'
+import { languageOf, type LanguageCode } from '../languages'
+import {
+  MAX_CARDS_PER_CALL,
+  MAX_DECK_DELETE_CARDS,
+  type CreateDeckParams,
+  type CreateDeckResult,
+  type DeckSummary,
+  type DeleteDeckParams,
+  type DeleteDeckResult,
+  type ListDecksResult,
+  type ListParams,
+} from '../protocol'
 import type { Card, Deck, Topic } from '../types'
 import { deleteUnusedImages, removeProgress } from './cards'
-import { byId, findDeck, findTopic, invalid, key, sortedDecks, type ActionContext } from './shared'
+import { byId, findDeck, findTopic, inChoice, invalid, key, languageToRead, readIn, requiredLanguage, sortedDecks, type ActionContext } from './shared'
 
 async function describeDeck(ctx: ActionContext, deck: Deck): Promise<DeckSummary> {
   const [topic, cards] = await Promise.all([
     deck.topicId ? ctx.store.get<Topic>('topics', deck.topicId) : undefined,
     ctx.store.count('cards', { deckId: deck.id }),
   ])
-  return { id: deck.id, name: deck.name, topic: topic?.name, cards }
+  return { id: deck.id, name: deck.name, language: languageOf(deck), topic: topic?.name, cards }
 }
 
-export async function listDecks(_params: unknown, ctx: ActionContext): Promise<DeckSummary[]> {
-  const [decks, topics] = await Promise.all([sortedDecks(ctx), ctx.store.list<Topic>('topics')])
+export async function listDecks({ language: asked }: ListParams, ctx: ActionContext): Promise<ListDecksResult> {
+  const language = await languageToRead(ctx, asked)
+  const [all, topics] = await Promise.all([sortedDecks(ctx), ctx.store.list<Topic>('topics')])
+  const decks = all.filter(inChoice(language))
   const topicName = new Map(topics.map((t) => [t.id, t.name]))
   const counts = await Promise.all(decks.map((d) => ctx.store.count('cards', { deckId: d.id })))
-  return decks.map((d, i) => ({ id: d.id, name: d.name, topic: d.topicId ? topicName.get(d.topicId) : undefined, cards: counts[i] }))
+  return {
+    ...readIn(language, all),
+    decks: decks.map((d, i) => ({ id: d.id, name: d.name, language: languageOf(d), topic: d.topicId ? topicName.get(d.topicId) : undefined, cards: counts[i] })),
+  }
 }
 
-export async function createDeck({ name, topic }: CreateDeckParams, ctx: ActionContext): Promise<CreateDeckResult> {
+export async function createDeck({ language: asked, name, topic }: CreateDeckParams, ctx: ActionContext): Promise<CreateDeckResult> {
+  const language: LanguageCode = requiredLanguage(asked)
   const trimmed = name.trim()
   if (!trimmed) throw invalid('A deck needs a name.')
   // A Deck is a Library item: it counts toward a Library Topic, never a Private topic.
   const linked = topic ? await findTopic(ctx, topic, { library: true }) : undefined
   const decks = await sortedDecks(ctx)
-  const existing = [...decks].sort(byId).find((d) => key(d.name) === key(trimmed))
+  // Names are unique inside one language: "Food" can be a German Deck and a French one.
+  const existing = [...decks].sort(byId).find((d) => languageOf(d) === language && key(d.name) === key(trimmed))
   if (existing) return { deck: await describeDeck(ctx, existing), created: false }
   const deck: Deck = {
     id: ctx.newId(),
     name: trimmed,
+    language,
     topicId: linked?.id,
     newPerDay: 15,
     reviewsPerDay: 150,
@@ -37,7 +56,7 @@ export async function createDeck({ name, topic }: CreateDeckParams, ctx: ActionC
     createdAt: ctx.now,
   }
   ctx.store.put('decks', deck)
-  return { deck: { id: deck.id, name: deck.name, topic: linked?.name, cards: 0 }, created: true }
+  return { deck: { id: deck.id, name: deck.name, language, topic: linked?.name, cards: 0 }, created: true }
 }
 
 /** Deletes a deck with its cards and their progress, the way the deck dialog does. */

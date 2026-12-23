@@ -32,7 +32,7 @@ import {
   type SyncChange,
   type SyncTable,
 } from '@lernzeit/core/sync'
-import { count } from '@lernzeit/core/text'
+import { count, listed } from '@lernzeit/core/text'
 import type { Settings, StoredImage } from '@lernzeit/core/types'
 import { getImage, pull, push, putImage } from './api'
 import { CURSOR_KEY, IMAGE_REFUSALS, MISSING_IMAGES_KEY, PUSH_REFUSALS, refusedBy, type MissingImage } from './engine'
@@ -148,8 +148,6 @@ const SUMMARY_NOUNS: [SyncTable, string, string?][] = [
 
 /** Practice progress: reviews and their logs, answers, scores, practice runs and how often each Sentence was seen. */
 const PROGRESS_TABLES = new Set<SyncTable>(['reviews', 'reviewLogs', 'responses', 'drillStats', 'exerciseStats', 'practiceRuns', 'sentenceStudy'])
-
-const listed = (parts: string[]) => (parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0])
 
 /** "Added 214 cards and 12 stories. Folded 898 duplicate cards, 3 decks and 1 topic from the starter." */
 export function mergeSummaryText({ added, folded }: MergeSummary): string {

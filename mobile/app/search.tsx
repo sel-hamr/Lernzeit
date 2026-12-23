@@ -1,4 +1,4 @@
-import { germanText } from '@lernzeit/core/german'
+import { cardText } from '@lernzeit/core/wordCards'
 import { count } from '@lernzeit/core/text'
 import type { Card, Doc, Story } from '@lernzeit/core/types'
 import { useRouter } from 'expo-router'
@@ -8,7 +8,9 @@ import { FlatList, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, 
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { CardPicture, GermanLine } from '../src/cards/CardPicture'
 import { useCards, useDecks } from '../src/cards/data'
+import { MeaningRun, useMeaningString } from '../src/components/Meaning'
 import { cardMatches } from '../src/cards/search'
+import { KeepLanguage, useLanguage } from '../src/data/learningLanguage'
 import { useDocs } from '../src/docs/data'
 import { useHiddenFeatures } from '../src/features'
 import { FadeInUp, Pressable } from '../src/motion'
@@ -25,7 +27,21 @@ type Item =
   | { kind: 'story'; key: string; story: Story; line: string }
   | { kind: 'doc'; key: string; doc: Doc; line: string }
 
+/** A found card's meaning, isolated so an Arabic one keeps its direction, and its deck. Nothing when it has neither. */
+function CardLine({ meaning, deck }: { meaning: string; deck?: string }) {
+  const { type } = useTheme()
+  if (!meaning && !deck) return null
+  return (
+    <>
+      {meaning ? <MeaningRun text={meaning} style={type.small} /> : null}
+      {meaning && deck ? ' · ' : ''}
+      {deck}
+    </>
+  )
+}
+
 /** The words around the first hit in a long text, on one line: "…am Meer und der Hund…". */
+
 function snippet(text: string, q: string, around = 40): string {
   const flat = text.replace(/[#*_>`[\]()!]/g, '').replace(/\s+/g, ' ').trim()
   const at = flat.toLowerCase().indexOf(q.toLowerCase())
@@ -36,8 +52,17 @@ function snippet(text: string, q: string, around = 40): string {
 
 const has = (q: string, ...texts: (string | undefined)[]) => texts.some((t) => !!t && t.toLowerCase().includes(q))
 
-/** Search: your cards, stories and docs as you type; a tap opens the one you want. */
+/** Search, in the Learning language it opened in: its cards and stories, and your docs, as you type; a tap opens the one you want. */
 export default function SearchPage() {
+  return (
+    <KeepLanguage>
+      <SearchScreen />
+    </KeepLanguage>
+  )
+}
+
+function SearchScreen() {
+  const { code, name, meaning } = useLanguage()
   const { colors, type, spacing, radius, shadow } = useTheme()
   const insets = useSafeAreaInsets()
   const router = useRouter()
@@ -53,7 +78,7 @@ export default function SearchPage() {
   const { items, total } = useMemo(() => {
     if (!q) return { items: [] as Item[], total: 0 }
     const lower = q.toLowerCase()
-    const foundCards = hidden.includes('flashcards') ? [] : cards.filter((c) => cardMatches(c, q)).sort((a, b) => a.german.localeCompare(b.german, 'de'))
+    const foundCards = hidden.includes('flashcards') ? [] : cards.filter((c) => cardMatches(c, q, code)).sort((a, b) => a.german.localeCompare(b.german, code))
     const foundStories = hidden.includes('stories') ? [] : stories.filter((s) => has(lower, s.title, s.text, s.translation, s.tags.join(' ')))
     const foundDocs = hidden.includes('docs') ? [] : docs.filter((d) => has(lower, d.title, d.body, d.tags.join(' ')))
     const list: Item[] = []
@@ -71,11 +96,12 @@ export default function SearchPage() {
       for (const doc of foundDocs.slice(0, LIMIT)) list.push({ kind: 'doc', key: `d-${doc.id}`, doc, line: has(lower, doc.title) ? snippet(doc.body, '', 40) : snippet(doc.body, q) })
     }
     return { items: list, total: foundCards.length + foundStories.length + foundDocs.length }
-  }, [q, cards, stories, docs, hidden])
+  }, [q, cards, stories, docs, hidden, code])
 
+  const meaningString = useMeaningString()
   const what = [!hidden.includes('flashcards') && 'cards', !hidden.includes('stories') && 'stories', !hidden.includes('docs') && 'docs'].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' and $1')
 
-  const row = (onPress: () => void, label: string, left: ReactNode, title: ReactNode, line: string) => (
+  const row = (onPress: () => void, label: string, left: ReactNode, title: ReactNode, line: ReactNode) => (
     <Pressable
       onPress={onPress}
       scaleTo={0.98}
@@ -119,10 +145,10 @@ export default function SearchPage() {
       case 'card':
         return row(
           () => router.push(`/card/${item.card.id}`),
-          `Card: ${germanText(item.card)}, ${item.card.english}`,
+          `Card: ${cardText(item.card, code)}, ${meaningString(item.card.english)}`,
           <CardPicture card={item.card} height={56} emojiSize={28} style={{ width: 56, borderRadius: 14 }} />,
           <GermanLine card={item.card} numberOfLines={2} style={[type.bodyMedium, { color: colors.ink }]} />,
-          [item.card.english, deckNames.get(item.card.deckId)].filter(Boolean).join(' · '),
+          item.card.english || deckNames.get(item.card.deckId) ? <CardLine meaning={item.card.english} deck={deckNames.get(item.card.deckId)} /> : null,
         )
       case 'story':
         return row(() => router.push(`/story/${item.story.id}`), `Story: ${item.story.title}`, tile(BookOpen), plainTitle(item.story.title), item.line)
@@ -167,9 +193,9 @@ export default function SearchPage() {
         ListEmptyComponent={
           <FadeInUp style={{ paddingTop: spacing.sm }}>
             {q ? (
-              <EmptyState icon={SearchX} title="Nothing found" body={`Nothing in your ${what || 'library'} has “${q}” in it. Check the spelling, or try the English word.`} />
+              <EmptyState icon={SearchX} title="Nothing found" body={`Nothing in your ${what || 'library'} has “${q}” in it. Check the spelling, or try the ${meaning.name} word.`} />
             ) : (
-              <EmptyState icon={Search} title="Search everything" body={cards.length || stories.length || docs.length ? `Type a word in German or English to look through your ${what}.` : 'Once you add cards, stories or docs, you can find them here.'} />
+              <EmptyState icon={Search} title="Search everything" body={cards.length || stories.length || docs.length ? `Type a word in ${name} or ${meaning.name} to look through your ${what}.` : 'Once you add cards, stories or docs, you can find them here.'} />
             )}
           </FadeInUp>
         }

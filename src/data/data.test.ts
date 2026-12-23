@@ -6,10 +6,10 @@ import { setFetch } from '@/sync/api'
 import { signedIn, useTestCloud } from '@/test/cloud'
 import { seedGerman } from '@/test/fixtures'
 import { loadPack, packLevels } from '@/languages'
-import { addStarterContent, addStarterConjugations, installLevels, syncStarterTopics } from './languages'
+import { addStarterConjugations, syncStarterTopics } from './languages'
 import { MINUTE } from '@lernzeit/core/time'
 import { completePhase, pauseTimer, resumeTimer, startTimer, stopTimer, getPendingNote, resolvePendingNote, recordReviewTime } from './timer'
-import { createDeck, deleteCard, deleteDeck, gradeReview, moveCard, quickAddCard, saveCard, undoGrade } from './cards'
+import { createDeck, deleteCard, deleteDeck, gradeReview, moveCard, quickAddCard, saveCard, undoGrade, updateDeck } from './cards'
 import { saveDrillAnswer } from './drills'
 import { savePracticeRun } from './practice'
 import type { PracticeRun, Sentence } from '@lernzeit/core/types'
@@ -18,19 +18,21 @@ import { DEFAULT_GROUP, deleteTopic, saveExerciseAnswer, saveTopic, STARTER_GRAM
 import { createTask, setColumnOrder, toggleTaskDone } from './tasks'
 import { recordTimeZone } from './timeZone'
 import { exportBackup, importCsvRows, parseCardPack, parseCardsCsv, prepareCardPack, restoreBackup, writeCardPack } from './io'
-import { deleteStory, markStoryOpened, markStoryRead, parseLevel, readStory, saveStory } from './stories'
+import { markStoryOpened, markStoryRead, parseLevel, readStory, saveStory } from './stories'
 import { createPrivateTopic, readTopics, updateTopic } from './topics'
 import { readDoc, saveDoc, setDocPinned } from './docs'
 import { DOC_ROOT } from '@lernzeit/core/docs'
 import { uniformGoals } from '@lernzeit/core/goals'
 import { recordGrammarTime, recordQuestionTime, recordReadingTime } from './timer'
 import { DEFAULT_SET, deleteQuestion, parseWords, readQuestions, saveMyAnswer, saveQuestion, saveResponse } from './questions'
-import { formsOf, TENSES } from '@lernzeit/core/conjugation'
+import { formsOf } from '@lernzeit/core/conjugation'
+import { tensesOf } from '@lernzeit/core/wordCards'
 import { drillQuestions, pickRound } from '@lernzeit/core/drills'
 import { buildTopicRound, exerciseProblem, parseExercise, parseInline, parseRule, wordsOf } from '@lernzeit/core/grammar'
 import { groupBySet } from '@lernzeit/core/questions'
 import { alignTranslation, annotate, buildLexicon, coverage, splitParagraphs } from '@lernzeit/core/reader'
 import { clearClips, clipKey, readClip, saveClip } from './clips'
+import { removeThorsten } from './voice'
 
 let database: LernzeitDB
 let counter = 0
@@ -66,7 +68,7 @@ async function germanTopics() {
 }
 
 describe('German pack', () => {
-  it('creates one German topic, with half an hour a day, however many levels are installed', async () => {
+  it('counts toward one German topic, with half an hour a day', async () => {
     // The goal is the User's own Goal for the topic.
     const topics = await readTopics(database)
     expect(topics.map((t) => [t.name, t.goalMinutes.mon])).toEqual([
@@ -104,21 +106,6 @@ describe('German pack', () => {
     expect((await database.images.get(apple.imageId!))?.blob.type).toBe('image/svg+xml')
   })
 
-  it('can install a level again without duplicating anything', async () => {
-    const before = await database.cards.count()
-    const result = await installLevels(['A1'], database)
-    expect(result).toEqual({ cards: 0, stories: 0, questions: 0, topics: 0 })
-    expect(await database.cards.count()).toBe(before)
-    expect(await database.images.count()).toBe(9)
-  })
-
-  it('restores deleted starter cards when the level is installed again', async () => {
-    await database.cards.delete('de-0046')
-    await database.reviews.where('cardId').equals('de-0046').delete()
-    const result = await installLevels(['A1'], database)
-    expect(result.cards).toBe(1)
-    expect((await database.cards.get('de-0046'))?.imageId).toBeDefined()
-  })
 })
 
 describe('card packs', () => {
@@ -320,7 +307,7 @@ describe('flashcards', () => {
   })
 
   it('keeps an image a doc still shows when the card that had it is deleted, alone or with its deck', async () => {
-    const deck = await createDeck({ name: 'Bilder' }, database)
+    const deck = await createDeck({ name: 'Bilder', language: 'de' }, database)
     const image = (id: string) => ({ id, blob: new Blob(['x'], { type: 'image/png' }), width: 1, height: 1, fit: 'cover' as const })
     await database.images.bulkAdd([image('shared'), image('alone'), image('deck-shared')])
     const card = await quickAddCard({ english: 'dog', german: 'Hund', deckId: deck.id }, database)
@@ -359,9 +346,9 @@ describe('flashcards', () => {
   })
 
   it('moves a card with its progress and adds the directions the new deck practises', async () => {
-    const from = await createDeck({ name: 'Words only' }, database)
+    const from = await createDeck({ name: 'Words only', language: 'de' }, database)
     await database.decks.update(from.id, { directions: { imageToDe: false, enToDe: true, deToEn: false } })
-    const to = await createDeck({ name: 'Pictures' }, database)
+    const to = await createDeck({ name: 'Pictures', language: 'de' }, database)
     const card = await saveCard(
       { deckId: from.id, type: 'word', english: 'dog', german: 'Hund', gender: 'der', partOfSpeech: 'noun', emoji: '🐕', tags: [] },
       { kind: 'keep' },
@@ -387,16 +374,132 @@ describe('flashcards', () => {
       'dog,Hund,der,die Hunde,Der Hund spielt.,The dog plays.,"Animals, A1",German A1\n' +
       'cat,die Katze,,die Katzen,,,Animals,Tiere\n' +
       ',missing english,,,,,,\n'
-    const preview = parseCardsCsv(csv)
-    const verbs = parseCardsCsv('english,german,present\nto go,gehen,"gehe, gehst, geht, gehen, geht, gehen"\n')
+    const preview = parseCardsCsv(csv, 'de')
+    const verbs = parseCardsCsv('english,german,present\nto go,gehen,"gehe, gehst, geht, gehen, geht, gehen"\n', 'de')
     expect(verbs.rows[0].conjugation).toEqual({ present: 'gehe, gehst, geht, gehen, geht, gehen' })
     expect(preview.rows).toHaveLength(2)
     expect(preview.skipped).toHaveLength(1)
     expect(preview.rows[1]).toMatchObject({ german: 'Katze', gender: 'die', tags: ['Animals'] })
     const deck = (await database.decks.orderBy('order').first())!
-    const result = await importCsvRows(preview.rows, deck.id, database)
+    const result = await importCsvRows(preview.rows, deck.id, 'de', database)
     expect(result).toEqual({ cards: 2, newDecks: 2 })
     expect(await database.decks.filter((d) => d.name === 'Tiere').count()).toBe(1)
+  })
+})
+
+describe('the Learning language of a Deck', () => {
+  const word = (deckId: string) => ({ deckId, type: 'word' as const, english: 'dog', german: 'chien', tags: [] })
+
+  it('is stored when the Deck is made and stays when the Deck is edited', async () => {
+    const deck = await createDeck({ name: 'Animaux', language: 'fr' }, database)
+    expect(deck.language).toBe('fr')
+    await updateDeck(deck.id, { name: 'Les animaux', directions: { imageToDe: true, enToDe: true, deToEn: true } }, database)
+    expect(await database.decks.get(deck.id)).toMatchObject({ name: 'Les animaux', language: 'fr' })
+  })
+
+  it('keeps cards among Decks of the same one', async () => {
+    const french = await createDeck({ name: 'Animaux', language: 'fr' }, database)
+    const more = await createDeck({ name: 'Mots', language: 'fr' }, database)
+    const german = await createDeck({ name: 'Tiere', language: 'de' }, database)
+    // Decks from before there were several languages store none, and are German.
+    await database.decks.add({ ...german, id: 'old', name: 'Alt', language: undefined })
+    const card = await saveCard(word(french.id), { kind: 'keep' }, undefined, database)
+
+    const refusal = 'Cards move only between decks of the same language: "Alt" is German, and the card is French.'
+    await expect(moveCard(card.id, 'old', database)).rejects.toThrow(refusal)
+    await expect(saveCard(word('old'), { kind: 'keep' }, card.id, database)).rejects.toThrow(refusal)
+    expect((await database.cards.get(card.id))?.deckId).toBe(french.id)
+
+    await moveCard(card.id, more.id, database)
+    expect((await database.cards.get(card.id))?.deckId).toBe(more.id)
+    const hund = await saveCard({ ...word(german.id), german: 'Hund' }, { kind: 'keep' }, undefined, database)
+    await saveCard({ ...word('old'), german: 'Hund' }, { kind: 'keep' }, hund.id, database)
+    expect((await database.cards.get(hund.id))?.deckId).toBe('old')
+  })
+
+  it('decides which Decks a CSV import goes to: a name counts only inside one language', async () => {
+    const german = await createDeck({ name: 'Food', language: 'de' }, database)
+    const csv = 'french,english,kind,gender,feminine,future,deck\n' +
+      'le pain,bread,,,,,Food\n' +
+      'beau,beautiful,adjective,,belle,,food\n' +
+      "l'école,school,noun,f,,,\n" +
+      'aller,to go,verb,,,"irai, iras, ira, irons, irez, iront",Food\n'
+    const { rows } = parseCardsCsv(csv, 'fr')
+    const fallback = await createDeck({ name: 'Mots', language: 'fr' }, database)
+    expect(await importCsvRows(rows, fallback.id, 'fr', database)).toEqual({ cards: 4, newDecks: 1 })
+    const french = (await database.decks.toArray()).find((d) => d.name === 'Food' && d.language === 'fr')!
+    expect(await database.cards.where('deckId').equals(french.id).count()).toBe(3)
+    expect(await database.cards.where('deckId').equals(german.id).count()).toBe(0)
+    const cards = await database.cards.toArray()
+    expect(cards.find((c) => c.german === 'beau')).toMatchObject({ feminine: 'belle', partOfSpeech: 'adjective' })
+    expect(cards.find((c) => c.german === "l'école")).toMatchObject({ nounGender: 'f', partOfSpeech: 'noun', deckId: fallback.id })
+    expect(cards.find((c) => c.german === 'aller')?.conjugation).toEqual({ future: 'irai, iras, ira, irons, irez, iront' })
+  })
+
+  it('is the one each card pack Deck names, matched here by id or by name in that language', async () => {
+    const german = await createDeck({ name: 'Animals', language: 'de' }, database)
+    const french = await createDeck({ name: 'Animaux', language: 'fr' }, database)
+    const pack = parseCardPack({
+      format: 'lernzeit-cards',
+      version: 1,
+      decks: [
+        { id: 'fr-animals', name: 'Animals', language: 'fr' },
+        { id: 'fr-animaux', name: 'animaux', language: 'fr' },
+        { id: 'en-animals', name: 'Animals', language: 'en' },
+        { id: german.id, name: 'Something else', language: 'de' },
+      ],
+      cards: [
+        { id: 'c-1', deckId: 'fr-animals', english: 'fox', german: 'le renard' },
+        { id: 'c-2', deckId: 'fr-animaux', english: 'cat', german: 'le chat' },
+        { id: 'c-3', deckId: 'en-animals', english: 'ثعلب', german: 'fox' },
+        { id: 'c-4', deckId: german.id, english: 'dog', german: 'Hund' },
+      ],
+    })
+    expect(await writeCardPack(await prepareCardPack(pack), {}, database)).toMatchObject({ cards: 4, newDecks: 2 })
+    expect(await database.decks.get('fr-animals')).toMatchObject({ name: 'Animals', language: 'fr' })
+    expect(await database.decks.get('en-animals')).toMatchObject({ name: 'Animals', language: 'en' })
+    expect(await database.cards.get('c-2')).toMatchObject({ deckId: french.id })
+    expect(await database.cards.get('c-4')).toMatchObject({ deckId: german.id })
+    expect(() => parseCardPack({ format: 'lernzeit-cards', version: 1, decks: [{ id: 'a', name: 'A', language: 'es' }], cards: [] })).toThrow('Deck "A" has an unknown language "es"')
+  })
+
+  it('is German for a card pack Deck that names none', async () => {
+    const french = await createDeck({ name: 'Animals', language: 'fr' }, database)
+    const pack = parseCardPack({ format: 'lernzeit-cards', version: 1, decks: [{ id: 'animals', name: 'Animals' }], cards: [{ id: 'a-1', deckId: 'animals', english: 'fox', german: 'Fuchs' }] })
+    expect(await writeCardPack(await prepareCardPack(pack), {}, database)).toMatchObject({ cards: 1, newDecks: 1 })
+    expect(await database.decks.get('animals')).toMatchObject({ language: 'de' })
+    expect(await database.cards.where('deckId').equals(french.id).count()).toBe(0)
+  })
+})
+
+describe('the Learning language of a story, Question and grammar topic', () => {
+  const story = { title: 'Au parc', text: 'Le chat joue.', tags: [] }
+  const question = { set: 'Travail', question: 'Que fais-tu ?', tags: [] }
+  const topic = { title: 'Les articles', group: 'Noms', rule: 'le, la, les', examples: [], exercises: [], drill: undefined }
+
+  it('is stored when it is made and stays when it is edited, whatever the User learns then', async () => {
+    const { id: storyId } = await saveStory({ ...story, language: 'fr' }, undefined, database)
+    const { id: questionId } = await saveQuestion({ ...question, language: 'fr' }, undefined, database)
+    const { id: topicId } = await saveTopic({ ...topic, language: 'fr' }, undefined, database)
+    await saveStory({ ...story, title: 'Dans le parc', language: 'de' }, storyId, database)
+    await saveQuestion({ ...question, set: 'Le travail', language: 'de' }, questionId, database)
+    await saveTopic({ ...topic, rule: 'le, la, l’, les', language: 'de' }, topicId, database)
+    expect(await database.stories.get(storyId)).toMatchObject({ title: 'Dans le parc', language: 'fr' })
+    expect(await database.questions.get(questionId)).toMatchObject({ set: 'Le travail', language: 'fr' })
+    expect(await database.grammarTopics.get(topicId)).toMatchObject({ rule: 'le, la, l’, les', language: 'fr' })
+  })
+
+  it('stays unnamed on those from before there were several, which are German', async () => {
+    const old = { createdAt: 1, updatedAt: 1 }
+    await database.stories.put({ ...story, ...old, id: 'old' })
+    await database.questions.put({ ...question, ...old, id: 'old' })
+    await database.grammarTopics.put({ ...topic, ...old, id: 'old' })
+    await saveStory({ ...story, title: 'Neu', language: 'fr' }, 'old', database)
+    await saveQuestion({ ...question, set: 'Neu', language: 'fr' }, 'old', database)
+    await saveTopic({ ...topic, title: 'Neu', language: 'fr' }, 'old', database)
+    expect(await database.stories.get('old')).not.toHaveProperty('language')
+    expect(await database.questions.get('old')).not.toHaveProperty('language')
+    expect(await database.grammarTopics.get('old')).not.toHaveProperty('language')
   })
 })
 
@@ -414,7 +517,7 @@ describe('tasks', () => {
 })
 
 describe('stories', () => {
-  it('seeds the starter stories once, linked to German, and adds back deleted ones', async () => {
+  it('keeps the order of the list, with every story linked to German', async () => {
     const stories = await database.stories.orderBy('createdAt').reverse().toArray()
     expect(stories).toHaveLength(103)
     // Newest first keeps the list's order: the longer first stories, then the easy ones by theme.
@@ -423,10 +526,6 @@ describe('stories', () => {
     expect(stories.every((s) => s.topicId === stories[0].topicId)).toBe(true)
     expect(await database.storyReading.count()).toBe(0)
     expect(stories[0].topicId).toBe(await germanId())
-    expect(await addStarterContent('stories', database)).toBe(0)
-    await deleteStory('story-0002', database)
-    expect(await addStarterContent('stories', database)).toBe(1)
-    expect(await database.stories.count()).toBe(103)
   })
 
   it('writes every starter story with starter words and a translation that lines up', async () => {
@@ -447,25 +546,25 @@ describe('stories', () => {
   it('saves a story tidied up, and keeps its history when edited', async () => {
     expect(parseLevel(' b1')).toBe('B1')
     expect(parseLevel('D7')).toBeUndefined()
-    const story = await saveStory({ title: '  Mein Tag ', text: '\nIch lerne Deutsch.\n', translation: '   ', level: 'B1', topicId: '', tags: ['me', ' me ', ''] }, undefined, database)
+    const story = await saveStory({ language: 'de', title: '  Mein Tag ', text: '\nIch lerne Deutsch.\n', translation: '   ', level: 'B1', topicId: '', tags: ['me', ' me ', ''] }, undefined, database)
     expect(story).toMatchObject({ title: 'Mein Tag', text: 'Ich lerne Deutsch.', translation: undefined, level: 'B1', topicId: undefined, tags: ['me'] })
     await markStoryRead(story.id, database)
     await markStoryOpened(story.id, database)
     vi.setSystemTime(at(2026, 10, 15, 9, 0))
-    const edited = await saveStory({ title: 'Mein Tag', text: 'Ich lerne viel Deutsch.', level: undefined, tags: [] }, story.id, database)
+    const edited = await saveStory({ language: 'de', title: 'Mein Tag', text: 'Ich lerne viel Deutsch.', level: undefined, tags: [] }, story.id, database)
     expect(edited).toMatchObject({ id: story.id, createdAt: story.createdAt, text: 'Ich lerne viel Deutsch.' })
     expect(edited.updatedAt).toBeGreaterThan(story.updatedAt)
     // Reading it is the User's own, apart from the story: editing keeps it.
     expect(await readStory(story.id, database)).toMatchObject({ readCount: 1, openedAt: at(2026, 10, 14, 14, 2).getTime() })
-    await expect(saveStory({ title: ' ', text: 'x', tags: [] }, undefined, database)).rejects.toThrow('title')
-    await expect(saveStory({ title: 'x', text: ' ', tags: [] }, undefined, database)).rejects.toThrow('needs some text')
+    await expect(saveStory({ language: 'de', title: ' ', text: 'x', tags: [] }, undefined, database)).rejects.toThrow('title')
+    await expect(saveStory({ language: 'de', title: 'x', text: ' ', tags: [] }, undefined, database)).rejects.toThrow('needs some text')
   })
 
   it('keeps the teaching notes when the story is edited', async () => {
     const note = { word: 'lerne', sentence: 'Ich lerne Deutsch.', baseForm: 'lernen', partOfSpeech: 'verb', translation: 'learn' }
-    const story = await saveStory({ title: 'Mein Tag', text: 'Ich lerne Deutsch.', tags: [], words: [note] }, undefined, database)
+    const story = await saveStory({ language: 'de', title: 'Mein Tag', text: 'Ich lerne Deutsch.', tags: [], words: [note] }, undefined, database)
     // The editor sends only its own fields.
-    await saveStory({ title: 'Neu', text: story.text, level: 'A1', topicId: story.topicId, tags: story.tags }, story.id, database)
+    await saveStory({ language: 'de', title: 'Neu', text: story.text, level: 'A1', topicId: story.topicId, tags: story.tags }, story.id, database)
     expect(await database.stories.get(story.id)).toMatchObject({ title: 'Neu', words: [note] })
   })
 
@@ -501,7 +600,7 @@ describe('stories', () => {
 })
 
 describe('questions', () => {
-  it('seeds the starter questions once, in sets, and adds back deleted ones', async () => {
+  it('holds its questions in sets', async () => {
     const questions = await database.questions.toArray()
     expect(questions).toHaveLength(45)
     expect(groupBySet(questions).map((g) => g.set)).toEqual([
@@ -520,34 +619,30 @@ describe('questions', () => {
       expect(q.words?.length, q.id).toBeGreaterThanOrEqual(4)
     }
     expect(await database.answers.count()).toBe(0)
-    expect(await addStarterContent('questions', database)).toBe(0)
-    await deleteQuestion('question-0004', database)
-    expect(await addStarterContent('questions', database)).toBe(1)
-    expect(await database.questions.count()).toBe(45)
   })
 
   it('saves a question tidied up, and keeps its date when edited', async () => {
     const question = await saveQuestion(
-      { set: '  ', question: ' Was ist dein Beruf? ', english: ' ', suggested: '', level: 'a2' as 'A2', tags: ['x', ' x'] },
+      { language: 'de', set: '  ', question: ' Was ist dein Beruf? ', english: ' ', suggested: '', level: 'a2' as 'A2', tags: ['x', ' x'] },
       undefined,
       database,
     )
     expect(question).toMatchObject({ set: DEFAULT_SET, question: 'Was ist dein Beruf?', english: undefined, suggested: undefined, words: undefined, level: 'A2', tags: ['x'] })
     expect(parseWords(' Lehrer, die  Ärztin;;\narbeiten als ')).toEqual(['Lehrer', 'die  Ärztin', 'arbeiten als'])
-    const withWords = await saveQuestion({ set: 'Arbeit', question: 'Wo arbeitest du?', words: ['bei', ' die  Firma ', 'Bei', ''], tags: [] }, undefined, database)
+    const withWords = await saveQuestion({ language: 'de', set: 'Arbeit', question: 'Wo arbeitest du?', words: ['bei', ' die  Firma ', 'Bei', ''], tags: [] }, undefined, database)
     expect(withWords.words).toEqual(['bei', 'die Firma'])
     vi.setSystemTime(at(2026, 10, 15, 9, 0))
     await saveMyAnswer(question.id, ' Ich bin Entwickler. ', database)
-    const edited = await saveQuestion({ ...question, set: ' Arbeit  und Schule ' }, question.id, database)
+    const edited = await saveQuestion({ ...question, language: 'de', set: ' Arbeit  und Schule ' }, question.id, database)
     expect(edited).toMatchObject({ id: question.id, set: 'Arbeit und Schule', createdAt: question.createdAt })
     // The User's own answer is kept apart from the question, tidied, and stays when it is edited.
     expect((await readQuestions(database)).find((q) => q.id === question.id)?.myAnswer).toBe('Ich bin Entwickler.')
     expect(edited.updatedAt).toBeGreaterThan(question.updatedAt)
-    await expect(saveQuestion({ set: 'x', question: '  ', tags: [] }, undefined, database)).rejects.toThrow('needs some text')
+    await expect(saveQuestion({ language: 'de', set: 'x', question: '  ', tags: [] }, undefined, database)).rejects.toThrow('needs some text')
   })
 
   it('keeps every typed answer, and deletes them with their question', async () => {
-    const { id } = await saveQuestion({ set: 'Arbeit', question: 'Wo arbeitest du?', tags: [] }, undefined, database)
+    const { id } = await saveQuestion({ language: 'de', set: 'Arbeit', question: 'Wo arbeitest du?', tags: [] }, undefined, database)
     expect(await saveResponse(id, '   ', database)).toBeUndefined()
     const first = await saveResponse(id, ' Ich arbeite in Berlin. ', database)
     vi.setSystemTime(at(2026, 10, 15, 9, 0))
@@ -607,7 +702,7 @@ describe('drills', () => {
 
   it('has a full conjugation for every starter verb', async () => {
     for (const card of (await database.cards.toArray()).filter((c) => c.verbForms)) {
-      for (const tense of TENSES) expect(formsOf(card.conjugation?.[tense]), `${card.german} ${tense}`).toHaveLength(6)
+      for (const tense of tensesOf('de')) expect(formsOf(card.conjugation?.[tense]), `${card.german} ${tense}`).toHaveLength(6)
     }
   })
 
@@ -652,7 +747,6 @@ describe('drills', () => {
     await deleteDeck(second.deckId, database)
     expect(await database.drillStats.count()).toBe(0)
   })
-
 
   it('backs up drill stats and restores backups made before drills', async () => {
     await database.images.clear()
@@ -755,7 +849,7 @@ describe('grammar', () => {
     }
   })
 
-  it('installs the topics once in a German install from before packs, and adds back deleted ones on request', async () => {
+  it('installs the topics once in a German install from before packs', async () => {
     const all = (await germanTopics()).length
     // As seeded before the grammar course: no topics, and the grammar never synced.
     await database.grammarTopics.clear()
@@ -763,10 +857,9 @@ describe('grammar', () => {
     await database.kv.put({ key: KV_KEYS.seeded, value: Date.now() })
     expect(await syncStarterTopics(database)).toEqual({ added: all, updated: 0 })
     await deleteTopic('grammar-005', database)
-    // Once means once: a deleted topic stays deleted until you ask for it.
+    // Once means once: a deleted topic stays deleted.
     expect(await syncStarterTopics(database)).toEqual({ added: 0, updated: 0 })
-    expect(await addStarterContent('topics', database)).toBe(1)
-    expect(await database.grammarTopics.count()).toBe(all)
+    expect(await database.grammarTopics.count()).toBe(all - 1)
   })
 
   it('leaves a new install without topics: the packs bring their own', async () => {
@@ -785,7 +878,7 @@ describe('grammar', () => {
     // As installed by an older version: fewer exercises, no explanations, one exercise since removed.
     const old = { ...plain, exercises: [...plain.exercises.slice(0, 3).map(({ id, text, en }) => ({ id, text, en })), { id: 'grammar-001-99', text: 'Alt {{x}}.' }] }
     await database.grammarTopics.put(old)
-    await saveTopic({ ...edited, summary: 'My own words' }, edited.id, database)
+    await saveTopic({ ...edited, language: 'de', summary: 'My own words' }, edited.id, database)
     await saveExerciseAnswer('grammar-001', 'grammar-001-01', false, database)
     await saveExerciseAnswer('grammar-001', 'grammar-001-99', false, database)
     await deleteTopic('grammar-003', database)
@@ -803,6 +896,7 @@ describe('grammar', () => {
   it('saves a topic tidied up, and drops the scores of removed exercises', async () => {
     const topic = await saveTopic(
       {
+        language: 'de',
         title: '  Der  Dativ ',
         group: ' ',
         rule: ' Wem? ',
@@ -818,11 +912,11 @@ describe('grammar', () => {
     await saveExerciseAnswer(topic.id, 'x1', false, database)
     await saveExerciseAnswer(topic.id, 'x2', false, database)
     expect(await database.exerciseStats.get('x1')).toMatchObject({ topicId: topic.id, wrong: 1, score: 2 })
-    await saveTopic({ ...topic, exercises: [topic.exercises[1]] }, topic.id, database)
+    await saveTopic({ ...topic, language: 'de', exercises: [topic.exercises[1]] }, topic.id, database)
     expect((await database.exerciseStats.toArray()).map((s) => s.id)).toEqual(['x2'])
     await deleteTopic(topic.id, database)
     expect(await database.exerciseStats.count()).toBe(0)
-    await expect(saveTopic({ ...topic, title: ' ' }, undefined, database)).rejects.toThrow('title')
+    await expect(saveTopic({ ...topic, language: 'de', title: ' ' }, undefined, database)).rejects.toThrow('title')
   })
 
   it('mixes questions about your cards into a linked topic', async () => {
@@ -906,6 +1000,21 @@ describe('speech clips', () => {
   })
 })
 
+describe('removing the Thorsten voice', () => {
+  it('deletes its clips and settings, and its browser voice becomes the German one', async () => {
+    await saveClip(clipKey('de_DE-thorsten-medium', 'der Hund'), new Blob(['wav']), database)
+    await saveClip(clipKey('other-voice', 'der Hund'), new Blob(['wav']), database)
+    await database.kv.put({ key: KV_KEYS.deviceSettings, value: { voiceEngine: 'thorsten', voiceURI: 'Google Deutsch', theme: 'dark' } })
+    await removeThorsten(database)
+    expect((await database.clips.toArray()).map((c) => c.key)).toEqual(['other-voice:der Hund'])
+    expect((await database.kv.get(KV_KEYS.deviceSettings))?.value).toEqual({ voices: { de: 'Google Deutsch' }, theme: 'dark' })
+    expect((await getSettings(database)).voices).toEqual({ de: 'Google Deutsch' })
+    // Running it again changes nothing.
+    await removeThorsten(database)
+    expect((await database.kv.get(KV_KEYS.deviceSettings))?.value).toEqual({ voices: { de: 'Google Deutsch' }, theme: 'dark' })
+  })
+})
+
 describe('time zone setting', () => {
   let database: LernzeitDB
   beforeEach(() => {
@@ -955,7 +1064,7 @@ describe('backups of the User’s own state', () => {
     await database.images.clear()
     const topicId = await germanId()
     const [question] = await readQuestions(database)
-    const story = await saveStory({ title: 'Im Park', text: 'Die Katze spielt.', tags: [], words: [] }, undefined, database)
+    const story = await saveStory({ language: 'de', title: 'Im Park', text: 'Die Katze spielt.', tags: [], words: [] }, undefined, database)
     const doc = await saveDoc({ title: 'Tipps', body: 'Lies.', folderId: DOC_ROOT, tags: [] }, undefined, database)
     await saveMyAnswer(question.id, 'Ich heiße Sam.', database)
     await markStoryRead(story.id, database)

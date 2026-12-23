@@ -1,142 +1,69 @@
-import { useEffect, useState } from 'react'
 import { Volume2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
-import { ProgressBar } from '@/components/ui/primitives'
 import { Field, Select } from '@/components/ui/form'
 import { useFeedback } from '@/components/ui/feedback'
 import { updateSettings } from '@/db/db'
-import { clearClips } from '@/data/clips'
-import { useLanguage, useSettings, useVoices } from '@/data/hooks'
+import { useSettings, useVoices } from '@/data/hooks'
+import { useOpenRouterVoices } from '@/data/openRouterVoices'
 import { speak, voiceOptions } from '@/data/voice'
-import { speechSupported } from '@/lib/speech'
-import { downloadThorsten, isThorstenDownloaded, removeThorsten, THORSTEN_SIZE_MB, thorstenSupported } from '@/lib/thorsten'
+import { LEARNING_LANGUAGES, type LearningLanguage } from '@lernzeit/core/languages'
+import { OPENROUTER_CHOICE, OPENROUTER_NOTICE, openRouterOptionLabel, type OpenRouterVoice } from '@lernzeit/core/openRouterVoices'
+import { chooseVoice, noVoiceMessage } from '@lernzeit/core/voices'
+import { cannotSpeakMessage, speechSupported } from '@/lib/speech'
+import { voiceFieldId } from '@/components/useSay'
 
-type Status = 'checking' | 'missing' | 'downloading' | 'ready' | 'unsupported'
+/** One voice per Learning language, from the browser's own voices or OpenRouter's when the cloud offers one. */
+export function VoiceFields() {
+  const offered = useOpenRouterVoices(true)
+  return (
+    <>
+      {LEARNING_LANGUAGES.map((language) => (
+        <VoiceField key={language.code} language={language} openRouter={offered[language.code]} />
+      ))}
+      {Object.keys(offered).length > 0 && <p className="text-small text-muted">{OPENROUTER_NOTICE}</p>}
+    </>
+  )
+}
 
-/** The voice card's id, so links such as /settings#voice open on it. */
-export const VOICE_ID = 'voice'
-
-/** Select value for the Thorsten voice; browser voices use their voiceURI, "" is automatic. */
-export const THORSTEN = 'thorsten'
-
-/**
- * One choice for the voice of the language you learn: one of the browser's
- * voices, or for German the offline Thorsten voice (downloaded the first time
- * it is picked).
- */
-export function VoiceField() {
+/** The voice that reads one Learning language: automatic, OpenRouter's, or one of the browser's voices of that language. */
+function VoiceField({ language, openRouter }: { language: LearningLanguage; openRouter?: OpenRouterVoice }) {
   const settings = useSettings()
-  const language = useLanguage()
-  const voices = useVoices(language.speech)
-  const { toast, confirm } = useFeedback()
-  const [status, setStatus] = useState<Status>(() => (thorstenSupported() ? 'checking' : 'unsupported'))
-  // Thorsten speaks German only.
-  const offerThorsten = status !== 'unsupported'
-  const [progress, setProgress] = useState(0)
+  const voices = useVoices(language.code)
+  const { toast } = useFeedback()
+  const id = voiceFieldId(language.code)
+  const chosen = settings.voices[language.code] ?? ''
+  const cloudLabel = openRouterOptionLabel(chosen, openRouter)
 
-  useEffect(() => {
-    if (status !== 'checking') return
-    let live = true
-    void isThorstenDownloaded().then((ok) => {
-      if (live) setStatus(ok ? 'ready' : 'missing')
+  const choose = (voiceURI: string) => void updateSettings({ voices: chooseVoice(settings.voices, language.code, voiceURI) })
+  const test = () =>
+    void speak(language.sample, voiceOptions(settings, language.code)).then((spoken) => {
+      if (!spoken) toast(cannotSpeakMessage(language.code))
     })
-    return () => {
-      live = false
-    }
-  }, [status])
 
-  const download = async () => {
-    setProgress(0)
-    setStatus('downloading')
-    try {
-      await downloadThorsten(setProgress)
-      await updateSettings({ voiceEngine: 'thorsten' })
-      setStatus('ready')
-      toast('The Thorsten voice is ready')
-    } catch (err) {
-      setStatus('missing')
-      console.error('Thorsten voice download failed', err)
-      const reason = err instanceof Error && err.message ? ` (${err.message})` : ''
-      toast(`Could not download the voice${reason}. Check your connection and try again.`, { tone: 'error' })
-    }
-  }
-
-  const remove = async () => {
-    const ok = await confirm({
-      title: 'Remove the Thorsten voice?',
-      body: `This frees about ${THORSTEN_SIZE_MB} MB and deletes its saved audio. The browser voice speaks until you download it again.`,
-      confirmLabel: 'Remove voice',
-      danger: true,
-    })
-    if (!ok) return
-    try {
-      await updateSettings({ voiceEngine: 'browser' })
-      await removeThorsten()
-      await clearClips()
-      setStatus('missing')
-    } catch {
-      toast('Could not remove the voice', { tone: 'error' })
-    }
-  }
-
-  const choose = (value: string) => {
-    if (value !== THORSTEN) void updateSettings({ voiceEngine: 'browser', voiceURI: value || undefined })
-    else if (status === 'ready') void updateSettings({ voiceEngine: 'thorsten' })
-    else if (status === 'missing') void download()
-  }
-
-  const thorstenOn = settings.voiceEngine === 'thorsten' && status === 'ready'
-  const hint =
-    status === 'downloading'
-      ? `Downloading the Thorsten voice (${THORSTEN_SIZE_MB} MB). The browser voice speaks until it is ready.`
-      : thorstenOn
-        ? 'Thorsten runs on this device and works without internet.'
-        : !speechSupported()
-          ? 'Speech is not supported in this browser.'
-          : !voices.length && offerThorsten
-            ? `This browser has no German voice. Pick Thorsten for a natural one (${THORSTEN_SIZE_MB} MB download).`
-            : !voices.length
-              ? `This browser has no ${language.name} voice. Your system's language settings can add one.`
-              : 'Voices come from your browser and system.'
+  const hint = !speechSupported()
+    ? `${cannotSpeakMessage(language.code)}.`
+    : !voices.length
+      ? `${noVoiceMessage(language.code)}. Your system's language settings can add one.`
+      : undefined
 
   return (
-    <div id={VOICE_ID} className="flex scroll-mt-20 flex-col gap-2">
-      <Field label={`${language.name} voice`} htmlFor="voice-select" hint={hint}>
+    <div id={id} className="scroll-mt-20">
+      <Field label={`${language.name} voice`} htmlFor={`${id}-select`} hint={hint}>
         <div className="flex gap-2">
-          <Select id="voice-select" className="flex-1" value={thorstenOn ? THORSTEN : (settings.voiceURI ?? '')} disabled={status === 'downloading'} onChange={(e) => choose(e.target.value)}>
-            {offerThorsten && (
-              <option value={THORSTEN}>Thorsten · natural, offline{status === 'ready' ? '' : ` (download ${THORSTEN_SIZE_MB} MB)`}</option>
-            )}
-            <option value="">Browser · automatic</option>
+          <Select id={`${id}-select`} className="flex-1" value={chosen} disabled={!voices.length && !openRouter} onChange={(e) => choose(e.target.value)}>
+            <option value="">Automatic</option>
+            {cloudLabel && <option value={OPENROUTER_CHOICE}>{cloudLabel}</option>}
             {voices.map((v) => (
               <option key={v.voiceURI} value={v.voiceURI}>
-                Browser · {v.name} ({v.lang})
+                {v.name} ({v.lang})
               </option>
             ))}
           </Select>
-          <Button variant="outline" iconOnly aria-label="Test voice" onClick={() => speak(language.sample, voiceOptions(settings))}>
+          <Button variant="outline" iconOnly aria-label={`Test the ${language.name} voice`} onClick={test}>
             <Volume2 size={17} strokeWidth={1.8} />
           </Button>
         </div>
       </Field>
-      {status === 'downloading' && (
-        <div className="flex items-center gap-3">
-          <ProgressBar value={progress} label="Downloading the Thorsten voice" className="flex-1" />
-          <span className="w-10 text-right text-small text-muted tabular-nums">{Math.round(progress * 100)}%</span>
-        </div>
-      )}
-      {status === 'ready' && (
-        <p className="text-small text-muted">
-          Thorsten voice by Thorsten Müller,{' '}
-          <a href="https://github.com/thorstenMueller/Thorsten-Voice" target="_blank" rel="noreferrer" className="text-sage-ink underline-offset-2 hover:underline">
-            Thorsten-Voice
-          </a>{' '}
-          (public domain).{' '}
-          <button type="button" onClick={() => void remove()} className="text-sage-ink underline-offset-2 hover:underline">
-            Remove it
-          </button>
-        </p>
-      )}
     </div>
   )
 }

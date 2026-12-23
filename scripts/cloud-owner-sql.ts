@@ -9,13 +9,15 @@
  *   the new password, and its browsers and devices are signed out. A new `password_set_at` also
  *   stops its MCP grants. Other Users are left alone.
  *
- * - On a fresh database, the first Admin's setup also puts the starter in the empty Library
- *   (starter-sql.ts). Later runs leave the Library alone.
+ * - On a fresh database, the first Admin's setup also puts the Starters in the empty Library: the
+ *   German one (starter-sql.ts), then the others, French and English (starter-add-sql.ts), each under
+ *   its own Topic. Later runs leave the Library alone.
  *
  * Each statement is one line, as `wrangler d1 execute --file` and D1's batch both take it.
  */
 import type { StoredPassword } from '../worker/src/password.ts'
-import { starterStatements, type StarterFile } from './starter-sql.ts'
+import { addStarterStatements } from './starter-add-sql.ts'
+import { SETTING_UP, starterStatements, type StarterFile } from './starter-sql.ts'
 
 /**
  * The id of the first User: the one owner's id before Users. Every MCP grant carries the id of the
@@ -37,7 +39,14 @@ export function adminStatements(email: string, stored: StoredPassword, now: numb
   ]
 }
 
-/** Everything `npm run cloud:owner` runs: the starter for an empty Library first, while there is no User yet, then the Admin. */
-export function cloudOwnerStatements(email: string, stored: StoredPassword, now: number, newId: string, starter: StarterFile): string[] {
-  return [...starterStatements(starter, now), ...adminStatements(email, stored, now, newId)]
+/**
+ * Everything `npm run cloud:owner` runs: the Starters for an empty Library first, while there is no
+ * User yet, then the Admin. `others` are added only while the German `starter` is being set up.
+ */
+export function cloudOwnerStatements(email: string, stored: StoredPassword, now: number, newId: string, starter: StarterFile, others: StarterFile[] = []): string[] {
+  return [
+    ...starterStatements(starter, now),
+    ...others.flatMap((other) => addStarterStatements(other, now, `starter-${other.topic.trim().toLowerCase()}`, { onlyWhile: SETTING_UP })),
+    ...adminStatements(email, stored, now, newId),
+  ]
 }

@@ -12,7 +12,7 @@ import { reviewsToWrite } from '@lernzeit/core/cardProgress'
 import { MAX_PUSH_BYTES, MAX_PUSH_CHANGES, SYNC_TABLES, imageMeta, type ImageMeta, type PullResponse, type SyncChange, type SyncTable } from '@lernzeit/core/sync'
 import { acceptablePulled, batchChanges, changeBytes, pendingNewer, refusal, splitOnRefusal } from '@lernzeit/core/syncRules'
 import type { StoredImage } from '@lernzeit/core/types'
-import { ApiError, OfflineError, ResyncNeededError, SignedOutError, getImage, pull, push, putImage } from './api'
+import { ApiError, OfflineError, ResyncNeededError, SignedOutError, UpdateNeededError, getImage, pull, push, putImage } from './api'
 import { MERGED_KEY, mergeIntoCloud } from './firstSignIn'
 import { applyRemote, onLocalChange } from './outbox'
 import { setSyncStatus, type SyncStatus } from './status'
@@ -367,6 +367,7 @@ export function withLock<T>(fn: () => Promise<T>): Promise<T> {
 function statusFor(error: unknown): SyncStatus {
   if (error instanceof SignedOutError) return { state: 'signedOut' }
   if (error instanceof OfflineError) return { state: 'offline' }
+  if (error instanceof UpdateNeededError) return { state: 'updateNeeded' }
   return { state: 'error', error: error instanceof Error ? error.message : String(error) }
 }
 
@@ -380,9 +381,9 @@ async function run(database: LernzeitDB): Promise<SyncResult> {
     try {
       pushed = await pushOutbox(database)
     } catch (error) {
-      // Offline or signed out, a pull would fail the same way. After any other failure this
+      // Offline, signed out or too old, a pull would fail the same way. After any other failure this
       // device still takes in the other devices' changes.
-      if (error instanceof OfflineError || error instanceof SignedOutError) throw error
+      if (error instanceof OfflineError || error instanceof SignedOutError || error instanceof UpdateNeededError) throw error
       pushFailure = error ?? new Error('The push failed.')
     }
     const pulled = await pullAll(database).catch((error) => (error instanceof ResyncNeededError ? resync(database) : Promise.reject(error)))
@@ -433,7 +434,8 @@ function begin(database: LernzeitDB): Promise<SyncResult> {
 /**
  * Pushes local changes and pulls the server's. While a sync runs, calling again queues one more
  * after it (shared by every caller meanwhile), so a change made during a sync is not left waiting.
- * Rejects with SignedOutError, OfflineError or ApiError; the sync status says the same.
+ * Rejects with SignedOutError, OfflineError, UpdateNeededError or another ApiError; the sync status
+ * says the same.
  */
 export function syncNow(database: LernzeitDB = db): Promise<SyncResult> {
   const name = database.name

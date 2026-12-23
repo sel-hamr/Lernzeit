@@ -2,7 +2,8 @@
  * The Worker's sync API in memory, for tests: push, pull, the two resets, images and sign-in, with the same
  * rules as worker/src/sync.ts. Newest `updatedAt` wins (a tie goes to the later arrival), each push
  * takes one `seq` for every record it changes, and pulling walks `(seq, tbl, id)` from a cursor. A
- * cursor the database went back past (`timeTravel`) is answered with 409 `{ resync: true }`.
+ * cursor the database went back past (`timeTravel`) is answered with 409 `{ resync: true }`, and a
+ * sync request without the sync version, or while `updateNeeded`, with 426.
  *
  * As on the Worker, Library records are one copy every User shares and every other record is the
  * signed-in User's own Progress (worker/src/partition.ts): `user` says who is signed in, and a pull
@@ -16,8 +17,13 @@ import {
   MAX_PUSH_CHANGES,
   MAX_RECORD_BYTES,
   SYNC_TABLES,
+  SYNC_VERSION,
+  SYNC_VERSION_HEADER,
+  UPDATE_NEEDED,
   isLibraryTable,
   isSynced,
+  keptByReset,
+  maySync,
   recordId,
   type PullResponse,
   type PulledChange,
@@ -60,6 +66,8 @@ export interface TestServer {
   password: string
   /** While true, every request fails as if the network were down. */
   offline: boolean
+  /** While true, this app is too old to sync, as after the Worker's sync version was raised. */
+  updateNeeded: boolean
   /** Milliseconds the server's clock runs ahead of this one; reset tombstones carry its time. */
   clockOffset: number
   /** The most changes one pull hands out; lower it to test paging. */
@@ -83,6 +91,7 @@ export interface TestServer {
   /**
    * As an Admin's `POST /api/sync/reset`: tombstones the Library with its image bytes and the Admin's
    * own Progress, and every other User's Progress on the deleted cards except those in `keepCards`.
+   * Both resets keep the current Learning language.
    */
   reset(keepCards?: readonly string[]): number
   /** The body of each `POST /api/sync/reset`, in order. */
@@ -100,6 +109,9 @@ export interface TestServer {
   /** Stores `record` as it is, in the Library or the signed-in User's Progress, as though it had been pushed. */
   put(record: Omit<ServerRecord, 'owner'>): void
 }
+
+/** What an app that is up to date sends with each sync request, for a test that calls the server itself. */
+export const SYNC_HEADERS = { [SYNC_VERSION_HEADER]: String(SYNC_VERSION) }
 
 /** The partition of the Library, as on the Worker. */
 export const LIBRARY = '*library'
@@ -139,6 +151,7 @@ function byPosition(a: ServerRecord, b: ServerRecord): number {
 export function createTestServer(): TestServer {
   let seq = 0
   let signedIn = true
+  const isOwnReset = (record: ServerRecord) => record.owner === server.user && !keptByReset(record.tbl, record.id)
 
   const server: TestServer = {
     records: new Map(),
@@ -148,6 +161,7 @@ export function createTestServer(): TestServer {
     email: 'owner@lernzeit.test',
     password: 'test-password',
     offline: false,
+    updateNeeded: false,
     clockOffset: 0,
     pageSize: MAX_PULL_CHANGES,
     role: 'admin',
@@ -162,12 +176,12 @@ export function createTestServer(): TestServer {
       const kept = new Set(keepCards)
       const onDeletedCard = (record: ServerRecord) =>
         CARD_PROGRESS.has(record.tbl) && !kept.has(String((record.data as { cardId?: unknown } | null)?.cardId))
-      const at = tombstone((record) => record.owner === LIBRARY || record.owner === server.user || onDeletedCard(record))
+      const at = tombstone((record) => record.owner === LIBRARY || isOwnReset(record) || onDeletedCard(record))
       server.blobs.clear()
       return at
     },
     resetProgress() {
-      return tombstone((record) => record.owner === server.user)
+      return tombstone(isOwnReset)
     },
     snapshot() {
       return { records: structuredClone(server.records), blobs: new Map(server.blobs), seq }
@@ -226,6 +240,7 @@ export function createTestServer(): TestServer {
       return json({ ok: true })
     }
     if (!signedIn) return json({ error: 'Signed out' }, 401)
+    if (url.pathname.startsWith('/api/sync/') && (server.updateNeeded || !maySync(request.headers.get(SYNC_VERSION_HEADER)))) return json({ error: UPDATE_NEEDED }, 426)
 
     if (route === 'POST /api/sync/push') {
       if (!isJson(request)) return json({ error: 'Send JSON (Content-Type: application/json).' }, 415)

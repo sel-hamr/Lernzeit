@@ -4,14 +4,20 @@
  * own (voice, theme, reminders) stay here (DEVICE_SETTING_KEYS), as on the web.
  */
 import { describeGoals, uniformGoals } from '@lernzeit/core/goals'
+import { LEARNING_LANGUAGES } from '@lernzeit/core/languages'
+import { chooseVoice, voicesFor } from '@lernzeit/core/voices'
 import { formatHM, WEEKDAYS, WEEKDAY_LONG } from '@lernzeit/core/time'
 import type { Deck, EndSound, ThemePref, TimerMode, TopicColor, TopicWithGoal, WeekGoals } from '@lernzeit/core/types'
-import * as Speech from 'expo-speech'
-import { Download, Layers, Plus, Trash2, Volume2 } from 'lucide-react-native'
+import { Layers, Plus, Trash2, Volume2 } from 'lucide-react-native'
 import { useEffect, useState } from 'react'
-import { Alert, StyleSheet, Text, View } from 'react-native'
-import { confirmDelete, notice } from '../notice'
-import { sayOptions, speak } from '../speech'
+import { StyleSheet, Text, View } from 'react-native'
+import { confirmDelete } from '../notice'
+import { explainNoVoice, phoneVoices, sayOptions, speak, type PhoneVoice } from '../speech'
+import { useOpenRouterVoices } from '../openRouterVoices'
+import { OPENROUTER_CHOICE, OPENROUTER_NOTICE, openRouterOptionLabel } from '@lernzeit/core/openRouterVoices'
+import { useDecks } from '../cards/data'
+import { directionName } from '../cards/directions'
+import { useLanguage } from '../data/learningLanguage'
 import { useToday } from '../data/useToday'
 import { createPrivateTopic, createTopic, deletePrivateTopic, readTopics, TOPIC_TABLES, updateTopic } from '../data/topics'
 import { useSaveSettings, useSettings } from '../data/settings'
@@ -21,11 +27,7 @@ import { useLiveQuery, useLocalLibrary } from '../store/live'
 import { TOPIC_COLOR_KEYS, useTheme } from '../theme'
 import { setUpNotifications } from '../timer/notify'
 import { isTime, normalTime } from '../timer/reminders'
-import { cancelThorstenDownload, downloadThorsten, removeThorsten, THORSTEN_MB, thorstenStatus, useThorstenStatus } from '../voice/thorsten'
 import { Button, Chip, Field, IconButton, Row, Section, SelectRow, Sheet, Stepper, Tile, ToggleRow } from '../ui'
-
-/** The Thorsten choice in the German voice list (phone voices are listed by their identifier). */
-const THORSTEN = 'thorsten'
 
 /** A row that does something ("Add a topic"): a soft tile with its icon and the label. */
 export function ActionRow({ label, icon, onPress, tone = 'normal', busy, disabled }: { label: string; icon: typeof Plus; onPress: () => void; tone?: 'normal' | 'accent' | 'danger'; busy?: boolean; disabled?: boolean }) {
@@ -193,13 +195,14 @@ function TopicSheet({
 export function DecksGroup() {
   const library = useLocalLibrary()
   const { colors } = useTheme()
-  const decks = useLiveQuery(['decks'], (l) => l.list<Deck>('decks').sort((a, b) => a.order - b.order), [])
+  const { name } = useLanguage()
+  const decks = useDecks()
   const [editing, setEditing] = useState<Deck>()
   const canEdit = useCanEditLibrary()
   if (decks.length === 0) return null
   return (
     <>
-      <Section title="Decks" hint="Name, daily limits and which directions are practised.">
+      <Section title="Decks" hint={`Your ${name} decks. Switch the language in Cards. Name, daily limits and which directions are practised.`}>
         {decks.map((d) => (
           <Row
             key={d.id}
@@ -223,14 +226,17 @@ export function DecksGroup() {
 
 function DeckSheet({ deck, onClose, onSave }: { deck: Deck; onClose: () => void; onSave: (deck: Deck) => void }) {
   const { colors, spacing, radius } = useTheme()
+  const language = useLanguage()
+  const word = language.name
+  const meaning = language.meaning.name
   const [name, setName] = useState(deck.name)
   const [newPerDay, setNew] = useState(deck.newPerDay)
   const [reviews, setReviews] = useState(deck.reviewsPerDay)
   const [dirs, setDirs] = useState(deck.directions)
   const toggles: { key: keyof Deck['directions']; label: string; hint: string }[] = [
-    { key: 'imageToDe', label: 'Picture to German', hint: 'See the picture, say the word.' },
-    { key: 'enToDe', label: 'English to German', hint: 'See the English, recall the German.' },
-    { key: 'deToEn', label: 'German to English', hint: 'See the German, recall the English.' },
+    { key: 'imageToDe', label: directionName('imageToDe', language), hint: 'See the picture, say the word.' },
+    { key: 'enToDe', label: directionName('enToDe', language), hint: `See the ${meaning}, recall the ${word}.` },
+    { key: 'deToEn', label: directionName('deToEn', language), hint: `See the ${word}, recall the ${meaning}.` },
   ]
   return (
     <Sheet
@@ -295,76 +301,53 @@ export function TimerGroup() {
 // ---------------------------------------------------------------- Audio
 
 export function AudioGroup() {
-  const { colors } = useTheme()
   const settings = useSettings()
   const save = useSaveSettings()
-  const thorsten = useThorstenStatus()
-  const [voices, setVoices] = useState<{ identifier: string; name: string }[]>([])
+  const language = useLanguage()
+  const [voices, setVoices] = useState<PhoneVoice[] | null>(null)
+  const offered = useOpenRouterVoices(true)
+  const anyOffered = Object.keys(offered).length > 0
+  // Asked for again here, so a voice installed since the app started shows.
   useEffect(() => {
     let live = true
-    Speech.getAvailableVoicesAsync()
-      .then((all) => live && setVoices(all.filter((v) => v.language?.toLowerCase().startsWith('de')).map((v) => ({ identifier: v.identifier, name: v.name }))))
-      .catch(() => {})
+    void phoneVoices(true).then((all) => live && setVoices(all))
     return () => {
       live = false
     }
   }, [])
-  const usingThorsten = settings.voiceEngine === 'thorsten'
-  const value = usingThorsten ? THORSTEN : (settings.voiceURI ?? '')
-  const display = usingThorsten ? 'Thorsten' : (voices.find((v) => v.identifier === settings.voiceURI)?.name ?? 'Phone default')
-
-  const download = async () => {
-    if (await downloadThorsten()) {
-      save({ voiceEngine: 'thorsten' })
-      notice('Thorsten is ready')
-    } else {
-      const now = thorstenStatus()
-      if (now.state === 'error') Alert.alert('The Thorsten voice did not download', `${now.message}
-
-The phone voice speaks until it does.`)
-    }
-  }
-  const choose = (v: string) => {
-    if (v !== THORSTEN) return save({ voiceEngine: 'browser', voiceURI: v || undefined })
-    if (thorsten.state === 'ready') return save({ voiceEngine: 'thorsten' })
-    if (thorsten.state === 'downloading') return
-    Alert.alert('Download the Thorsten voice?', `A natural German voice that works offline. It is ${THORSTEN_MB} MB, downloaded once; Wi-Fi is best.`, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Download', onPress: () => void download() },
-    ])
-  }
-  const remove = () =>
-    confirmDelete('Remove the Thorsten voice?', 'The voice and its saved audio are deleted from this phone. The phone voice speaks instead.', () => {
-      save({ voiceEngine: 'browser' })
-      void removeThorsten()
+  const test = () =>
+    void speak(language.sample, sayOptions(settings, language.code)).then((spoken) => {
+      if (!spoken) explainNoVoice(language.code)
     })
 
   return (
-    <Section title="Audio" hint="German is read aloud by Thorsten, an offline voice, or by a voice on this phone.">
-      <SelectRow
-        inline
-        label="German voice"
-        value={value}
-        display={display}
-        options={[{ value: THORSTEN, label: thorsten.state === 'ready' ? 'Thorsten' : `Thorsten (download, ${THORSTEN_MB} MB)` }, { value: '', label: 'Phone default' }, ...voices.map((v) => ({ value: v.identifier, label: v.name }))]}
-        onChange={choose}
-      />
-      {thorsten.state === 'downloading' ? (
-        <Row
-          title={`Downloading Thorsten… ${Math.round(thorsten.progress * 100)}%`}
-          subtitle="The phone voice speaks until it is ready."
-          left={
-            <Tile bg={colors.accentSoft} size={36}>
-              <Download size={18} strokeWidth={1.8} color={colors.accentInk} />
-            </Tile>
-          }
-          right={<Button label="Cancel" variant="soft" size="sm" onPress={cancelThorstenDownload} />}
-        />
-      ) : null}
+    <Section
+      title="Audio"
+      hint={`Each language is read by a voice on this phone${anyOffered ? ' or by OpenRouter' : ''}. More voices come from the phone's text-to-speech settings.${anyOffered ? ` ${OPENROUTER_NOTICE}` : ''}`}
+    >
+      {LEARNING_LANGUAGES.map(({ code, name }) => {
+        const own = voicesFor(voices ?? [], code)
+        const openRouter = offered[code]
+        const chosen = own.find((v) => v.id === settings.voices[code])
+        const cloudLabel = openRouterOptionLabel(settings.voices[code], openRouter)
+        const onOpenRouter = settings.voices[code] === OPENROUTER_CHOICE && cloudLabel
+        const cloudOption = cloudLabel ? [{ value: OPENROUTER_CHOICE, label: cloudLabel }] : []
+        return (
+          <SelectRow
+            key={code}
+            inline
+            label={`${name} voice`}
+            value={onOpenRouter ? OPENROUTER_CHOICE : (chosen?.id ?? '')}
+            display={onOpenRouter ? cloudLabel : (chosen?.name ?? (voices && !own.length ? 'None on this phone' : 'Automatic'))}
+            options={[{ value: '', label: 'Automatic' }, ...cloudOption, ...own.map((v) => ({ value: v.id, label: v.name }))]}
+            disabled={!own.length && !openRouter}
+            onChange={(v) => save({ voices: chooseVoice(settings.voices, code, v) })}
+          />
+        )
+      })}
       <Stepper label="Speed" value={Math.round(settings.speechRate * 100)} step={5} min={50} max={150} unit="%" onChange={(v) => save({ speechRate: v / 100 })} />
-      <ToggleRow label="Play audio on reveal" hint="Say the German word when the answer shows." value={settings.autoPlayAudio} onChange={(v) => save({ autoPlayAudio: v })} />
-      <ActionRow label="Test voice" icon={Volume2} onPress={() => speak('Guten Tag, wie geht es dir?', sayOptions(settings))} />
-      {thorsten.state === 'ready' ? <ActionRow label="Remove Thorsten voice" icon={Trash2} tone="danger" onPress={remove} /> : null}
+      <ToggleRow label="Play audio on reveal" hint={`Say the ${language.name} word when the answer shows.`} value={settings.autoPlayAudio} onChange={(v) => save({ autoPlayAudio: v })} />
+      <ActionRow label={`Test the ${language.name} voice`} icon={Volume2} onPress={test} />
     </Section>
   )
 }

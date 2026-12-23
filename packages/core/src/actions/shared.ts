@@ -1,5 +1,7 @@
+import { LANGUAGE_CODE_LIST, LANGUAGE_CODES, isLanguageCode, languageOf, learningLanguage, readLanguageCode, type LanguageCode } from '../languages'
 import type { LibraryReader, LibraryStore } from '../library'
-import { BridgeError, type ActionName, type ActionParams, type ActionResult } from '../protocol'
+import { BridgeError, type ActionName, type ActionParams, type ActionResult, type LanguageChoice, type ReadIn } from '../protocol'
+import { LEARNING_LANGUAGE_KEY } from '../sync'
 import { localDateTimeIn } from '../time'
 import type { Deck, Topic } from '../types'
 
@@ -66,9 +68,71 @@ export async function findTopic(ctx: ActionContext, nameOrId: string, options: {
   return topic
 }
 
-export async function findDeck(ctx: ActionContext, nameOrId: string): Promise<Deck> {
+/* ------------------------------------------------- Learning languages ---- */
+
+/**
+ * The User's current Learning language, from their synced `kv/learningLanguage`. Until a new User
+ * has picked one it is German. Claude reads it and never writes it, so what Claude saves meanwhile
+ * does not stop the first screen from asking (docs/languages.md, "The first sign-in").
+ */
+export async function currentLanguage(ctx: ActionContext): Promise<LanguageCode> {
+  const row = await ctx.store.get<{ value?: unknown }>('kv', LEARNING_LANGUAGE_KEY)
+  return readLanguageCode(row?.value)
+}
+
+/** The Learning language a tool that adds material names, which it must. An AI app could send anything. */
+export function requiredLanguage(value: unknown): LanguageCode {
+  if (!isLanguageCode(value)) throw invalid(`Name the Learning language in language: ${LANGUAGE_CODE_LIST}.`)
+  return value
+}
+
+/** The language a list tool reads: the one asked for, `all`, or else the User's current one. */
+export async function languageToRead(ctx: ActionContext, asked: unknown): Promise<LanguageChoice> {
+  if (asked === undefined || asked === null) return currentLanguage(ctx)
+  if (asked === 'all') return 'all'
+  if (!isLanguageCode(asked)) throw invalid(`language is ${LANGUAGE_CODE_LIST}, or all for every language.`)
+  return asked
+}
+
+/** Whether a record is in the language read. */
+export const inChoice = (language: LanguageChoice) => (record: { language?: LanguageCode }) => language === 'all' || languageOf(record) === language
+
+/** What a list answer says it read, with how many of `records` each other language has. */
+export function readIn(language: LanguageChoice, records: { language?: LanguageCode }[]): ReadIn {
+  if (language === 'all') return { language }
+  const otherLanguages: Partial<Record<LanguageCode, number>> = {}
+  for (const code of LANGUAGE_CODES) if (code !== language) otherLanguages[code] = records.filter((r) => languageOf(r) === code).length
+  return { language, otherLanguages }
+}
+
+export const languageName = (code: LanguageCode) => learningLanguage(code).name
+
+/**
+ * The one record a name gives, or undefined for none. A name used in more than one language is
+ * refused, listing each id and language, so Claude names it by id; an id always works.
+ */
+export function oneNamed<T extends { id: string; language?: LanguageCode }>(matches: T[], what: string, name: string): T | undefined {
+  const languages = new Set(matches.map(languageOf))
+  if (languages.size > 1) {
+    const each = matches.map((m) => `${m.id} (${languageName(languageOf(m))})`).join(', ')
+    throw invalid(`"${name.trim()}" is a ${what} in more than one language: ${each}. Use its id.`)
+  }
+  return matches[0]
+}
+
+/**
+ * A Deck by id, or by name: in `language` when one is given, else in any language, refused when the
+ * name is used in several.
+ */
+export async function findDeck(ctx: ActionContext, nameOrId: string, language?: LanguageCode): Promise<Deck> {
   const decks = await sortedDecks(ctx)
-  const deck = decks.find((d) => d.id === nameOrId) ?? decks.find((d) => key(d.name) === key(nameOrId))
-  if (!deck) throw new BridgeError('deck_not_found', `No deck named "${nameOrId}". Decks: ${nameList(decks)}.`)
+  const byRefId = decks.find((d) => d.id === nameOrId)
+  if (byRefId) return byRefId
+  const named = decks.filter((d) => key(d.name) === key(nameOrId) && (!language || languageOf(d) === language))
+  const deck = oneNamed(named, 'deck', nameOrId)
+  if (!deck) {
+    const known = language ? decks.filter((d) => languageOf(d) === language) : decks
+    throw new BridgeError('deck_not_found', `No ${language ? `${languageName(language)} ` : ''}deck named "${nameOrId}". Decks: ${nameList(known)}.`)
+  }
   return deck
 }

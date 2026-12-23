@@ -25,22 +25,23 @@ import {
   type SentenceListItem,
   type UpdateSentenceParams,
 } from '../protocol'
+import { languageOf, type LanguageCode } from '../languages'
+import { meaningProblem, noteGenderProblem } from '../wordCards'
 import { sentenceKey, sentenceWords, wordNotesProblem } from '../sentences'
 import { foldText } from '../text'
-import type { Gender, GrammarTopic, Sentence, SentenceStudy, SentenceWord } from '../types'
+import type { GrammarTopic, Sentence, SentenceStudy, SentenceWord } from '../types'
 import { grammarTopicFinder } from './grammar'
-import { byId, invalid, localDateTime, page, type ActionContext } from './shared'
+import { byId, inChoice, invalid, languageName, languageToRead, localDateTime, oneNamed, page, readIn, requiredLanguage, type ActionContext } from './shared'
 
-const GENDERS: readonly Gender[] = ['der', 'die', 'das']
 
 /**
  * Sentence `n` (from 1) of the call, trimmed and with only the fields a Sentence has, or an
  * `invalid_input` that names it. An AI app could send anything; the type only covers well-formed calls.
  */
-function cleanSentence(input: NewSentence, n: number): NewSentence {
+function cleanSentence(input: NewSentence, n: number, language: LanguageCode): NewSentence {
   const refuse = (problem: string): never => {
-    const german = typeof input?.german === 'string' ? ` ("${input.german.trim()}")` : ''
-    throw invalid(`Sentence ${n}${german}: ${problem}`)
+    const shown = typeof input?.text === 'string' ? ` ("${input.text.trim()}")` : ''
+    throw invalid(`Sentence ${n}${shown}: ${problem}`)
   }
   const text = (value: unknown, name: string, max = MAX_SENTENCE_NOTE_TEXT): string => {
     if (typeof value !== 'string' || !value.trim()) return refuse(`${name} is missing.`)
@@ -52,14 +53,17 @@ function cleanSentence(input: NewSentence, n: number): NewSentence {
   const list = <T>(value: T[] | undefined, name: string): T[] => (Array.isArray(value) ? value : refuse(`${name} must be a list.`))
 
   if (typeof input !== 'object' || input === null) return refuse('send it as an object.')
-  const german = text(input.german, 'german', MAX_SENTENCE_CHARS)
-  if (sentenceWords(german).length > MAX_SENTENCE_WORDS) refuse(`keep it to ${MAX_SENTENCE_WORDS} words.`)
+  const sentenceText = text(input.text, 'text', MAX_SENTENCE_CHARS)
+  if (sentenceWords(sentenceText, language).length > MAX_SENTENCE_WORDS) refuse(`keep it to ${MAX_SENTENCE_WORDS} words.`)
   const grammar = list(input.grammar, 'grammar')
   if (grammar.length < 1 || grammar.length > MAX_SENTENCE_GRAMMAR) refuse(`write 1 to ${MAX_SENTENCE_GRAMMAR} grammar points.`)
 
+  const translation = text(input.translation, 'translation', MAX_SENTENCE_CHARS)
+  const script = meaningProblem(language, translation)
+  if (script) refuse(`the translation: ${script}`)
   const clean: NewSentence = {
-    german,
-    translation: text(input.translation, 'translation', MAX_SENTENCE_CHARS),
+    text: sentenceText,
+    translation,
     source: optional(input.source, 'source', MAX_SENTENCE_SOURCE),
     grammar: grammar.map((point, i) => ({
       rule: text(point?.rule, `grammar ${i + 1}'s rule`),
@@ -69,7 +73,8 @@ function cleanSentence(input: NewSentence, n: number): NewSentence {
     words: list(input.words, 'words').map((note, i): NewSentenceWord => {
       const name = (field: string) => `note ${i + 1}'s ${field}`
       if (typeof note !== 'object' || note === null) return refuse(`note ${i + 1} must be an object.`)
-      if (note.gender !== undefined && !GENDERS.includes(note.gender)) refuse(`${name('gender')} must be der, die or das.`)
+      const gender = noteGenderProblem(note, language)
+      if (gender) refuse(`note ${i + 1} (${typeof note.word === 'string' ? note.word.trim() : '?'}): ${gender}`)
       const alsoTap = note.alsoTap === undefined ? [] : list(note.alsoTap, name('alsoTap'))
       const why = note.whyHere
       if (typeof why !== 'object' || why === null) return refuse(`${name('whyHere')} is missing.`)
@@ -79,6 +84,7 @@ function cleanSentence(input: NewSentence, n: number): NewSentence {
         baseForm: text(note.baseForm, name('baseForm')),
         partOfSpeech: text(note.partOfSpeech, name('partOfSpeech')),
         gender: note.gender,
+        nounGender: note.nounGender,
         translation: text(note.translation, name('translation')),
         meaning: text(note.meaning, name('meaning')),
         whyHere: {
@@ -91,7 +97,7 @@ function cleanSentence(input: NewSentence, n: number): NewSentence {
       }
     }),
   }
-  const problem = wordNotesProblem(clean.german, clean.words)
+  const problem = wordNotesProblem(clean.text, clean.words, language)
   if (problem) refuse(problem)
   return clean
 }
@@ -105,11 +111,12 @@ function defined<T extends object>(value: T): T {
 }
 
 /** A clean Sentence as it is stored, its grammar topics linked by id. */
-function toSentence(input: NewSentence, findTopic: (ref: string) => GrammarTopic, base: Pick<Sentence, 'id' | 'createdAt' | 'updatedAt'>): Sentence {
+function toSentence(input: NewSentence, findTopic: (ref: string) => GrammarTopic, base: Pick<Sentence, 'id' | 'language' | 'createdAt' | 'updatedAt'>): Sentence {
   const link = (ref: string | undefined) => (ref ? findTopic(ref).id : undefined)
   return defined<Sentence>({
     id: base.id,
-    german: input.german,
+    language: base.language,
+    german: input.text,
     translation: input.translation,
     source: input.source,
     grammar: input.grammar.map(({ rule, why, grammarTopic }) => defined({ rule, why, grammarTopicId: link(grammarTopic) })),
@@ -124,7 +131,8 @@ function toSentence(input: NewSentence, findTopic: (ref: string) => GrammarTopic
 function listItem(ctx: ActionContext, sentence: Sentence, study: SentenceStudy | undefined): SentenceListItem {
   return defined({
     id: sentence.id,
-    german: sentence.german,
+    language: languageOf(sentence),
+    text: sentence.german,
     translation: sentence.translation,
     source: sentence.source,
     createdAt: localDateTime(ctx, sentence.createdAt),
@@ -147,30 +155,38 @@ async function sentencesWithStudy(ctx: ActionContext): Promise<{ sentences: Sent
 /** What list_sentences searches: wider than the app's search, since Claude has no screen to scroll through. */
 const searchText = (s: Sentence) => foldText([s.german, s.translation, s.source ?? '', ...s.words.map((w) => w.baseForm)].join('\n'))
 
-export async function listSentences({ search, limit, offset }: ListSentencesParams, ctx: ActionContext): Promise<ListSentencesResult> {
+export async function listSentences({ language: asked, search, limit, offset }: ListSentencesParams, ctx: ActionContext): Promise<ListSentencesResult> {
   const range = page(limit, offset, MAX_SENTENCES_PER_LIST)
+  const language = await languageToRead(ctx, asked)
   const { sentences, studyOf } = await sentencesWithStudy(ctx)
   const query = foldText(search?.trim() ?? '')
-  const matches = sentences.filter((s) => !query || searchText(s).includes(query)).sort(newestFirst)
+  const matches = sentences
+    .filter(inChoice(language))
+    .filter((s) => !query || searchText(s).includes(query))
+    .sort(newestFirst)
   return {
+    ...readIn(language, sentences),
     total: matches.length,
     offset: range.offset,
     sentences: matches.slice(range.offset, range.offset + range.limit).map((s) => listItem(ctx, s, studyOf(s.id))),
   }
 }
 
-/** The oldest Sentence other than `exceptId` with the same German, as sentenceKey compares it. */
-function withGerman(sentences: Sentence[], german: string, exceptId?: string): Sentence | undefined {
-  return [...sentences].sort(oldestFirst).find((s) => s.id !== exceptId && sentenceKey(s.german) === sentenceKey(german))
+/** The oldest Sentence other than `exceptId` with the same text, as sentenceKey compares it. */
+function withText(sentences: Sentence[], text: string, exceptId?: string): Sentence | undefined {
+  return [...sentences].sort(oldestFirst).find((s) => s.id !== exceptId && sentenceKey(s.german) === sentenceKey(text))
 }
 
-/** A Sentence by its id or its German. */
+/** A Sentence by its id or its text. A text found in more than one language is refused with each id and language. */
 function matchSentence(sentences: Sentence[], ref: string): Sentence | undefined {
   const wanted = ref.trim()
-  return sentences.find((s) => s.id === wanted) ?? withGerman(sentences, wanted)
+  const byRefId = sentences.find((s) => s.id === wanted)
+  if (byRefId) return byRefId
+  oneNamed(sentences.filter((s) => sentenceKey(s.german) === sentenceKey(wanted)), 'sentence', wanted)
+  return withText(sentences, wanted)
 }
 
-/** A Sentence by its id or its German, or sentence_not_found. */
+/** A Sentence by its id or its text, or sentence_not_found. */
 function findSentence(sentences: Sentence[], ref: string): Sentence {
   const wanted = ref.trim()
   const found = matchSentence(sentences, wanted)
@@ -179,7 +195,7 @@ function findSentence(sentences: Sentence[], ref: string): Sentence {
 }
 
 function checkSentenceRef(ref: unknown) {
-  if (typeof ref !== 'string' || !ref.trim()) throw invalid('Name the sentence: its id from list_sentences or its German.')
+  if (typeof ref !== 'string' || !ref.trim()) throw invalid('Name the sentence: its id from list_sentences or its text.')
 }
 
 /**
@@ -207,50 +223,59 @@ export async function readSentence({ sentence: ref }: ReadSentenceParams, ctx: A
 }
 
 /**
- * Rewrites a Sentence with its full new content, validated as on create. It keeps its id and
- * createdAt, and its seen count, which lives apart in `sentenceStudy`.
+ * Rewrites a Sentence with its full new content, validated as on create. It keeps its id, Learning
+ * language and createdAt, and its seen count, which lives apart in `sentenceStudy`.
  */
-export async function updateSentence({ sentence: ref, ...content }: UpdateSentenceParams, ctx: ActionContext): Promise<SentenceDetails> {
+export async function updateSentence({ sentence: ref, language: asked, ...content }: UpdateSentenceParams, ctx: ActionContext): Promise<SentenceDetails> {
   checkSentenceRef(ref)
-  const clean = cleanSentence(content, 1)
-  const [{ sentences, studyOf }, findTopic] = await Promise.all([sentencesWithStudy(ctx), grammarTopicFinder(ctx)])
+  const { sentences, studyOf } = await sentencesWithStudy(ctx)
   const old = findSentence(sentences, ref)
-  const other = withGerman(sentences, clean.german, old.id)
+  const language = languageOf(old)
+  if (asked !== undefined && asked !== language) {
+    throw invalid(
+      `"${old.german}" is a ${languageName(language)} sentence, and a sentence keeps its language. Nothing changed. To save it in another language, use create_sentences, then delete this one if the user wants.`,
+    )
+  }
+  const clean = cleanSentence(content, 1, language)
+  const findTopic = await grammarTopicFinder(ctx, language)
+  // Duplicates are looked for inside the Sentence's own language.
+  const other = withText(sentences.filter((s) => languageOf(s) === language), clean.text, old.id)
   if (other) {
     throw new BridgeError(
       'duplicate_sentence',
       `The user already has "${other.german}" as another sentence (id ${other.id}). Change that one instead, or delete one of the two.`,
     )
   }
-  const sentence = toSentence(clean, findTopic, { id: old.id, createdAt: old.createdAt, updatedAt: ctx.now })
+  const sentence = toSentence(clean, findTopic, { id: old.id, language: old.language, createdAt: old.createdAt, updatedAt: ctx.now })
   ctx.store.put('sentences', sentence)
   // Every link was just found by findTopic, so it has a title.
   return details(ctx, sentence, studyOf(sentence.id), (id) => findTopic(id).title)
 }
 
-export async function createSentences({ sentences }: CreateSentencesParams, ctx: ActionContext): Promise<CreateSentencesResult> {
+export async function createSentences({ language: asked, sentences }: CreateSentencesParams, ctx: ActionContext): Promise<CreateSentencesResult> {
+  const language = requiredLanguage(asked)
   if (!Array.isArray(sentences) || sentences.length < 1 || sentences.length > MAX_SENTENCES_PER_CALL) {
     throw invalid(`Send 1 to ${MAX_SENTENCES_PER_CALL} sentences per call.`)
   }
-  const clean = sentences.map((input, i) => cleanSentence(input, i + 1))
-  const findTopic = await grammarTopicFinder(ctx)
-  /** The id of the Sentence that has each German, by sentenceKey. */
-  const idOfGerman = new Map<string, string>()
-  // Oldest first: should two Sentences share their German, the first one is reported.
-  for (const s of (await ctx.store.list<Sentence>('sentences')).sort(oldestFirst)) {
-    if (!idOfGerman.has(sentenceKey(s.german))) idOfGerman.set(sentenceKey(s.german), s.id)
+  const clean = sentences.map((input, i) => cleanSentence(input, i + 1, language))
+  const findTopic = await grammarTopicFinder(ctx, language)
+  /** The id of the Sentence of this language that has each text, by sentenceKey. */
+  const idOfText = new Map<string, string>()
+  // Oldest first: should two Sentences share their text, the first one is reported.
+  for (const s of (await ctx.store.list<Sentence>('sentences')).filter((s) => languageOf(s) === language).sort(oldestFirst)) {
+    if (!idOfText.has(sentenceKey(s.german))) idOfText.set(sentenceKey(s.german), s.id)
   }
   const result: CreateSentencesResult = { saved: [], skipped: [] }
   for (const input of clean) {
-    const existingId = idOfGerman.get(sentenceKey(input.german))
+    const existingId = idOfText.get(sentenceKey(input.text))
     if (existingId) {
-      result.skipped.push({ german: input.german, existingId })
+      result.skipped.push({ text: input.text, existingId })
       continue
     }
-    const sentence = toSentence(input, findTopic, { id: ctx.newId(), createdAt: ctx.now, updatedAt: ctx.now })
+    const sentence = toSentence(input, findTopic, { id: ctx.newId(), language, createdAt: ctx.now, updatedAt: ctx.now })
     ctx.store.put('sentences', sentence)
-    idOfGerman.set(sentenceKey(sentence.german), sentence.id)
-    result.saved.push({ id: sentence.id, german: sentence.german })
+    idOfText.set(sentenceKey(sentence.german), sentence.id)
+    result.saved.push({ id: sentence.id, text: sentence.german })
   }
   return result
 }
@@ -274,7 +299,7 @@ export async function deleteSentences({ sentences: refs }: DeleteSentencesParams
       deleted.add(sentence.id)
       ctx.store.remove('sentences', sentence.id)
       if (studyOf(sentence.id)) ctx.store.remove('sentenceStudy', sentence.id)
-      result.deleted.push({ id: sentence.id, german: sentence.german })
+      result.deleted.push({ id: sentence.id, text: sentence.german })
     }
   }
   return result

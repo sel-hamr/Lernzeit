@@ -1,0 +1,3309 @@
+{
+  "format": "lernzeit-starter",
+  "version": 1,
+  "topic": "French",
+  "language": "fr",
+  "pack": {
+    "format": "lernzeit-cards",
+    "version": 1,
+    "decks": [
+      {
+        "id": "fr-words",
+        "name": "French Words",
+        "language": "fr",
+        "directions": {
+          "imageToDe": true,
+          "enToDe": true,
+          "deToEn": true
+        },
+        "topic": "French"
+      },
+      {
+        "id": "fr-sentences",
+        "name": "French Everyday Sentences",
+        "language": "fr",
+        "directions": {
+          "imageToDe": false,
+          "enToDe": true,
+          "deToEn": true
+        },
+        "topic": "French"
+      }
+    ],
+    "cards": [
+      {
+        "id": "fr-0001",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "man",
+        "german": "l'homme",
+        "nounGender": "m",
+        "partOfSpeech": "noun",
+        "exampleDe": "L'homme lit le journal.",
+        "exampleEn": "The man is reading the newspaper.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "👨"
+      },
+      {
+        "id": "fr-0002",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "woman; wife",
+        "german": "la femme",
+        "nounGender": "f",
+        "partOfSpeech": "noun",
+        "exampleDe": "La femme boit un café.",
+        "exampleEn": "The woman is drinking a coffee.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "👩"
+      },
+      {
+        "id": "fr-0003",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "child",
+        "german": "l'enfant",
+        "partOfSpeech": "noun",
+        "exampleDe": "L'enfant joue dans le parc.",
+        "exampleEn": "The child is playing in the park.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🧒"
+      },
+      {
+        "id": "fr-0004",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "family",
+        "german": "la famille",
+        "nounGender": "f",
+        "partOfSpeech": "noun",
+        "exampleDe": "Ma famille habite à Lyon.",
+        "exampleEn": "My family lives in Lyon.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "👪"
+      },
+      {
+        "id": "fr-0005",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "father",
+        "german": "le père",
+        "nounGender": "m",
+        "partOfSpeech": "noun",
+        "exampleDe": "Mon père travaille beaucoup.",
+        "exampleEn": "My father works a lot.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "👨‍👧"
+      },
+      {
+        "id": "fr-0006",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "mother",
+        "german": "la mère",
+        "nounGender": "f",
+        "partOfSpeech": "noun",
+        "exampleDe": "Ma mère cuisine bien.",
+        "exampleEn": "My mother cooks well.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "👩‍👧"
+      },
+      {
+        "id": "fr-0007",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "brother",
+        "german": "le frère",
+        "nounGender": "m",
+        "partOfSpeech": "noun",
+        "exampleDe": "J'ai un frère.",
+        "exampleEn": "I have a brother.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "👦"
+      },
+      {
+        "id": "fr-0008",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "sister",
+        "german": "la sœur",
+        "nounGender": "f",
+        "partOfSpeech": "noun",
+        "exampleDe": "Ma sœur a dix ans.",
+        "exampleEn": "My sister is ten years old.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "👧"
+      },
+      {
+        "id": "fr-0009",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "friend (male)",
+        "german": "l'ami",
+        "nounGender": "m",
+        "partOfSpeech": "noun",
+        "exampleDe": "Paul est mon ami.",
+        "exampleEn": "Paul is my friend.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🧑‍🤝‍🧑"
+      },
+      {
+        "id": "fr-0010",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "house; home",
+        "german": "la maison",
+        "nounGender": "f",
+        "partOfSpeech": "noun",
+        "exampleDe": "La maison est grande.",
+        "exampleEn": "The house is big.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🏠"
+      },
+      {
+        "id": "fr-0011",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "flat, apartment",
+        "german": "l'appartement",
+        "nounGender": "m",
+        "partOfSpeech": "noun",
+        "exampleDe": "L'appartement a trois pièces.",
+        "exampleEn": "The flat has three rooms.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🏢"
+      },
+      {
+        "id": "fr-0012",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "bedroom",
+        "german": "la chambre",
+        "nounGender": "f",
+        "partOfSpeech": "noun",
+        "exampleDe": "Ma chambre est petite.",
+        "exampleEn": "My bedroom is small.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🛏️"
+      },
+      {
+        "id": "fr-0013",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "kitchen; cooking",
+        "german": "la cuisine",
+        "nounGender": "f",
+        "partOfSpeech": "noun",
+        "exampleDe": "Nous mangeons dans la cuisine.",
+        "exampleEn": "We eat in the kitchen.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🍳"
+      },
+      {
+        "id": "fr-0014",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "door",
+        "german": "la porte",
+        "nounGender": "f",
+        "partOfSpeech": "noun",
+        "exampleDe": "Ferme la porte, s’il te plaît.",
+        "exampleEn": "Close the door, please.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🚪"
+      },
+      {
+        "id": "fr-0015",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "table",
+        "german": "la table",
+        "nounGender": "f",
+        "partOfSpeech": "noun",
+        "exampleDe": "Le livre est sur la table.",
+        "exampleEn": "The book is on the table.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🪑"
+      },
+      {
+        "id": "fr-0016",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "bed",
+        "german": "le lit",
+        "nounGender": "m",
+        "partOfSpeech": "noun",
+        "exampleDe": "Le lit est confortable.",
+        "exampleEn": "The bed is comfortable.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🛏️"
+      },
+      {
+        "id": "fr-0017",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "water",
+        "german": "l'eau",
+        "nounGender": "f",
+        "plural": "les eaux",
+        "partOfSpeech": "noun",
+        "exampleDe": "Je bois de l'eau.",
+        "exampleEn": "I drink water.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "💧"
+      },
+      {
+        "id": "fr-0018",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "bread",
+        "german": "le pain",
+        "nounGender": "m",
+        "partOfSpeech": "noun",
+        "exampleDe": "J'achète du pain.",
+        "exampleEn": "I am buying bread.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🥖"
+      },
+      {
+        "id": "fr-0019",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "coffee; café",
+        "german": "le café",
+        "nounGender": "m",
+        "partOfSpeech": "noun",
+        "exampleDe": "Le café est chaud.",
+        "exampleEn": "The coffee is hot.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "☕"
+      },
+      {
+        "id": "fr-0020",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "milk",
+        "german": "le lait",
+        "nounGender": "m",
+        "partOfSpeech": "noun",
+        "exampleDe": "Le lait est froid.",
+        "exampleEn": "The milk is cold.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🥛"
+      },
+      {
+        "id": "fr-0021",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "apple",
+        "german": "la pomme",
+        "nounGender": "f",
+        "partOfSpeech": "noun",
+        "exampleDe": "La pomme est rouge.",
+        "exampleEn": "The apple is red.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🍎"
+      },
+      {
+        "id": "fr-0022",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "cheese",
+        "german": "le fromage",
+        "nounGender": "m",
+        "partOfSpeech": "noun",
+        "exampleDe": "J'aime le fromage.",
+        "exampleEn": "I like cheese.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🧀"
+      },
+      {
+        "id": "fr-0023",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "meat",
+        "german": "la viande",
+        "nounGender": "f",
+        "partOfSpeech": "noun",
+        "exampleDe": "Il ne mange pas de viande.",
+        "exampleEn": "He does not eat meat.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🥩"
+      },
+      {
+        "id": "fr-0024",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "fish",
+        "german": "le poisson",
+        "nounGender": "m",
+        "partOfSpeech": "noun",
+        "exampleDe": "Le poisson est frais.",
+        "exampleEn": "The fish is fresh.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🐟"
+      },
+      {
+        "id": "fr-0025",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "dog",
+        "german": "le chien",
+        "nounGender": "m",
+        "partOfSpeech": "noun",
+        "exampleDe": "Le chien joue dans le jardin.",
+        "exampleEn": "The dog is playing in the garden.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🐕"
+      },
+      {
+        "id": "fr-0026",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "cat",
+        "german": "le chat",
+        "nounGender": "m",
+        "partOfSpeech": "noun",
+        "exampleDe": "Le chat dort sur le lit.",
+        "exampleEn": "The cat is sleeping on the bed.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🐈"
+      },
+      {
+        "id": "fr-0027",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "car",
+        "german": "la voiture",
+        "nounGender": "f",
+        "partOfSpeech": "noun",
+        "exampleDe": "La voiture est neuve.",
+        "exampleEn": "The car is new.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🚗"
+      },
+      {
+        "id": "fr-0028",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "train",
+        "german": "le train",
+        "nounGender": "m",
+        "partOfSpeech": "noun",
+        "exampleDe": "Le train part à huit heures.",
+        "exampleEn": "The train leaves at eight o’clock.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🚆"
+      },
+      {
+        "id": "fr-0029",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "bus",
+        "german": "le bus",
+        "nounGender": "m",
+        "plural": "les bus",
+        "partOfSpeech": "noun",
+        "exampleDe": "Je prends le bus.",
+        "exampleEn": "I take the bus.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🚌"
+      },
+      {
+        "id": "fr-0030",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "town, city",
+        "german": "la ville",
+        "nounGender": "f",
+        "partOfSpeech": "noun",
+        "exampleDe": "La ville est belle.",
+        "exampleEn": "The town is beautiful.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🏙️"
+      },
+      {
+        "id": "fr-0031",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "street",
+        "german": "la rue",
+        "nounGender": "f",
+        "partOfSpeech": "noun",
+        "exampleDe": "J'habite dans cette rue.",
+        "exampleEn": "I live on this street.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🛣️"
+      },
+      {
+        "id": "fr-0032",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "school",
+        "german": "l'école",
+        "nounGender": "f",
+        "partOfSpeech": "noun",
+        "exampleDe": "Les enfants vont à l'école.",
+        "exampleEn": "The children go to school.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🏫"
+      },
+      {
+        "id": "fr-0033",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "work, job",
+        "german": "le travail",
+        "nounGender": "m",
+        "plural": "les travaux",
+        "partOfSpeech": "noun",
+        "exampleDe": "Le travail commence à neuf heures.",
+        "exampleEn": "Work starts at nine o’clock.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "💼"
+      },
+      {
+        "id": "fr-0034",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "book",
+        "german": "le livre",
+        "nounGender": "m",
+        "partOfSpeech": "noun",
+        "exampleDe": "Je lis un livre.",
+        "exampleEn": "I am reading a book.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "📖"
+      },
+      {
+        "id": "fr-0035",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "day",
+        "german": "le jour",
+        "nounGender": "m",
+        "partOfSpeech": "noun",
+        "exampleDe": "En été, les jours sont longs.",
+        "exampleEn": "In summer the days are long.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "📅"
+      },
+      {
+        "id": "fr-0036",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "week",
+        "german": "la semaine",
+        "nounGender": "f",
+        "partOfSpeech": "noun",
+        "exampleDe": "La semaine a sept jours.",
+        "exampleEn": "The week has seven days.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🗓️"
+      },
+      {
+        "id": "fr-0037",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "hour; time (on the clock)",
+        "german": "l'heure",
+        "nounGender": "f",
+        "partOfSpeech": "noun",
+        "exampleDe": "Quelle heure est-il ?",
+        "exampleEn": "What time is it?",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "⏰"
+      },
+      {
+        "id": "fr-0038",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "morning",
+        "german": "le matin",
+        "nounGender": "m",
+        "partOfSpeech": "noun",
+        "exampleDe": "Le matin, je bois un café.",
+        "exampleEn": "In the morning I drink a coffee.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🌅"
+      },
+      {
+        "id": "fr-0039",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "evening",
+        "german": "le soir",
+        "nounGender": "m",
+        "partOfSpeech": "noun",
+        "exampleDe": "Le soir, je regarde un film.",
+        "exampleEn": "In the evening I watch a film.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "🌆"
+      },
+      {
+        "id": "fr-0040",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "sun",
+        "german": "le soleil",
+        "nounGender": "m",
+        "partOfSpeech": "noun",
+        "exampleDe": "Le soleil brille.",
+        "exampleEn": "The sun is shining.",
+        "tags": [
+          "A1",
+          "noun"
+        ],
+        "emoji": "☀️"
+      },
+      {
+        "id": "fr-0041",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "to be",
+        "german": "être",
+        "verbForms": "être – est – a été",
+        "conjugation": {
+          "present": "suis, es, est, sommes, êtes, sont",
+          "perfect": "ai été, as été, a été, avons été, avez été, ont été",
+          "past": "étais, étais, était, étions, étiez, étaient",
+          "future": "serai, seras, sera, serons, serez, seront"
+        },
+        "partOfSpeech": "verb",
+        "exampleDe": "Je suis étudiant.",
+        "exampleEn": "I am a student.",
+        "tags": [
+          "A1",
+          "verb"
+        ]
+      },
+      {
+        "id": "fr-0042",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "to have",
+        "german": "avoir",
+        "verbForms": "avoir – a – a eu",
+        "conjugation": {
+          "present": "ai, as, a, avons, avez, ont",
+          "perfect": "ai eu, as eu, a eu, avons eu, avez eu, ont eu",
+          "past": "avais, avais, avait, avions, aviez, avaient",
+          "future": "aurai, auras, aura, aurons, aurez, auront"
+        },
+        "partOfSpeech": "verb",
+        "exampleDe": "J'ai un chat.",
+        "exampleEn": "I have a cat.",
+        "tags": [
+          "A1",
+          "verb"
+        ]
+      },
+      {
+        "id": "fr-0043",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "to go",
+        "german": "aller",
+        "verbForms": "aller – va – est allé",
+        "conjugation": {
+          "present": "vais, vas, va, allons, allez, vont",
+          "perfect": "suis allé/suis allée, es allé/es allée, est allé/est allée, sommes allés/sommes allées, êtes allé/êtes allée/êtes allés/êtes allées, sont allés/sont allées",
+          "past": "allais, allais, allait, allions, alliez, allaient",
+          "future": "irai, iras, ira, irons, irez, iront"
+        },
+        "partOfSpeech": "verb",
+        "exampleDe": "Nous allons au marché.",
+        "exampleEn": "We are going to the market.",
+        "tags": [
+          "A1",
+          "verb"
+        ],
+        "emoji": "🚶"
+      },
+      {
+        "id": "fr-0044",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "to do; to make",
+        "german": "faire",
+        "verbForms": "faire – fait – a fait",
+        "conjugation": {
+          "present": "fais, fais, fait, faisons, faites, font",
+          "perfect": "ai fait, as fait, a fait, avons fait, avez fait, ont fait",
+          "past": "faisais, faisais, faisait, faisions, faisiez, faisaient",
+          "future": "ferai, feras, fera, ferons, ferez, feront"
+        },
+        "partOfSpeech": "verb",
+        "exampleDe": "Qu’est-ce que tu fais ?",
+        "exampleEn": "What are you doing?",
+        "tags": [
+          "A1",
+          "verb"
+        ]
+      },
+      {
+        "id": "fr-0045",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "to eat",
+        "german": "manger",
+        "verbForms": "manger – mange – a mangé",
+        "conjugation": {
+          "present": "mange, manges, mange, mangeons, mangez, mangent",
+          "perfect": "ai mangé, as mangé, a mangé, avons mangé, avez mangé, ont mangé",
+          "past": "mangeais, mangeais, mangeait, mangions, mangiez, mangeaient",
+          "future": "mangerai, mangeras, mangera, mangerons, mangerez, mangeront"
+        },
+        "partOfSpeech": "verb",
+        "exampleDe": "Nous mangeons à midi.",
+        "exampleEn": "We eat at noon.",
+        "tags": [
+          "A1",
+          "verb"
+        ],
+        "emoji": "🍽️"
+      },
+      {
+        "id": "fr-0046",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "to drink",
+        "german": "boire",
+        "verbForms": "boire – boit – a bu",
+        "conjugation": {
+          "present": "bois, bois, boit, buvons, buvez, boivent",
+          "perfect": "ai bu, as bu, a bu, avons bu, avez bu, ont bu",
+          "past": "buvais, buvais, buvait, buvions, buviez, buvaient",
+          "future": "boirai, boiras, boira, boirons, boirez, boiront"
+        },
+        "partOfSpeech": "verb",
+        "exampleDe": "Tu bois du thé ?",
+        "exampleEn": "Do you drink tea?",
+        "tags": [
+          "A1",
+          "verb"
+        ],
+        "emoji": "🥤"
+      },
+      {
+        "id": "fr-0047",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "to speak, to talk",
+        "german": "parler",
+        "verbForms": "parler – parle – a parlé",
+        "conjugation": {
+          "present": "parle, parles, parle, parlons, parlez, parlent",
+          "perfect": "ai parlé, as parlé, a parlé, avons parlé, avez parlé, ont parlé",
+          "past": "parlais, parlais, parlait, parlions, parliez, parlaient",
+          "future": "parlerai, parleras, parlera, parlerons, parlerez, parleront"
+        },
+        "partOfSpeech": "verb",
+        "exampleDe": "Je parle un peu français.",
+        "exampleEn": "I speak a little French.",
+        "tags": [
+          "A1",
+          "verb"
+        ],
+        "emoji": "🗣️"
+      },
+      {
+        "id": "fr-0048",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "to live (somewhere)",
+        "german": "habiter",
+        "verbForms": "habiter – habite – a habité",
+        "conjugation": {
+          "present": "habite, habites, habite, habitons, habitez, habitent",
+          "perfect": "ai habité, as habité, a habité, avons habité, avez habité, ont habité",
+          "past": "habitais, habitais, habitait, habitions, habitiez, habitaient",
+          "future": "habiterai, habiteras, habitera, habiterons, habiterez, habiteront"
+        },
+        "partOfSpeech": "verb",
+        "exampleDe": "J'habite à Paris.",
+        "exampleEn": "I live in Paris.",
+        "tags": [
+          "A1",
+          "verb"
+        ]
+      },
+      {
+        "id": "fr-0049",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "to work",
+        "german": "travailler",
+        "verbForms": "travailler – travaille – a travaillé",
+        "conjugation": {
+          "present": "travaille, travailles, travaille, travaillons, travaillez, travaillent",
+          "perfect": "ai travaillé, as travaillé, a travaillé, avons travaillé, avez travaillé, ont travaillé",
+          "past": "travaillais, travaillais, travaillait, travaillions, travailliez, travaillaient",
+          "future": "travaillerai, travailleras, travaillera, travaillerons, travaillerez, travailleront"
+        },
+        "partOfSpeech": "verb",
+        "exampleDe": "Elle travaille dans un hôpital.",
+        "exampleEn": "She works in a hospital.",
+        "tags": [
+          "A1",
+          "verb"
+        ]
+      },
+      {
+        "id": "fr-0050",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "to like; to love",
+        "german": "aimer",
+        "verbForms": "aimer – aime – a aimé",
+        "conjugation": {
+          "present": "aime, aimes, aime, aimons, aimez, aiment",
+          "perfect": "ai aimé, as aimé, a aimé, avons aimé, avez aimé, ont aimé",
+          "past": "aimais, aimais, aimait, aimions, aimiez, aimaient",
+          "future": "aimerai, aimeras, aimera, aimerons, aimerez, aimeront"
+        },
+        "partOfSpeech": "verb",
+        "exampleDe": "J'aime la musique.",
+        "exampleEn": "I like music.",
+        "tags": [
+          "A1",
+          "verb"
+        ],
+        "emoji": "❤️"
+      },
+      {
+        "id": "fr-0051",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "to want",
+        "german": "vouloir",
+        "verbForms": "vouloir – veut – a voulu",
+        "conjugation": {
+          "present": "veux, veux, veut, voulons, voulez, veulent",
+          "perfect": "ai voulu, as voulu, a voulu, avons voulu, avez voulu, ont voulu",
+          "past": "voulais, voulais, voulait, voulions, vouliez, voulaient",
+          "future": "voudrai, voudras, voudra, voudrons, voudrez, voudront"
+        },
+        "partOfSpeech": "verb",
+        "exampleDe": "Je veux un café.",
+        "exampleEn": "I want a coffee.",
+        "tags": [
+          "A1",
+          "verb"
+        ]
+      },
+      {
+        "id": "fr-0052",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "can, to be able to",
+        "german": "pouvoir",
+        "verbForms": "pouvoir – peut – a pu",
+        "conjugation": {
+          "present": "peux, peux, peut, pouvons, pouvez, peuvent",
+          "perfect": "ai pu, as pu, a pu, avons pu, avez pu, ont pu",
+          "past": "pouvais, pouvais, pouvait, pouvions, pouviez, pouvaient",
+          "future": "pourrai, pourras, pourra, pourrons, pourrez, pourront"
+        },
+        "partOfSpeech": "verb",
+        "exampleDe": "Tu peux venir demain ?",
+        "exampleEn": "Can you come tomorrow?",
+        "tags": [
+          "A1",
+          "verb"
+        ]
+      },
+      {
+        "id": "fr-0053",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "to come",
+        "german": "venir",
+        "verbForms": "venir – vient – est venu",
+        "conjugation": {
+          "present": "viens, viens, vient, venons, venez, viennent",
+          "perfect": "suis venu/suis venue, es venu/es venue, est venu/est venue, sommes venus/sommes venues, êtes venu/êtes venue/êtes venus/êtes venues, sont venus/sont venues",
+          "past": "venais, venais, venait, venions, veniez, venaient",
+          "future": "viendrai, viendras, viendra, viendrons, viendrez, viendront"
+        },
+        "partOfSpeech": "verb",
+        "exampleDe": "Il vient du Maroc.",
+        "exampleEn": "He comes from Morocco.",
+        "tags": [
+          "A1",
+          "verb"
+        ]
+      },
+      {
+        "id": "fr-0054",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "to see",
+        "german": "voir",
+        "verbForms": "voir – voit – a vu",
+        "conjugation": {
+          "present": "vois, vois, voit, voyons, voyez, voient",
+          "perfect": "ai vu, as vu, a vu, avons vu, avez vu, ont vu",
+          "past": "voyais, voyais, voyait, voyions, voyiez, voyaient",
+          "future": "verrai, verras, verra, verrons, verrez, verront"
+        },
+        "partOfSpeech": "verb",
+        "exampleDe": "Je vois la mer.",
+        "exampleEn": "I can see the sea.",
+        "tags": [
+          "A1",
+          "verb"
+        ],
+        "emoji": "👀"
+      },
+      {
+        "id": "fr-0055",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "to read",
+        "german": "lire",
+        "verbForms": "lire – lit – a lu",
+        "conjugation": {
+          "present": "lis, lis, lit, lisons, lisez, lisent",
+          "perfect": "ai lu, as lu, a lu, avons lu, avez lu, ont lu",
+          "past": "lisais, lisais, lisait, lisions, lisiez, lisaient",
+          "future": "lirai, liras, lira, lirons, lirez, liront"
+        },
+        "partOfSpeech": "verb",
+        "exampleDe": "Elle lit le soir.",
+        "exampleEn": "She reads in the evening.",
+        "tags": [
+          "A1",
+          "verb"
+        ],
+        "emoji": "📚"
+      },
+      {
+        "id": "fr-0056",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "to write",
+        "german": "écrire",
+        "verbForms": "écrire – écrit – a écrit",
+        "conjugation": {
+          "present": "écris, écris, écrit, écrivons, écrivez, écrivent",
+          "perfect": "ai écrit, as écrit, a écrit, avons écrit, avez écrit, ont écrit",
+          "past": "écrivais, écrivais, écrivait, écrivions, écriviez, écrivaient",
+          "future": "écrirai, écriras, écrira, écrirons, écrirez, écriront"
+        },
+        "partOfSpeech": "verb",
+        "exampleDe": "J'écris une lettre.",
+        "exampleEn": "I am writing a letter.",
+        "tags": [
+          "A1",
+          "verb"
+        ],
+        "emoji": "✍️"
+      },
+      {
+        "id": "fr-0057",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "to sleep",
+        "german": "dormir",
+        "verbForms": "dormir – dort – a dormi",
+        "conjugation": {
+          "present": "dors, dors, dort, dormons, dormez, dorment",
+          "perfect": "ai dormi, as dormi, a dormi, avons dormi, avez dormi, ont dormi",
+          "past": "dormais, dormais, dormait, dormions, dormiez, dormaient",
+          "future": "dormirai, dormiras, dormira, dormirons, dormirez, dormiront"
+        },
+        "partOfSpeech": "verb",
+        "exampleDe": "Le bébé dort.",
+        "exampleEn": "The baby is sleeping.",
+        "tags": [
+          "A1",
+          "verb"
+        ],
+        "emoji": "😴"
+      },
+      {
+        "id": "fr-0058",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "to buy",
+        "german": "acheter",
+        "verbForms": "acheter – achète – a acheté",
+        "conjugation": {
+          "present": "achète, achètes, achète, achetons, achetez, achètent",
+          "perfect": "ai acheté, as acheté, a acheté, avons acheté, avez acheté, ont acheté",
+          "past": "achetais, achetais, achetait, achetions, achetiez, achetaient",
+          "future": "achèterai, achèteras, achètera, achèterons, achèterez, achèteront"
+        },
+        "partOfSpeech": "verb",
+        "exampleDe": "J'achète des légumes.",
+        "exampleEn": "I am buying vegetables.",
+        "tags": [
+          "A1",
+          "verb"
+        ],
+        "emoji": "🛒"
+      },
+      {
+        "id": "fr-0059",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "to take",
+        "german": "prendre",
+        "verbForms": "prendre – prend – a pris",
+        "conjugation": {
+          "present": "prends, prends, prend, prenons, prenez, prennent",
+          "perfect": "ai pris, as pris, a pris, avons pris, avez pris, ont pris",
+          "past": "prenais, prenais, prenait, prenions, preniez, prenaient",
+          "future": "prendrai, prendras, prendra, prendrons, prendrez, prendront"
+        },
+        "partOfSpeech": "verb",
+        "exampleDe": "Je prends le métro.",
+        "exampleEn": "I take the metro.",
+        "tags": [
+          "A1",
+          "verb"
+        ]
+      },
+      {
+        "id": "fr-0060",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "to understand",
+        "german": "comprendre",
+        "verbForms": "comprendre – comprend – a compris",
+        "conjugation": {
+          "present": "comprends, comprends, comprend, comprenons, comprenez, comprennent",
+          "perfect": "ai compris, as compris, a compris, avons compris, avez compris, ont compris",
+          "past": "comprenais, comprenais, comprenait, comprenions, compreniez, comprenaient",
+          "future": "comprendrai, comprendras, comprendra, comprendrons, comprendrez, comprendront"
+        },
+        "partOfSpeech": "verb",
+        "exampleDe": "Je ne comprends pas.",
+        "exampleEn": "I do not understand.",
+        "tags": [
+          "A1",
+          "verb"
+        ]
+      },
+      {
+        "id": "fr-0061",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "big, tall",
+        "german": "grand",
+        "feminine": "grande",
+        "partOfSpeech": "adjective",
+        "exampleDe": "Mon frère est grand.",
+        "exampleEn": "My brother is tall.",
+        "tags": [
+          "A1",
+          "adjective"
+        ]
+      },
+      {
+        "id": "fr-0062",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "small, little",
+        "german": "petit",
+        "feminine": "petite",
+        "partOfSpeech": "adjective",
+        "exampleDe": "Le chat est petit.",
+        "exampleEn": "The cat is small.",
+        "tags": [
+          "A1",
+          "adjective"
+        ]
+      },
+      {
+        "id": "fr-0063",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "good",
+        "german": "bon",
+        "feminine": "bonne",
+        "partOfSpeech": "adjective",
+        "exampleDe": "Le pain est bon.",
+        "exampleEn": "The bread is good.",
+        "tags": [
+          "A1",
+          "adjective"
+        ],
+        "emoji": "👍"
+      },
+      {
+        "id": "fr-0064",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "beautiful, handsome",
+        "german": "beau",
+        "feminine": "belle",
+        "partOfSpeech": "adjective",
+        "exampleDe": "Il fait beau aujourd’hui.",
+        "exampleEn": "The weather is nice today.",
+        "tags": [
+          "A1",
+          "adjective"
+        ]
+      },
+      {
+        "id": "fr-0065",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "new",
+        "german": "nouveau",
+        "feminine": "nouvelle",
+        "partOfSpeech": "adjective",
+        "exampleDe": "J'ai un nouveau téléphone.",
+        "exampleEn": "I have a new phone.",
+        "tags": [
+          "A1",
+          "adjective"
+        ]
+      },
+      {
+        "id": "fr-0066",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "hot, warm",
+        "german": "chaud",
+        "feminine": "chaude",
+        "partOfSpeech": "adjective",
+        "exampleDe": "Le thé est chaud.",
+        "exampleEn": "The tea is hot.",
+        "tags": [
+          "A1",
+          "adjective"
+        ],
+        "emoji": "🔥"
+      },
+      {
+        "id": "fr-0067",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "cold",
+        "german": "froid",
+        "feminine": "froide",
+        "partOfSpeech": "adjective",
+        "exampleDe": "L'eau est froide.",
+        "exampleEn": "The water is cold.",
+        "tags": [
+          "A1",
+          "adjective"
+        ],
+        "emoji": "🥶"
+      },
+      {
+        "id": "fr-0068",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "happy, pleased",
+        "german": "content",
+        "feminine": "contente",
+        "partOfSpeech": "adjective",
+        "exampleDe": "Je suis content.",
+        "exampleEn": "I am happy.",
+        "tags": [
+          "A1",
+          "adjective"
+        ],
+        "emoji": "😊"
+      },
+      {
+        "id": "fr-0069",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "tired",
+        "german": "fatigué",
+        "feminine": "fatiguée",
+        "partOfSpeech": "adjective",
+        "exampleDe": "Elle est fatiguée.",
+        "exampleEn": "She is tired.",
+        "tags": [
+          "A1",
+          "adjective"
+        ],
+        "emoji": "🥱"
+      },
+      {
+        "id": "fr-0070",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "easy",
+        "german": "facile",
+        "partOfSpeech": "adjective",
+        "exampleDe": "C'est facile.",
+        "exampleEn": "It is easy.",
+        "tags": [
+          "A1",
+          "adjective"
+        ]
+      },
+      {
+        "id": "fr-0071",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "today",
+        "german": "aujourd’hui",
+        "partOfSpeech": "adverb",
+        "exampleDe": "Aujourd’hui, il pleut.",
+        "exampleEn": "Today it is raining.",
+        "tags": [
+          "A1",
+          "adverb"
+        ]
+      },
+      {
+        "id": "fr-0072",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "tomorrow",
+        "german": "demain",
+        "partOfSpeech": "adverb",
+        "exampleDe": "À demain !",
+        "exampleEn": "See you tomorrow!",
+        "tags": [
+          "A1",
+          "adverb"
+        ]
+      },
+      {
+        "id": "fr-0073",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "yesterday",
+        "german": "hier",
+        "partOfSpeech": "adverb",
+        "exampleDe": "Hier, j’ai travaillé.",
+        "exampleEn": "Yesterday I worked.",
+        "tags": [
+          "A1",
+          "adverb"
+        ]
+      },
+      {
+        "id": "fr-0074",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "always; still",
+        "german": "toujours",
+        "partOfSpeech": "adverb",
+        "exampleDe": "Il est toujours en retard.",
+        "exampleEn": "He is always late.",
+        "tags": [
+          "A1",
+          "adverb"
+        ]
+      },
+      {
+        "id": "fr-0075",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "often",
+        "german": "souvent",
+        "partOfSpeech": "adverb",
+        "exampleDe": "Je vais souvent au cinéma.",
+        "exampleEn": "I often go to the cinema.",
+        "tags": [
+          "A1",
+          "adverb"
+        ]
+      },
+      {
+        "id": "fr-0076",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "a lot, much",
+        "german": "beaucoup",
+        "partOfSpeech": "adverb",
+        "exampleDe": "Merci beaucoup !",
+        "exampleEn": "Thank you very much!",
+        "tags": [
+          "A1",
+          "adverb"
+        ]
+      },
+      {
+        "id": "fr-0077",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "here",
+        "german": "ici",
+        "partOfSpeech": "adverb",
+        "exampleDe": "J'habite ici.",
+        "exampleEn": "I live here.",
+        "tags": [
+          "A1",
+          "adverb"
+        ]
+      },
+      {
+        "id": "fr-0078",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "hello, good morning",
+        "german": "bonjour",
+        "partOfSpeech": "phrase",
+        "exampleDe": "Bonjour, madame !",
+        "exampleEn": "Hello, madam!",
+        "tags": [
+          "A1",
+          "phrase"
+        ],
+        "emoji": "👋"
+      },
+      {
+        "id": "fr-0079",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "thank you",
+        "german": "merci",
+        "partOfSpeech": "phrase",
+        "exampleDe": "Merci pour le cadeau.",
+        "exampleEn": "Thank you for the present.",
+        "tags": [
+          "A1",
+          "phrase"
+        ],
+        "emoji": "🙏"
+      },
+      {
+        "id": "fr-0080",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "goodbye",
+        "german": "au revoir",
+        "partOfSpeech": "phrase",
+        "exampleDe": "Au revoir et à bientôt !",
+        "exampleEn": "Goodbye and see you soon!",
+        "tags": [
+          "A1",
+          "phrase"
+        ],
+        "emoji": "👋"
+      },
+      {
+        "id": "fr-0101",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "journey, trip",
+        "german": "le voyage",
+        "nounGender": "m",
+        "partOfSpeech": "noun",
+        "exampleDe": "Le voyage dure deux heures.",
+        "exampleEn": "The journey takes two hours.",
+        "tags": [
+          "A2",
+          "noun"
+        ],
+        "emoji": "🧳"
+      },
+      {
+        "id": "fr-0102",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "train station",
+        "german": "la gare",
+        "nounGender": "f",
+        "partOfSpeech": "noun",
+        "exampleDe": "On se retrouve à la gare.",
+        "exampleEn": "We meet at the station.",
+        "tags": [
+          "A2",
+          "noun"
+        ],
+        "emoji": "🚉"
+      },
+      {
+        "id": "fr-0103",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "airport",
+        "german": "l'aéroport",
+        "nounGender": "m",
+        "partOfSpeech": "noun",
+        "exampleDe": "L'aéroport est loin du centre.",
+        "exampleEn": "The airport is far from the centre.",
+        "tags": [
+          "A2",
+          "noun"
+        ],
+        "emoji": "✈️"
+      },
+      {
+        "id": "fr-0104",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "ticket; banknote",
+        "german": "le billet",
+        "nounGender": "m",
+        "partOfSpeech": "noun",
+        "exampleDe": "J'ai acheté un billet de train.",
+        "exampleEn": "I bought a train ticket.",
+        "tags": [
+          "A2",
+          "noun"
+        ],
+        "emoji": "🎫"
+      },
+      {
+        "id": "fr-0105",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "hotel",
+        "german": "l'hôtel",
+        "nounGender": "m",
+        "partOfSpeech": "noun",
+        "exampleDe": "L'hôtel est près de la plage.",
+        "exampleEn": "The hotel is near the beach.",
+        "tags": [
+          "A2",
+          "noun"
+        ],
+        "emoji": "🏨"
+      },
+      {
+        "id": "fr-0106",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "beach",
+        "german": "la plage",
+        "nounGender": "f",
+        "partOfSpeech": "noun",
+        "exampleDe": "Nous sommes allés à la plage.",
+        "exampleEn": "We went to the beach.",
+        "tags": [
+          "A2",
+          "noun"
+        ],
+        "emoji": "🏖️"
+      },
+      {
+        "id": "fr-0107",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "mountain",
+        "german": "la montagne",
+        "nounGender": "f",
+        "partOfSpeech": "noun",
+        "exampleDe": "En hiver, ils vont à la montagne.",
+        "exampleEn": "In winter they go to the mountains.",
+        "tags": [
+          "A2",
+          "noun"
+        ],
+        "emoji": "⛰️"
+      },
+      {
+        "id": "fr-0108",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "weather; time",
+        "german": "le temps",
+        "nounGender": "m",
+        "plural": "les temps",
+        "partOfSpeech": "noun",
+        "exampleDe": "Quel temps fait-il ?",
+        "exampleEn": "What is the weather like?",
+        "tags": [
+          "A2",
+          "noun"
+        ],
+        "emoji": "🌦️"
+      },
+      {
+        "id": "fr-0109",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "rain",
+        "german": "la pluie",
+        "nounGender": "f",
+        "partOfSpeech": "noun",
+        "exampleDe": "Je n’aime pas la pluie.",
+        "exampleEn": "I do not like the rain.",
+        "tags": [
+          "A2",
+          "noun"
+        ],
+        "emoji": "🌧️"
+      },
+      {
+        "id": "fr-0110",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "doctor",
+        "german": "le médecin",
+        "nounGender": "m",
+        "partOfSpeech": "noun",
+        "exampleDe": "Je dois aller chez le médecin.",
+        "exampleEn": "I have to go to the doctor.",
+        "tags": [
+          "A2",
+          "noun"
+        ],
+        "emoji": "🩺"
+      },
+      {
+        "id": "fr-0111",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "health",
+        "german": "la santé",
+        "nounGender": "f",
+        "partOfSpeech": "noun",
+        "exampleDe": "La santé est importante.",
+        "exampleEn": "Health is important.",
+        "tags": [
+          "A2",
+          "noun"
+        ],
+        "emoji": "❤️‍🩹"
+      },
+      {
+        "id": "fr-0112",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "appointment; date",
+        "german": "le rendez-vous",
+        "nounGender": "m",
+        "plural": "les rendez-vous",
+        "partOfSpeech": "noun",
+        "exampleDe": "J'ai un rendez-vous à dix heures.",
+        "exampleEn": "I have an appointment at ten.",
+        "tags": [
+          "A2",
+          "noun"
+        ],
+        "emoji": "📆"
+      },
+      {
+        "id": "fr-0113",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "money; silver",
+        "german": "l'argent",
+        "nounGender": "m",
+        "partOfSpeech": "noun",
+        "exampleDe": "Je n'ai plus d'argent.",
+        "exampleEn": "I have no money left.",
+        "tags": [
+          "A2",
+          "noun"
+        ],
+        "emoji": "💶"
+      },
+      {
+        "id": "fr-0114",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "shop",
+        "german": "le magasin",
+        "nounGender": "m",
+        "partOfSpeech": "noun",
+        "exampleDe": "Le magasin ferme à vingt heures.",
+        "exampleEn": "The shop closes at eight p.m.",
+        "tags": [
+          "A2",
+          "noun"
+        ],
+        "emoji": "🏬"
+      },
+      {
+        "id": "fr-0115",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "price; prize",
+        "german": "le prix",
+        "nounGender": "m",
+        "plural": "les prix",
+        "partOfSpeech": "noun",
+        "exampleDe": "Le prix est trop élevé.",
+        "exampleEn": "The price is too high.",
+        "tags": [
+          "A2",
+          "noun"
+        ],
+        "emoji": "🏷️"
+      },
+      {
+        "id": "fr-0116",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "item of clothing",
+        "german": "le vêtement",
+        "nounGender": "m",
+        "partOfSpeech": "noun",
+        "exampleDe": "J'ai acheté des vêtements.",
+        "exampleEn": "I bought some clothes.",
+        "tags": [
+          "A2",
+          "noun"
+        ],
+        "emoji": "👕"
+      },
+      {
+        "id": "fr-0117",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "job, trade",
+        "german": "le métier",
+        "nounGender": "m",
+        "partOfSpeech": "noun",
+        "exampleDe": "Quel est ton métier ?",
+        "exampleEn": "What is your job?",
+        "tags": [
+          "A2",
+          "noun"
+        ],
+        "emoji": "🧰"
+      },
+      {
+        "id": "fr-0118",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "company",
+        "german": "l'entreprise",
+        "nounGender": "f",
+        "partOfSpeech": "noun",
+        "exampleDe": "Elle travaille dans une grande entreprise.",
+        "exampleEn": "She works for a big company.",
+        "tags": [
+          "A2",
+          "noun"
+        ],
+        "emoji": "🏢"
+      },
+      {
+        "id": "fr-0119",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "meeting",
+        "german": "la réunion",
+        "nounGender": "f",
+        "partOfSpeech": "noun",
+        "exampleDe": "La réunion commence à quatorze heures.",
+        "exampleEn": "The meeting starts at two p.m.",
+        "tags": [
+          "A2",
+          "noun"
+        ],
+        "emoji": "👥"
+      },
+      {
+        "id": "fr-0120",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "memory; souvenir",
+        "german": "le souvenir",
+        "nounGender": "m",
+        "partOfSpeech": "noun",
+        "exampleDe": "C'est un beau souvenir.",
+        "exampleEn": "It is a lovely memory.",
+        "tags": [
+          "A2",
+          "noun"
+        ],
+        "emoji": "🎁"
+      },
+      {
+        "id": "fr-0121",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "to leave",
+        "german": "partir",
+        "verbForms": "partir – part – est parti",
+        "conjugation": {
+          "present": "pars, pars, part, partons, partez, partent",
+          "perfect": "suis parti/suis partie, es parti/es partie, est parti/est partie, sommes partis/sommes parties, êtes parti/êtes partie/êtes partis/êtes parties, sont partis/sont parties",
+          "past": "partais, partais, partait, partions, partiez, partaient",
+          "future": "partirai, partiras, partira, partirons, partirez, partiront"
+        },
+        "partOfSpeech": "verb",
+        "exampleDe": "Le train part dans dix minutes.",
+        "exampleEn": "The train leaves in ten minutes.",
+        "tags": [
+          "A2",
+          "verb"
+        ]
+      },
+      {
+        "id": "fr-0122",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "to arrive",
+        "german": "arriver",
+        "verbForms": "arriver – arrive – est arrivé",
+        "conjugation": {
+          "present": "arrive, arrives, arrive, arrivons, arrivez, arrivent",
+          "perfect": "suis arrivé/suis arrivée, es arrivé/es arrivée, est arrivé/est arrivée, sommes arrivés/sommes arrivées, êtes arrivé/êtes arrivée/êtes arrivés/êtes arrivées, sont arrivés/sont arrivées",
+          "past": "arrivais, arrivais, arrivait, arrivions, arriviez, arrivaient",
+          "future": "arriverai, arriveras, arrivera, arriverons, arriverez, arriveront"
+        },
+        "partOfSpeech": "verb",
+        "exampleDe": "Nous sommes arrivés hier soir.",
+        "exampleEn": "We arrived last night.",
+        "tags": [
+          "A2",
+          "verb"
+        ]
+      },
+      {
+        "id": "fr-0123",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "to look for",
+        "german": "chercher",
+        "verbForms": "chercher – cherche – a cherché",
+        "conjugation": {
+          "present": "cherche, cherches, cherche, cherchons, cherchez, cherchent",
+          "perfect": "ai cherché, as cherché, a cherché, avons cherché, avez cherché, ont cherché",
+          "past": "cherchais, cherchais, cherchait, cherchions, cherchiez, cherchaient",
+          "future": "chercherai, chercheras, cherchera, chercherons, chercherez, chercheront"
+        },
+        "partOfSpeech": "verb",
+        "exampleDe": "Je cherche mes clés.",
+        "exampleEn": "I am looking for my keys.",
+        "tags": [
+          "A2",
+          "verb"
+        ],
+        "emoji": "🔎"
+      },
+      {
+        "id": "fr-0124",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "to find",
+        "german": "trouver",
+        "verbForms": "trouver – trouve – a trouvé",
+        "conjugation": {
+          "present": "trouve, trouves, trouve, trouvons, trouvez, trouvent",
+          "perfect": "ai trouvé, as trouvé, a trouvé, avons trouvé, avez trouvé, ont trouvé",
+          "past": "trouvais, trouvais, trouvait, trouvions, trouviez, trouvaient",
+          "future": "trouverai, trouveras, trouvera, trouverons, trouverez, trouveront"
+        },
+        "partOfSpeech": "verb",
+        "exampleDe": "J'ai trouvé un appartement.",
+        "exampleEn": "I found a flat.",
+        "tags": [
+          "A2",
+          "verb"
+        ]
+      },
+      {
+        "id": "fr-0125",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "to wait",
+        "german": "attendre",
+        "verbForms": "attendre – attend – a attendu",
+        "conjugation": {
+          "present": "attends, attends, attend, attendons, attendez, attendent",
+          "perfect": "ai attendu, as attendu, a attendu, avons attendu, avez attendu, ont attendu",
+          "past": "attendais, attendais, attendait, attendions, attendiez, attendaient",
+          "future": "attendrai, attendras, attendra, attendrons, attendrez, attendront"
+        },
+        "partOfSpeech": "verb",
+        "exampleDe": "J'attends le bus.",
+        "exampleEn": "I am waiting for the bus.",
+        "tags": [
+          "A2",
+          "verb"
+        ],
+        "emoji": "⏳"
+      },
+      {
+        "id": "fr-0126",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "to pay",
+        "german": "payer",
+        "verbForms": "payer – paie/paye – a payé",
+        "conjugation": {
+          "present": "paie/paye, paies/payes, paie/paye, payons, payez, paient/payent",
+          "perfect": "ai payé, as payé, a payé, avons payé, avez payé, ont payé",
+          "past": "payais, payais, payait, payions, payiez, payaient",
+          "future": "paierai/payerai, paieras/payeras, paiera/payera, paierons/payerons, paierez/payerez, paieront/payeront"
+        },
+        "partOfSpeech": "verb",
+        "exampleDe": "Je peux payer par carte ?",
+        "exampleEn": "Can I pay by card?",
+        "tags": [
+          "A2",
+          "verb"
+        ],
+        "emoji": "💳"
+      },
+      {
+        "id": "fr-0127",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "to forget",
+        "german": "oublier",
+        "verbForms": "oublier – oublie – a oublié",
+        "conjugation": {
+          "present": "oublie, oublies, oublie, oublions, oubliez, oublient",
+          "perfect": "ai oublié, as oublié, a oublié, avons oublié, avez oublié, ont oublié",
+          "past": "oubliais, oubliais, oubliait, oubliions, oubliiez, oubliaient",
+          "future": "oublierai, oublieras, oubliera, oublierons, oublierez, oublieront"
+        },
+        "partOfSpeech": "verb",
+        "exampleDe": "J'ai oublié mon parapluie.",
+        "exampleEn": "I forgot my umbrella.",
+        "tags": [
+          "A2",
+          "verb"
+        ]
+      },
+      {
+        "id": "fr-0128",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "to get up",
+        "german": "se lever",
+        "verbForms": "se lever – se lève – s'est levé",
+        "conjugation": {
+          "present": "me lève, te lèves, se lève, nous levons, vous levez, se lèvent",
+          "perfect": "me suis levé/me suis levée, t'es levé/t'es levée, s'est levé/s'est levée, nous sommes levés/nous sommes levées, vous êtes levé/vous êtes levée/vous êtes levés/vous êtes levées, se sont levés/se sont levées",
+          "past": "me levais, te levais, se levait, nous levions, vous leviez, se levaient",
+          "future": "me lèverai, te lèveras, se lèvera, nous lèverons, vous lèverez, se lèveront"
+        },
+        "partOfSpeech": "verb",
+        "exampleDe": "Je me lève à sept heures.",
+        "exampleEn": "I get up at seven.",
+        "tags": [
+          "A2",
+          "verb"
+        ],
+        "emoji": "⏰"
+      },
+      {
+        "id": "fr-0129",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "to rest",
+        "german": "se reposer",
+        "verbForms": "se reposer – se repose – s'est reposé",
+        "conjugation": {
+          "present": "me repose, te reposes, se repose, nous reposons, vous reposez, se reposent",
+          "perfect": "me suis reposé/me suis reposée, t'es reposé/t'es reposée, s'est reposé/s'est reposée, nous sommes reposés/nous sommes reposées, vous êtes reposé/vous êtes reposée/vous êtes reposés/vous êtes reposées, se sont reposés/se sont reposées",
+          "past": "me reposais, te reposais, se reposait, nous reposions, vous reposiez, se reposaient",
+          "future": "me reposerai, te reposeras, se reposera, nous reposerons, vous reposerez, se reposeront"
+        },
+        "partOfSpeech": "verb",
+        "exampleDe": "Le dimanche, je me repose.",
+        "exampleEn": "On Sundays I rest.",
+        "tags": [
+          "A2",
+          "verb"
+        ],
+        "emoji": "🛋️"
+      },
+      {
+        "id": "fr-0130",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "must, to have to",
+        "german": "devoir",
+        "verbForms": "devoir – doit – a dû",
+        "conjugation": {
+          "present": "dois, dois, doit, devons, devez, doivent",
+          "perfect": "ai dû, as dû, a dû, avons dû, avez dû, ont dû",
+          "past": "devais, devais, devait, devions, deviez, devaient",
+          "future": "devrai, devras, devra, devrons, devrez, devront"
+        },
+        "partOfSpeech": "verb",
+        "exampleDe": "Tu dois prendre ce médicament.",
+        "exampleEn": "You must take this medicine.",
+        "tags": [
+          "A2",
+          "verb"
+        ]
+      },
+      {
+        "id": "fr-0131",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "to know (a fact)",
+        "german": "savoir",
+        "verbForms": "savoir – sait – a su",
+        "conjugation": {
+          "present": "sais, sais, sait, savons, savez, savent",
+          "perfect": "ai su, as su, a su, avons su, avez su, ont su",
+          "past": "savais, savais, savait, savions, saviez, savaient",
+          "future": "saurai, sauras, saura, saurons, saurez, sauront"
+        },
+        "partOfSpeech": "verb",
+        "exampleDe": "Je ne sais pas.",
+        "exampleEn": "I do not know.",
+        "tags": [
+          "A2",
+          "verb"
+        ]
+      },
+      {
+        "id": "fr-0132",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "to know (a person, a place)",
+        "german": "connaître",
+        "verbForms": "connaître – connaît – a connu",
+        "conjugation": {
+          "present": "connais, connais, connaît, connaissons, connaissez, connaissent",
+          "perfect": "ai connu, as connu, a connu, avons connu, avez connu, ont connu",
+          "past": "connaissais, connaissais, connaissait, connaissions, connaissiez, connaissaient",
+          "future": "connaîtrai, connaîtras, connaîtra, connaîtrons, connaîtrez, connaîtront"
+        },
+        "partOfSpeech": "verb",
+        "exampleDe": "Tu connais Marseille ?",
+        "exampleEn": "Do you know Marseille?",
+        "tags": [
+          "A2",
+          "verb"
+        ]
+      },
+      {
+        "id": "fr-0133",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "expensive; dear",
+        "german": "cher",
+        "feminine": "chère",
+        "partOfSpeech": "adjective",
+        "exampleDe": "Cette veste est chère.",
+        "exampleEn": "This jacket is expensive.",
+        "tags": [
+          "A2",
+          "adjective"
+        ],
+        "emoji": "💰"
+      },
+      {
+        "id": "fr-0134",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "ill, sick",
+        "german": "malade",
+        "partOfSpeech": "adjective",
+        "exampleDe": "Mon fils est malade.",
+        "exampleEn": "My son is ill.",
+        "tags": [
+          "A2",
+          "adjective"
+        ],
+        "emoji": "🤒"
+      },
+      {
+        "id": "fr-0135",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "in a hurry",
+        "german": "pressé",
+        "feminine": "pressée",
+        "partOfSpeech": "adjective",
+        "exampleDe": "Désolé, je suis pressé.",
+        "exampleEn": "Sorry, I am in a hurry.",
+        "tags": [
+          "A2",
+          "adjective"
+        ]
+      },
+      {
+        "id": "fr-0136",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "already",
+        "german": "déjà",
+        "partOfSpeech": "adverb",
+        "exampleDe": "J'ai déjà mangé.",
+        "exampleEn": "I have already eaten.",
+        "tags": [
+          "A2",
+          "adverb"
+        ]
+      },
+      {
+        "id": "fr-0137",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "again; still",
+        "german": "encore",
+        "partOfSpeech": "adverb",
+        "exampleDe": "Tu es encore là ?",
+        "exampleEn": "Are you still here?",
+        "tags": [
+          "A2",
+          "adverb"
+        ]
+      },
+      {
+        "id": "fr-0138",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "because",
+        "german": "parce que",
+        "partOfSpeech": "conjunction",
+        "exampleDe": "Je reste à la maison parce que je suis malade.",
+        "exampleEn": "I am staying at home because I am ill.",
+        "tags": [
+          "A2",
+          "conjunction"
+        ]
+      },
+      {
+        "id": "fr-0139",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "during; for",
+        "german": "pendant",
+        "partOfSpeech": "preposition",
+        "exampleDe": "J'ai dormi pendant le film.",
+        "exampleEn": "I slept during the film.",
+        "tags": [
+          "A2",
+          "preposition"
+        ]
+      },
+      {
+        "id": "fr-0140",
+        "deckId": "fr-words",
+        "type": "word",
+        "english": "since; for",
+        "german": "depuis",
+        "partOfSpeech": "preposition",
+        "exampleDe": "J'habite ici depuis deux ans.",
+        "exampleEn": "I have lived here for two years.",
+        "tags": [
+          "A2",
+          "preposition"
+        ]
+      },
+      {
+        "id": "fr-0501",
+        "deckId": "fr-sentences",
+        "type": "sentence",
+        "english": "My name is Sara.",
+        "german": "Je m’appelle Sara.",
+        "tags": [
+          "A1",
+          "sentence"
+        ]
+      },
+      {
+        "id": "fr-0502",
+        "deckId": "fr-sentences",
+        "type": "sentence",
+        "english": "How are you?",
+        "german": "Comment ça va ?",
+        "tags": [
+          "A1",
+          "sentence"
+        ]
+      },
+      {
+        "id": "fr-0503",
+        "deckId": "fr-sentences",
+        "type": "sentence",
+        "english": "I am fine, thank you.",
+        "german": "Ça va bien, merci.",
+        "tags": [
+          "A1",
+          "sentence"
+        ]
+      },
+      {
+        "id": "fr-0504",
+        "deckId": "fr-sentences",
+        "type": "sentence",
+        "english": "I am twenty-five years old.",
+        "german": "J'ai vingt-cinq ans.",
+        "tags": [
+          "A1",
+          "sentence"
+        ]
+      },
+      {
+        "id": "fr-0505",
+        "deckId": "fr-sentences",
+        "type": "sentence",
+        "english": "I come from Morocco.",
+        "german": "Je viens du Maroc.",
+        "tags": [
+          "A1",
+          "sentence"
+        ]
+      },
+      {
+        "id": "fr-0506",
+        "deckId": "fr-sentences",
+        "type": "sentence",
+        "english": "Where are the toilets?",
+        "german": "Où sont les toilettes ?",
+        "tags": [
+          "A1",
+          "sentence"
+        ]
+      },
+      {
+        "id": "fr-0507",
+        "deckId": "fr-sentences",
+        "type": "sentence",
+        "english": "I would like a coffee, please.",
+        "german": "Je voudrais un café, s’il vous plaît.",
+        "tags": [
+          "A1",
+          "sentence"
+        ]
+      },
+      {
+        "id": "fr-0508",
+        "deckId": "fr-sentences",
+        "type": "sentence",
+        "english": "How much does it cost?",
+        "german": "Combien ça coûte ?",
+        "tags": [
+          "A1",
+          "sentence"
+        ]
+      },
+      {
+        "id": "fr-0509",
+        "deckId": "fr-sentences",
+        "type": "sentence",
+        "english": "I do not understand.",
+        "german": "Je ne comprends pas.",
+        "tags": [
+          "A1",
+          "sentence"
+        ]
+      },
+      {
+        "id": "fr-0510",
+        "deckId": "fr-sentences",
+        "type": "sentence",
+        "english": "Could you repeat that, please?",
+        "german": "Vous pouvez répéter, s’il vous plaît ?",
+        "tags": [
+          "A1",
+          "sentence"
+        ]
+      },
+      {
+        "id": "fr-0511",
+        "deckId": "fr-sentences",
+        "type": "cloze",
+        "english": "I am a student.",
+        "german": "Je {{suis}} étudiant.",
+        "tags": [
+          "A1",
+          "sentence"
+        ]
+      },
+      {
+        "id": "fr-0512",
+        "deckId": "fr-sentences",
+        "type": "cloze",
+        "english": "We have a dog.",
+        "german": "Nous {{avons}} un chien.",
+        "tags": [
+          "A1",
+          "sentence"
+        ]
+      },
+      {
+        "id": "fr-0513",
+        "deckId": "fr-sentences",
+        "type": "sentence",
+        "english": "The weather is nice today.",
+        "german": "Il fait beau aujourd’hui.",
+        "tags": [
+          "A1",
+          "sentence"
+        ]
+      },
+      {
+        "id": "fr-0514",
+        "deckId": "fr-sentences",
+        "type": "sentence",
+        "english": "What time does the train leave?",
+        "german": "À quelle heure part le train ?",
+        "tags": [
+          "A1",
+          "sentence"
+        ]
+      },
+      {
+        "id": "fr-0515",
+        "deckId": "fr-sentences",
+        "type": "sentence",
+        "english": "Good night!",
+        "german": "Bonne nuit !",
+        "tags": [
+          "A1",
+          "sentence"
+        ]
+      },
+      {
+        "id": "fr-0601",
+        "deckId": "fr-sentences",
+        "type": "sentence",
+        "english": "I have a headache.",
+        "german": "J'ai mal à la tête.",
+        "tags": [
+          "A2",
+          "sentence"
+        ]
+      },
+      {
+        "id": "fr-0602",
+        "deckId": "fr-sentences",
+        "type": "sentence",
+        "english": "I would like to make an appointment.",
+        "german": "Je voudrais prendre rendez-vous.",
+        "tags": [
+          "A2",
+          "sentence"
+        ]
+      },
+      {
+        "id": "fr-0603",
+        "deckId": "fr-sentences",
+        "type": "sentence",
+        "english": "Can I pay by card?",
+        "german": "Est-ce que je peux payer par carte ?",
+        "tags": [
+          "A2",
+          "sentence"
+        ]
+      },
+      {
+        "id": "fr-0604",
+        "deckId": "fr-sentences",
+        "type": "sentence",
+        "english": "Last weekend I went to the seaside.",
+        "german": "Le week-end dernier, je suis allé à la mer.",
+        "tags": [
+          "A2",
+          "sentence"
+        ]
+      },
+      {
+        "id": "fr-0605",
+        "deckId": "fr-sentences",
+        "type": "sentence",
+        "english": "I have been learning French for six months.",
+        "german": "J'apprends le français depuis six mois.",
+        "tags": [
+          "A2",
+          "sentence"
+        ]
+      },
+      {
+        "id": "fr-0606",
+        "deckId": "fr-sentences",
+        "type": "cloze",
+        "english": "Yesterday we ate at a restaurant.",
+        "german": "Hier, nous {{avons}} mangé au restaurant.",
+        "tags": [
+          "A2",
+          "sentence"
+        ]
+      },
+      {
+        "id": "fr-0607",
+        "deckId": "fr-sentences",
+        "type": "cloze",
+        "english": "She left at eight o’clock.",
+        "german": "Elle {{est}} partie à huit heures.",
+        "tags": [
+          "A2",
+          "sentence"
+        ]
+      },
+      {
+        "id": "fr-0608",
+        "deckId": "fr-sentences",
+        "type": "sentence",
+        "english": "What did you do this weekend?",
+        "german": "Qu’est-ce que tu as fait ce week-end ?",
+        "tags": [
+          "A2",
+          "sentence"
+        ]
+      },
+      {
+        "id": "fr-0609",
+        "deckId": "fr-sentences",
+        "type": "sentence",
+        "english": "We need to book a table.",
+        "german": "Il faut réserver une table.",
+        "tags": [
+          "A2",
+          "sentence"
+        ]
+      },
+      {
+        "id": "fr-0610",
+        "deckId": "fr-sentences",
+        "type": "sentence",
+        "english": "I am looking for the station, please.",
+        "german": "Je cherche la gare, s’il vous plaît.",
+        "tags": [
+          "A2",
+          "sentence"
+        ]
+      }
+    ]
+  },
+  "stories": [
+    {
+      "id": "fr-story-05",
+      "language": "fr",
+      "title": "Chez le médecin",
+      "text": "Lundi matin, Marc s'est réveillé avec mal à la tête. Il avait aussi de la fièvre.\n\nIl a téléphoné au médecin et il a pris rendez-vous pour dix heures. Il a attendu vingt minutes dans la salle d'attente.\n\nLe médecin a dit : « Vous avez la grippe. Vous devez rester au lit pendant trois jours et boire beaucoup d'eau. »\n\nMarc est rentré à la maison. Il a pris son médicament et il s'est reposé. Jeudi, il allait déjà mieux.",
+      "translation": "On Monday morning Marc woke up with a headache. He also had a fever.\n\nHe phoned the doctor and made an appointment for ten o'clock. He waited twenty minutes in the waiting room.\n\nThe doctor said: \"You have the flu. You must stay in bed for three days and drink a lot of water.\"\n\nMarc went home. He took his medicine and rested. By Thursday he was already feeling better.",
+      "level": "A2",
+      "tags": [
+        "starter",
+        "health"
+      ],
+      "topic": "French"
+    },
+    {
+      "id": "fr-story-04",
+      "language": "fr",
+      "title": "Un week-end à la mer",
+      "text": "Le week-end dernier, Sophie et son frère sont partis à la mer. Ils ont pris le train à huit heures.\n\nLe voyage a duré trois heures. À la gare, ils ont cherché leur hôtel. Il était petit mais très propre.\n\nLe samedi, il a fait beau. Ils sont allés à la plage et ils ont nagé. Le soir, ils ont mangé du poisson dans un restaurant.\n\nLe dimanche, il a plu toute la journée. Ils ont visité un musée et ils ont acheté des souvenirs. C'était un beau week-end.",
+      "translation": "Last weekend Sophie and her brother went to the seaside. They took the train at eight o'clock.\n\nThe journey took three hours. At the station they looked for their hotel. It was small but very clean.\n\nOn Saturday the weather was nice. They went to the beach and swam. In the evening they ate fish in a restaurant.\n\nOn Sunday it rained all day. They visited a museum and bought souvenirs. It was a lovely weekend.",
+      "level": "A2",
+      "tags": [
+        "starter",
+        "travel"
+      ],
+      "topic": "French"
+    },
+    {
+      "id": "fr-story-03",
+      "language": "fr",
+      "title": "Le chien de Tom",
+      "text": "Tom a un chien. Le chien est grand et noir. Il s'appelle Max.\n\nChaque matin, Tom et Max vont au parc. Il fait beau et le soleil brille.\n\nMax aime jouer avec les enfants. Il court vite. Tom est content.\n\nAprès le parc, ils rentrent à la maison. Max boit de l'eau et dort.",
+      "translation": "Tom has a dog. The dog is big and black. He is called Max.\n\nEvery morning Tom and Max go to the park. The weather is nice and the sun is shining.\n\nMax likes playing with the children. He runs fast. Tom is happy.\n\nAfter the park they go home. Max drinks water and sleeps.",
+      "level": "A1",
+      "tags": [
+        "starter",
+        "animals"
+      ],
+      "topic": "French"
+    },
+    {
+      "id": "fr-story-02",
+      "language": "fr",
+      "title": "Au café",
+      "text": "Karim et Julie sont amis. Le samedi, ils vont au café.\n\n« Bonjour ! Un café et un thé, s'il vous plaît », dit Karim. Le serveur est sympa.\n\nJulie parle de sa famille. Elle a un frère et une sœur. Son frère habite à Lyon.\n\nLe café est bon. Karim paie et ils disent au revoir. « À samedi prochain ! »",
+      "translation": "Karim and Julie are friends. On Saturdays they go to the café.\n\n\"Hello! A coffee and a tea, please,\" says Karim. The waiter is friendly.\n\nJulie talks about her family. She has a brother and a sister. Her brother lives in Lyon.\n\nThe coffee is good. Karim pays and they say goodbye. \"See you next Saturday!\"",
+      "level": "A1",
+      "tags": [
+        "starter",
+        "food"
+      ],
+      "topic": "French"
+    },
+    {
+      "id": "fr-story-01",
+      "language": "fr",
+      "title": "Une journée à Paris",
+      "text": "Léa habite à Paris. Elle a un petit appartement et un chat. Le chat s'appelle Minou.\n\nLe matin, Léa boit un café et mange du pain avec du fromage. Minou mange aussi. Puis Léa prend le métro.\n\nLéa travaille dans une école. Elle aime son travail. Les enfants sont gentils.\n\nLe soir, Léa rentre à la maison. Elle lit un livre et Minou dort sur le lit. À dix heures, Léa dort aussi.",
+      "translation": "Léa lives in Paris. She has a small flat and a cat. The cat is called Minou.\n\nIn the morning Léa drinks a coffee and eats bread with cheese. Minou eats too. Then Léa takes the metro.\n\nLéa works in a school. She likes her job. The children are nice.\n\nIn the evening Léa goes home. She reads a book and Minou sleeps on the bed. At ten o'clock Léa sleeps too.",
+      "level": "A1",
+      "tags": [
+        "starter",
+        "everyday"
+      ],
+      "topic": "French"
+    }
+  ],
+  "questions": [
+    {
+      "id": "fr-question-01",
+      "language": "fr",
+      "set": "Se présenter",
+      "question": "Comment tu t’appelles ?",
+      "english": "What's your name?",
+      "suggested": "Je m’appelle Sara.",
+      "words": [
+        "Je m’appelle",
+        "Mon nom est",
+        "le prénom",
+        "le nom"
+      ],
+      "level": "A1",
+      "tags": [
+        "starter"
+      ]
+    },
+    {
+      "id": "fr-question-02",
+      "language": "fr",
+      "set": "Se présenter",
+      "question": "Quel âge as-tu ?",
+      "english": "How old are you?",
+      "suggested": "J'ai vingt-huit ans.",
+      "words": [
+        "J'ai",
+        "ans",
+        "vingt",
+        "trente"
+      ],
+      "level": "A1",
+      "tags": [
+        "starter"
+      ]
+    },
+    {
+      "id": "fr-question-03",
+      "language": "fr",
+      "set": "Se présenter",
+      "question": "D'où viens-tu ?",
+      "english": "Where are you from?",
+      "suggested": "Je viens du Maroc.",
+      "words": [
+        "Je viens de",
+        "du Maroc",
+        "de France",
+        "d'Espagne"
+      ],
+      "level": "A1",
+      "tags": [
+        "starter"
+      ]
+    },
+    {
+      "id": "fr-question-04",
+      "language": "fr",
+      "set": "Se présenter",
+      "question": "Où habites-tu ?",
+      "english": "Where do you live?",
+      "suggested": "J'habite à Casablanca.",
+      "words": [
+        "J'habite à",
+        "en France",
+        "depuis",
+        "la ville"
+      ],
+      "level": "A1",
+      "tags": [
+        "starter"
+      ]
+    },
+    {
+      "id": "fr-question-05",
+      "language": "fr",
+      "set": "Se présenter",
+      "question": "Quelles langues parles-tu ?",
+      "english": "Which languages do you speak?",
+      "suggested": "Je parle arabe, anglais et un peu français.",
+      "words": [
+        "Je parle",
+        "un peu",
+        "couramment",
+        "la langue maternelle"
+      ],
+      "level": "A1",
+      "tags": [
+        "starter"
+      ]
+    },
+    {
+      "id": "fr-question-06",
+      "language": "fr",
+      "set": "Se présenter",
+      "question": "Tu as des frères et sœurs ?",
+      "english": "Do you have brothers and sisters?",
+      "suggested": "Oui, j'ai un frère et une sœur.",
+      "words": [
+        "un frère",
+        "une sœur",
+        "fils unique",
+        "fille unique"
+      ],
+      "level": "A1",
+      "tags": [
+        "starter"
+      ]
+    },
+    {
+      "id": "fr-question-07",
+      "language": "fr",
+      "set": "Loisirs",
+      "question": "Qu’est-ce que tu aimes faire ?",
+      "english": "What do you like doing?",
+      "suggested": "J'aime lire et faire du sport.",
+      "words": [
+        "J'aime",
+        "lire",
+        "cuisiner",
+        "voyager",
+        "la musique"
+      ],
+      "level": "A1",
+      "tags": [
+        "starter"
+      ]
+    },
+    {
+      "id": "fr-question-08",
+      "language": "fr",
+      "set": "Loisirs",
+      "question": "Tu fais du sport ?",
+      "english": "Do you do any sport?",
+      "suggested": "Oui, je joue au football le samedi.",
+      "words": [
+        "je joue au",
+        "je fais du",
+        "la natation",
+        "le vélo"
+      ],
+      "level": "A1",
+      "tags": [
+        "starter"
+      ]
+    },
+    {
+      "id": "fr-question-09",
+      "language": "fr",
+      "set": "Loisirs",
+      "question": "Qu’est-ce que tu manges le matin ?",
+      "english": "What do you eat in the morning?",
+      "suggested": "Je mange du pain et je bois un café.",
+      "words": [
+        "du pain",
+        "des œufs",
+        "un thé",
+        "un jus d’orange"
+      ],
+      "level": "A1",
+      "tags": [
+        "starter"
+      ]
+    },
+    {
+      "id": "fr-question-10",
+      "language": "fr",
+      "set": "Loisirs",
+      "question": "Tu aimes cuisiner ?",
+      "english": "Do you like cooking?",
+      "suggested": "Oui, j'aime cuisiner le week-end.",
+      "words": [
+        "cuisiner",
+        "le plat",
+        "la recette",
+        "le week-end"
+      ],
+      "level": "A1",
+      "tags": [
+        "starter"
+      ]
+    },
+    {
+      "id": "fr-question-11",
+      "language": "fr",
+      "set": "Travail et vie quotidienne",
+      "question": "Qu’est-ce que tu fais dans la vie ?",
+      "english": "What do you do for a living?",
+      "suggested": "Je suis développeur dans une entreprise.",
+      "words": [
+        "Je suis",
+        "Je travaille comme",
+        "l'entreprise",
+        "le métier"
+      ],
+      "level": "A2",
+      "tags": [
+        "starter"
+      ]
+    },
+    {
+      "id": "fr-question-12",
+      "language": "fr",
+      "set": "Travail et vie quotidienne",
+      "question": "Comment tu vas au travail ?",
+      "english": "How do you get to work?",
+      "suggested": "Je prends le bus, ça dure vingt minutes.",
+      "words": [
+        "en voiture",
+        "à pied",
+        "je prends",
+        "ça dure"
+      ],
+      "level": "A2",
+      "tags": [
+        "starter"
+      ]
+    },
+    {
+      "id": "fr-question-13",
+      "language": "fr",
+      "set": "Travail et vie quotidienne",
+      "question": "Qu’est-ce que tu as fait le week-end dernier ?",
+      "english": "What did you do last weekend?",
+      "suggested": "Je suis allé au cinéma avec des amis.",
+      "words": [
+        "je suis allé",
+        "j'ai vu",
+        "j'ai mangé",
+        "avec des amis"
+      ],
+      "level": "A2",
+      "tags": [
+        "starter"
+      ]
+    },
+    {
+      "id": "fr-question-14",
+      "language": "fr",
+      "set": "Travail et vie quotidienne",
+      "question": "Où es-tu parti en vacances ?",
+      "english": "Where did you go on holiday?",
+      "suggested": "Je suis parti en Espagne avec ma famille.",
+      "words": [
+        "je suis parti",
+        "en vacances",
+        "la plage",
+        "la montagne"
+      ],
+      "level": "A2",
+      "tags": [
+        "starter"
+      ]
+    },
+    {
+      "id": "fr-question-15",
+      "language": "fr",
+      "set": "Travail et vie quotidienne",
+      "question": "Depuis quand apprends-tu le français ?",
+      "english": "How long have you been learning French?",
+      "suggested": "J'apprends le français depuis un an.",
+      "words": [
+        "depuis",
+        "un an",
+        "six mois",
+        "j'apprends"
+      ],
+      "level": "A2",
+      "tags": [
+        "starter"
+      ]
+    },
+    {
+      "id": "fr-question-16",
+      "language": "fr",
+      "set": "Travail et vie quotidienne",
+      "question": "Qu’est-ce que tu fais quand tu es malade ?",
+      "english": "What do you do when you are ill?",
+      "suggested": "Je reste au lit et je bois beaucoup de thé.",
+      "words": [
+        "je reste",
+        "le médecin",
+        "le médicament",
+        "je me repose"
+      ],
+      "level": "A2",
+      "tags": [
+        "starter"
+      ]
+    }
+  ],
+  "grammarTopics": [
+    {
+      "id": "fr-grammar-01",
+      "language": "fr",
+      "title": "Le, la, les",
+      "english": "Articles and the gender of nouns",
+      "group": "Nouns and articles",
+      "level": "A1",
+      "summary": "Every noun is masculine or feminine.",
+      "rule": "Every French noun is **masculine** or **feminine**, so learn each noun with its article: **le** chien, **la** maison.\n\n| | Masculine | Feminine | Plural |\n|---|---|---|---|\n| the | le | la | les |\n| a, some | un | une | des |\n\n- Before a vowel or a silent h, le and la become **l'**: l'homme, l'école.\n- In the plural, add **-s** to most nouns: le livre → les livres. The -s is not pronounced.\n- Many nouns ending in **-tion** and **-té** are feminine: la question, la santé.",
+      "examples": [
+        {
+          "de": "Le chien joue.",
+          "en": "The dog is playing."
+        },
+        {
+          "de": "La maison est grande.",
+          "en": "The house is big."
+        },
+        {
+          "de": "L'école est près d'ici.",
+          "en": "The school is near here."
+        },
+        {
+          "de": "Les enfants mangent.",
+          "en": "The children are eating."
+        }
+      ],
+      "exercises": [
+        {
+          "id": "fr-grammar-01-01",
+          "text": "{{La|Le|Les}} voiture est rouge.",
+          "en": "The car is red.",
+          "why": "Voiture is feminine: la voiture."
+        },
+        {
+          "id": "fr-grammar-01-02",
+          "text": "{{Le|La|Les}} livre est sur la table.",
+          "en": "The book is on the table.",
+          "why": "Livre is masculine: le livre."
+        },
+        {
+          "id": "fr-grammar-01-03",
+          "text": "{{L'|Le|La}}école ferme à cinq heures.",
+          "en": "The school closes at five.",
+          "why": "École starts with a vowel, so la becomes l': l'école."
+        },
+        {
+          "id": "fr-grammar-01-04",
+          "text": "{{Les|Le|La}} enfants jouent dehors.",
+          "en": "The children are playing outside.",
+          "why": "Enfants is plural, so the article is les."
+        },
+        {
+          "id": "fr-grammar-01-05",
+          "text": "J'ai {{une|un|des}} sœur.",
+          "en": "I have a sister.",
+          "why": "Sœur is feminine and singular: une sœur."
+        },
+        {
+          "id": "fr-grammar-01-06",
+          "text": "Il a {{des|un|une}} amis à Paris.",
+          "en": "He has friends in Paris.",
+          "why": "Amis is plural: des amis."
+        },
+        {
+          "id": "fr-grammar-01-07",
+          "text": "{{Le>La}} question est difficile.",
+          "en": "The question is difficult.",
+          "why": "Nouns in -tion are feminine: la question."
+        },
+        {
+          "id": "fr-grammar-01-08",
+          "text": "Je mange {{la>le}} fromage.",
+          "en": "I am eating the cheese.",
+          "why": "Fromage is masculine: le fromage."
+        },
+        {
+          "id": "fr-grammar-01-09",
+          "text": "the book => le livre",
+          "why": "Livre is masculine: le livre."
+        },
+        {
+          "id": "fr-grammar-01-10",
+          "text": "the houses => les maisons",
+          "why": "In the plural the article is les, and the noun takes -s."
+        }
+      ]
+    },
+    {
+      "id": "fr-grammar-02",
+      "language": "fr",
+      "title": "Être et avoir",
+      "english": "To be and to have",
+      "group": "Verbs",
+      "level": "A1",
+      "summary": "The two most important verbs, both irregular.",
+      "rule": "Être (to be) and avoir (to have) are irregular: learn them by heart. They also build the past tense later.\n\n| | être | avoir |\n|---|---|---|\n| je / j' | suis | ai |\n| tu | es | as |\n| il, elle, on | est | a |\n| nous | sommes | avons |\n| vous | êtes | avez |\n| ils, elles | sont | ont |\n\n- Je becomes **j'** before a vowel: j'ai.\n- French uses **avoir** for age: j'ai vingt ans (I am twenty).",
+      "examples": [
+        {
+          "de": "Je suis fatigué.",
+          "en": "I am tired."
+        },
+        {
+          "de": "J'ai un chat.",
+          "en": "I have a cat."
+        },
+        {
+          "de": "Nous sommes amis.",
+          "en": "We are friends."
+        },
+        {
+          "de": "Ils ont une voiture.",
+          "en": "They have a car."
+        }
+      ],
+      "exercises": [
+        {
+          "id": "fr-grammar-02-01",
+          "text": "Tu {{es|est|suis}} content ?",
+          "en": "Are you happy?",
+          "why": "With tu, être is es."
+        },
+        {
+          "id": "fr-grammar-02-02",
+          "text": "Nous {{sommes|sont|êtes}} à la maison.",
+          "en": "We are at home.",
+          "why": "With nous, être is sommes."
+        },
+        {
+          "id": "fr-grammar-02-03",
+          "text": "Elle {{a|as|ont}} un frère.",
+          "en": "She has a brother.",
+          "why": "With elle, avoir is a."
+        },
+        {
+          "id": "fr-grammar-02-04",
+          "text": "Vous {{avez|avons|ont}} des enfants ?",
+          "en": "Do you have children?",
+          "why": "With vous, avoir is avez."
+        },
+        {
+          "id": "fr-grammar-02-05",
+          "text": "Ils {{sont}} au travail.",
+          "en": "They are at work.",
+          "why": "With ils, être is sont."
+        },
+        {
+          "id": "fr-grammar-02-06",
+          "text": "J'{{ai}} vingt-cinq ans.",
+          "en": "I am twenty-five.",
+          "why": "French uses avoir for age: j'ai vingt-cinq ans."
+        },
+        {
+          "id": "fr-grammar-02-07",
+          "text": "Je {{suis>ai}} trente ans.",
+          "en": "I am thirty.",
+          "why": "Age takes avoir, not être: j'ai trente ans."
+        },
+        {
+          "id": "fr-grammar-02-08",
+          "text": "~ Nous avons un petit chien.",
+          "en": "We have a small dog."
+        },
+        {
+          "id": "fr-grammar-02-09",
+          "text": "I am a student. => Je suis étudiant. / Je suis étudiante.",
+          "why": "Être for what you are: je suis étudiant (étudiante for a woman)."
+        }
+      ]
+    },
+    {
+      "id": "fr-grammar-03",
+      "language": "fr",
+      "title": "Le présent des verbes en -er",
+      "english": "Present tense of -er verbs",
+      "group": "Verbs",
+      "level": "A1",
+      "summary": "Most verbs end in -er and follow one pattern.",
+      "rule": "Most French verbs end in **-er**: parler, habiter, aimer. Take away -er and add the ending.\n\n| | parler | Ending |\n|---|---|---|\n| je | parle | -e |\n| tu | parles | -es |\n| il, elle, on | parle | -e |\n| nous | parlons | -ons |\n| vous | parlez | -ez |\n| ils, elles | parlent | -ent |\n\n- The endings -e, -es and -ent sound the same: parle, parles and parlent are said alike.\n- Verbs in -ger keep an e before -ons: nous mang**e**ons.",
+      "examples": [
+        {
+          "de": "Je parle français.",
+          "en": "I speak French."
+        },
+        {
+          "de": "Tu habites à Lyon ?",
+          "en": "Do you live in Lyon?"
+        },
+        {
+          "de": "Nous aimons la musique.",
+          "en": "We like music."
+        },
+        {
+          "de": "Elles travaillent ici.",
+          "en": "They work here."
+        }
+      ],
+      "exercises": [
+        {
+          "id": "fr-grammar-03-01",
+          "text": "Je {{travaille|travailles|travaillez}} à Paris.",
+          "en": "I work in Paris.",
+          "why": "With je, the ending is -e: je travaille."
+        },
+        {
+          "id": "fr-grammar-03-02",
+          "text": "Nous {{parlons|parlez|parlent}} arabe.",
+          "en": "We speak Arabic.",
+          "why": "With nous, the ending is -ons: nous parlons."
+        },
+        {
+          "id": "fr-grammar-03-03",
+          "text": "Vous {{aimez|aimons|aiment}} le café ?",
+          "en": "Do you like coffee?",
+          "why": "With vous, the ending is -ez: vous aimez."
+        },
+        {
+          "id": "fr-grammar-03-04",
+          "text": "Ils {{habitent}} à Rabat.",
+          "en": "They live in Rabat.",
+          "why": "With ils, the ending is -ent: ils habitent."
+        },
+        {
+          "id": "fr-grammar-03-05",
+          "text": "Tu {{regardes}} la télé ?",
+          "en": "Are you watching TV?",
+          "why": "With tu, the ending is -es: tu regardes."
+        },
+        {
+          "id": "fr-grammar-03-06",
+          "text": "Nous {{mangeons}} à midi.",
+          "en": "We eat at noon.",
+          "why": "Manger keeps the e before -ons: nous mangeons."
+        },
+        {
+          "id": "fr-grammar-03-07",
+          "text": "Elle {{parlent>parle}} avec sa mère.",
+          "en": "She is talking with her mother.",
+          "why": "With elle, the ending is -e: elle parle."
+        },
+        {
+          "id": "fr-grammar-03-08",
+          "text": "~ Ils aiment beaucoup le football.",
+          "en": "They like football a lot."
+        },
+        {
+          "id": "fr-grammar-03-09",
+          "text": "We live in Casablanca. => Nous habitons à Casablanca.",
+          "why": "Habiter with nous: nous habitons."
+        }
+      ]
+    },
+    {
+      "id": "fr-grammar-04",
+      "language": "fr",
+      "title": "La négation : ne … pas",
+      "english": "Saying no: ne … pas",
+      "group": "Sentences",
+      "level": "A1",
+      "summary": "Put ne before the verb and pas after it.",
+      "rule": "To say no, put **ne** before the verb and **pas** after it: je **ne** parle **pas** anglais.\n\n- Ne becomes **n'** before a vowel: je **n'**aime **pas** le thé.\n- After a negation, un, une and des become **de** (or **d'**): j'ai un chat → je n'ai **pas de** chat.\n- In everyday speech people often drop ne, but write it.",
+      "examples": [
+        {
+          "de": "Je ne comprends pas.",
+          "en": "I do not understand."
+        },
+        {
+          "de": "Il n'aime pas le poisson.",
+          "en": "He does not like fish."
+        },
+        {
+          "de": "Nous n'avons pas de voiture.",
+          "en": "We do not have a car."
+        }
+      ],
+      "exercises": [
+        {
+          "id": "fr-grammar-04-01",
+          "text": "Je {{ne}} parle pas allemand.",
+          "en": "I do not speak German.",
+          "why": "Ne comes before the verb: je ne parle pas."
+        },
+        {
+          "id": "fr-grammar-04-02",
+          "text": "Elle {{n'}}aime pas la viande.",
+          "en": "She does not like meat.",
+          "why": "Before a vowel ne becomes n': elle n'aime pas."
+        },
+        {
+          "id": "fr-grammar-04-03",
+          "text": "Il ne travaille {{pas}} le dimanche.",
+          "en": "He does not work on Sundays.",
+          "why": "Pas comes after the verb."
+        },
+        {
+          "id": "fr-grammar-04-04",
+          "text": "Je n'ai pas {{de|des|un}} frère.",
+          "en": "I do not have a brother.",
+          "why": "After pas, un, une and des become de: pas de frère."
+        },
+        {
+          "id": "fr-grammar-04-05",
+          "text": "Nous n'avons pas {{d'|des|une}}enfants.",
+          "en": "We do not have children.",
+          "why": "Before a vowel de becomes d': pas d'enfants."
+        },
+        {
+          "id": "fr-grammar-04-06",
+          "text": "Tu {{ne>n'}} habites pas ici ?",
+          "en": "Do you not live here?",
+          "why": "Before a vowel ne becomes n': tu n'habites pas."
+        },
+        {
+          "id": "fr-grammar-04-07",
+          "text": "~ Je ne mange pas de viande.",
+          "en": "I do not eat meat."
+        },
+        {
+          "id": "fr-grammar-04-08",
+          "text": "Je suis fatigué. (negative) => Je ne suis pas fatigué.",
+          "en": "I am not tired.",
+          "why": "Ne before the verb, pas after it."
+        }
+      ]
+    },
+    {
+      "id": "fr-grammar-05",
+      "language": "fr",
+      "title": "Le passé composé avec avoir",
+      "english": "The perfect tense with avoir",
+      "group": "Verbs",
+      "level": "A2",
+      "summary": "Avoir in the present and the past participle.",
+      "rule": "The passé composé tells what happened. Most verbs build it with **avoir** in the present and the **past participle**: j'**ai mangé**.\n\n| Infinitive | Participle |\n|---|---|\n| -er verbs: parler | parlé |\n| -ir verbs: finir | fini |\n| faire | fait |\n| prendre | pris |\n| voir | vu |\n| boire | bu |\n| avoir | eu |\n| être | été |\n\n- In a negation, ne … pas goes around avoir: je **n'ai pas** mangé.",
+      "examples": [
+        {
+          "de": "J'ai mangé une pizza.",
+          "en": "I ate a pizza."
+        },
+        {
+          "de": "Tu as vu le film ?",
+          "en": "Did you see the film?"
+        },
+        {
+          "de": "Nous avons fini le travail.",
+          "en": "We finished the work."
+        },
+        {
+          "de": "Ils n'ont pas compris.",
+          "en": "They did not understand."
+        }
+      ],
+      "exercises": [
+        {
+          "id": "fr-grammar-05-01",
+          "text": "Hier, j'{{ai}} travaillé.",
+          "en": "Yesterday I worked.",
+          "why": "Avoir with je: j'ai travaillé."
+        },
+        {
+          "id": "fr-grammar-05-02",
+          "text": "Nous {{avons|sommes|ont}} regardé un film.",
+          "en": "We watched a film.",
+          "why": "Regarder takes avoir: nous avons regardé."
+        },
+        {
+          "id": "fr-grammar-05-03",
+          "text": "Elle a {{mangé|manger|mange}} au restaurant.",
+          "en": "She ate at the restaurant.",
+          "why": "The participle of -er verbs ends in -é: mangé."
+        },
+        {
+          "id": "fr-grammar-05-04",
+          "text": "Tu as {{fait}} tes devoirs ?",
+          "en": "Did you do your homework?",
+          "why": "Faire has the participle fait."
+        },
+        {
+          "id": "fr-grammar-05-05",
+          "text": "J'ai {{pris}} le train.",
+          "en": "I took the train.",
+          "why": "Prendre has the participle pris."
+        },
+        {
+          "id": "fr-grammar-05-06",
+          "text": "Ils ont {{voir>vu}} la mer.",
+          "en": "They saw the sea.",
+          "why": "Voir has the participle vu."
+        },
+        {
+          "id": "fr-grammar-05-07",
+          "text": "Je n'ai pas {{boire>bu}} de café.",
+          "en": "I did not drink coffee.",
+          "why": "Boire has the participle bu."
+        },
+        {
+          "id": "fr-grammar-05-08",
+          "text": "~ Hier soir, nous avons mangé du poisson.",
+          "en": "Last night we ate fish."
+        },
+        {
+          "id": "fr-grammar-05-09",
+          "text": "Je parle avec Marie. (passé composé) => J'ai parlé avec Marie.",
+          "en": "I talked with Marie.",
+          "why": "Avoir in the present, then the participle: j'ai parlé."
+        }
+      ]
+    },
+    {
+      "id": "fr-grammar-06",
+      "language": "fr",
+      "title": "Le passé composé avec être",
+      "english": "The perfect tense with être",
+      "group": "Verbs",
+      "level": "A2",
+      "summary": "Verbs of movement use être, and the participle agrees.",
+      "rule": "Some verbs build the passé composé with **être**: mostly verbs of moving or changing, such as **aller, venir, partir, arriver, entrer, sortir, rester, naître** and **mourir**, and every verb with **se**.\n\nWith être the participle agrees with the subject, like an adjective:\n\n| | aller |\n|---|---|\n| il est allé | he went |\n| elle est allée | she went |\n| ils sont allés | they went (masculine or mixed) |\n| elles sont allées | they went (feminine) |\n\n- Se lever: je **me suis levé**, elle **s'est levée**.",
+      "examples": [
+        {
+          "de": "Je suis allé au marché.",
+          "en": "I went to the market."
+        },
+        {
+          "de": "Elle est arrivée hier.",
+          "en": "She arrived yesterday."
+        },
+        {
+          "de": "Nous sommes partis tôt.",
+          "en": "We left early."
+        },
+        {
+          "de": "Elles sont restées à la maison.",
+          "en": "They stayed at home."
+        }
+      ],
+      "exercises": [
+        {
+          "id": "fr-grammar-06-01",
+          "text": "Hier, je {{suis|ai|es}} allé au cinéma.",
+          "en": "Yesterday I went to the cinema.",
+          "why": "Aller takes être: je suis allé."
+        },
+        {
+          "id": "fr-grammar-06-02",
+          "text": "Elle est {{partie|parti|partis}} à huit heures.",
+          "en": "She left at eight.",
+          "why": "With être, the participle agrees: elle est partie."
+        },
+        {
+          "id": "fr-grammar-06-03",
+          "text": "Nous {{sommes}} arrivés en retard.",
+          "en": "We arrived late.",
+          "why": "Arriver takes être: nous sommes arrivés."
+        },
+        {
+          "id": "fr-grammar-06-04",
+          "text": "Ils sont {{venus|venu|venues}} avec leurs enfants.",
+          "en": "They came with their children.",
+          "why": "Ils is masculine plural: venus."
+        },
+        {
+          "id": "fr-grammar-06-05",
+          "text": "Je me {{suis}} levé tôt.",
+          "en": "I got up early.",
+          "why": "Verbs with se take être: je me suis levé."
+        },
+        {
+          "id": "fr-grammar-06-06",
+          "text": "Marie {{a>est}} allée à Paris.",
+          "en": "Marie went to Paris.",
+          "why": "Aller takes être, not avoir: elle est allée."
+        },
+        {
+          "id": "fr-grammar-06-07",
+          "text": "Elles sont {{resté>restées}} à la maison.",
+          "en": "They stayed at home.",
+          "why": "Elles is feminine plural: restées."
+        },
+        {
+          "id": "fr-grammar-06-08",
+          "text": "~ Mes amis sont partis en vacances.",
+          "en": "My friends went on holiday."
+        },
+        {
+          "id": "fr-grammar-06-09",
+          "text": "Elle arrive à midi. (passé composé) => Elle est arrivée à midi.",
+          "en": "She arrived at noon.",
+          "why": "Arriver takes être, and the participle agrees: arrivée."
+        }
+      ]
+    },
+    {
+      "id": "fr-grammar-07",
+      "language": "fr",
+      "title": "Mon, ma, mes",
+      "english": "Possessive adjectives",
+      "group": "Nouns and articles",
+      "level": "A2",
+      "summary": "My, your, his: the form follows the noun.",
+      "rule": "The possessive follows the **noun** it goes with, not the owner: **sa** mère means his mother or her mother.\n\n| | Masculine | Feminine | Plural |\n|---|---|---|---|\n| my | mon | ma | mes |\n| your (tu) | ton | ta | tes |\n| his, her | son | sa | ses |\n| our | notre | notre | nos |\n| your (vous) | votre | votre | vos |\n| their | leur | leur | leurs |\n\n- Before a vowel, use mon, ton, son also for feminine nouns: **mon** amie, **son** école.",
+      "examples": [
+        {
+          "de": "Mon frère habite à Lyon.",
+          "en": "My brother lives in Lyon."
+        },
+        {
+          "de": "Ma sœur est médecin.",
+          "en": "My sister is a doctor."
+        },
+        {
+          "de": "Ses enfants sont grands.",
+          "en": "His children are grown up."
+        },
+        {
+          "de": "Notre maison est petite.",
+          "en": "Our house is small."
+        }
+      ],
+      "exercises": [
+        {
+          "id": "fr-grammar-07-01",
+          "text": "{{Ma|Mon|Mes}} mère cuisine bien.",
+          "en": "My mother cooks well.",
+          "why": "Mère is feminine: ma mère."
+        },
+        {
+          "id": "fr-grammar-07-02",
+          "text": "{{Mes|Mon|Ma}} parents habitent au Maroc.",
+          "en": "My parents live in Morocco.",
+          "why": "Parents is plural: mes parents."
+        },
+        {
+          "id": "fr-grammar-07-03",
+          "text": "Paul aime {{sa|son|ses}} voiture.",
+          "en": "Paul loves his car.",
+          "why": "Voiture is feminine: sa voiture, whoever the owner is."
+        },
+        {
+          "id": "fr-grammar-07-04",
+          "text": "Elle parle avec {{son|sa|ses}} père.",
+          "en": "She is talking with her father.",
+          "why": "Père is masculine: son père, even for her."
+        },
+        {
+          "id": "fr-grammar-07-05",
+          "text": "{{Mon|Ma|Mes}} amie s’appelle Nora.",
+          "en": "My friend is called Nora.",
+          "why": "Before a vowel, mon is used for feminine nouns too: mon amie."
+        },
+        {
+          "id": "fr-grammar-07-06",
+          "text": "Ils vendent {{leur}} maison.",
+          "en": "They are selling their house.",
+          "why": "Their with a singular noun: leur."
+        },
+        {
+          "id": "fr-grammar-07-07",
+          "text": "{{Ma>Mon}} école est grande.",
+          "en": "My school is big.",
+          "why": "École starts with a vowel: mon école."
+        },
+        {
+          "id": "fr-grammar-07-08",
+          "text": "~ Nos enfants aiment leur école.",
+          "en": "Our children like their school."
+        },
+        {
+          "id": "fr-grammar-07-09",
+          "text": "my books => mes livres",
+          "why": "Livres is plural: mes livres."
+        }
+      ]
+    }
+  ]
+}

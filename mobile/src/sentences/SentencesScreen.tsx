@@ -5,15 +5,20 @@
  * Search narrows which ones Previous and Next go through. Claude adds them: the header's Add with
  * Claude opens it, or shows how to connect it first.
  */
+import { languageOf, type LanguageCode } from '@lernzeit/core/languages'
 import { annotate } from '@lernzeit/core/reader'
-import { matchesSentenceSearch, seenLabel, sentenceOrder, sentencePieces, withArrivals } from '@lernzeit/core/sentences'
+import { matchesSentenceSearch, noSentencesText, saveSentencePrompt, seenLabel, sentenceOrder, sentencePieces, withArrivals } from '@lernzeit/core/sentences'
+import { hasArabic } from '@lernzeit/core/meaning'
 import { MINUTE } from '@lernzeit/core/time'
 import type { Sentence, SentenceStudy } from '@lernzeit/core/types'
 import { ArrowLeft, ArrowRight, Ellipsis, ExternalLink, Search, SearchX, TextQuote, Trash2, Volume2, WandSparkles, X } from 'lucide-react-native'
 import { useEffect, useMemo, useState } from 'react'
 import { Linking, StyleSheet, Text, TextInput, View } from 'react-native'
 import { claudeUrl, ConnectClaude, useClaudeConnection, type ClaudeConnection } from '../claude/connection'
+import { LanguageTabs } from '../components/LanguageTabs'
+import { Inline } from '../components/RuleText'
 import { Screen } from '../components/Screen'
+import { KeepLanguage, useLanguage } from '../data/learningLanguage'
 import { useSettings } from '../data/settings'
 import { useHiddenFeatures } from '../features'
 import { useGrammarTopics } from '../grammar/data'
@@ -32,12 +37,25 @@ import { Button, EmptyState, IconButton, OptionRow, Sheet, Tile } from '../ui'
 import { deleteSentence, markSentenceSeen, useSentences, useSentenceStudies } from './data'
 import { SentenceNote, TopicLink, type TopicTitles } from './SentenceNote'
 
-/** What Claude opens with. The User finishes it with their sentence, and where they met it if they like. */
-const SAVE_SENTENCE_PROMPT = 'Save this German sentence to Lernzeit: '
+/** Opens Claude with saveSentencePrompt in the current language. The User finishes it with their sentence, and where they met it if they like. */
+const openClaude = (code: LanguageCode) => void Linking.openURL(claudeUrl(saveSentencePrompt(code))).catch(() => {})
 
-const openClaude = () => void Linking.openURL(claudeUrl(SAVE_SENTENCE_PROMPT)).catch(() => {})
-
+/**
+ * Only the tabs here switch the screen. A switch on another device leaves the open Sentence, and a
+ * word being added from it, where they are, and shows once the User comes back.
+ */
 export function SentencesScreen() {
+  const current = useLanguage()
+  const [code, setCode] = useState(current.code)
+  return (
+    <KeepLanguage key={code} language={code}>
+      <Sentences onSwitch={setCode} />
+    </KeepLanguage>
+  )
+}
+
+function Sentences({ onSwitch }: { onSwitch: (code: LanguageCode) => void }) {
+  const language = useLanguage()
   const { colors, type, spacing } = useTheme()
   const library = useLocalLibrary()
   const settings = useSettings()
@@ -48,18 +66,19 @@ export function SentencesScreen() {
   const touch = useActiveStudyTime({ kind: 'sentences', id: 'all', topicId: defaultStoryTopicId(library), enabled: settings.countSentenceTime && sentences.length > 0, source: 'sentences', note: 'Sentences' })
 
   // Always there, so the second Sentence is as easy to add as the first: Claude, or how to connect it.
-  const add = () => (claude.state === 'missing' ? setConnecting(true) : openClaude())
+  const add = () => (claude.state === 'missing' ? setConnecting(true) : openClaude(language.code))
 
   return (
     <Screen title="Sentences" right={<IconButton icon={WandSparkles} label="Add with Claude" onPress={add} />} onTouchStart={touch}>
+      <LanguageTabs onSwitch={onSwitch} />
       {sentences.length ? (
         <Study sentences={sentences} studies={studies} />
       ) : (
         <FadeInUp>
           <EmptyState
             icon={TextQuote}
-            title="No sentences yet"
-            body="Give Claude a German sentence and it saves it here, corrected, with a note on every word."
+            title={`No ${language.name} sentences yet`}
+            body={noSentencesText(language.code)}
             action={<ClaudeCheck connection={claude} onConnect={() => setConnecting(true)} />}
           />
         </FadeInUp>
@@ -68,13 +87,13 @@ export function SentencesScreen() {
         <View style={{ paddingHorizontal: spacing.md, paddingBottom: spacing.md, gap: spacing.lg }}>
           {claude.state === 'connected' ? (
             <>
-              <Text style={[type.body, { color: colors.ink }]}>Claude is connected. It opens with “{SAVE_SENTENCE_PROMPT.trim()}”: finish it with your sentence.</Text>
+              <Text style={[type.body, { color: colors.ink }]}>Claude is connected. It opens with “{saveSentencePrompt(language.code).trim()}”: finish it with your sentence.</Text>
               <Button
                 label="Open Claude"
                 icon={<ExternalLink size={15} strokeWidth={1.8} color={colors.onPrimary} />}
                 onPress={() => {
                   setConnecting(false)
-                  openClaude()
+                  openClaude(language.code)
                 }}
               />
             </>
@@ -90,8 +109,9 @@ export function SentencesScreen() {
 /** Whether Claude can save a Sentence here, with the way to it: Connect Claude, or Open Claude. The same check as Stories' Write with AI. */
 function ClaudeCheck({ connection, onConnect }: { connection: ClaudeConnection; onConnect: () => void }) {
   const { colors, type, spacing, fonts } = useTheme()
+  const { code } = useLanguage()
   const line = (text: string) => <Text style={[type.small, { color: colors.muted, textAlign: 'center' }]}>{text}</Text>
-  const open = <Button label="Open Claude" icon={<ExternalLink size={15} strokeWidth={1.8} color={colors.onPrimary} />} onPress={openClaude} haptic="tap" />
+  const open = <Button label="Open Claude" icon={<ExternalLink size={15} strokeWidth={1.8} color={colors.onPrimary} />} onPress={() => openClaude(code)} haptic="tap" />
   const connect = (variant: 'primary' | 'ghost') => <Button label="Connect Claude" variant={variant} size={variant === 'ghost' ? 'sm' : 'md'} onPress={onConnect} />
   return (
     <View style={{ alignItems: 'center', gap: spacing.md }}>
@@ -104,7 +124,7 @@ function ClaudeCheck({ connection, onConnect }: { connection: ClaudeConnection; 
       {connection.state === 'connected' ? (
         <>
           {open}
-          {line(`Claude opens with “${SAVE_SENTENCE_PROMPT.trim()}”. Finish it with your sentence.`)}
+          {line(`Claude opens with “${saveSentencePrompt(code).trim()}”. Finish it with your sentence.`)}
         </>
       ) : null}
       {connection.state === 'unknown' ? (
@@ -126,6 +146,7 @@ function ClaudeCheck({ connection, onConnect }: { connection: ClaudeConnection; 
 /** One Sentence at a time, in study order, with a search that narrows which ones Previous and Next go through. */
 function Study({ sentences, studies }: { sentences: Sentence[]; studies: SentenceStudy[] }) {
   const { colors, type, spacing, radius, shadow } = useTheme()
+  const { name } = useLanguage()
   const library = useLocalLibrary()
   const now = useNow(true, MINUTE)
   // The order is fixed on arrival, so seeing a Sentence does not move it; Sentences Claude saves meanwhile join it.
@@ -213,7 +234,7 @@ function Study({ sentences, studies }: { sentences: Sentence[]; studies: Sentenc
           onDelete={() => remove(sentence)}
         />
       ) : (
-        <EmptyState icon={SearchX} title="No sentences match" body="Search looks in the German and the translation." />
+        <EmptyState icon={SearchX} title="No sentences match" body={`Search looks in the ${name} and the translation.`} />
       )}
     </>
   )
@@ -232,7 +253,7 @@ interface ShownWord {
 /** Each word of the German with its note, and the cards found the way the story reader finds them. */
 function shownWords(sentence: Sentence, vocabulary: Vocabulary): ShownWord[] {
   const reader = annotate(sentence.german, vocabulary.lexicon).filter((p) => p.words)
-  return sentencePieces(sentence.german, sentence.words).map((piece) => {
+  return sentencePieces(sentence.german, sentence.words, languageOf(sentence)).map((piece) => {
     if (!piece.word) return { ...piece, cardIds: [] }
     // "zu Hause" is one piece for the reader: both its words take its cards.
     const cards = reader.find((p) => p.start <= piece.start && piece.start < p.start + p.text.length)
@@ -257,10 +278,11 @@ function SentenceCard({
 }) {
   const theme = useTheme()
   const { colors, type, spacing, radius, shadow } = theme
+  const { name } = useLanguage()
   const vocabulary = useVocabulary()
   const grammarTopics = useGrammarTopics()
   const hidden = useHiddenFeatures()
-  const say = useSay()
+  const say = useSay('sentence')
   const [selected, setSelected] = useState<number>()
   // The note can be closed while its word stays selected.
   const [noteClosed, setNoteClosed] = useState(false)
@@ -333,19 +355,19 @@ function SentenceCard({
                 </View>
               ))}
             </View>
-            <IconButton icon={Volume2} label="Play the German sentence" variant="raised" onPress={() => say(sentence.german)} />
+            <IconButton icon={Volume2} label={`Play the ${name} sentence`} variant="raised" onPress={() => say(sentence.german)} />
           </View>
-          <Text style={[type.body, { color: colors.ink2 }]}>{sentence.translation}</Text>
+          <Inline text={sentence.translation} style={[type.body, { color: colors.ink2 }]} />
         </View>
 
         {sentence.grammar.length ? (
           <View style={{ gap: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: spacing.lg }}>
             {sentence.grammar.map((point, i) => (
-              <View key={i} style={[styles.row, { gap: spacing.md, alignItems: 'flex-start' }]}>
+              <View key={i} style={[styles.row, hasArabic(point.rule + point.why) && styles.reverse, { gap: spacing.md, alignItems: 'flex-start' }]}>
                 <View style={[styles.dot, { backgroundColor: colors.accentInk }]} />
                 <View style={[styles.grow, { gap: 2 }]}>
-                  <Text style={[type.bodyMedium, { color: colors.ink }]}>{point.rule}</Text>
-                  <Text style={[type.small, { color: colors.ink2 }]}>{point.why}</Text>
+                  <Inline text={point.rule} style={[type.bodyMedium, { color: colors.ink }]} />
+                  <Inline text={point.why} style={[type.small, { color: colors.ink2 }]} />
                   <TopicLink id={point.grammarTopicId} topics={topics} />
                 </View>
               </View>
@@ -391,6 +413,7 @@ function SentenceCard({
 const styles = StyleSheet.create({
   grow: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center' },
+  reverse: { flexDirection: 'row-reverse' },
   search: { height: 48, flexDirection: 'row', alignItems: 'center' },
   flow: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 4 },
   unit: { flexDirection: 'row', alignItems: 'flex-end' },

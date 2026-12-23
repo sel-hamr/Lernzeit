@@ -4,14 +4,14 @@ import { Button } from '@/components/ui/Button'
 import { useFeedback } from '@/components/ui/feedback'
 import { CLAUDE_ID } from '@/features/settings/ClaudeGroup'
 import { claudeUrl, useClaudeConnection } from '@/features/settings/claudeConnection'
-
-/** What Claude opens with. The User finishes it with their sentence, and where they met it if they like. */
-export const SAVE_SENTENCE_PROMPT = 'Save this German sentence to Lernzeit: '
+import { useLanguage } from '@/data/hooks'
+import { saveSentencePrompt } from '@lernzeit/core/sentences'
 
 const SETTINGS_CLAUDE = `/settings#${CLAUDE_ID}`
 
-function openClaude() {
-  window.open(claudeUrl(SAVE_SENTENCE_PROMPT), '_blank', 'noopener')
+/** Opens Claude with saveSentencePrompt in the current language. The User finishes it with their sentence, and where they met it if they like. */
+function openClaude(prompt: string) {
+  window.open(claudeUrl(prompt), '_blank', 'noopener')
 }
 
 /**
@@ -20,11 +20,12 @@ function openClaude() {
  */
 export function AddWithClaudeButton() {
   const connection = useClaudeConnection()
+  const { code } = useLanguage()
   const navigate = useNavigate()
   const { toast } = useFeedback()
   const add = () => {
     if (connection !== 'none') {
-      openClaude()
+      openClaude(saveSentencePrompt(code))
       return
     }
     navigate(SETTINGS_CLAUDE)
@@ -40,13 +41,14 @@ export function AddWithClaudeButton() {
 /** Whether Claude can save a Sentence here, with the way to it: Connect Claude, or Open Claude. The same check as Stories' Write with AI. */
 export function ClaudeCheck() {
   const connection = useClaudeConnection()
+  const prompt = saveSentencePrompt(useLanguage().code)
   const connect = (
     <Link to={SETTINGS_CLAUDE} className="font-medium text-sage-ink underline-offset-2 hover:underline">
       Connect Claude
     </Link>
   )
   const open = (
-    <Button variant="primary" icon={<ExternalLink size={15} strokeWidth={1.8} />} onClick={openClaude}>
+    <Button variant="primary" icon={<ExternalLink size={15} strokeWidth={1.8} />} onClick={() => openClaude(prompt)}>
       Open Claude
     </Button>
   )
@@ -56,7 +58,7 @@ export function ClaudeCheck() {
       {connection === 'connected' && (
         <>
           {open}
-          <p className="text-muted">Claude opens with “{SAVE_SENTENCE_PROMPT.trim()}”. Finish it with your sentence.</p>
+          <p className="text-muted">Claude opens with “{prompt.trim()}”. Finish it with your sentence.</p>
         </>
       )}
       {connection === 'unknown' && (

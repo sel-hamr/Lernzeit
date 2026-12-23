@@ -1,4 +1,4 @@
-import { ApiError, OfflineError, ResyncNeededError, SignedOutError, createApi } from '../src/api'
+import { ApiError, OfflineError, ResyncNeededError, SignedOutError, UpdateNeededError, createApi } from '../src/api'
 
 const reply = (status: number, body?: unknown) =>
   new Response(body === undefined ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -47,6 +47,25 @@ describe('the API client', () => {
     expect(pushInit.method).toBe('POST')
     expect(header(pushInit, 'Content-Type')).toBe('application/json')
     expect((fetch.mock.calls[1] as [string])[0]).toBe('https://cloud.test/api/sync/pull?cursor=a%20b')
+  })
+
+  it('sends the sync version with every sync request, and only there', async () => {
+    const { api, fetch } = setup(() => reply(200, {}))
+    await api.push([])
+    await api.pull('')
+    await api.reset()
+    await api.resetProgress()
+    await api.authStatus()
+    await api.logout()
+    const sent = (fetch.mock.calls as [string, RequestInit][]).map(([url, init]) => [url.replace('https://cloud.test/api', ''), header(init, 'X-Lernzeit-Sync')])
+    expect(sent).toEqual([['/sync/push', '1'], ['/sync/pull?cursor=', '1'], ['/sync/reset', '1'], ['/sync/reset-progress', '1'], ['/auth/status', null], ['/auth/logout', null]])
+  })
+
+  it('maps 426 to UpdateNeededError with the server wording, without signing out', async () => {
+    const { api, onSignedOut } = setup(() => reply(426, { error: 'Update Lernzeit.' }))
+    await expect(api.pull('x')).rejects.toBeInstanceOf(UpdateNeededError)
+    await expect(api.pull('x')).rejects.toMatchObject({ status: 426, message: 'Update Lernzeit.' })
+    expect(onSignedOut).not.toHaveBeenCalled()
   })
 
   it('moves images as bytes with their type', async () => {

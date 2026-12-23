@@ -4,27 +4,25 @@ import { ArrowLeft, ChevronDown, Pencil, Play, Volume2 } from 'lucide-react'
 import clsx from 'clsx'
 import { Button } from '@/components/ui/Button'
 import { Chip, EmptyState, ProgressBar, Section } from '@/components/ui/primitives'
-import { GermanWord } from '@/components/GermanWord'
+import { CardGerman } from '@/components/GermanWord'
+import { Meaning } from '@/components/Meaning'
 import { useCanEditLibrary } from '@/app/libraryAccess'
-import { useCards, useExerciseStats, useGrammarTopic, useLearningText, useSettings } from '@/data/hooks'
+import { KeepLanguage } from '@/app/learningLanguage'
+import { useCards, useExerciseStats, useGrammarTopic, useLanguage, useLearningText, useMeaningText } from '@/data/hooks'
+import { languageOf } from '@lernzeit/core/languages'
 import type { Card, GrammarTopic, TopicDrill } from '@lernzeit/core/types'
-import { drillQuestions, TENSE_LABEL } from '@lernzeit/core/drills'
+import { drillAbout, drillQuestions, drillTenseLabel, drillTenses } from '@lernzeit/core/drills'
 import { EXERCISE_KIND, parseExercise, topicProgress, type ExerciseForm } from '@lernzeit/core/grammar'
-import { speak, voiceOptions } from '@/data/voice'
+import { useSay } from '@/components/useSay'
 import { count } from '@lernzeit/core/text'
 import { practicePath } from './paths'
-import { RuleText } from './RuleText'
+import { Inline, RuleText } from './RuleText'
 import { TopicEditorDialog } from './TopicEditor'
 
 /** How many of your words the "From your cards" panel shows. */
 const CARDS_SHOWN = 12
 
-const DRILL_ABOUT: Record<TopicDrill['kind'], { unit: string; none: string }> = {
-  gender: { unit: 'noun', none: 'None of your cards has a gender yet. Add nouns with der, die or das.' },
-  plural: { unit: 'noun', none: 'None of your nouns has a plural yet. Add it in the card editor, such as "die Hunde".' },
-  verbs: { unit: 'verb', none: 'None of your verbs has its conjugation yet. Add it in the card editor.' },
-}
-
+/** An open grammar topic. It is read in its own Learning language, whichever one the User is in. */
 export default function TopicPage() {
   const { topicId } = useParams()
   const topic = useGrammarTopic(topicId)
@@ -43,24 +41,28 @@ export default function TopicPage() {
       </Section>
     )
   }
-  return <Topic topic={topic} />
+  return (
+    <KeepLanguage key={topic.id} language={languageOf(topic)}>
+      <Topic topic={topic} />
+    </KeepLanguage>
+  )
 }
 
 function Topic({ topic }: { topic: GrammarTopic }) {
   const learning = useLearningText()
+  const meaningText = useMeaningText()
   const navigate = useNavigate()
-  const settings = useSettings()
   const cards = useCards()
   const stats = useExerciseStats()
   const [editing, setEditing] = useState(false)
   const canEdit = useCanEditLibrary()
   const [showExercises, setShowExercises] = useState(false)
 
-  const say = (text: string) => speak(text, voiceOptions(settings))
+  const say = useSay()
   const fitting = useMemo(() => {
     const drill = topic.drill
-    return drill ? (cards ?? []).filter((c) => drillQuestions(c, drill.kind, drill.tense).length) : []
-  }, [cards, topic.drill])
+    return drill ? (cards ?? []).filter((c) => drillQuestions(c, drill.kind, drill.tense, languageOf(topic)).length) : []
+  }, [cards, topic])
   const progress = useMemo(() => topicProgress(topic, new Map((stats ?? []).map((s) => [s.id, s]))), [topic, stats])
   const weak = progress.weak
   const canPractise = topic.exercises.length > 0 || fitting.length > 0
@@ -77,7 +79,7 @@ function Topic({ topic }: { topic: GrammarTopic }) {
             {topic.title}
           </h1>
           <div className="flex flex-wrap items-center gap-2 text-body text-muted">
-            {topic.english && <span>{topic.english}</span>}
+            {topic.english && <Meaning text={topic.english} />}
             {topic.level && <Chip tone="soft">{topic.level}</Chip>}
             <Chip tone="neutral">{topic.group}</Chip>
           </div>
@@ -94,7 +96,11 @@ function Topic({ topic }: { topic: GrammarTopic }) {
         </div>
       </header>
 
-      {topic.summary && <p className="text-body text-pretty text-ink-2">{topic.summary}</p>}
+      {topic.summary && (
+        <p {...meaningText} className="text-body text-pretty text-ink-2">
+          <Inline text={topic.summary} />
+        </p>
+      )}
 
       {progress.total > 0 && (
         <div className="flex flex-col gap-1.5">
@@ -129,11 +135,15 @@ function Topic({ topic }: { topic: GrammarTopic }) {
                 >
                   <Volume2 size={14} strokeWidth={1.8} />
                 </button>
-                <div className="flex flex-col gap-0.5">
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span {...learning} className="text-body font-medium">
                     {ex.de}
                   </span>
-                  {ex.en && <span className="text-small text-muted">{ex.en}</span>}
+                  {ex.en && (
+                    <span {...meaningText} className="text-small text-muted">
+                      <Inline text={ex.en} />
+                    </span>
+                  )}
                 </div>
               </li>
             ))}
@@ -164,14 +174,22 @@ function Topic({ topic }: { topic: GrammarTopic }) {
             .join(' · ')}
         </p>
         {showExercises && (
-          <ol className="flex animate-fade-in list-decimal flex-col gap-3 pt-1 pl-5 marker:text-muted">
+          <ol className="flex animate-fade-in list-decimal flex-col gap-3 pt-1 ps-5 marker:text-muted">
             {topic.exercises.map((e) => {
               const form = parseExercise(e.text)
               return (
                 <li key={e.id} className="text-body">
                   {form ? <Solved form={form} /> : <span {...learning}>{e.text}</span>}
-                  {e.en && <span className="block text-small text-muted">{e.en}</span>}
-                  {e.why && <span className="block text-small text-ink-2">{e.why}</span>}
+                  {e.en && (
+                    <span {...meaningText} className="block text-small text-muted">
+                      <Inline text={e.en} />
+                    </span>
+                  )}
+                  {e.why && (
+                    <span {...meaningText} className="block text-small text-ink-2">
+                      <Inline text={e.why} />
+                    </span>
+                  )}
                 </li>
               )
             })}
@@ -231,8 +249,9 @@ function Panel({ title, aside, children }: { title: string; aside?: ReactNode; c
 /** Your own words that this topic practises too. */
 function FromYourCards({ drill, cards }: { drill: TopicDrill; cards: Card[] }) {
   const learning = useLearningText()
+  const { code } = useLanguage()
   const shown = cards.slice(0, CARDS_SHOWN)
-  const about = DRILL_ABOUT[drill.kind]
+  const about = drillAbout(drill.kind, code)
   return (
     <Panel title="From your cards" aside={cards.length > 0 && <span className="text-small text-muted tabular-nums">{count(cards.length, about.unit)}</span>}>
       {!cards.length ? (
@@ -244,12 +263,18 @@ function FromYourCards({ drill, cards }: { drill: TopicDrill; cards: Card[] }) {
               <span {...learning} className="text-body font-medium">
                 {card.german}
               </span>
-              {(drill.tense ? [drill.tense] : (['present', 'past', 'perfect'] as const)).map((tense) =>
-                card.conjugation?.[tense] ? (
-                  <span key={tense} className="text-small text-muted">
-                    <span className="text-ink-2">{TENSE_LABEL[tense]}:</span> <span {...learning}>{card.conjugation[tense]}</span>
-                  </span>
-                ) : null,
+              {code === 'en' ? (
+                <span {...learning} className="text-small text-muted">
+                  {card.verbForms}
+                </span>
+              ) : (
+                (drill.tense ? [drill.tense] : drillTenses(code)).map((tense) =>
+                  card.conjugation?.[tense] ? (
+                    <span key={tense} className="text-small text-muted">
+                      <span className="text-ink-2">{drillTenseLabel(code, tense)}:</span> <span {...learning}>{card.conjugation[tense]}</span>
+                    </span>
+                  ) : null,
+                )
               )}
             </li>
           ))}
@@ -258,10 +283,9 @@ function FromYourCards({ drill, cards }: { drill: TopicDrill; cards: Card[] }) {
         <ul className="flex flex-wrap gap-x-4 gap-y-1.5" {...learning}>
           {shown.map((card) => (
             <li key={card.id} className="text-body">
-              <GermanWord word={card.german} gender={card.gender} />
-              {drill.kind === 'plural' && (
-                <span className="text-muted"> → {card.plural}</span>
-              )}
+              <CardGerman card={card} />
+              {drill.kind === 'plural' && <span className="text-muted"> → {card.plural}</span>}
+              {drill.kind === 'feminine' && <span className="text-muted"> → {card.feminine}</span>}
             </li>
           ))}
         </ul>

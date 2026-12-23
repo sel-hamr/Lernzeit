@@ -4,6 +4,7 @@
  */
 import { livingCards, practiceDays } from '@lernzeit/core/practiceDays'
 import type { Card, ReviewLog } from '@lernzeit/core/types'
+import { useCards } from '../cards/data'
 import { useLiveQuery } from '../store/live'
 
 export interface DayWords {
@@ -19,12 +20,14 @@ export function dayWords(logs: ReviewLog[], cards: Card[]): DayWords[] {
     .filter((d) => d.words.length)
 }
 
-/** Every practice day. */
+/** Every practice day of this screen's Learning language. */
 export function usePracticeDays(): DayWords[] {
-  return useLiveQuery(['reviewLogs', 'cards'], (l) => dayWords(l.list<ReviewLog>('reviewLogs'), l.list<Card>('cards')), [])
+  const cards = useCards()
+  return useLiveQuery(['reviewLogs'], (l) => dayWords(l.list<ReviewLog>('reviewLogs'), cards), [cards])
 }
 
-/** One day's words, empty when it has none. */
+/** One day's words in this screen's Learning language, empty when it has none. */
 export function useDayWords(day: string): Card[] {
-  return useLiveQuery(['reviewLogs', 'cards'], (l) => dayWords(l.list<ReviewLog>('reviewLogs', { day }), l.list<Card>('cards'))[0]?.words ?? [], [day])
+  const cards = useCards()
+  return useLiveQuery(['reviewLogs'], (l) => dayWords(l.list<ReviewLog>('reviewLogs', { day }), cards)[0]?.words ?? [], [day, cards])
 }

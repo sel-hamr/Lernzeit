@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { createTestServer } from '../test/syncServer'
+import { SYNC_HEADERS, createTestServer } from '../test/syncServer'
 
 /** The test server refuses what the Worker refuses: data that is not an object naming its own id. */
 describe('test server push validation', () => {
   const push = (changes: unknown[]) =>
-    createTestServer().fetch('/api/sync/push', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ changes }) })
+    createTestServer().fetch('/api/sync/push', { method: 'POST', headers: { 'Content-Type': 'application/json', ...SYNC_HEADERS }, body: JSON.stringify({ changes }) })
   const live = (tbl: string, id: string, data: unknown) => ({ tbl, id, data, updatedAt: 1, deleted: false })
 
   it('refuses data that is an array, a string or another id, and a kv value with another key', async () => {

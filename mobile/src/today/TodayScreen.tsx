@@ -1,4 +1,3 @@
-import { germanText } from '@lernzeit/core/german'
 import { count } from '@lernzeit/core/text'
 import { elapsedMs, isPaused, remainingMs } from '@lernzeit/core/timer'
 import { formatHM, formatTimer } from '@lernzeit/core/time'
@@ -9,9 +8,12 @@ import { BookOpen, Check, Clock3, Flame, Layers, Play, Plus, Target } from 'luci
 import { useEffect, useMemo, useRef } from 'react'
 import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import Animated, { interpolate, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated'
-import { CardPicture, germanWrap } from '../cards/CardPicture'
+import { CardPicture, GermanLine } from '../cards/CardPicture'
 import { useCards, useDecks } from '../cards/data'
+import { useLanguage } from '../data/learningLanguage'
 import { useHiddenFeatures } from '../features'
+import { LanguageTabs } from '../components/LanguageTabs'
+import { MeaningRun } from '../components/Meaning'
 import { useTabBarSpace } from '../components/BottomBar'
 import { AnimatedBar, AnimatedRing, FadeInUp, GrowBar, haptics, Pressable, RollingNumber } from '../motion'
 import { DeckCarouselSkeleton } from '../components/Skeletons'
@@ -24,29 +26,35 @@ import { deckCarousel, type CarouselDeck } from './decks'
 import { heroLine, practisedLabel, type WeekBar } from './hero'
 import { useTodayView, type TodayScreenView } from './useTodayView'
 
-/** Today: the hero with today's time, your decks, the goals, the sessions and the word, live from the local store. */
+/**
+ * Today: the hero with today's time, then the Learning language tabs over what follows them (your decks
+ * and the word of the day), the goals and the sessions, live from the local store.
+ */
 export function TodayScreen() {
   const view = useTodayView()
   const { colors, spacing } = useTheme()
   const barSpace = useTabBarSpace()
   const refresh = usePullToSync()
+  const { code } = useLanguage()
   return (
     <ScrollView style={{ backgroundColor: colors.canvas }} refreshControl={refresh} contentContainerStyle={{ paddingHorizontal: spacing.pageX, paddingTop: spacing.xs, paddingBottom: barSpace, gap: spacing.cardGap }}>
       <RunningTimer view={view} />
       <FadeInUp index={0}>
         <Hero view={view} />
       </FadeInUp>
-      <FadeInUp index={1}>
-        <Decks today={view.today} lastPractised={view.lastPractised} />
+      <FadeInUp index={1} style={{ gap: spacing.cardGap }}>
+        <LanguageTabs />
+        {/* Another language's decks start at the first one again. */}
+        <Decks key={code} today={view.today} lastPractised={view.lastPractised} />
       </FadeInUp>
       <FadeInUp index={2}>
-        <DailyGoals rows={view.progress.topics} />
+        <WordOfTheDay card={view.word} />
       </FadeInUp>
       <FadeInUp index={3}>
-        <TodaysSessions sessions={view.sessions} />
+        <DailyGoals rows={view.progress.topics} />
       </FadeInUp>
       <FadeInUp index={4}>
-        <WordOfTheDay card={view.word} />
+        <TodaysSessions sessions={view.sessions} />
       </FadeInUp>
     </ScrollView>
   )
@@ -94,7 +102,7 @@ function Hero({ view }: { view: TodayScreenView }) {
     <View style={[{ backgroundColor: colors.card, borderRadius: radius.card, padding: spacing.xl, gap: spacing.lg }, shadow.card]}>
       <View style={styles.between}>
         <Text style={[type.small, { color: colors.muted }]}>Studied today</Text>
-        <StreakChip days={view.streak.days} />
+        <StreakChip {...view.streak} />
       </View>
       <View style={styles.between}>
         <View style={{ gap: 2, flex: 1 }}>
@@ -117,13 +125,18 @@ function Hero({ view }: { view: TodayScreenView }) {
   )
 }
 
-/** "3-day streak" on a warm chip; nothing before the first day. */
-function StreakChip({ days }: { days: number }) {
+/** "Mathe · 3-day streak" on a warm chip, with the Topic whose Goal it counts; nothing before the first day. */
+function StreakChip({ days, topicName }: TodayView['streak']) {
   const { topics, type, radius, fonts } = useTheme()
   if (days <= 0) return null
   return (
-    <View style={[styles.chip, { backgroundColor: topics.clay.soft, borderRadius: radius.pill }]} accessibilityLabel={`${count(days, 'day')} streak`}>
+    <View style={[styles.chip, styles.shrink, { backgroundColor: topics.clay.soft, borderRadius: radius.pill }]} accessible accessibilityLabel={`${topicName ?? 'Goal'} streak: ${count(days, 'day')}`}>
       <Flame size={13} strokeWidth={2} color={topics.clay.ink} />
+      {topicName ? (
+        <Text style={[type.chip, styles.shrink, { color: topics.clay.ink }]} numberOfLines={1}>
+          {topicName}
+        </Text>
+      ) : null}
       <Text style={[type.chip, numbers, { color: topics.clay.ink, fontFamily: fonts.semibold }]}>{`${days}-day streak`}</Text>
     </View>
   )
@@ -160,10 +173,11 @@ function WeekStrip({ bars }: { bars: WeekBar[] }) {
   )
 }
 
-/** "Your decks": a snapping carousel of compact deck cards, the next one peeking in; the one in front is full size. */
+/** "Your decks" in the current Learning language: a snapping carousel of compact deck cards, the next one peeking in; the one in front is full size. */
 function Decks({ today, lastPractised }: { today: string; lastPractised: Map<string, string> }) {
   const decks = useDecks()
   const cards = useCards()
+  const { name } = useLanguage()
   const router = useRouter()
   const { spacing } = useTheme()
   const { width } = useWindowDimensions()
@@ -182,7 +196,7 @@ function Decks({ today, lastPractised }: { today: string; lastPractised: Map<str
       {items.length === 0 && firstSync ? (
         <DeckCarouselSkeleton />
       ) : items.length === 0 ? (
-        <EmptyState icon={Layers} title="No decks yet" body="Make one in the Cards tab, or tap a word in a story and a deck is made for you." />
+        <EmptyState icon={Layers} title={`No ${name} decks yet`} body="Make one in the Cards tab, or tap a word in a story and a deck is made for you." />
       ) : (
         <Animated.ScrollView
           horizontal
@@ -205,7 +219,8 @@ function Decks({ today, lastPractised }: { today: string; lastPractised: Map<str
               scrollX={scrollX}
               practised={practisedLabel(lastPractised.get(item.deck.id), today)}
               onPress={() =>
-                item.count === 0 ? router.navigate({ pathname: '/flashcards', params: { deck: item.deck.id } }) : router.push({ pathname: '/practice', params: { cards: 'all', decks: item.deck.id } })
+                // `at` tells one tap from the next: Cards opens the deck again after it was closed there.
+                item.count === 0 ? router.navigate({ pathname: '/flashcards', params: { deck: item.deck.id, at: Date.now() } }) : router.push({ pathname: '/practice', params: { cards: 'all', decks: item.deck.id } })
               }
             />
           ))}
@@ -398,18 +413,10 @@ function WordOfTheDay({ card }: { card: Card | undefined }) {
       <CardPicture card={card} height={168} style={{ borderRadius: radius.block }} />
       <View style={{ paddingHorizontal: spacing.sm, paddingBottom: spacing.sm, gap: spacing.xs }}>
         <Text style={[type.small, { color: colors.muted }]}>Word of the day</Text>
-        {card.type === 'word' && card.gender ? (
-          <Text style={title} {...germanWrap}>
-            <Text style={{ color: colors[card.gender] }}>{card.gender}</Text> <Text>{card.german}</Text>
-          </Text>
-        ) : (
-          <Text style={title} {...germanWrap}>
-            {germanText(card)}
-          </Text>
-        )}
+        <GermanLine card={card} style={title} />
         <Text style={[type.body, { color: colors.muted }]}>
           {card.gender ? 'the ' : ''}
-          {card.english}
+          <MeaningRun text={card.english} style={type.body} />
           {card.plural ? ` · plural ${card.plural}` : ''}
         </Text>
         {card.exampleDe ? (
@@ -426,6 +433,7 @@ const styles = StyleSheet.create({
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   row: { flexDirection: 'row', alignItems: 'center' },
   rowEnd: { flexDirection: 'row', alignItems: 'flex-end' },
+  shrink: { flexShrink: 1 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 5 },
   day: { flex: 1, alignItems: 'center', gap: 6 },
   dayTrack: { width: '100%', maxWidth: 28, height: 52, borderRadius: 8, overflow: 'hidden', justifyContent: 'flex-end' },

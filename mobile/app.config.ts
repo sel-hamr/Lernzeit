@@ -47,7 +47,6 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   plugins: [
     './plugins/withReleaseSigning',
-    './plugins/withSherpaOnnx',
     'expo-router',
     'expo-font',
     'expo-status-bar',
@@ -61,10 +60,6 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         android: {
           // 64-bit ARM phones, plus x86_64 for the emulator: about half the size of a four-ABI APK.
           buildArchs: ['arm64-v8a', 'x86_64'],
-          // sherpa-onnx brings in WorkManager (through play:asset-delivery), which builds its Room
-          // database by reflection at startup. Room 2.5's own rule keeps the class but not its
-          // constructor, so R8 strips it and the release app crashes on launch.
-          extraProguardRules: '-keep class * extends androidx.room.RoomDatabase { <init>(); }',
         },
       },
     ],

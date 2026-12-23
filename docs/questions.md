@@ -1,6 +1,6 @@
 # Questions
 
-Practise answering German questions, the way the speaking part of an exam asks them. Lernzeit shows a question, you type your answer, and the app shows what you wrote next to your own prepared answer, its suggested answer and your old responses.
+Practise answering questions in the language you learn, the way the speaking part of an exam asks them. Lernzeit shows a question, you type your answer, and the app shows what you wrote next to your own prepared answer, its suggested answer and your old responses.
 
 There is no grading. You see the answers side by side and judge for yourself.
 
@@ -9,7 +9,7 @@ There is no grading. You see the answers side by side and judge for yourself.
 | Part | File | Job |
 |---|---|---|
 | Practice logic | [src/lib/questions.ts](../src/lib/questions.ts) | Groups questions by set, picks the practice order, compares your answer with the one you wrote |
-| Data | [src/data/questions.ts](../src/data/questions.ts) | Save and delete questions, save responses, starter questions |
+| Data | [src/data/questions.ts](../src/data/questions.ts) | Save and delete questions, save responses |
 | Active time | [src/data/studyTime.ts](../src/data/studyTime.ts) | Counts practice time while the page is in use, shared with story reading |
 | Starter questions | [src/languages/de/questions.ts](../src/languages/de/questions.ts) | The German pack's 45 questions in six sets, with useful words. |
 | Pages | [src/features/questions/](../src/features/questions) | Questions list, editor, practice |
@@ -19,17 +19,20 @@ There is no grading. You see the answers side by side and judge for yourself.
 
 | Field | Example | Notes |
 |---|---|---|
-| Question | Was ist dein Beruf? | German, read aloud with the speaker button |
-| English | What is your job? | Shown in the list and after you answer |
+| Question | Was ist dein Beruf? | In the Learning language, read aloud with the speaker button |
+| Meaning | What is your job? | In the Meaning language: English, or Arabic for English questions. Shown in the list and after you answer |
 | Your answer | Ich bin Softwareentwickler. | Your real answer about your life. You write it in the editor, also from practice |
 | Suggested | Ich arbeite als Entwickler. | An example from a starter set or from Claude. Can be empty |
 | Useful words | Lehrer, die Ärztin, arbeiten als | Offered as hints in practice. Typed with commas in the editor |
 | Set | Arbeit und Schule | The group it is listed and practised in. Empty means *My questions* |
 | Level | A2 | Optional, A1 to C2 |
+| Language | German | The [Learning language](languages.md) it was added in. It is not shown and never changes |
 
 A personal question has no single right answer, so **Your answer** is the one you practise. **Suggested** shows the sentence pattern.
 
 ## The Questions page
+
+Tabs under the title switch between German, French and English, on the web and Android. The page, its sets and **Practise all** hold only the questions of the current Learning language, and a new question gets that one. A round you started runs to its end in the one it started in.
 
 Each set is a card with its name, how many questions it has and how many have your answer. **Show questions** opens the list under the card, **Add** adds a question to the set, and **Practise** starts a round with it. **Practise all** at the top takes every question.
 
@@ -41,7 +44,7 @@ Two buttons under the question help while you answer:
 
 | Button | What it does |
 |---|---|
-| **English** | Shows the English under the question. It stays on for the next questions, in this browser |
+| **English** | Shows the meaning under the question. It is named after the Meaning language, so **Arabic** for English questions. It stays on for the next questions, in this browser |
 | **Words** | Shows words you can use: the question's useful words, then the words of your answer (or the suggested one) shuffled. Tap one to add it to your answer; used ones turn grey |
 
 Then:
@@ -55,7 +58,7 @@ Then:
 After **Answer** or **Show answer**:
 
 - **You:** what you just typed, after **Answer** only. A chip compares it with **Your answer** (below).
-- **Your answer**, **Suggested** and **English**, each only when it has text. With no answer of your own yet, **Write your answer** opens the editor.
+- **Your answer**, **Suggested** and the meaning, each only when it has text. With no answer of your own yet, **Write your answer** opens the editor.
 - **Old responses:** your earlier answers to this question, newest first with the date. The last three show; **Show all** shows the rest.
 - **Next** (or <kbd>Enter</kbd>) goes on. <kbd>Esc</kbd> ends practice.
 
@@ -73,7 +76,7 @@ No grades means no schedule, so practice brings every question back in turn: fir
 
 ### Practice time
 
-Active practice time is saved as a study session, the way reading time is: one session per visit that grows while you work, once it reaches a minute. It goes to the topic of the first deck that has one (German, out of the box), with the note *Questions: set name*. A running timer for that topic already counts the time, so nothing is saved then. **Settings → Count question practice as study time** turns it off.
+Active practice time is saved as a study session, the way reading time is: one session per visit that grows while you work, once it reaches a minute. It goes to the topic of the first deck that has one (German, out of the box), whatever language you practise, with the note *Questions: set name*. A running timer for that topic already counts the time, so nothing is saved then. **Settings → Count question practice as study time** turns it off.
 
 ## Data
 
@@ -81,7 +84,7 @@ Questions are not flashcards: they have no FSRS reviews and no grades. So they h
 
 | Table | Fields | Index |
 |---|---|---|
-| `questions` | `id`, `set`, `question`, `english`, `suggested`, `words`, `level`, `tags`, `createdAt`, `updatedAt` | `id, set, createdAt` |
+| `questions` | `id`, `language` (none means German), `set`, `question`, `english`, `suggested`, `words`, `level`, `tags`, `createdAt`, `updatedAt` | `id, set, createdAt` |
 | `answers` | `id` (the question's id), `text`, `updatedAt` | `id` |
 | `responses` | `id`, `questionId`, `text`, `at` | `id, questionId, at` |
 
@@ -93,11 +96,11 @@ Questions are not flashcards: they have no FSRS reviews and no grades. So they h
 
 ## Starter questions
 
-Added with their level of the German pack ([languages.md](languages.md)). **Questions → Starter questions** adds back any that are missing from the levels you have, matched by id.
+They come with the German starter in the cloud Library ([cloud.md](cloud.md#create-an-admin)). A question an Admin deletes stays deleted.
 
 | Set | Level | Questions |
 |---|---|---:|
-| Sich vorstellen | A1 | 12 |
+| Sich vorstellen | A1 | 11 |
 | Familie und Freunde | A1 | 6 |
 | Freizeit | A1 | 7 |
 | Arbeit und Schule | A2 | 7 |
@@ -106,9 +109,11 @@ Added with their level of the German pack ([languages.md](languages.md)). **Ques
 
 Each has its English, a suggested answer and four to six useful words. **Your answer** is empty until you write it.
 
+The French and English Starters have 16 questions each, in three sets for A1 and A2 (*Se présenter*, *Loisirs*, *Travail et vie quotidienne*; *Introducing yourself*, *Free time*, *Work and daily life*). English questions have their meaning in Arabic ([languages.md](languages.md#french-and-english-starters)).
+
 ## AI
 
-The `create_questions` tool on the Claude connector ([mcp.md](mcp.md)) adds questions with English, a suggested answer and useful words to a set, and the `make_questions` prompt asks for a set on a theme ("make 10 A2 questions about work"). Claude never writes **Your answer**. It reads the connected User's own answers (`list_questions`), never another User's. Adding questions needs an Admin.
+The `create_questions` tool on the Claude connector ([mcp.md](mcp.md)) adds questions in a Learning language, with their meaning, a suggested answer and useful words, to a set, and the `make_questions` prompt asks for a set on a theme ("make 10 A2 questions about work"). Claude never writes **Your answer**. It reads the connected User's own answers (`list_questions`), never another User's. Adding questions needs an Admin.
 
 ## Why this way
 
@@ -123,5 +128,5 @@ Lernzeit follows the self-check model: show the question, answer first, then com
 
 ## Known limits
 
-- The app compares texts; it cannot tell whether a different answer is correct German. For corrections, paste your answers into your AI app; Claude cannot read them.
+- The app compares texts; it cannot tell whether a different answer is correct. For corrections, paste your answers into your AI app; Claude cannot read them.
 - Speech input is not supported yet. Answer out loud before typing if you want to practise speaking.

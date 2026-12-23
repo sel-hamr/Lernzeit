@@ -15,7 +15,11 @@ jest.mock('expo-notifications', () => ({
   AndroidImportance: { HIGH: 4, DEFAULT: 3 },
   SchedulableTriggerInputTypes: { DATE: 'date', DAILY: 'daily' },
 }))
-jest.mock('expo-speech', () => ({ speak: jest.fn(), stop: jest.fn(), getAvailableVoicesAsync: jest.fn(async () => []), isSpeakingAsync: jest.fn(async () => false) }))
+// A phone with a voice for each Learning language. Tests of a missing voice list their own.
+const mockPhoneVoices = ['de-DE', 'fr-FR', 'en-US'].map((language) => ({ identifier: `${language.toLowerCase()}-x-local`, name: `${language.toLowerCase()}-x-local`, language, quality: 'Default' }))
+jest.mock('expo-speech', () => ({ speak: jest.fn(), stop: jest.fn(), getAvailableVoicesAsync: jest.fn(async () => mockPhoneVoices), isSpeakingAsync: jest.fn(async () => false) }))
+// The player of OpenRouter clips is native. Tests that play one mock it themselves.
+jest.mock('expo-audio', () => ({ createAudioPlayer: jest.fn(() => ({ play: jest.fn(), pause: jest.fn(), remove: jest.fn(), addListener: jest.fn(), setPlaybackRate: jest.fn() })) }))
 jest.mock('expo-image-picker', () => ({ launchCameraAsync: jest.fn(), launchImageLibraryAsync: jest.fn(), requestCameraPermissionsAsync: jest.fn(async () => ({ granted: true })) }))
 jest.mock('expo-image-manipulator', () => ({ manipulateAsync: jest.fn(), SaveFormat: { JPEG: 'jpeg' } }))
 jest.mock('expo-document-picker', () => ({ getDocumentAsync: jest.fn() }))
@@ -23,10 +27,3 @@ jest.mock('expo-sharing', () => ({ shareAsync: jest.fn(), isAvailableAsync: jest
 
 // Gesture handler binds its gestures to the worklets UI runtime, which Jest does not have.
 jest.mock('react-native-worklets', () => ({ ...jest.requireActual('react-native-worklets'), getUIRuntimeHolder: () => ({}) }))
-
-// The Thorsten voice: sherpa-onnx and the audio player are native. Tests that speak with Thorsten set
-// their own behaviour on these mocks.
-jest.mock('react-native-sherpa-onnx', () => ({ fileModelPath: (path: string) => ({ type: 'file', path }) }))
-jest.mock('react-native-sherpa-onnx/tts', () => ({ createTTS: jest.fn(), saveAudioToFile: jest.fn(async () => '') }))
-jest.mock('react-native-sherpa-onnx/extraction', () => ({ extractArchive: jest.fn() }))
-jest.mock('expo-audio', () => ({ createAudioPlayer: jest.fn(() => ({ play: jest.fn(), pause: jest.fn(), remove: jest.fn(), addListener: jest.fn() })) }))
