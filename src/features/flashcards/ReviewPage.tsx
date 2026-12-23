@@ -359,8 +359,9 @@ function Answer({ card, review, listening, onSpeak }: { card: Card; review: Card
         <div className={clsx('font-semibold tracking-[-0.01em]', card.type === 'word' ? 'text-[26px]' : 'text-[20px] leading-snug')}>
           <Meaning text={card.english} />
         </div>
+        {/* The word and its meaning are centred; the example's translation starts at its language's edge. */}
         {card.exampleEn && (
-          <div className="text-[15px] leading-snug text-pretty text-muted">
+          <div className="w-full text-start text-[15px] leading-snug text-pretty text-muted">
             <Inline text={card.exampleEn} />
           </div>
         )}

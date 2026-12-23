@@ -18,7 +18,8 @@ import { KeyboardAvoidingView, Linking, ScrollView, StyleSheet, Text, TextInput,
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { CardPicture, GermanLine } from '../cards/CardPicture'
 import { useCards } from '../cards/data'
-import { Meaning, MeaningRun } from '../components/Meaning'
+import { MeaningRun } from '../components/Meaning'
+import { Inline } from '../components/RuleText'
 import { DiffText, RoundDone, RoundEmpty, RoundTop } from '../components/RoundParts'
 import { KeepLanguage, useLanguage } from '../data/learningLanguage'
 import { useSettings } from '../data/settings'
@@ -258,7 +259,7 @@ function ExercisePrompt({ question, answered, given, built, onTap }: { question:
   const { colors, type, spacing, radius, fonts } = useTheme()
   const { form } = question
   const big = [type.title, BIG, { color: colors.ink }]
-  const english = question.english ? <Meaning text={question.english} style={[type.body, styles.center, { color: colors.muted }]} align="center" /> : null
+  const english = question.english ? <Inline text={question.english} style={[type.body, styles.center, { color: colors.muted }]} align="center" /> : null
   if (form.type === 'gap') {
     return (
       <View style={{ gap: spacing.xs }}>
@@ -421,7 +422,7 @@ function Explain({ question, topic, given, correct }: { question: ExerciseQuesti
       {question.why ? (
         <View style={[styles.row, hasArabic(question.why) && styles.reverse, { gap: spacing.sm, alignItems: 'flex-start' }]}>
           <Lightbulb size={16} strokeWidth={1.8} color={colors.accentInk} style={{ marginTop: 2 }} />
-          <Meaning text={question.why} style={[type.body, styles.grow, { color: colors.ink }]} />
+          <Inline text={question.why} style={[type.body, styles.grow, { color: colors.ink }]} />
         </View>
       ) : null}
       {href ? <Button label={correct ? 'Ask Claude for more examples' : 'Ask Claude why'} variant="ghost" size="sm" icon={<MessageCircle size={14} strokeWidth={1.8} color={colors.ink} />} onPress={() => void Linking.openURL(href)} style={{ alignSelf: 'flex-start' }} /> : null}

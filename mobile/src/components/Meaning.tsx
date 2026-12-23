@@ -3,7 +3,7 @@
  * An Arabic meaning shows its "; " as "؛ " and runs right to left in Noto Naskh Arabic; an English
  * one is shown as it is.
  */
-import { hasArabic, showMeaning } from '@lernzeit/core/meaning'
+import { hasArabic, meaningParts, showMeaning } from '@lernzeit/core/meaning'
 import { StyleSheet, Text, type StyleProp, type TextStyle } from 'react-native'
 import { useLanguage } from '../data/learningLanguage'
 import { ARABIC_SCALE, arabicFamily, fontSizeOf, FSI, Inline, PDI, type InlineProps } from './RuleText'
@@ -12,12 +12,7 @@ import { ARABIC_SCALE, arabicFamily, fontSizeOf, FSI, Inline, PDI, type InlinePr
 export function Meaning({ text, style, align, ...props }: InlineProps) {
   const { meaning } = useLanguage()
   const shown = showMeaning(text, meaning.code)
-  if (hasArabic(shown)) return <Inline text={shown} style={style} align={align} {...props} />
-  return (
-    <Text style={[style, align && { textAlign: align }]} {...props}>
-      {text}
-    </Text>
-  )
+  return <Inline text={shown} style={style} align={align} {...props} />
 }
 
 /**
@@ -29,7 +24,15 @@ export function MeaningRun({ text, style }: { text: string; style?: StyleProp<Te
   const { meaning } = useLanguage()
   const shown = showMeaning(text, meaning.code)
   if (!hasArabic(shown)) return <>{text}</>
-  return <Text style={{ fontFamily: arabicFamily(StyleSheet.flatten(style)?.fontFamily), fontSize: fontSizeOf(style) * ARABIC_SCALE }}>{FSI + shown + PDI}</Text>
+  const arabic = { fontFamily: arabicFamily(StyleSheet.flatten(style)?.fontFamily), fontSize: fontSizeOf(style) * ARABIC_SCALE }
+  // English and digits inside it stay in the line's Geist.
+  return (
+    <Text>
+      {FSI}
+      {meaningParts(shown).map((part, i) => (part.latin ? <Text key={i}>{part.text}</Text> : <Text key={i} style={arabic}>{part.text}</Text>))}
+      {PDI}
+    </Text>
+  )
 }
 
 /** A meaning in a plain string (a joined subtitle, an accessibility label): "؛" for Arabic, isolated from the English around it. */

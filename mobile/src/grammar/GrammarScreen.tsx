@@ -11,7 +11,8 @@ import { ArrowRight, BookA, Check, Plus, RotateCcw } from 'lucide-react-native'
 import { useMemo, useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { LanguageTabs } from '../components/LanguageTabs'
-import { Meaning, MeaningRun } from '../components/Meaning'
+import { MeaningRun } from '../components/Meaning'
+import { Inline } from '../components/RuleText'
 import { Screen } from '../components/Screen'
 import { useLanguage } from '../data/learningLanguage'
 import { AnimatedBar, AnimatedRing, FadeInUp, RollingNumber } from '../motion'
@@ -166,7 +167,7 @@ function TopicRow({ topic, progress, onPress }: { topic: GrammarTopic; progress:
           ) : null}
         </Text>
       }
-      subtitle={topic.summary ? <Meaning text={topic.summary} numberOfLines={2} style={[type.small, { color: colors.muted }]} /> : undefined}
+      subtitle={topic.summary ? <Inline text={topic.summary} numberOfLines={2} style={[type.small, { color: colors.muted }]} /> : undefined}
       right={progress.weak > 0 ? <Badge label={`${progress.weak} to work on`} tone="danger" /> : progress.status === 'learning' ? <Text style={[type.small, numbers, { color: colors.muted }]}>{`${Math.round(progress.share * 100)}%`}</Text> : undefined}
     />
   )

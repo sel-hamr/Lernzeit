@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ArrowRight, Lightbulb, Volume2, X } from 'lucide-react'
 import { useLanguage, useLearningText, useMeaningText } from '@/data/hooks'
+import { Meaning } from '@/components/Meaning'
 import { Inline } from '@/features/grammar/RuleText'
 import type { SentenceWord } from '@lernzeit/core/types'
 import { noteKindLine, shownBaseForm } from '@lernzeit/core/wordCards'
@@ -69,7 +70,7 @@ export function SentenceNote({
             </button>
           </div>
           <p {...meaningText} className="text-body leading-snug font-medium text-sage-ink">
-            <Inline text={note.translation} />
+            <Meaning text={note.translation} />
           </p>
           <p className="text-chip text-muted">
             {kind}

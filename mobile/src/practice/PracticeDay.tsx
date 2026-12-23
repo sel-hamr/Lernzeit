@@ -7,7 +7,7 @@ import { useState } from 'react'
 import { Text } from 'react-native'
 import { GermanLine } from '../cards/CardPicture'
 import { useDecks } from '../cards/data'
-import { Meaning } from '../components/Meaning'
+import { Meaning, useMeaningString } from '../components/Meaning'
 import { Screen } from '../components/Screen'
 import { KeepLanguage, useLanguage } from '../data/learningLanguage'
 import { useToday } from '../data/useToday'
@@ -79,5 +79,6 @@ function Day() {
 
 function WordRow({ card, onPress }: { card: Card; onPress: () => void }) {
   const { colors, type } = useTheme()
-  return <Row title={<GermanLine card={card} numberOfLines={1} style={[type.bodyMedium, { color: colors.ink }]} />} subtitle={<Meaning text={card.english} numberOfLines={2} style={[type.small, { color: colors.muted }]} />} chevron onPress={onPress} accessibilityLabel={`${card.german}, ${card.english}`} />
+  const meaningString = useMeaningString()
+  return <Row title={<GermanLine card={card} numberOfLines={1} style={[type.bodyMedium, { color: colors.ink }]} />} subtitle={<Meaning text={card.english} numberOfLines={2} style={[type.small, { color: colors.muted }]} />} chevron onPress={onPress} accessibilityLabel={`${card.german}, ${meaningString(card.english)}`} />
 }

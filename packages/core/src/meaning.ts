@@ -2,7 +2,7 @@
  * How a Meaning language is shown (docs/languages.md, "Arabic meanings"). Arabic runs right to left,
  * and English inside it keeps its own direction. The web and Android lay the parts out themselves.
  */
-import { parseInline } from './grammar'
+import { parseInline } from './inline'
 
 /** A Meaning language's code, as in `LearningLanguage.meaning`. */
 export type MeaningCode = 'en' | 'ar'
@@ -26,7 +26,7 @@ export function storeMeaning(text: string, code: MeaningCode): string {
   return code === 'ar' ? text.replace(/\s*؛\s*/g, '; ') : text
 }
 
-/** A piece of a meaning. `latin` pieces are English and keep their left-to-right order; `bold` was in **stars**. */
+/** A piece of a meaning. `latin` pieces are English (or digits) and keep their left-to-right order; `bold` was in **stars**. */
 export interface MeaningPart {
   text: string
   latin?: boolean
@@ -34,8 +34,11 @@ export interface MeaningPart {
   italic?: boolean
 }
 
-/** A run of English words: from a Latin letter to the last Latin letter or digit, with the spaces and apostrophes between. */
-const LATIN_RUN = /\p{Script=Latin}(?:[\p{Script=Latin}\d '’-]*[\p{Script=Latin}\d])?/gu
+/**
+ * A run of English words or digits: from a Latin letter or digit to the last one, with the spaces and
+ * apostrophes between. Digits count too, so they keep the English font.
+ */
+const LATIN_RUN = /[\p{Script=Latin}\d](?:[\p{Script=Latin}\d '’-]*[\p{Script=Latin}\d])?/gu
 
 /**
  * Arabic text split into what is shown in one direction. **Bold** English becomes one part with its

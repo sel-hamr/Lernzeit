@@ -13,7 +13,7 @@ import { Fragment, useMemo, useState, type ReactNode } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { useCards } from '../cards/data'
 import { Meaning } from '../components/Meaning'
-import { RuleText } from '../components/RuleText'
+import { RuleText, Inline } from '../components/RuleText'
 import { Screen } from '../components/Screen'
 import { KeepLanguage, useLanguage } from '../data/learningLanguage'
 import { GermanLine } from '../cards/CardPicture'
@@ -73,7 +73,7 @@ function Topic({ topic }: { topic: GrammarTopic }) {
               <Badge label={topic.group} tone="neutral" />
             </View>
           </View>
-          {topic.summary ? <Meaning text={topic.summary} style={[type.body, { color: colors.ink2 }]} /> : null}
+          {topic.summary ? <Inline text={topic.summary} style={[type.body, { color: colors.ink2 }]} /> : null}
           {progress.total > 0 ? (
             <View style={{ gap: spacing.xs }}>
               <AnimatedBar value={progress.share} label="How well you know this topic" />
@@ -99,7 +99,7 @@ function Topic({ topic }: { topic: GrammarTopic }) {
                 <IconButton icon={Volume2} label={`Play: ${ex.de}`} variant="ghost" size={36} onPress={() => say(ex.de)} />
                 <View style={[styles.grow, { gap: 2, paddingTop: 7 }]}>
                   <Text style={[type.bodyMedium, { color: colors.ink }]}>{ex.de}</Text>
-                  {ex.en ? <Meaning text={ex.en} style={[type.small, { color: colors.muted }]} /> : null}
+                  {ex.en ? <Inline text={ex.en} style={[type.small, { color: colors.muted }]} /> : null}
                 </View>
               </View>
             ))}
@@ -136,8 +136,8 @@ function Topic({ topic }: { topic: GrammarTopic }) {
                     <Text style={[type.small, numbers, { color: colors.muted, width: 22, paddingTop: 1 }]}>{`${i + 1}.`}</Text>
                     <View style={[styles.grow, { gap: 2 }]}>
                       {form ? <Solved form={form} /> : <Text style={[type.body, { color: colors.ink }]}>{e.text}</Text>}
-                      {e.en ? <Meaning text={e.en} style={[type.small, { color: colors.muted }]} /> : null}
-                      {e.why ? <Meaning text={e.why} style={[type.small, { color: colors.ink2 }]} /> : null}
+                      {e.en ? <Inline text={e.en} style={[type.small, { color: colors.muted }]} /> : null}
+                      {e.why ? <Inline text={e.why} style={[type.small, { color: colors.ink2 }]} /> : null}
                     </View>
                   </View>
                 )

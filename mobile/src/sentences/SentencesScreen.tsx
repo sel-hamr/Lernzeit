@@ -16,7 +16,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Linking, StyleSheet, Text, TextInput, View } from 'react-native'
 import { claudeUrl, ConnectClaude, useClaudeConnection, type ClaudeConnection } from '../claude/connection'
 import { LanguageTabs } from '../components/LanguageTabs'
-import { Meaning } from '../components/Meaning'
+import { Inline } from '../components/RuleText'
 import { Screen } from '../components/Screen'
 import { KeepLanguage, useLanguage } from '../data/learningLanguage'
 import { useSettings } from '../data/settings'
@@ -358,7 +358,7 @@ function SentenceCard({
             </View>
             <IconButton icon={Volume2} label={`Play the ${name} sentence`} variant="raised" onPress={() => say(sentence.german)} />
           </View>
-          <Meaning text={sentence.translation} style={[type.body, { color: colors.ink2 }]} />
+          <Inline text={sentence.translation} style={[type.body, { color: colors.ink2 }]} />
         </View>
 
         {sentence.grammar.length ? (
@@ -367,8 +367,8 @@ function SentenceCard({
               <View key={i} style={[styles.row, hasArabic(point.rule + point.why) && styles.reverse, { gap: spacing.md, alignItems: 'flex-start' }]}>
                 <View style={[styles.dot, { backgroundColor: colors.accentInk }]} />
                 <View style={[styles.grow, { gap: 2 }]}>
-                  <Meaning text={point.rule} style={[type.bodyMedium, { color: colors.ink }]} />
-                  <Meaning text={point.why} style={[type.small, { color: colors.ink2 }]} />
+                  <Inline text={point.rule} style={[type.bodyMedium, { color: colors.ink }]} />
+                  <Inline text={point.why} style={[type.small, { color: colors.ink2 }]} />
                   <TopicLink id={point.grammarTopicId} topics={topics} />
                 </View>
               </View>

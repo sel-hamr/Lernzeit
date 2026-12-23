@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import clsx from 'clsx'
 import { Lightbulb, Volume2 } from 'lucide-react'
 import { useLanguage, useLearningText, useMeaningText } from '@/data/hooks'
+import { Meaning } from '@/components/Meaning'
 import { Inline } from '@/features/grammar/RuleText'
 import type { StoryWordMatch } from '@lernzeit/core/storyWords'
 import { noteKindLine, shownBaseForm } from '@lernzeit/core/wordCards'
@@ -47,7 +48,7 @@ export function WordNote({ word, match, onSpeak, children }: { word: string; mat
             <Speaker label={`Play ${language.name} audio`} size="md" onClick={() => onSpeak(parts.join(' '))} />
           </div>
           <p {...meaningText} className="text-section leading-snug font-medium text-sage-ink">
-            <Inline text={note.translation} />
+            <Meaning text={note.translation} />
           </p>
           <p className="text-chip text-muted">
             {kind}

@@ -108,7 +108,7 @@ describe('Cards', () => {
     await fireEvent.changeText(screen.getAllByLabelText('English').at(-1)!, 'dog')
     await press('Add')
     await press('Done')
-    expect(await screen.findByRole('button', { name: 'dog, كلب' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'dog, \u2068كلب\u2069' })).toBeTruthy()
 
     await press('Filter and sort')
     expect(await screen.findByRole('button', { name: 'English A-Z' })).toBeTruthy()

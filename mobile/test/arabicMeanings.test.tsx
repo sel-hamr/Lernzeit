@@ -26,6 +26,8 @@ jest.mock('../src/services', () => ({ createServices: () => mockServices }))
 const RLM = '\u200F'
 const styleOf = (node: { props: { style?: unknown } }) => StyleSheet.flatten(node.props.style as TextStyle) ?? {}
 const textNode = (text: string) => screen.getByText(text)
+/** The line around a part that Inline nests inside it. */
+const outerLine = (part: { parent: unknown }) => part.parent as { props: { style?: unknown } }
 
 type HostNode = { type: string; props: { style?: unknown }; children: (HostNode | string)[] | null }
 const hostNodes = (tree: unknown): HostNode[] => {
@@ -66,7 +68,8 @@ describe('Meaning', () => {
         <Meaning text="trip; journey" style={type.body} />
       </KeepLanguage>,
     )
-    const line = textNode('trip; journey')
+    // The outer line; Inline nests its one part inside it.
+    const line = outerLine(screen.getByText('trip; journey'))
     expect(styleOf(line)).toEqual(type.body)
   })
 
@@ -76,8 +79,18 @@ describe('Meaning', () => {
         <MeaningRun text="رحلة; سفر" style={type.small} />
       </KeepLanguage>,
     )
-    const run = textNode('\u2068رحلة؛ سفر\u2069')
-    expect(styleOf(run)).toMatchObject({ fontFamily: fonts.arabic.medium, fontSize: type.small.fontSize * 1.16 })
+    expect(screen.getByText('\u2068رحلة؛ سفر\u2069')).toBeTruthy()
+    expect(styleOf(textNode('رحلة؛ سفر'))).toMatchObject({ fontFamily: fonts.arabic.medium, fontSize: type.small.fontSize * 1.16 })
+  })
+
+  it('keeps English and digits inside it in the line\'s Geist', async () => {
+    await render(
+      <KeepLanguage language="en">
+        <MeaningRun text="الدرس 3" style={type.small} />
+      </KeepLanguage>,
+    )
+    expect(styleOf(textNode('الدرس ')).fontFamily).toBe(fonts.arabic.medium)
+    expect(styleOf(textNode('3'))).toEqual({})
   })
 })
 
@@ -174,7 +187,7 @@ describe('a German card', () => {
     const hund = saveCard(library, { deckId: deck.id, type: 'word', german: 'Hund', english: 'dog; hound', gender: 'der', tags: [] }, { kind: 'keep' })
     await renderRouter(routes, { initialUrl: `/card/${hund.id}` })
     await screen.findByText('Kind')
-    const meaning = await screen.findByText('dog; hound')
+    const meaning = outerLine(await screen.findByText('dog; hound'))
     expect(styleOf(meaning)).not.toHaveProperty('writingDirection')
     expect(styleOf(meaning).fontFamily).toBe(fonts.medium)
   })

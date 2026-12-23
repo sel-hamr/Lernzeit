@@ -464,7 +464,7 @@ These need no decision from the owner before work starts:
 
 The places to change, with file and line, are in [german-assumptions.md](https://github.com/sel-hamr/Lernzeit/blob/research/german-assumptions/docs/research/german-assumptions.md), from [Where the app assumes German](https://github.com/sel-hamr/Lernzeit/issues/71).
 
-**Not verified yet:** no OpenRouter voice was listened to or called from the app, the `expo-speech` problem was read in its source and not tried on a phone, and both prototypes were looked at in a browser, not on a real Android phone.
+**Not verified yet:** no OpenRouter voice was listened to or called from the app, and the `expo-speech` problem was read in its source and not tried on a phone. Arabic meanings were looked at on an Android emulator (Pixel 6 Pro) and in Chrome; the switch prototype only in a browser.
 
 ## Out of scope
 

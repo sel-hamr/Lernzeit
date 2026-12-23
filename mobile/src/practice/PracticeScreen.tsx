@@ -21,7 +21,7 @@ import { CardPicture, GermanLine, germanWrap } from '../cards/CardPicture'
 import { gradeReview, recordReviewTime, removeReviewTime, savePracticeRun, undoGrade, useCards, useDecks, useReviews } from '../cards/data'
 import { KeepCardLanguage } from '../cards/KeepCardLanguage'
 import { Meaning, MeaningRun, useMeaningInputStyle } from '../components/Meaning'
-import { ARABIC_LINE_HEIGHT, ARABIC_SCALE, RLM } from '../components/RuleText'
+import { ARABIC_LINE_HEIGHT, ARABIC_SCALE, RLM, Inline } from '../components/RuleText'
 import { useLanguage } from '../data/learningLanguage'
 import { useSaveSettings, useSettings } from '../data/settings'
 import { newId } from '../data/ids'
@@ -779,11 +779,11 @@ function Back({ card, review, listening, onSpeak, onPlay }: { card: Card; review
                 ),
               )}
             </Text>
-            {card.exampleEn ? <Meaning text={card.exampleEn} style={[type.small, { color: colors.muted }]} /> : null}
+            {card.exampleEn ? <Inline text={card.exampleEn} style={[type.small, { color: colors.muted }]} /> : null}
           </Pressable>
         ) : english && card.exampleEn ? (
           // An Arabic translation is aligned right, so the line spans the card.
-          <Meaning text={card.exampleEn} style={[line, { alignSelf: 'stretch' }]} />
+          <Inline text={card.exampleEn} style={[line, { alignSelf: 'stretch' }]} />
         ) : null}
       </View>
     </View>

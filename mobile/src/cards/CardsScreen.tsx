@@ -12,7 +12,7 @@ import { Platform, StyleSheet, Text, TextInput, View } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { haptics, listEnter, listExit, listLayout, Pressable } from '../motion'
 import { LanguageTabs } from '../components/LanguageTabs'
-import { Meaning, useMeaningInputStyle } from '../components/Meaning'
+import { Meaning, useMeaningInputStyle, useMeaningString } from '../components/Meaning'
 import { CardListSkeleton } from '../components/Skeletons'
 import { useLanguage } from '../data/learningLanguage'
 import { usePullToSync } from '../sync/PullToSync'
@@ -405,6 +405,7 @@ const cardKey = (c: Card) => c.id
 const CardRow = memo(function CardRow({ card, first, last, onOpen }: { card: Card; first: boolean; last: boolean; onOpen: (id: string) => void }) {
   const { colors, type, spacing, radius, topics, fonts } = useTheme()
   const { code } = useLanguage()
+  const meaningString = useMeaningString()
   const incomplete = card.tags.includes(INCOMPLETE_TAG)
   const r = radius.block + 4
   return (
@@ -413,7 +414,7 @@ const CardRow = memo(function CardRow({ card, first, last, onOpen }: { card: Car
       scaleTo={1}
       android_ripple={{ color: colors.line }}
       accessibilityRole="button"
-      accessibilityLabel={`${cardText(card, code)}, ${card.english}`}
+      accessibilityLabel={`${cardText(card, code)}, ${meaningString(card.english)}`}
       style={[
         styles.row,
         styles.clip,

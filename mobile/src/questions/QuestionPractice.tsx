@@ -12,7 +12,7 @@ import { ArrowRight, Languages, Lightbulb, MessageCircleQuestionMark, Pencil, Vo
 import { useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react'
 import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { Meaning } from '../components/Meaning'
+import { Inline } from '../components/RuleText'
 import { DiffText, RoundDone, RoundEmpty, RoundTop } from '../components/RoundParts'
 import { KeepLanguage, useLanguage } from '../data/learningLanguage'
 import { useSettings } from '../data/settings'
@@ -136,7 +136,7 @@ function Practice({ set, questions, responses, onAgain }: { set?: string; questi
             </View>
             <View style={{ gap: spacing.xs }}>
               <Text style={[type.title, styles.center, { fontSize: 26, lineHeight: 33, color: colors.ink }]}>{question.question}</Text>
-              {phase === 'ask' && showEnglish && question.english ? <Meaning text={question.english} style={[type.body, styles.center, { color: colors.muted }]} align="center" /> : null}
+              {phase === 'ask' && showEnglish && question.english ? <Inline text={question.english} style={[type.body, styles.center, { color: colors.muted }]} align="center" /> : null}
             </View>
             {phase === 'ask' ? (
               <View style={{ gap: spacing.md }}>
@@ -200,7 +200,7 @@ function Practice({ set, questions, responses, onAgain }: { set?: string; questi
                 ) : null}
                 {question.english ? (
                   <Line label={meaning.name}>
-                    <Meaning text={question.english} style={[type.body, { color: colors.muted, alignSelf: 'stretch' }]} />
+                    <Inline text={question.english} style={[type.body, { color: colors.muted, alignSelf: 'stretch' }]} />
                   </Line>
                 ) : null}
                 {old.length ? (

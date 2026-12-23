@@ -118,7 +118,7 @@ function WordNote({ word, match, onSay }: { word: string; match: StoryWordMatch;
           <View style={[styles.row, { gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: spacing.sm }]}>
             <View style={styles.grow}>
               <Text style={[type.small, { color: colors.ink, fontFamily: fonts.medium }]}>{grammar.example.text}</Text>
-              <Meaning text={grammar.example.translation} style={[type.chip, { color: colors.muted }]} />
+              <Inline text={grammar.example.translation} style={[type.chip, { color: colors.muted }]} />
             </View>
             <IconButton icon={Volume2} label="Listen to the example" variant="ghost" size={36} onPress={() => onSay(grammar.example.text)} />
           </View>

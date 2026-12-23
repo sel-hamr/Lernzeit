@@ -35,7 +35,11 @@ describe('hasArabic', () => {
 
 describe('meaningParts', () => {
   it('keeps plain Arabic as one part', () => {
-    expect(meaningParts('أسكن هنا منذ عام 2019.')).toEqual([{ text: 'أسكن هنا منذ عام 2019.' }])
+    expect(meaningParts('أسكن هنا منذ عام.')).toEqual([{ text: 'أسكن هنا منذ عام.' }])
+  })
+
+  it('makes digits a part of their own, so they stay in the English font', () => {
+    expect(meaningParts('منذ عام 2019.')).toEqual([{ text: 'منذ عام ' }, { text: '2019', latin: true }, { text: '.' }])
   })
 
   it('isolates each run of English so it keeps its own direction', () => {
