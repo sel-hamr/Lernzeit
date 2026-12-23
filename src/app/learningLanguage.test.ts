@@ -290,12 +290,11 @@ describe('Grammar', () => {
 })
 
 describe('Sentences', () => {
-  it('does not say that Claude saves French or English Sentences yet', async () => {
+  it('asks Claude for a Sentence in the current language', async () => {
     await setLearningLanguage('en')
     const page = await show(SentencesPage)
     await page.findText('No English sentences yet')
-    await page.findText('Claude saves only German sentences so far.')
-    expect(text()).not.toContain('Give Claude a')
+    await page.findText('Give Claude an English sentence and it saves it here, corrected, with a note on every word.')
   })
 
   it('has the tabs and shows only the Sentences of the current language', async () => {

@@ -2,11 +2,25 @@
  * The rules a Sentence's words follow, for the tools that save Sentences and the apps that show
  * them (docs/sentences.md): which words a Sentence has, and how its word notes cover them.
  */
-import type { LanguageCode } from './languages'
+import { learningLanguage, type LanguageCode } from './languages'
 import { lookupKey, wordMatches } from './reader'
 import { foldText } from './text'
 import { dateKey, daysBetween } from './time'
 import type { Sentence, SentenceStudy, SentenceWord } from './types'
+
+/**
+ * What "Add with Claude" opens Claude with, in the current Learning language. The User finishes it
+ * with their sentence. A sentence in another of the languages is saved in its own, and Claude says so.
+ */
+export function saveSentencePrompt(code: LanguageCode): string {
+  return `Save this ${learningLanguage(code).name} sentence to Lernzeit: `
+}
+
+/** What the Sentences page says while the current Learning language has none. */
+export function noSentencesText(code: LanguageCode): string {
+  const { name } = learningLanguage(code)
+  return `Give Claude ${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name} sentence and it saves it here, corrected, with a note on every word.`
+}
 
 /**
  * What two Sentences with the same German share: the text trimmed, its spaces collapsed, in lower

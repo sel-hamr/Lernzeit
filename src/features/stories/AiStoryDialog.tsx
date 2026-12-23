@@ -15,9 +15,22 @@ import { CLAUDE_ID } from '@/features/settings/ClaudeGroup'
 import { DeckPicker } from '@/features/flashcards/DeckPicker'
 import { storage } from '@/lib/browser'
 import { parseDeckIds } from '@lernzeit/core/deckPick'
-import { buildStoryPrompt, chooseDeckWords, chooseStoryWords, isPromptWord, pickPromptWords, practiceCount, storyChoices, storyWordCount, type StoryLength } from '@lernzeit/core/storyPrompt'
+import {
+  buildStoryPrompt,
+  chooseDeckWords,
+  chooseStoryWords,
+  isPromptWord,
+  pickPromptWords,
+  practiceCount,
+  readStoryForm,
+  storyChoices,
+  storyFormKey,
+  storyWordCount,
+  type StoryLength,
+} from '@lernzeit/core/storyPrompt'
 import { claudeUrl, useClaudeConnection } from '@/features/settings/claudeConnection'
-import { FEATURED_THEMES, pickTheme, STORY_THEMES, themeOf } from '@lernzeit/core/storyThemes'
+import { featuredThemes, pickTheme, storyThemes, themeOf } from '@lernzeit/core/storyThemes'
+import type { LanguageCode } from '@lernzeit/core/languages'
 import { ThemeIdeasDialog } from './ThemeIdeasDialog'
 import { useVocabulary } from './vocabulary'
 
@@ -26,16 +39,18 @@ const LENGTHS: { value: StoryLength; label: string }[] = [
   { value: 'medium', label: 'Medium' },
   { value: 'long', label: 'Long' },
 ]
-/** The chosen deck ids as a JSON list; before several decks could be chosen it held one id. */
+/** The chosen deck ids as a JSON list, per Learning language; before several decks could be chosen it held one id. */
 const DECKS_KEY = 'lernzeit-ai-story-deck'
-/** The level and length chosen last time, as JSON. */
+/** The level and length chosen last time, as JSON, per Learning language. */
 const CHOICES_KEY = 'lernzeit-ai-story-choices'
 
 const newSeed = () => Math.floor(Math.random() * 2 ** 32)
 
-function savedChoices(): unknown {
+const savedForm = (key: string, code: LanguageCode) => readStoryForm((k) => storage.get(k), key, code) ?? null
+
+function savedChoices(code: LanguageCode): unknown {
   try {
-    return JSON.parse(storage.get(CHOICES_KEY) ?? 'null')
+    return JSON.parse(savedForm(CHOICES_KEY, code) ?? 'null')
   } catch {
     return null
   }
@@ -71,11 +86,14 @@ const ideaClass = (on: boolean) =>
  */
 function ThemeIdeas({ theme, onChange }: { theme: string; onChange: (theme: string) => void }) {
   const [moreOpen, setMoreOpen] = useState(false)
-  const picked = themeOf(theme)
-  const ideas = picked && !FEATURED_THEMES.includes(picked) ? [...FEATURED_THEMES, picked] : FEATURED_THEMES
+  const { code } = useLanguage()
+  const themes = storyThemes(code)
+  const featured = featuredThemes(code)
+  const picked = themeOf(theme, code)
+  const ideas = picked && !featured.includes(picked) ? [...featured, picked] : featured
   // A random idea other than the current one; it shows among the ideas, picked.
   const surprise = () => {
-    const others = STORY_THEMES.filter((t) => t !== picked)
+    const others = themes.filter((t) => t !== picked)
     onChange(others[Math.floor(Math.random() * others.length)].scene)
   }
   return (
@@ -95,7 +113,7 @@ function ThemeIdeas({ theme, onChange }: { theme: string; onChange: (theme: stri
         onClick={() => setMoreOpen(true)}
         className="flex h-7 items-center gap-0.5 rounded-full px-2 text-chip font-medium text-sage-ink transition-colors hover:bg-sage/60"
       >
-        {STORY_THEMES.length - FEATURED_THEMES.length} more themes
+        {themes.length - featured.length} more themes
         <ChevronRight size={13} strokeWidth={2} aria-hidden />
       </button>
       <ThemeIdeasDialog open={moreOpen} onClose={() => setMoreOpen(false)} theme={theme} onPick={onChange} />
@@ -196,9 +214,9 @@ function AiStoryForm({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate()
   const { toast } = useFeedback()
   const [openedAt] = useState(() => Date.now())
-  const [deckIds, setDeckIds] = useState(() => parseDeckIds(storage.get(DECKS_KEY)))
-  // Last time's level and length; the first time, the highest level you installed.
-  const [choices, setChoices] = useState(() => storyChoices(savedChoices(), settings.levels))
+  // Last time's decks, level and length in this language; the first time, the highest level you installed.
+  const [deckIds, setDeckIds] = useState(() => parseDeckIds(savedForm(DECKS_KEY, code)))
+  const [choices, setChoices] = useState(() => storyChoices(savedChoices(code), settings.levels))
   const { level, length } = choices
   const [theme, setTheme] = useState('')
   const [seed, setSeed] = useState(newSeed)
@@ -221,19 +239,19 @@ function AiStoryForm({ onClose }: { onClose: () => void }) {
     for (const card of vocabulary.cards.values()) if (isPromptWord(card)) perDeck.set(card.deckId, (perDeck.get(card.deckId) ?? 0) + 1)
     return decks.map((d) => ({ value: d.id, label: d.name, count: perDeck.get(d.id) ?? 0 }))
   }, [vocabulary, decks])
-  const prompt = buildStoryPrompt({ level, length, theme, words })
+  const prompt = buildStoryPrompt({ language: code, level, length, theme, words })
   // The story Claude saved while this dialog was open.
   const arrived = stories?.find((s) => s.createdAt >= openedAt && s.tags.includes(AI_TAG))
 
   const choose = (patch: Partial<typeof choices>) => {
     const next = { ...choices, ...patch }
     setChoices(next)
-    storage.set(CHOICES_KEY, JSON.stringify(next))
+    storage.set(storyFormKey(CHOICES_KEY, code), JSON.stringify(next))
   }
 
   const pickDecks = (ids: string[]) => {
     setDeckIds(ids)
-    storage.set(DECKS_KEY, JSON.stringify(ids))
+    storage.set(storyFormKey(DECKS_KEY, code), JSON.stringify(ids))
   }
 
   const copyPrompt = async () => {

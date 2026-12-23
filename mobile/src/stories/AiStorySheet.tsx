@@ -16,13 +16,15 @@ import {
   isPromptWord,
   pickPromptWords,
   practiceCount,
+  readStoryForm,
   storyChoices,
+  storyFormKey,
   storyWordCount,
   type PromptWords,
   type StoryChoices,
   type StoryLength,
 } from '@lernzeit/core/storyPrompt'
-import { FEATURED_THEMES, pickTheme, STORY_THEMES, THEME_GROUPS, type ThemeGroup } from '@lernzeit/core/storyThemes'
+import { featuredThemes, pickTheme, storyThemes, THEME_GROUPS, type ThemeGroup } from '@lernzeit/core/storyThemes'
 import { Check, ExternalLink, Share2, Shuffle, Sparkles } from 'lucide-react-native'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Linking, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native'
@@ -37,9 +39,9 @@ import { useTheme } from '../theme'
 import { Button, Chip, Field, Sheet } from '../ui'
 import { useStories, useVocabulary } from './data'
 
-/** The level and length chosen last time; kept on this phone only. */
+/** The level and length chosen last time, per Learning language; kept on this phone only. */
 const CHOICES_KEY = 'aiStoryChoices'
-/** The decks chosen last time, as ids; none means all decks. */
+/** The decks chosen last time, as ids, per Learning language; none means all decks. */
 const DECKS_KEY = 'aiStoryDecks'
 
 /** While waiting for Claude's story, the cloud is checked this often… */
@@ -84,10 +86,11 @@ function AiStorySession({ open, onClose, onRead, connector }: { open: boolean; o
   const { code } = useLanguage()
   const stories = useStories()
   const [openedAt] = useState(() => Date.now())
-  const [deckIds, setDeckIds] = useState<string[]>(() => savedDecks(library.getMeta(DECKS_KEY)))
+  // Last time's decks, level and length in this language; the first time, the highest level you installed.
+  const saved = (key: string) => readStoryForm((k) => library.getMeta(k), key, code)
+  const [deckIds, setDeckIds] = useState<string[]>(() => savedDecks(saved(DECKS_KEY)))
   const [showDecks, setShowDecks] = useState(false)
-  // Last time's level and length; the first time, the highest level you installed.
-  const [choices, setChoices] = useState(() => storyChoices(library.getMeta(CHOICES_KEY), settings.levels))
+  const [choices, setChoices] = useState(() => storyChoices(saved(CHOICES_KEY), settings.levels))
   const { level, length } = choices
   const [theme, setTheme] = useState('')
   const [themeTab, setThemeTab] = useState<ThemeTab>(POPULAR)
@@ -117,7 +120,7 @@ function AiStorySession({ open, onClose, onRead, connector }: { open: boolean; o
   const useAll = chosen.length > 0
   const words = useMemo(() => (useAll ? chooseDeckWords(all) : chooseStoryWords(all, level, seed)), [useAll, all, level, seed])
   const mustUse = useAll ? words.practice.length : 0
-  const prompt = buildStoryPrompt({ level, length, theme, words })
+  const prompt = buildStoryPrompt({ language: code, level, length, theme, words })
   const arrived = stories.find((s) => s.createdAt >= openedAt && s.tags.includes(AI_TAG))
   const wordCount = all.all.length
   const canShuffle = !useAll && (all.learning.length > words.practice.length || all.known.length > words.known.length)
@@ -147,11 +150,11 @@ function AiStorySession({ open, onClose, onRead, connector }: { open: boolean; o
   const choose = (patch: Partial<StoryChoices>) => {
     const next = { ...choices, ...patch }
     setChoices(next)
-    library.setMeta(CHOICES_KEY, next)
+    library.setMeta(storyFormKey(CHOICES_KEY, code), next)
   }
   // A random idea other than the current one, shown under its own genre tab.
   const surprise = () => {
-    const others = STORY_THEMES.filter((t) => t.scene !== theme.trim())
+    const others = storyThemes(code).filter((t) => t.scene !== theme.trim())
     const idea = others[Math.floor(Math.random() * others.length)]
     setTheme(idea.scene)
     setThemeTab(idea.group)
@@ -159,7 +162,7 @@ function AiStorySession({ open, onClose, onRead, connector }: { open: boolean; o
   }
   const pickDecks = (ids: string[]) => {
     setDeckIds(ids)
-    library.setMeta(DECKS_KEY, ids)
+    library.setMeta(storyFormKey(DECKS_KEY, code), ids)
   }
   const toggleDeck = (id: string) => pickDecks(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id])
 
@@ -244,7 +247,7 @@ function AiStorySession({ open, onClose, onRead, connector }: { open: boolean; o
             </ScrollView>
             <View style={styles.wrap}>
               <Chip label="Surprise me" icon={<Sparkles size={14} strokeWidth={2} color={colors.ink} />} onPress={surprise} testID="ai-story-surprise" />
-              {(themeTab === POPULAR ? FEATURED_THEMES : STORY_THEMES.filter((t) => t.group === themeTab)).map((t) => (
+              {(themeTab === POPULAR ? featuredThemes(code) : storyThemes(code).filter((t) => t.group === themeTab)).map((t) => (
                 <Chip key={t.name} label={t.name} selected={theme.trim() === t.scene} onPress={() => setTheme(pickTheme(theme, t.scene))} />
               ))}
             </View>

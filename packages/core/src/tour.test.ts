@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { LEARNING_LANGUAGES, type LanguageCode } from './languages'
 import { PRACTICE_RETURN } from './queue'
-import { STORY_THEMES } from './storyThemes'
+import { storyThemes } from './storyThemes'
 import { TOUR_STOPS, tourRoute, tourStops, tourTarget, type TourFacts, type TourStop } from './tour'
 
 const SRC = fileURLToPath(new URL('../../../src', import.meta.url))
@@ -118,7 +118,7 @@ describe('tour stops', () => {
   it('tells the stories stop about several decks and the theme ideas', () => {
     const body = stop('stories').body
     expect(body).toContain('one, several or all')
-    expect(body).toContain(`${STORY_THEMES.length} theme ideas`)
+    expect(body).toContain(`${storyThemes('de').length} theme ideas`)
   })
 
   it('names the language you learn, and the one its meanings are in', () => {

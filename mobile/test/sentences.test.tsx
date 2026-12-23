@@ -122,6 +122,17 @@ describe('with no Sentences', () => {
     expect(openURL).toHaveBeenCalledWith(`https://claude.ai/new?q=${encodeURIComponent('Save this German sentence to Lernzeit: ')}`)
   })
 
+  it('opens Claude with a sentence of the current Learning language', async () => {
+    servicesWith().put('kv', { key: 'learningLanguage', value: 'fr' })
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined)
+    await open()
+    expect(await screen.findByText('No French sentences yet')).toBeTruthy()
+    expect(screen.getByText('Give Claude a French sentence and it saves it here, corrected, with a note on every word.')).toBeTruthy()
+    expect(screen.getByText('Claude opens with “Save this French sentence to Lernzeit:”. Finish it with your sentence.')).toBeTruthy()
+    await fireEvent.press(screen.getByRole('button', { name: 'Add with Claude' }))
+    expect(openURL).toHaveBeenCalledWith(`https://claude.ai/new?q=${encodeURIComponent('Save this French sentence to Lernzeit: ')}`)
+  })
+
   it('asks to connect Claude first when it is not connected', async () => {
     servicesWith({ apps: 0 })
     const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined)

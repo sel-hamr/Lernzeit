@@ -1,6 +1,6 @@
 import type { Card, DrillStat, ExerciseStat, GrammarExercise, GrammarTopic, StoryLevel } from './types'
 import { bestCheck, checkAnswer } from './answer'
-import { languageOf, type LanguageCode } from './languages'
+import { ARABIC_FOR_CLAUDE, languageOf, learningLanguage, type LanguageCode } from './languages'
 import { checkDrill, orderByNeed, pickQuestion, pickRound, scoreAfter, shuffle, spokenAnswer, type DrillQuestion, type DrillResult } from './drills'
 import { parseLevel } from './stories'
 import { DAY, MINUTE } from './time'
@@ -496,7 +496,10 @@ export function levelGroups(topics: GrammarTopic[]): { group: string; topics: Gr
 
 /* ---------------------------------------------------------------- AI ---- */
 
-/** A message for Claude about one answer: the exercise, your answer, the right one and the topic's rule. */
+/**
+ * A message for Claude about one answer: the exercise, your answer, the right one and the topic's rule.
+ * It names the topic's language and asks for the explanation in its Meaning language.
+ */
 export function askClaudePrompt({
   topic,
   question,
@@ -518,15 +521,17 @@ export function askClaudePrompt({
           ? `Put the words in order: ${form.words.join(' / ')}`
           : form.prompt
   const mine = form.type === 'mistake' ? form.words[Number(answer)] : answer
+  const { name, meaning } = learningLanguage(languageOf(topic))
+  const arabic = meaning.code === 'ar'
   const facts = [
-    `I'm learning German grammar: "${topic.title}"${topic.english ? ` (${topic.english})` : ''}${topic.level ? `, level ${topic.level}` : ''}.`,
+    `I'm learning ${name} grammar: "${topic.title}"${topic.english ? ` (${topic.english})` : ''}${topic.level ? `, level ${topic.level}` : ''}.`,
     `Exercise: ${shown}`,
     question.english && `Meaning: ${question.english}`,
     mine?.trim() ? `My answer: ${mine.trim()}${correct ? ' (right)' : ' (wrong)'}` : 'I did not know the answer.',
     `Right answer: ${filledSentence(question)}`,
     question.why && `The app says: ${question.why}`,
   ]
-  const ask = `Explain simply, in English, why the right answer is right${correct ? '' : ' and what was wrong with mine'}. Then give two more example sentences and three short sentences for me to try, with the answers at the end.`
+  const ask = `Explain ${arabic ? `in ${ARABIC_FOR_CLAUDE}` : `simply, in ${meaning.name}`}, why the right answer is right${correct ? '' : ' and what was wrong with mine'}. Then give two more example sentences and three short sentences for me to try${arabic ? `, in ${name}` : ''}, with the answers at the end.`
   return `${facts.filter(Boolean).join('\n')}\n\n${ask}`
 }
 

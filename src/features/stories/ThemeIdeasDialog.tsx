@@ -3,9 +3,10 @@ import clsx from 'clsx'
 import { Check, Search } from 'lucide-react'
 import { Dialog } from '@/components/ui/Dialog'
 import { findThemes, THEME_GROUPS, type ThemeGroup } from '@lernzeit/core/storyThemes'
+import { useLanguage } from '@/data/hooks'
 
 /**
- * Every theme idea, by group, with a search. Picking one puts its scene in
+ * Every theme idea of the current Learning language, by group, with a search. Picking one puts its scene in
  * the theme box and closes the popup.
  */
 export function ThemeIdeasDialog({ open, onClose, theme, onPick }: { open: boolean; onClose: () => void; theme: string; onPick: (scene: string) => void }) {
@@ -27,7 +28,7 @@ export function ThemeIdeasDialog({ open, onClose, theme, onPick }: { open: boole
 function ThemeIdeasList({ theme, onPick }: { theme: string; onPick: (scene: string) => void }) {
   const [query, setQuery] = useState('')
   const [group, setGroup] = useState<ThemeGroup | undefined>()
-  const themes = findThemes(query, group)
+  const themes = findThemes(query, useLanguage().code, group)
   const current = theme.trim()
 
   return (

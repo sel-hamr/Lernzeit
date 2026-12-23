@@ -20,7 +20,7 @@ import { isTypingTarget, useMediaQuery } from '@/lib/browser'
 import { languageOf, type LanguageCode } from '@lernzeit/core/languages'
 import type { Sentence, SentenceStudy } from '@lernzeit/core/types'
 import { annotate } from '@lernzeit/core/reader'
-import { matchesSentenceSearch, seenLabel, sentenceOrder, sentencePieces, withArrivals } from '@lernzeit/core/sentences'
+import { matchesSentenceSearch, noSentencesText, seenLabel, sentenceOrder, sentencePieces, withArrivals } from '@lernzeit/core/sentences'
 import { count } from '@lernzeit/core/text'
 import { AddWithClaudeButton, ClaudeCheck } from './ClaudeCheck'
 import { SentenceNote, TopicLink, type TopicTitles } from './SentenceNote'
@@ -64,9 +64,7 @@ function Sentences({ onSwitch }: { onSwitch: (code: LanguageCode) => void }) {
       ) : (
         <div className="rounded-section border border-line">
           <EmptyState icon={<TextQuote size={20} strokeWidth={1.6} />} title={`No ${language.name} sentences yet`} action={<ClaudeCheck />}>
-            {language.code === 'de'
-              ? 'Give Claude a German sentence and it saves it here, corrected, with a note on every word.'
-              : 'Claude saves only German sentences so far.'}
+            {noSentencesText(language.code)}
           </EmptyState>
         </div>
       )}

@@ -1,6 +1,6 @@
 import { learningLanguage, type LanguageCode, type LearningLanguage } from './languages'
 import { PRACTICE_RETURN } from './queue'
-import { STORY_THEMES } from './storyThemes'
+import { storyThemes } from './storyThemes'
 
 /**
  * The tour of the app: it starts once a new User has picked what they learn, and
@@ -81,10 +81,10 @@ export const FORGETTING_CURVE = `<figure class="lz-tour-figure">
 
 const [AGAIN, HARD, GOOD] = [PRACTICE_RETURN[1], PRACTICE_RETURN[2], PRACTICE_RETURN[3]]
 
-/** How a story from your decks gets written, step by step. */
+/** How a story from your decks gets written, step by step. Every language has as many theme ideas as German. */
 const STORY_STEPS = `<ol class="lz-tour-steps">
 <li>Tick the decks: one, several or all of them.</li>
-<li>Pick a level and a length, and say what it is about, or take one of ${STORY_THEMES.length} theme ideas.</li>
+<li>Pick a level and a length, and say what it is about, or take one of ${storyThemes('de').length} theme ideas.</li>
 <li>Copy the prompt and paste it into Claude.</li>
 <li>Claude saves the story to your library, and it syncs here.</li>
 </ol>`

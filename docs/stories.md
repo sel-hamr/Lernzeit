@@ -14,7 +14,7 @@ Each story stores its [Learning language](languages.md), which never changes. Ta
 | Data | [src/data/stories.ts](../src/data/stories.ts) | Save, delete, mark as read |
 | Starter stories | [src/languages/de/stories/](../src/languages/de/stories) | The German pack's 103 stories by theme. |
 | Pages | [src/features/stories/](../src/features/stories) | Stories list, reader, word panel, note box, editor, Write with AI |
-| Prompt | [src/lib/storyPrompt.ts](../src/lib/storyPrompt.ts) | Picks a deck's words and builds the prompt for Claude |
+| Prompt | [packages/core/src/storyPrompt.ts](../packages/core/src/storyPrompt.ts), [storyThemes.ts](../packages/core/src/storyThemes.ts) | Picks a deck's words and builds the prompt for Claude in the Learning language; the theme ideas of each language |
 | AI | [packages/core/src/actions/](../packages/core/src/actions), [worker/src/mcp/tools.ts](../worker/src/mcp/tools.ts) | The `create_story` tool and the `write_story` prompt |
 
 Stories are a Dexie table (`stories`, schema version 2), included in backups. Backups made before stories still restore. Stories are in the shared Library, so only Admins add, edit and delete them (and only Admins see **Write with AI**). How often you read a story and when you last opened it are your own Progress, in `storyReading` (schema version 11). Teaching notes are the story's `words` field, so they need no schema change and go into backups with it.
@@ -95,12 +95,27 @@ The speaker plays the word as it stands in the story, and the two parts of a spl
 
 Claude writes the story and saves it to the Library through the connector ([mcp.md](mcp.md)). Saving needs an Admin, so only Admins see **Write with AI**. Lernzeit puts your words into the prompt, but only a few: a prompt that listed whole decks (800 words for an 80-word story) made Claude cram unrelated words into stilted sentences.
 
-1. Pick a level, a length, a theme and the decks (all by default). The level and length are remembered; the first time, the level is the highest one installed from the pack. The level drives the prompt: what Short, Medium and Long mean (80 to 170 words at A1, 150 to 350 at B1, up to 1,000 at C2), the sentence length and grammar, how many practice words the story uses (6 at A1, 10 at B1) and how many new words may come in (3 at A1, 8 at B1).
+1. Pick a level, a length, a theme and the decks (all by default). The level, length and decks are remembered on the device, for each Learning language; what was saved before there were several languages is German's. The first time, the level is the highest one installed from the pack. The level drives the prompt: what Short, Medium and Long mean (80 to 170 words at A1, 150 to 350 at B1, up to 1,000 at C2), the sentence length and grammar, how many practice words the story uses (6 at A1, 10 at B1) and how many new words may come in (3 at A1, 8 at B1).
 2. The words. **Decks you picked** (`chooseDeckWords`): every word of those decks, the decks mixed in turn, and Claude must use each one, however many there are; the story grows to give each word room (about 8 story words per word at A1, up to 11 above B1) and Claude checks the list word by word before saving. **All decks** (`chooseStoryWords`): a pool of 20 **practice words**, picked at random from the words you are learning and topped up with the next new words of the deck when few are being learned. Claude uses as many of them as the story allows, at least the level's minimum (6 at A1, 8 at A2, 10 at B1, 12 above). Then a sample of 60 known words to lean on, and the next few new words. **Other words** picks another mix. Without a theme, Claude chooses a situation that fits the words.
 3. The prompt asks for a story before the words: a named main character who wants something, a start in the middle of the action, a surprise and an ending that pays off, and no textbook openings or lists. Claude rereads it as a learner of the level, and writes it without asking questions first.
 4. **Open in Claude** (web) opens a new claude.ai chat with the prompt typed in, and copies it too, in case the chat opens empty. **Copy prompt** and **See the prompt** are next to it. The phone shares the prompt to the Claude app.
-5. The prompt ends by asking Claude to save the story with `create_story` (title, level, German text, English translation, teaching notes, full ones on every practice word it used) and to reply in two lines rather than repeat the story. The story gets the tag `ai`.
+5. The prompt ends by asking Claude to save the story with `create_story` (title, level, language, the text, its translation, teaching notes, full ones on every practice word it used) and to reply in two lines rather than repeat the story. The story gets the tag `ai`.
 6. On the web, the dialog says whether Claude is connected to Lernzeit and links to **Settings → Claude** if not. When the story has synced here, step 3 shows its title and **Read it** opens it.
+
+### In each Learning language
+
+The prompt is one template, filled in for the current Learning language ([languages.md](languages.md#the-story-prompt-and-claude-texts)): its name, the grammar of each level, the textbook opening not to use ("Das ist Anna…", "Voici Léa…", "This is Emma…") and how a word may change its form. German's levels are the ones it always had. Every language is asked to set the story where the language is spoken unless the topic says otherwise, and to change names that do not fit. English uses American spelling, and its translation and teaching notes are in simple Modern Standard Arabic, not a dialect, with English words in bold.
+
+| | German | French | English |
+|---|---|---|---|
+| A1 | present; können, möchten; und, aber, oder, dann | présent; pouvoir, vouloir; et, mais, ou, puis | present simple and continuous; can, want to; and, but, or, then |
+| A2 | + Perfekt, war, hatte; weil, dass, wenn | + passé composé, futur proche, `c'était`, `il y avait`; parce que, que, quand, si | + past simple, going to; because, that, when, if |
+| B1 | told in Präteritum, Perfekt in dialogue | told in passé composé and imparfait; futur simple, polite conditionnel, simple relative clauses | told in past simple and continuous; present perfect in dialogue; will; relative clauses |
+| B2 | + passive, Konjunktiv II | + plus-que-parfait, passive, conditionnel, subjonctif | + past perfect, passive, conditionals, phrasal verbs |
+| C1 | any grammar, Konjunktiv I in reported speech | any grammar, with passé simple and reported speech | any grammar, with inversion, mixed conditionals and reported speech |
+| C2 | no limits | no limits | no limits |
+
+**Theme ideas:** each language has 89. 73 are shared, and 16 are its own, in the same groups: the 8 fairy tales and legends (the Grimms' and German legends; Perrault, La Fontaine and Mélusine; Jack and the Beanstalk, Robin Hood, King Arthur and other English and American tales, all old and free to retell), a detective's first case, two sci-fi stories, a misunderstanding, being lost in a city, a trip (Berlin, Paris, New York), a language course, and a celebration (Oktoberfest, 14 juillet, Thanksgiving). The ideas under the theme box use the language's own tale and trip. Scenes are in English in every language.
 
 ## Reading time
 

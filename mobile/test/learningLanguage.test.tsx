@@ -427,8 +427,7 @@ describe('Sentences', () => {
     expect(await screen.findByText('Search looks in the French and the translation.')).toBeTruthy()
     await switchTo('English')
     expect(await screen.findByText('No English sentences yet')).toBeTruthy()
-    // Claude cannot name a language yet, so it would save an English one as German.
-    expect(screen.getByText('Claude saves only German sentences so far.')).toBeTruthy()
+    expect(screen.getByText('Give Claude an English sentence and it saves it here, corrected, with a note on every word.')).toBeTruthy()
   })
 })
 

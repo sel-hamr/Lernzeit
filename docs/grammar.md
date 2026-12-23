@@ -76,7 +76,7 @@ After each answer:
 - The right sentence, with the answer in green, and its audio.
 - **Right**, **Almost** (a small slip, see below) or **Not quite**, with the letters you got wrong marked, the order you built, or the word you tapped.
 - **Why**: the exercise's explanation, such as *helfen takes the dative: dem Mann.* A verb question shows that tense's six forms from the card instead.
-- **Ask Claude why** (or **Ask Claude for more examples** after a right answer) opens a new Claude chat with the topic, the exercise, your answer, the right one and the why, asking for a simple explanation, two more examples and three sentences to try.
+- **Ask Claude why** (or **Ask Claude for more examples** after a right answer) opens a new Claude chat with the topic, the exercise, your answer, the right one and the why, asking for a simple explanation, two more examples and three sentences to try. It names the topic's language ("I'm learning French grammar: …"). German and French are explained in English; English is explained in simple Modern Standard Arabic, not a dialect, with English words in bold, and its examples and sentences to try are in English.
 
 A wrong answer comes back three questions later in the same round, at most twice. **Don't know** shows the answer and counts as wrong. At the end: how many you got right the first time, how far the topic moved (*Personalpronomen 0% → 53% known*, and *Mastered* when it gets there), and the ones to work on with their answers. **Practise again** starts a new round.
 

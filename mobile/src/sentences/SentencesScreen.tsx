@@ -7,7 +7,7 @@
  */
 import { languageOf, type LanguageCode } from '@lernzeit/core/languages'
 import { annotate } from '@lernzeit/core/reader'
-import { matchesSentenceSearch, seenLabel, sentenceOrder, sentencePieces, withArrivals } from '@lernzeit/core/sentences'
+import { matchesSentenceSearch, noSentencesText, saveSentencePrompt, seenLabel, sentenceOrder, sentencePieces, withArrivals } from '@lernzeit/core/sentences'
 import { hasArabic } from '@lernzeit/core/meaning'
 import { MINUTE } from '@lernzeit/core/time'
 import type { Sentence, SentenceStudy } from '@lernzeit/core/types'
@@ -37,10 +37,8 @@ import { Button, EmptyState, IconButton, OptionRow, Sheet, Tile } from '../ui'
 import { deleteSentence, markSentenceSeen, useSentences, useSentenceStudies } from './data'
 import { SentenceNote, TopicLink, type TopicTitles } from './SentenceNote'
 
-/** What Claude opens with. The User finishes it with their sentence, and where they met it if they like. */
-const SAVE_SENTENCE_PROMPT = 'Save this German sentence to Lernzeit: '
-
-const openClaude = () => void Linking.openURL(claudeUrl(SAVE_SENTENCE_PROMPT)).catch(() => {})
+/** Opens Claude with saveSentencePrompt in the current language. The User finishes it with their sentence, and where they met it if they like. */
+const openClaude = (code: LanguageCode) => void Linking.openURL(claudeUrl(saveSentencePrompt(code))).catch(() => {})
 
 /**
  * Only the tabs here switch the screen. A switch on another device leaves the open Sentence, and a
@@ -68,7 +66,7 @@ function Sentences({ onSwitch }: { onSwitch: (code: LanguageCode) => void }) {
   const touch = useActiveStudyTime({ kind: 'sentences', id: 'all', topicId: defaultStoryTopicId(library), enabled: settings.countSentenceTime && sentences.length > 0, source: 'sentences', note: 'Sentences' })
 
   // Always there, so the second Sentence is as easy to add as the first: Claude, or how to connect it.
-  const add = () => (claude.state === 'missing' ? setConnecting(true) : openClaude())
+  const add = () => (claude.state === 'missing' ? setConnecting(true) : openClaude(language.code))
 
   return (
     <Screen title="Sentences" right={<IconButton icon={WandSparkles} label="Add with Claude" onPress={add} />} onTouchStart={touch}>
@@ -80,7 +78,7 @@ function Sentences({ onSwitch }: { onSwitch: (code: LanguageCode) => void }) {
           <EmptyState
             icon={TextQuote}
             title={`No ${language.name} sentences yet`}
-            body={language.code === 'de' ? 'Give Claude a German sentence and it saves it here, corrected, with a note on every word.' : 'Claude saves only German sentences so far.'}
+            body={noSentencesText(language.code)}
             action={<ClaudeCheck connection={claude} onConnect={() => setConnecting(true)} />}
           />
         </FadeInUp>
@@ -89,13 +87,13 @@ function Sentences({ onSwitch }: { onSwitch: (code: LanguageCode) => void }) {
         <View style={{ paddingHorizontal: spacing.md, paddingBottom: spacing.md, gap: spacing.lg }}>
           {claude.state === 'connected' ? (
             <>
-              <Text style={[type.body, { color: colors.ink }]}>Claude is connected. It opens with “{SAVE_SENTENCE_PROMPT.trim()}”: finish it with your sentence.</Text>
+              <Text style={[type.body, { color: colors.ink }]}>Claude is connected. It opens with “{saveSentencePrompt(language.code).trim()}”: finish it with your sentence.</Text>
               <Button
                 label="Open Claude"
                 icon={<ExternalLink size={15} strokeWidth={1.8} color={colors.onPrimary} />}
                 onPress={() => {
                   setConnecting(false)
-                  openClaude()
+                  openClaude(language.code)
                 }}
               />
             </>
@@ -111,8 +109,9 @@ function Sentences({ onSwitch }: { onSwitch: (code: LanguageCode) => void }) {
 /** Whether Claude can save a Sentence here, with the way to it: Connect Claude, or Open Claude. The same check as Stories' Write with AI. */
 function ClaudeCheck({ connection, onConnect }: { connection: ClaudeConnection; onConnect: () => void }) {
   const { colors, type, spacing, fonts } = useTheme()
+  const { code } = useLanguage()
   const line = (text: string) => <Text style={[type.small, { color: colors.muted, textAlign: 'center' }]}>{text}</Text>
-  const open = <Button label="Open Claude" icon={<ExternalLink size={15} strokeWidth={1.8} color={colors.onPrimary} />} onPress={openClaude} haptic="tap" />
+  const open = <Button label="Open Claude" icon={<ExternalLink size={15} strokeWidth={1.8} color={colors.onPrimary} />} onPress={() => openClaude(code)} haptic="tap" />
   const connect = (variant: 'primary' | 'ghost') => <Button label="Connect Claude" variant={variant} size={variant === 'ghost' ? 'sm' : 'md'} onPress={onConnect} />
   return (
     <View style={{ alignItems: 'center', gap: spacing.md }}>
@@ -125,7 +124,7 @@ function ClaudeCheck({ connection, onConnect }: { connection: ClaudeConnection; 
       {connection.state === 'connected' ? (
         <>
           {open}
-          {line(`Claude opens with “${SAVE_SENTENCE_PROMPT.trim()}”. Finish it with your sentence.`)}
+          {line(`Claude opens with “${saveSentencePrompt(code).trim()}”. Finish it with your sentence.`)}
         </>
       ) : null}
       {connection.state === 'unknown' ? (

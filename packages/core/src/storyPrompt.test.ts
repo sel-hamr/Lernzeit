@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { Card } from './types'
+import type { Card, StoryLevel } from './types'
+import type { LanguageCode } from './languages'
 import type { Knowledge } from './reader'
-import { buildStoryPrompt, chooseDeckWords, chooseStoryWords, KNOWN_SAMPLE, PRACTICE_POOL, pickPromptWords, practiceCount, storyChoices, storyWordCount, themeLine } from './storyPrompt'
+import { buildStoryPrompt, chooseDeckWords, chooseStoryWords, KNOWN_SAMPLE, PRACTICE_POOL, pickPromptWords, practiceCount, readStoryForm, storyChoices, storyFormKey, storyWordCount, themeLine } from './storyPrompt'
 
 let order = 0
 function card(german: string, extra: Partial<Card> = {}): Card {
@@ -55,7 +56,7 @@ describe('chooseDeckWords', () => {
   })
 
   it('asks Claude to use every word and makes the story long enough for them', () => {
-    const prompt = buildStoryPrompt({ level: 'A1', length: 'short', theme: '', words: chooseDeckWords(words(30)) })
+    const prompt = buildStoryPrompt({ language: 'de', level: 'A1', length: 'short', theme: '', words: chooseDeckWords(words(30)) })
     expect(prompt).toContain('- The words of my decks, 30 in all: W0, W1')
     expect(prompt).toContain('Use every one of them at least once')
     expect(prompt).toContain('the story is not finished while one of these words is missing')
@@ -94,7 +95,7 @@ describe('chooseStoryWords', () => {
 
   it('says whether the practice words are being learned or come next in the deck', () => {
     const prompt = (learning: string[], upcoming: string[]) =>
-      buildStoryPrompt({ level: 'A1', length: 'short', theme: '', words: chooseStoryWords({ learning, known: [], upcoming, all: [] }, 'A1', 1) })
+      buildStoryPrompt({ language: 'de', level: 'A1', length: 'short', theme: '', words: chooseStoryWords({ learning, known: [], upcoming, all: [] }, 'A1', 1) })
     expect(prompt(['die Katze'], [])).toContain('Practice words, the ones I am learning now: die Katze.')
     expect(prompt([], ['der Hund'])).toContain('Practice words, the next ones in my deck: der Hund.')
     expect(prompt(['die Katze'], ['der Hund'])).toContain('Practice words, the ones I am learning now and the next ones in my deck: die Katze, der Hund.')
@@ -109,7 +110,7 @@ describe('buildStoryPrompt', () => {
   const words = { practice: range(20, 'P'), practiceNew: 0, known: ['der Kaffee', 'gut'], fresh: ['die Katze'] }
 
   it('asks for the topic, length and words, then to save the story in Lernzeit', () => {
-    const prompt = buildStoryPrompt({ level: 'A1', length: 'short', theme: ' the zoo ', words })
+    const prompt = buildStoryPrompt({ language: 'de', level: 'A1', length: 'short', theme: ' the zoo ', words })
     expect(prompt).toContain('I am learning German at level A1 (beginner).')
     expect(prompt).toContain('without asking me questions first')
     expect(prompt).toContain('- Topic: the zoo.')
@@ -123,7 +124,7 @@ describe('buildStoryPrompt', () => {
   })
 
   it('asks for a real story, not a textbook text', () => {
-    const prompt = buildStoryPrompt({ level: 'A1', length: 'short', theme: '', words })
+    const prompt = buildStoryPrompt({ language: 'de', level: 'A1', length: 'short', theme: '', words })
     expect(prompt).toContain('One main character with a name')
     expect(prompt).toContain('Never open with an introduction')
     expect(prompt).toContain('spooky, never gory')
@@ -132,20 +133,20 @@ describe('buildStoryPrompt', () => {
   })
 
   it('lets Claude pick a topic that fits the words when there is no theme', () => {
-    expect(buildStoryPrompt({ level: 'A2', length: 'short', theme: '', words })).toContain('in which many of my practice words fit naturally')
-    const none = buildStoryPrompt({ level: 'A2', length: 'short', theme: '', words: { practice: [], practiceNew: 0, known: [], fresh: [] } })
+    expect(buildStoryPrompt({ language: 'de', level: 'A2', length: 'short', theme: '', words })).toContain('in which many of my practice words fit naturally')
+    const none = buildStoryPrompt({ language: 'de', level: 'A2', length: 'short', theme: '', words: { practice: [], practiceNew: 0, known: [], fresh: [] } })
     expect(none).toContain('- Topic: your choice. Pick one specific, fresh situation, not a generic daily routine.')
     expect(none).not.toContain('MY WORDS')
   })
 
   it('asks Claude to use every practice word when the pool is small', () => {
-    const prompt = buildStoryPrompt({ level: 'B1', length: 'short', theme: '', words: { practice: ['der Hund', 'gehen'], practiceNew: 0, known: [], fresh: [] } })
+    const prompt = buildStoryPrompt({ language: 'de', level: 'B1', length: 'short', theme: '', words: { practice: ['der Hund', 'gehen'], practiceNew: 0, known: [], fresh: [] } })
     expect(prompt).toContain('der Hund, gehen. Use all of them if you can')
     expect(prompt).not.toContain('at least')
   })
 
   it('asks for teaching notes in English, full ones on the practice words, and a short reply', () => {
-    const prompt = buildStoryPrompt({ level: 'A1', length: 'short', theme: '', words })
+    const prompt = buildStoryPrompt({ language: 'de', level: 'A1', length: 'short', theme: '', words })
     expect(prompt).toContain('Write a teaching note in English for every word I need help with, up to 150 notes')
     expect(prompt).toContain('Every practice word you used')
     expect(prompt).toContain('Skip names and words I surely know at this level.')
@@ -153,9 +154,9 @@ describe('buildStoryPrompt', () => {
   })
 
   it('changes the length, grammar and number of practice words with the level', () => {
-    const a1 = buildStoryPrompt({ level: 'A1', length: 'medium', theme: '', words })
-    const b1 = buildStoryPrompt({ level: 'B1', length: 'medium', theme: '', words })
-    const c1 = buildStoryPrompt({ level: 'C1', length: 'medium', theme: '', words })
+    const a1 = buildStoryPrompt({ language: 'de', level: 'A1', length: 'medium', theme: '', words })
+    const b1 = buildStoryPrompt({ language: 'de', level: 'B1', length: 'medium', theme: '', words })
+    const c1 = buildStoryPrompt({ language: 'de', level: 'C1', length: 'medium', theme: '', words })
     expect(a1).toContain('About 120 words')
     expect(a1).toContain('Present tense only.')
     expect(b1).toContain('About 250 words')
@@ -171,7 +172,7 @@ describe('buildStoryPrompt', () => {
 
   it('stays short for a big library', () => {
     const big = chooseStoryWords({ learning: range(400, 'Lernwort'), known: range(800, 'Kennwort'), upcoming: range(900, 'Neuwort'), all: [] }, 'A1', 5)
-    expect(buildStoryPrompt({ level: 'A1', length: 'short', theme: '', words: big }).length).toBeLessThan(5000)
+    expect(buildStoryPrompt({ language: 'de', level: 'A1', length: 'short', theme: '', words: big }).length).toBeLessThan(5000)
   })
 })
 
@@ -179,7 +180,7 @@ describe('themeLine', () => {
   it('puts a theme written over several lines on one line', () => {
     expect(themeLine('  a day\n\nat the   market.  ')).toBe('a day at the market')
     expect(themeLine(' \n ')).toBe('')
-    const prompt = buildStoryPrompt({ level: 'A1', length: 'short', theme: 'Two friends\nat the lake.', words: { practice: [], practiceNew: 0, known: [], fresh: [] } })
+    const prompt = buildStoryPrompt({ language: 'de', level: 'A1', length: 'short', theme: 'Two friends\nat the lake.', words: { practice: [], practiceNew: 0, known: [], fresh: [] } })
     expect(prompt).toContain('- Topic: Two friends at the lake.\n')
   })
 })
@@ -190,5 +191,78 @@ describe('storyChoices', () => {
     expect(storyChoices(undefined, ['A1', 'A2'])).toEqual({ level: 'A2', length: 'short' })
     expect(storyChoices({ level: 'Z9', length: 'huge' }, [])).toEqual({ level: 'A1', length: 'short' })
     expect(storyChoices('junk', [])).toEqual({ level: 'A1', length: 'short' })
+  })
+})
+
+describe('buildStoryPrompt in each Learning language', () => {
+  const words = { practice: ['P0'], practiceNew: 0, known: [], fresh: [] }
+  const prompt = (language: LanguageCode, level: StoryLevel = 'A1') => buildStoryPrompt({ language, level, length: 'short', theme: '', words })
+
+  it('sets the story where the language is spoken, and saves it with its language', () => {
+    expect(prompt('de')).toContain('- Unless the topic says otherwise, set the story where German is spoken, and change any names that do not fit there.\n')
+    expect(prompt('fr')).toContain('set the story where French is spoken')
+    expect(prompt('en')).toContain('set the story where English is spoken')
+    expect(prompt('de')).toContain('- level: A1\n- language: de\n- text: the German story')
+    expect(prompt('fr')).toContain('- title: the French title\n- level: A1\n- language: fr\n- text: the French story')
+    expect(prompt('en')).toContain('- language: en\n')
+  })
+
+  it('asks for French with English meanings, and the French grammar of each level', () => {
+    const a1 = prompt('fr')
+    expect(a1).toContain('I am learning French at level A1 (beginner).')
+    expect(a1).toContain('with a short French title.')
+    expect(a1).toContain('Présent only. Pouvoir and vouloir are fine.')
+    expect(a1).toContain('et, mais, ou and puis')
+    expect(a1).toContain('"Voici Léa. Elle a 25 ans."')
+    expect(a1).toContain('Make every sentence correct, natural French')
+    expect(a1).toContain('- Write an English translation that matches the French paragraph by paragraph.')
+    expect(a1).toContain('- Write a teaching note in English for every word')
+    expect(a1).toContain('- translation: the English translation, with the same paragraphs')
+    expect(a1).not.toMatch(/German|Perfekt|Präteritum|Konjunktiv|können/)
+    expect(prompt('fr', 'A2')).toContain('passé composé')
+    expect(prompt('fr', 'A2')).toContain('parce que, que, quand or si')
+    expect(prompt('fr', 'B1')).toContain('Tell the story in passé composé and imparfait')
+    expect(prompt('fr', 'B2')).toContain('subjonctif')
+    expect(prompt('fr', 'C1')).toContain('passé simple')
+    expect(prompt('fr', 'C2')).toContain('Write like a skilled native author')
+  })
+
+  it('asks for English in American spelling, explained in simple Modern Standard Arabic', () => {
+    const a1 = prompt('en')
+    expect(a1).toContain('I am learning English at level A1 (beginner).')
+    expect(a1).toContain('Present simple and present continuous only.')
+    expect(a1).toContain('and, but, or and then')
+    expect(a1).toContain('- Use American spelling.')
+    expect(a1).toContain('"This is Emma. She is 25 years old."')
+    expect(a1).toContain('- Write an Arabic translation, in simple Modern Standard Arabic and not a dialect, that matches the English paragraph by paragraph.')
+    expect(a1).toContain('- Write a teaching note in simple Modern Standard Arabic, not a dialect, with English words in bold, for every word I need help with')
+    expect(a1).toContain('- translation: the Arabic translation, with the same paragraphs')
+    expect(a1).not.toMatch(/German|French/)
+    expect(prompt('en', 'A2')).toContain('because, that, when or if')
+    expect(prompt('en', 'B1')).toContain('present perfect in dialogue')
+    expect(prompt('en', 'B2')).toContain('phrasal verbs')
+    expect(prompt('en', 'C1')).toContain('mixed conditionals')
+    expect(prompt('de')).not.toContain('American spelling')
+    expect(prompt('fr')).not.toContain('Arabic')
+  })
+
+  it('says how a word may change its form in each language', () => {
+    const all = (language: LanguageCode) => buildStoryPrompt({ language, level: 'A1', length: 'short', theme: '', words: { ...words, useAll: true } })
+    expect(all('de')).toContain("Change a word's form when the sentence needs it (conjugate a verb, decline a noun).")
+    expect(all('fr')).toContain("Change a word's form when the sentence needs it (conjugate a verb, make an adjective agree).")
+    expect(all('en')).toContain("Change a word's form when the sentence needs it (conjugate a verb, put a noun in the plural).")
+  })
+})
+
+describe('the story form on the device', () => {
+  it('keeps its choices per Learning language, German reading what was saved before there was one per language', () => {
+    const saved = new Map<string, unknown>([['choices', { level: 'B1', length: 'long' }]])
+    const read = (key: string) => saved.get(key)
+    expect(storyFormKey('choices', 'fr')).toBe('choices:fr')
+    expect(readStoryForm(read, 'choices', 'de')).toEqual({ level: 'B1', length: 'long' })
+    expect(readStoryForm(read, 'choices', 'fr')).toBeUndefined()
+    saved.set('choices:de', { level: 'A2', length: 'short' })
+    expect(readStoryForm(read, 'choices', 'de')).toEqual({ level: 'A2', length: 'short' })
+    expect(readStoryForm((key) => (key === 'decks' ? '["a"]' : null), 'decks', 'de')).toBe('["a"]')
   })
 })

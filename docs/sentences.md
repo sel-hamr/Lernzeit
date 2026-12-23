@@ -6,13 +6,13 @@ Save the sentences you want to remember, and study them until you do. You give C
 
 A **Sentence** is part of a User's own **Progress** ([ADR 0002](adr/0002-sentences-are-progress.md)). Only that User sees it, every User can save them, Normal users included, and it is not a card and not in the Library.
 
-Each Sentence stores its [Learning language](languages.md), which never changes. Tabs under the title switch between German, French and English, and the page shows only the Sentences of the current Learning language. Claude saves German Sentences only, for now.
+Each Sentence stores its [Learning language](languages.md), which never changes. Tabs under the title switch between German, French and English, and the page shows only the Sentences of the current Learning language. Claude names the language of each Sentence it saves, from the sentence itself (create_sentences takes a required language).
 
 ## Saving a Sentence
 
 1. Open **Sentences** and press **Add with Claude**.
-2. Claude opens with "Save this German sentence to Lernzeit: ". Finish it with your sentence, and where you met it if you like.
-3. Claude checks the German. If something was wrong, it saves the corrected sentence and tells you in the chat what it changed. The wrong version is not kept.
+2. Claude opens with "Save this German sentence to Lernzeit: ", naming the current Learning language ("Save this French sentence to Lernzeit: "). Finish it with your sentence, and where you met it if you like. If the sentence is really in another of the three languages, Claude saves it in its own language and says so.
+3. Claude checks the sentence. If something was wrong, it saves the corrected sentence and tells you in the chat what it changed. The wrong version is not kept.
 4. Claude saves it through the [Claude connector](mcp.md), and it shows up after the next sync.
 
 You can also just ask Claude, or pick the `save_sentence` prompt from the connector's menu.
@@ -57,7 +57,7 @@ For example, **mir** in "Kannst du mir bitte das Salz geben?": form "Dativ of *i
 
 These notes have their own shape. They are not story notes (they have no `sentence` field).
 
-A note whose gender does not fit the Sentence's language is refused as [languages.md](languages.md#word-notes) says, and nothing in the call is saved: the error names the Sentence, the note and the fix, such as "French nouns use nounGender (m or f), not gender. Write the article in baseForm: la pomme." What Claude saves is German until its tools name a language; `update_sentence` follows the Sentence's own.
+A note whose gender does not fit the Sentence's language is refused as [languages.md](languages.md#word-notes) says, and nothing in the call is saved: the error names the Sentence, the note and the fix, such as "French nouns use nounGender (m or f), not gender. Write the article in baseForm: la pomme." `create_sentences` checks the notes by the language it names, and `update_sentence` by the Sentence's own, which it cannot change.
 
 ### Links
 
@@ -108,9 +108,9 @@ Sentences are studied, not tested. There is no typing, rating, word ordering or 
 - **Menu order**: Today, Timer, Flashcards, Grammar, Stories, **Sentences**, Questions, Docs, History, Board. It sits next to Stories because it uses the reader's word panel.
 - **Phone**: in the menu. The bottom bar stays Today, Cards, Stories, Timer. The bar stays visible on the page.
 - **Settings → Features**: a switch, on by default, with the description "Your own sentences, with a note on every word." Turning it off removes the page from the menu and deletes nothing. Claude can still save Sentences.
-- **Empty state**: "No German sentences yet" (or French, or English), then "Give Claude a German sentence and it saves it here, corrected, with a note on every word.", or in French and English "Claude saves only German sentences so far." Below that is the same Claude check as in Stories' **Write with AI**:
+- **Empty state**: "No German sentences yet" (or French, or English), then "Give Claude a German sentence and it saves it here, corrected, with a note on every word.", naming the current Learning language ("Give Claude an English sentence…"). Below that is the same Claude check as in Stories' **Write with AI**:
   - not connected: a **Connect Claude** link to Settings → Claude
-  - connected: **Open Claude**, which opens a chat with "Save this German sentence to Lernzeit: " for the User to finish
+  - connected: **Open Claude**, which opens a chat with "Save this German sentence to Lernzeit: " (or French, or English) for the User to finish
 
   It also mentions the `save_sentence` prompt in the connector's menu.
 - **Add with Claude**: the page header always has this button. It does the same as the empty state, so adding the second Sentence is as easy to find as the first.

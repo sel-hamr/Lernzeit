@@ -30,6 +30,9 @@ export const LEARNING_LANGUAGES: readonly LearningLanguage[] = [
   { code: 'en', name: 'English', speech: 'en-US', meaning: { code: 'ar', name: 'Arabic' }, letters: [], sample: 'The dog is playing in the garden.' },
 ]
 
+/** How the texts given to Claude ask for Arabic explanations, of English material: never a dialect, such as Darija. */
+export const ARABIC_FOR_CLAUDE = 'simple Modern Standard Arabic, not a dialect, with English words in bold'
+
 /** What records from before there were several languages are, and what a User learns until they switch. */
 const DEFAULT_LANGUAGE: LanguageCode = 'de'
 

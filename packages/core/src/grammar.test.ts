@@ -311,4 +311,15 @@ describe('asking Claude', () => {
     expect(askClaudePrompt({ topic: topic({}), question: q, answer: '2', correct: false })).toContain('My answer: ich (wrong)')
     expect(askClaudePrompt({ topic: topic({}), question: question('Du {{bist}} da.'), answer: '', correct: false })).toContain('I did not know the answer.')
   })
+
+  it('names the topic’s language, and asks for English explained in simple Modern Standard Arabic', () => {
+    const french = askClaudePrompt({ topic: topic({ title: 'Le passé composé', language: 'fr' }), question: question('J’{{ai}} mangé.'), answer: 'ai', correct: true })
+    expect(french).toContain('I\'m learning French grammar: "Le passé composé".')
+    expect(french).toContain('Explain simply, in English, why the right answer is right.')
+    const english = askClaudePrompt({ topic: topic({ title: 'The past simple', language: 'en' }), question: question('I {{went}} home.'), answer: 'go', correct: false })
+    expect(english).toContain('I\'m learning English grammar: "The past simple".')
+    expect(english).toContain(
+      'Explain in simple Modern Standard Arabic, not a dialect, with English words in bold, why the right answer is right and what was wrong with mine. Then give two more example sentences and three short sentences for me to try, in English, with the answers at the end.',
+    )
+  })
 })

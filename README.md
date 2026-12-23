@@ -609,7 +609,7 @@ Press <kbd>/</kbd> anywhere to search cards, tasks and docs.
 - Words are found in their forms too: plurals, verb endings, past tenses, adjective endings, *im* for *in*, *ihn* for *er*.
 - Tap a word to see its card. A word that is not in a deck can be added in one step, with the story's sentence as its example.
 - A bar shows how much of the story you know. Reading is easy from about 95% known.
-- **Write with AI** builds a prompt from the decks you tick, at your level and theme, with 45 theme ideas in eight groups. [docs/stories.md](docs/stories.md) explains how words are matched.
+- **Write with AI** builds a prompt from the decks you tick, at your level and theme, with 89 theme ideas in 16 groups for each Learning language. [docs/stories.md](docs/stories.md) explains how words are matched.
 
 </details>
 

@@ -95,6 +95,23 @@ describe('with no Sentences', () => {
     expect(text()).toContain('save_sentence')
   })
 
+  it('opens Claude with a sentence of the current Learning language', async () => {
+    await setLearningLanguage('fr')
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    const page = await show()
+    await page.findText('No French sentences yet')
+    await page.findText('Give Claude a French sentence and it saves it here, corrected, with a note on every word.')
+    await page.findText('Claude opens with “Save this French sentence to Lernzeit:”.')
+    await page.click('Open Claude')
+    await page.click('Add with Claude')
+    const url = `https://claude.ai/new?q=${encodeURIComponent('Save this French sentence to Lernzeit: ')}`
+    expect(open.mock.calls).toEqual([
+      [url, '_blank', 'noopener'],
+      [url, '_blank', 'noopener'],
+    ])
+    open.mockRestore()
+  })
+
   it('asks to connect Claude first when it is not connected', async () => {
     cloudWith(0)
     const page = await show()

@@ -1,7 +1,9 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { Linking, Share } from 'react-native'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
+import type { LanguageCode } from '@lernzeit/core/languages'
 import { claudeUrl, type Connector } from '../src/claude/connection'
+import { KeepLanguage } from '../src/data/learningLanguage'
 import { AiStorySheet, WAIT_SYNC_EVERY } from '../src/stories/AiStorySheet'
 import { createLocalLibrary, type LocalLibrary } from '../src/store/library'
 import { LocalLibraryProvider } from '../src/store/live'
@@ -23,14 +25,16 @@ function setup() {
   return library
 }
 
-async function open(library: LocalLibrary, apps = CLAUDE, engine?: Pick<SyncEngine, 'syncNow'>) {
+async function open(library: LocalLibrary, apps = CLAUDE, engine?: Pick<SyncEngine, 'syncNow'>, language: LanguageCode = 'de') {
   const onRead = jest.fn()
   const c = connector(apps)
   await render(
     <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } }}>
       <LocalLibraryProvider library={library}>
         <SyncEngineProvider engine={engine as SyncEngine | undefined}>
-          <AiStorySheet open onClose={() => {}} onRead={onRead} connector={c} />
+          <KeepLanguage language={language}>
+            <AiStorySheet open onClose={() => {}} onRead={onRead} connector={c} />
+          </KeepLanguage>
         </SyncEngineProvider>
       </LocalLibraryProvider>
     </SafeAreaProvider>,
@@ -78,7 +82,40 @@ describe('Write a story with AI', () => {
     await open(library)
     await fireEvent.press(screen.getByText('B1'))
     await fireEvent.press(screen.getByText('Long · 350'))
+    expect(library.getMeta('aiStoryChoices:de')).toEqual({ level: 'B1', length: 'long' })
+  })
+
+  it('starts German with the level, length and decks saved before there was one choice per language', async () => {
+    const library = setup()
+    library.setMeta('aiStoryChoices', { level: 'B1', length: 'long' })
+    library.setMeta('aiStoryDecks', ['food'])
+    await open(library)
+    expect(screen.getByText('Long · 350')).toBeTruthy()
+    expect(screen.getByText('Your words · Claude uses all 4')).toBeTruthy()
+  })
+
+  it('remembers the level and length of another language apart from German’s', async () => {
+    const library = setup()
+    library.setMeta('aiStoryChoices', { level: 'B1', length: 'long' })
+    library.setMeta('aiStoryDecks', ['food'])
+    library.put('decks', { id: 'animaux', name: 'Animaux', language: 'fr', createdAt: 3 })
+    library.put('cards', { id: 'f1', deckId: 'animaux', type: 'word', english: 'dog', german: 'chien', tags: [], createdAt: 20, updatedAt: 20 })
+    await open(library, CLAUDE, undefined, 'fr')
+    expect(screen.getByText('Short · 80')).toBeTruthy()
+    await fireEvent.press(screen.getByText('A2'))
+    expect(library.getMeta('aiStoryChoices:fr')).toEqual({ level: 'A2', length: 'short' })
     expect(library.getMeta('aiStoryChoices')).toEqual({ level: 'B1', length: 'long' })
+    await fireEvent.press(screen.getByTestId('ai-story-see-prompt'))
+    expect(String(screen.getByTestId('ai-story-prompt').props.children)).toContain('I am learning French at level A2')
+  })
+
+  it('offers the theme ideas of the language', async () => {
+    await open(setup(), CLAUDE, undefined, 'en')
+    expect(screen.getByText('A trip to New York')).toBeTruthy()
+    expect(screen.queryByText('A trip to Berlin')).toBeNull()
+    await fireEvent.press(screen.getByText('Fairy tales & legends'))
+    expect(screen.getByText('Robin Hood')).toBeTruthy()
+    expect(screen.queryByText('Hansel and Gretel')).toBeNull()
   })
 
   it('shows the prompt on request', async () => {
