@@ -1,7 +1,8 @@
 /*
  * Saved OpenRouter clips over expo-file-system: `<cache>/speech-clips/<name>`, kept under 80 MB with
- * the oldest dropped first. Separate from openRouterVoices.ts so its tests never load
- * the native module.
+ * the oldest saved dropped first. A file keeps no time it was played, so unlike the web (clips.ts) a
+ * clip played often can go too; the cloud's copy of Library audio brings it back at no cost. Separate
+ * from openRouterVoices.ts so its tests never load the native module.
  */
 import { Directory, File, Paths } from 'expo-file-system'
 import type { ClipFiles } from './openRouterVoices'

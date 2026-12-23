@@ -1,11 +1,14 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   DAILY_SPEECH_CHARACTERS,
   MAX_SPEECH_CHARACTERS,
   OPENROUTER_CHOICE,
   OPENROUTER_NOTICE,
+  askOpenRouterVoices,
+  clipOnce,
   openRouterClipVoice,
-  openRouterVoiceFor,
+  openRouterOptionLabel,
+  openRouterSpeechBody,
   openRouterVoiceName,
   readOpenRouterVoices,
   speechCharacters,
@@ -36,20 +39,77 @@ describe('the limits', () => {
   })
 })
 
-describe('openRouterVoiceFor', () => {
-  const offered = { de: KLAUS, fr: SOLEIL }
-
-  it('is the cloud voice when it is chosen for the language and offered', () => {
-    expect(openRouterVoiceFor({ de: OPENROUTER_CHOICE }, offered, 'de')).toEqual(KLAUS)
+describe('openRouterOptionLabel', () => {
+  it("names the cloud's voice when it is offered", () => {
+    expect(openRouterOptionLabel('', KLAUS)).toBe('OpenRouter · Klaus')
+    expect(openRouterOptionLabel(OPENROUTER_CHOICE, KLAUS)).toBe('OpenRouter · Klaus')
   })
 
-  it('is none when the language has a device voice or automatic', () => {
-    expect(openRouterVoiceFor({ de: 'anna' }, offered, 'de')).toBeUndefined()
-    expect(openRouterVoiceFor({}, offered, 'de')).toBeUndefined()
+  it('stays, without a name, while it is chosen but not offered, so every picker shows the stored choice', () => {
+    expect(openRouterOptionLabel(OPENROUTER_CHOICE, undefined)).toBe('OpenRouter')
   })
 
-  it('is none when the cloud offers no voice for the language', () => {
-    expect(openRouterVoiceFor({ en: OPENROUTER_CHOICE }, offered, 'en')).toBeUndefined()
+  it('is none when it is neither offered nor chosen', () => {
+    expect(openRouterOptionLabel('anna', undefined)).toBeUndefined()
+    expect(openRouterOptionLabel(undefined, undefined)).toBeUndefined()
+  })
+})
+
+describe('openRouterSpeechBody', () => {
+  it('asks the cloud to keep Library audio, and not a Sentence\'s', () => {
+    expect(openRouterSpeechBody('de', 'der Hund', 'library')).toEqual({ language: 'de', text: 'der Hund', library: true })
+    expect(openRouterSpeechBody('fr', 'Je vais.', 'sentence')).toEqual({ language: 'fr', text: 'Je vais.', library: false })
+  })
+})
+
+describe('askOpenRouterVoices', () => {
+  const cloud = (over: Partial<Parameters<typeof askOpenRouterVoices>[0]> = {}) => ({
+    signedIn: () => true,
+    ask: vi.fn(async () => ({ de: KLAUS, xx: KLAUS })),
+    isSignedOut: (error: unknown) => error === 'signed out',
+    readSaved: () => ({ fr: SOLEIL }),
+    save: vi.fn(),
+    ...over,
+  })
+
+  it("is the cloud's answer, saved for offline", async () => {
+    const c = cloud()
+    expect(await askOpenRouterVoices(c)).toEqual({ de: KLAUS })
+    expect(c.save).toHaveBeenCalledWith({ de: KLAUS })
+  })
+
+  it('is the saved answer when the cloud cannot be asked', async () => {
+    expect(await askOpenRouterVoices(cloud({ ask: async () => Promise.reject(new TypeError('offline')) }))).toEqual({ fr: SOLEIL })
+  })
+
+  it('is none signed out, and asks nothing without an account', async () => {
+    expect(await askOpenRouterVoices(cloud({ ask: async () => Promise.reject('signed out') }))).toEqual({})
+    const c = cloud({ signedIn: async () => false })
+    expect(await askOpenRouterVoices(c)).toEqual({})
+    expect(c.ask).not.toHaveBeenCalled()
+  })
+})
+
+describe('clipOnce', () => {
+  it('is the saved clip, without making it', async () => {
+    const make = vi.fn(async () => 'new')
+    expect(await clipOnce(new Map(), 'a', async () => 'saved', make)).toBe('saved')
+    expect(make).not.toHaveBeenCalled()
+  })
+
+  it('makes a clip once when it is asked for twice meanwhile', async () => {
+    const making = new Map<string, Promise<string | undefined>>()
+    const make = vi.fn(async () => 'new')
+    const both = await Promise.all([clipOnce(making, 'a', () => undefined, make), clipOnce(making, 'a', () => undefined, make)])
+    expect(both).toEqual(['new', 'new'])
+    expect(make).toHaveBeenCalledTimes(1)
+    expect(making.size).toBe(0)
+  })
+
+  it('is none when the clip cannot be made, and tries again next time', async () => {
+    const making = new Map<string, Promise<string | undefined>>()
+    expect(await clipOnce(making, 'a', () => undefined, () => Promise.reject(new Error('429')))).toBeUndefined()
+    expect(await clipOnce(making, 'a', () => undefined, async () => 'new')).toBe('new')
   })
 })
 

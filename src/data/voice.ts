@@ -37,7 +37,7 @@ export function stopSpeaking() {
 
 /**
  * Reads text in its Learning language: with its OpenRouter voice when that is chosen and the cloud
- * makes the audio, else with the browser's voice for it. Resolves false, having said nothing, when
+ * makes the audio and the browser plays it, else with the browser's voice for it. Resolves false, having said nothing, when
  * the browser has no voice of that language: audio that plays by itself stays silent, and a speaker
  * button says so (useSay).
  */
@@ -47,26 +47,31 @@ export async function speak(text: string, opts: VoiceOptions): Promise<boolean> 
   if (opts.voiceURI === OPENROUTER_CHOICE && text.trim()) {
     const clip = await openRouterClip(text, opts.language, opts.material ?? 'library').catch(() => undefined)
     if (mine !== turn) return true
-    if (clip) {
-      play(clip, opts.rate)
-      return true
-    }
+    if (clip && (await play(clip, opts.rate))) return true
+    if (mine !== turn) return true
   }
   return browserSpeak(text, opts, () => mine === turn)
 }
 
-function play(clip: Blob, rate = 1) {
+/** Plays a clip at the speed from Settings. False when the browser will not play it (blocked, or it cannot decode it). */
+async function play(clip: Blob, rate = 1): Promise<boolean> {
   const audio = new Audio(URL.createObjectURL(clip))
   // Speed without changing the pitch, like the browser voice.
   audio.preservesPitch = true
   audio.playbackRate = rate
-  audio.onended = () => {
-    if (playing !== audio) return
+  const release = () => {
     URL.revokeObjectURL(audio.src)
-    playing = null
+    if (playing === audio) playing = null
   }
+  audio.onended = release
   playing = audio
-  void audio.play().catch(() => undefined)
+  try {
+    await audio.play()
+    return true
+  } catch {
+    release()
+    return false
+  }
 }
 
 /** The Thorsten voice's offline model, in the origin private file system, put there by piper-tts-web. */

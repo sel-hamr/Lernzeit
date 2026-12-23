@@ -7,7 +7,7 @@ import { useSettings, useVoices } from '@/data/hooks'
 import { useOpenRouterVoices } from '@/data/openRouterVoices'
 import { speak, voiceOptions } from '@/data/voice'
 import { LEARNING_LANGUAGES, type LearningLanguage } from '@lernzeit/core/languages'
-import { OPENROUTER_CHOICE, OPENROUTER_NOTICE, openRouterVoiceName, type OpenRouterVoice } from '@lernzeit/core/openRouterVoices'
+import { OPENROUTER_CHOICE, OPENROUTER_NOTICE, openRouterOptionLabel, type OpenRouterVoice } from '@lernzeit/core/openRouterVoices'
 import { chooseVoice, noVoiceMessage } from '@lernzeit/core/voices'
 import { cannotSpeakMessage, speechSupported } from '@/lib/speech'
 import { voiceFieldId } from '@/components/useSay'
@@ -32,6 +32,7 @@ function VoiceField({ language, openRouter }: { language: LearningLanguage; open
   const { toast } = useFeedback()
   const id = voiceFieldId(language.code)
   const chosen = settings.voices[language.code] ?? ''
+  const cloudLabel = openRouterOptionLabel(chosen, openRouter)
 
   const choose = (voiceURI: string) => void updateSettings({ voices: chooseVoice(settings.voices, language.code, voiceURI) })
   const test = () =>
@@ -51,8 +52,7 @@ function VoiceField({ language, openRouter }: { language: LearningLanguage; open
         <div className="flex gap-2">
           <Select id={`${id}-select`} className="flex-1" value={chosen} disabled={!voices.length && !openRouter} onChange={(e) => choose(e.target.value)}>
             <option value="">Automatic</option>
-            {/* Kept while the cloud cannot say, so the choice is not lost offline. */}
-            {(openRouter || chosen === OPENROUTER_CHOICE) && <option value={OPENROUTER_CHOICE}>OpenRouter{openRouter ? ` · ${openRouterVoiceName(openRouter)}` : ''}</option>}
+            {cloudLabel && <option value={OPENROUTER_CHOICE}>{cloudLabel}</option>}
             {voices.map((v) => (
               <option key={v.voiceURI} value={v.voiceURI}>
                 {v.name} ({v.lang})

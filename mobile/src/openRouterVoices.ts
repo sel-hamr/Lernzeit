@@ -6,7 +6,14 @@
  * voice is offered and the phone's own voices read.
  */
 import type { LanguageCode } from '@lernzeit/core/languages'
-import { openRouterClipVoice, readOpenRouterVoices, type OpenRouterVoices, type SpeechMaterial } from '@lernzeit/core/openRouterVoices'
+import {
+  askOpenRouterVoices,
+  clipOnce,
+  OPENROUTER_VOICES_KEY,
+  openRouterClipVoice,
+  type OpenRouterVoices,
+  type SpeechMaterial,
+} from '@lernzeit/core/openRouterVoices'
 import { useEffect, useState } from 'react'
 import { readAccount } from './account'
 import { SignedOutError, type Api } from './api'
@@ -25,9 +32,6 @@ export interface OpenRouterConnection {
   library: LocalLibrary
   files: ClipFiles
 }
-
-/** `meta` key of the voices the cloud last offered, so saved clips play offline. */
-export const OPENROUTER_VOICES_KEY = 'openRouterVoices'
 
 let connection: OpenRouterConnection | undefined
 let asking: Promise<OpenRouterVoices> | null = null
@@ -49,17 +53,16 @@ export function offeredVoices(fresh = false): Promise<OpenRouterVoices> {
   return asking
 }
 
-async function askCloud(): Promise<OpenRouterVoices> {
+function askCloud(): Promise<OpenRouterVoices> {
   const c = connection
-  if (!c || !readAccount(c.library)) return {}
-  try {
-    const voices = readOpenRouterVoices((await c.api.openRouterVoices()).voices)
-    c.library.setMeta(OPENROUTER_VOICES_KEY, voices)
-    return voices
-  } catch (error) {
-    if (error instanceof SignedOutError) return {}
-    return readOpenRouterVoices(c.library.getMeta(OPENROUTER_VOICES_KEY))
-  }
+  if (!c) return Promise.resolve({})
+  return askOpenRouterVoices({
+    signedIn: () => Boolean(readAccount(c.library)),
+    ask: async () => (await c.api.openRouterVoices()).voices,
+    isSignedOut: (error) => error instanceof SignedOutError,
+    readSaved: () => c.library.getMeta(OPENROUTER_VOICES_KEY),
+    save: (voices) => c.library.setMeta(OPENROUTER_VOICES_KEY, voices),
+  })
 }
 
 /** The voices the cloud offers; `fresh` asks again when the component mounts, as Settings does. */
@@ -102,16 +105,10 @@ export async function openRouterClip(text: string, language: LanguageCode, mater
   const voice = (await offeredVoices())[language]
   if (!c || !voice || !text.trim()) return undefined
   const name = clipFileName(openRouterClipVoice(language, voice), text)
-  const saved = c.files.find(name)
-  if (saved) return saved
-  let job = making.get(name)
-  if (!job) {
-    job = c.api
-      .openRouterSpeech(language, text.trim(), material)
-      .then(({ bytes }) => c.files.save(name, new Uint8Array(bytes)))
-      .catch(() => undefined)
-      .finally(() => making.delete(name))
-    making.set(name, job)
-  }
-  return job
+  return clipOnce(
+    making,
+    name,
+    () => c.files.find(name),
+    async () => c.files.save(name, new Uint8Array((await c.api.openRouterSpeech(language, text.trim(), material)).bytes)),
+  )
 }

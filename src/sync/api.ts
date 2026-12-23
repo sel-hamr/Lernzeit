@@ -7,7 +7,7 @@
 import { isResync } from '@lernzeit/core/syncRules'
 import type { Role } from '@lernzeit/core/roles'
 import type { LanguageCode } from '@lernzeit/core/languages'
-import type { SpeechMaterial } from '@lernzeit/core/openRouterVoices'
+import { openRouterSpeechBody, type SpeechMaterial } from '@lernzeit/core/openRouterVoices'
 import { SYNC_VERSION, SYNC_VERSION_HEADER, UPDATE_NEEDED, type PullResponse, type PushResponse, type SyncChange } from '@lernzeit/core/sync'
 
 export class ApiError extends Error {
@@ -163,7 +163,7 @@ export function openRouterVoices(): Promise<{ voices: unknown }> {
 export function openRouterSpeech(language: LanguageCode, text: string, material: SpeechMaterial): Promise<Blob> {
   return request(
     '/voices/speech',
-    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ language, text, library: material === 'library' }) },
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(openRouterSpeechBody(language, text, material)) },
     (response) => response.blob(),
     SPEECH_TIMEOUT,
   )

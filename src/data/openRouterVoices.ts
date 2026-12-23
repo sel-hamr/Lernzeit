@@ -5,14 +5,18 @@
  */
 import { useEffect, useState } from 'react'
 import type { LanguageCode } from '@lernzeit/core/languages'
-import { openRouterClipVoice, readOpenRouterVoices, type OpenRouterVoices, type SpeechMaterial } from '@lernzeit/core/openRouterVoices'
+import {
+  askOpenRouterVoices,
+  clipOnce,
+  OPENROUTER_VOICES_KEY,
+  openRouterClipVoice,
+  type OpenRouterVoices,
+  type SpeechMaterial,
+} from '@lernzeit/core/openRouterVoices'
 import { db, type LernzeitDB } from '@/db/db'
 import { openRouterSpeech, openRouterVoices, SignedOutError } from '@/sync/api'
 import { readRole } from '@/sync/role'
 import { clipKey, readClip, saveClip } from './clips'
-
-/** `meta` key of the voices the cloud last offered, so saved clips play offline. */
-export const OPENROUTER_VOICES_KEY = 'openRouterVoices'
 
 let asking: Promise<OpenRouterVoices> | null = null
 
@@ -25,16 +29,14 @@ export function offeredVoices(fresh = false, database: LernzeitDB = db): Promise
   return asking
 }
 
-async function askCloud(database: LernzeitDB): Promise<OpenRouterVoices> {
-  if (!(await readRole(database))) return {}
-  try {
-    const voices = readOpenRouterVoices((await openRouterVoices()).voices)
-    await database.meta.put({ key: OPENROUTER_VOICES_KEY, value: voices })
-    return voices
-  } catch (error) {
-    if (error instanceof SignedOutError) return {}
-    return readOpenRouterVoices((await database.meta.get(OPENROUTER_VOICES_KEY))?.value)
-  }
+function askCloud(database: LernzeitDB): Promise<OpenRouterVoices> {
+  return askOpenRouterVoices({
+    signedIn: async () => Boolean(await readRole(database)),
+    ask: async () => (await openRouterVoices()).voices,
+    isSignedOut: (error) => error instanceof SignedOutError,
+    readSaved: async () => (await database.meta.get(OPENROUTER_VOICES_KEY))?.value,
+    save: async (voices) => void (await database.meta.put({ key: OPENROUTER_VOICES_KEY, value: voices })),
+  })
 }
 
 /** The voices the cloud offers; `fresh` asks again when the component mounts, as Settings does. */
@@ -62,18 +64,14 @@ export async function openRouterClip(text: string, language: LanguageCode, mater
   const voice = (await offeredVoices(false, database))[language]
   if (!voice || !text.trim()) return undefined
   const key = clipKey(openRouterClipVoice(language, voice), text)
-  const saved = await readClip(key, database)
-  if (saved) return saved
-  let job = making.get(key)
-  if (!job) {
-    job = openRouterSpeech(language, text.trim(), material)
-      .then(async (blob) => {
-        await saveClip(key, blob, database)
-        return blob
-      })
-      .catch(() => undefined)
-      .finally(() => making.delete(key))
-    making.set(key, job)
-  }
-  return job
+  return clipOnce(
+    making,
+    key,
+    () => readClip(key, database),
+    async () => {
+      const blob = await openRouterSpeech(language, text.trim(), material)
+      await saveClip(key, blob, database)
+      return blob
+    },
+  )
 }

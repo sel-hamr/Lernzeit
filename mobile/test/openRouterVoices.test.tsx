@@ -9,7 +9,7 @@ import * as Speech from 'expo-speech'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import type { OpenRouterVoices } from '@lernzeit/core/openRouterVoices'
 import { ApiError, OfflineError, SignedOutError } from '../src/api'
-import { readSettings } from '../src/data/settings'
+import { readSettings, saveSettings } from '../src/data/settings'
 import { clipFileName, connectOpenRouter, offeredVoices, openRouterClip, type ClipFiles } from '../src/openRouterVoices'
 import { AudioGroup } from '../src/settings/groups'
 import { speak, stopSpeaking } from '../src/speech'
@@ -17,18 +17,24 @@ import { createLocalLibrary, type LocalLibrary } from '../src/store/library'
 import { LocalLibraryProvider } from '../src/store/live'
 import { nodeSqliteAdapter } from './store/nodeSqlite'
 
-const mockPlayers: { uri: string; rate?: number; played: boolean }[] = []
+type MockStatus = { didJustFinish: boolean; error: string | null }
+type MockEmit = (status: MockStatus) => void
+const mockPlayers: { uri: string; rate?: number; played: boolean; emit: MockEmit }[] = []
 jest.mock('expo-audio', () => ({
   createAudioPlayer: (uri: string) => {
     const player = {
       uri,
       rate: undefined as number | undefined,
       played: false,
+      emit: (() => {}) as MockEmit,
       shouldCorrectPitch: false,
       setPlaybackRate(rate: number) {
         player.rate = rate
       },
-      addListener: () => ({ remove: () => {} }),
+      addListener: (_event: string, listener: (status: MockStatus) => void) => {
+        player.emit = listener
+        return { remove: () => (player.emit = () => {}) }
+      },
       play() {
         player.played = true
       },
@@ -138,6 +144,20 @@ describe('speak with an OpenRouter voice', () => {
     expect(Speech.speak).not.toHaveBeenCalled()
   })
 
+  it('goes on to the next text when the clip ends', async () => {
+    const onDone = jest.fn()
+    await speak('der Hund', { language: 'de', voice: 'openrouter', rate: 1, onDone })
+    mockPlayers[0]!.emit({ didJustFinish: true, error: null })
+    expect(onDone).toHaveBeenCalledTimes(1)
+  })
+
+  it('reads with the phone voice when the clip fails while playing, so a story goes on', async () => {
+    const onDone = jest.fn()
+    await speak('der Hund', { language: 'de', voice: 'openrouter', rate: 1, onDone })
+    mockPlayers[0]!.emit({ didJustFinish: false, error: 'Source error' })
+    await waitFor(() => expect(Speech.speak).toHaveBeenCalledWith('der Hund', expect.objectContaining({ language: 'de', voice: 'de-de-x-local', onDone })))
+  })
+
   it('reads with the phone voice when the cloud cannot make the audio', async () => {
     speech.mockRejectedValue(new ApiError(502, 'OpenRouter could not read the text.'))
     expect(await speak('der Hund', { language: 'de', voice: 'openrouter', rate: 1 })).toBe(true)
@@ -178,5 +198,12 @@ describe('Settings → Audio with OpenRouter', () => {
     await fireEvent.press(await screen.findByRole('button', { name: 'German voice: Automatic' }))
     expect(screen.queryByRole('button', { name: /OpenRouter/ })).toBeNull()
     expect(screen.queryByText(/OpenRouter/)).toBeNull()
+  })
+
+  it('still shows OpenRouter while it stays chosen but is no longer offered, as the web pickers do', async () => {
+    connect({ offered: {} })
+    saveSettings(library, { voices: { de: 'openrouter' } })
+    await openAudio()
+    expect(await screen.findByRole('button', { name: 'German voice: OpenRouter' })).toBeTruthy()
   })
 })

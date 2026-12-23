@@ -83,8 +83,11 @@ export function stopSpeaking() {
   }
 }
 
-/** Plays a saved clip at the speed from Settings. False when the player cannot start. */
-function play(uri: string, opts: SayOptions): boolean {
+/**
+ * Plays a saved clip at the speed from Settings. False when the player cannot start. A clip that
+ * fails while playing is read by the phone voice instead, so a story read paragraph by paragraph goes on.
+ */
+function play(uri: string, text: string, opts: SayOptions): boolean {
   const mine = turn
   let p: AudioPlayer
   try {
@@ -95,14 +98,29 @@ function play(uri: string, opts: SayOptions): boolean {
     return false
   }
   player = p
-  p.addListener('playbackStatusUpdate', (status) => {
-    if (!status.didJustFinish || mine !== turn) return
+  const subscription = p.addListener('playbackStatusUpdate', (status) => {
+    if (mine !== turn || (!status.didJustFinish && !status.error)) return
+    subscription.remove()
     player = null
     // Released after the event, not inside the player's own callback.
     setTimeout(() => p.remove(), 0)
-    opts.onDone?.()
+    if (status.error) {
+      void sayWithPhone(text, opts, mine).then((spoken) => {
+        if (!spoken && mine === turn) opts.onError?.()
+      })
+    } else opts.onDone?.()
   })
   p.play()
+  return true
+}
+
+/** Reads text with the phone's voice for its language, unless newer speech replaced it meanwhile. False when the phone has none. */
+async function sayWithPhone(text: string, opts: SayOptions, mine: number): Promise<boolean> {
+  const voice = await phoneVoiceFor(opts.language, opts.voice)
+  // Replaced meanwhile: nothing to say, not even that the voice is missing.
+  if (mine !== turn) return true
+  if (!voice) return false
+  Speech.speak(text, { language: opts.language, voice: voice.id, rate: opts.rate, onDone: opts.onDone, onError: opts.onError })
   return true
 }
 
@@ -121,14 +139,9 @@ export async function speak(text: string, opts: SayOptions): Promise<boolean> {
   if (opts.voice === OPENROUTER_CHOICE) {
     const clip = await openRouterClip(text, opts.language, opts.material ?? 'library').catch(() => undefined)
     if (mine !== turn) return true
-    if (clip && play(clip, opts)) return true
+    if (clip && play(clip, text, opts)) return true
   }
-  const voice = await phoneVoiceFor(opts.language, opts.voice)
-  // Replaced meanwhile: nothing to say, not even that the voice is missing.
-  if (mine !== turn) return true
-  if (!voice) return false
-  Speech.speak(text, { language: opts.language, voice: voice.id, rate: opts.rate, onDone: opts.onDone, onError: opts.onError })
-  return true
+  return sayWithPhone(text, opts, mine)
 }
 
 /** Says that the phone cannot read a language, with a way to its voice in Settings. */

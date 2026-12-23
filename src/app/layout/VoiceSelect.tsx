@@ -4,7 +4,7 @@ import { useLanguage, useSettings, useVoices } from '@/data/hooks'
 import { useOpenRouterVoices } from '@/data/openRouterVoices'
 import { stopSpeaking } from '@/data/voice'
 import { shortVoiceName } from '@/lib/speech'
-import { OPENROUTER_CHOICE, openRouterVoiceName } from '@lernzeit/core/openRouterVoices'
+import { OPENROUTER_CHOICE, openRouterOptionLabel, openRouterVoiceName } from '@lernzeit/core/openRouterVoices'
 import { chooseVoice } from '@lernzeit/core/voices'
 
 /** The same choice of voice as in Settings, from any page, for the current Learning language. */
@@ -18,8 +18,9 @@ function useVoiceSelect() {
   if (voices.length === 0 && !openRouter) return null
 
   const value = settings.voices[language.code] ?? ''
+  const cloudLabel = openRouterOptionLabel(value, openRouter)
   const picked = voices.find((v) => v.voiceURI === value)
-  const display = value === OPENROUTER_CHOICE && openRouter ? openRouterVoiceName(openRouter) : picked ? shortVoiceName(picked.name) : 'Automatic'
+  const display = value === OPENROUTER_CHOICE ? (openRouter ? openRouterVoiceName(openRouter) : 'OpenRouter') : picked ? shortVoiceName(picked.name) : 'Automatic'
 
   const choose = (next: string) => {
     if (next === value) return
@@ -30,7 +31,7 @@ function useVoiceSelect() {
   const options = (
     <>
       <option value="">Automatic</option>
-      {openRouter && <option value={OPENROUTER_CHOICE}>OpenRouter · {openRouterVoiceName(openRouter)}</option>}
+      {cloudLabel && <option value={OPENROUTER_CHOICE}>{cloudLabel}</option>}
       {voices.map((v) => (
         <option key={v.voiceURI} value={v.voiceURI}>
           {v.name} ({v.lang})

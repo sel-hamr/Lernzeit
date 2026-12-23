@@ -263,6 +263,14 @@ The voices then show in each language's voice choice in Settings, on the web and
 | Library audio, made once for every User | D1 `blobs`, partition `*voices` |
 | Each User's characters today (UTC), at most 20,000 | D1 `speech_usage` |
 
+The Worker keeps the audio of any text an app marks as Library material; it does not check the text against the Library. So a signed-in User could have other text kept in `*voices` for everyone. This is accepted: only an Admin adds Users, each User makes at most 20,000 characters of new audio a day, and kept audio is only ever played back for the same text. Nothing empties `*voices`, not even Delete all data, so audio of Library text that is gone stays until you empty it:
+
+```bash
+npx wrangler d1 execute lernzeit --remote --command "DELETE FROM blobs WHERE owner = '*voices'"
+```
+
+Played again, its text is made again and counts toward that User's day.
+
 ## Upgrading an existing deployment
 
 A deployment from before Users has one owner account. Migrations 0004 to 0006 turn it into Users with a shared Library:

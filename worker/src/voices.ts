@@ -100,7 +100,7 @@ async function askOpenRouter(key: string, { model, voice }: OpenRouterVoice, tex
   }
 }
 
-const audio = (bytes: ArrayBuffer | number[], type: string) =>
+const audioResponse = (bytes: ArrayBuffer | number[], type: string) =>
   new Response(new Uint8Array(bytes), { headers: { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff' } })
 
 export const voices = new Hono<AppEnv>()
@@ -128,7 +128,7 @@ voices.post('/speech', requireJson, async (c) => {
   const db = c.env.DB
   const id = await audioId(voice, code, text.trim())
   const kept = await db.prepare('SELECT type, bytes FROM blobs WHERE owner = ? AND id = ?').bind(VOICES, id).first<{ type: string; bytes: ArrayBuffer | number[] }>()
-  if (kept) return audio(kept.bytes, kept.type)
+  if (kept) return audioResponse(kept.bytes, kept.type)
 
   const userId = c.get('userId')
   const day = speechDay(Date.now())
@@ -143,5 +143,5 @@ voices.post('/speech', requireJson, async (c) => {
   if (library === true && made.bytes.byteLength <= MAX_KEPT_AUDIO_BYTES) {
     await db.prepare('INSERT OR IGNORE INTO blobs (owner, id, type, bytes) VALUES (?, ?, ?, ?)').bind(VOICES, id, made.type, made.bytes).run()
   }
-  return audio(made.bytes, made.type)
+  return audioResponse(made.bytes, made.type)
 })

@@ -14,7 +14,7 @@ import { StyleSheet, Text, View } from 'react-native'
 import { confirmDelete } from '../notice'
 import { explainNoVoice, phoneVoices, sayOptions, speak, type PhoneVoice } from '../speech'
 import { useOpenRouterVoices } from '../openRouterVoices'
-import { OPENROUTER_CHOICE, OPENROUTER_NOTICE, openRouterVoiceName } from '@lernzeit/core/openRouterVoices'
+import { OPENROUTER_CHOICE, OPENROUTER_NOTICE, openRouterOptionLabel } from '@lernzeit/core/openRouterVoices'
 import { useDecks } from '../cards/data'
 import { directionName } from '../cards/directions'
 import { useLanguage } from '../data/learningLanguage'
@@ -329,15 +329,16 @@ export function AudioGroup() {
         const own = voicesFor(voices ?? [], code)
         const openRouter = offered[code]
         const chosen = own.find((v) => v.id === settings.voices[code])
-        const onOpenRouter = settings.voices[code] === OPENROUTER_CHOICE && openRouter
-        const cloudOption = openRouter ? [{ value: OPENROUTER_CHOICE, label: `OpenRouter · ${openRouterVoiceName(openRouter)}` }] : []
+        const cloudLabel = openRouterOptionLabel(settings.voices[code], openRouter)
+        const onOpenRouter = settings.voices[code] === OPENROUTER_CHOICE && cloudLabel
+        const cloudOption = cloudLabel ? [{ value: OPENROUTER_CHOICE, label: cloudLabel }] : []
         return (
           <SelectRow
             key={code}
             inline
             label={`${name} voice`}
             value={onOpenRouter ? OPENROUTER_CHOICE : (chosen?.id ?? '')}
-            display={onOpenRouter ? `OpenRouter · ${openRouterVoiceName(openRouter)}` : (chosen?.name ?? (voices && !own.length ? 'None on this phone' : 'Automatic'))}
+            display={onOpenRouter ? cloudLabel : (chosen?.name ?? (voices && !own.length ? 'None on this phone' : 'Automatic'))}
             options={[{ value: '', label: 'Automatic' }, ...cloudOption, ...own.map((v) => ({ value: v.id, label: v.name }))]}
             disabled={!own.length && !openRouter}
             onChange={(v) => save({ voices: chooseVoice(settings.voices, code, v) })}

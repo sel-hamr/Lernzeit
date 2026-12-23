@@ -110,10 +110,12 @@ describe('openRouterClip', () => {
 describe('speak with an OpenRouter voice', () => {
   let played: { src: string; playbackRate: number }[]
   let spoken: string[]
+  let refuse: boolean
 
   beforeEach(async () => {
     played = []
     spoken = []
+    refuse = false
     vi.stubGlobal('window', globalThis)
     vi.stubGlobal('speechSynthesis', {
       getVoices: () => [{ name: 'Katja', lang: 'de-DE', voiceURI: 'Katja', localService: true }],
@@ -130,6 +132,7 @@ describe('speak with an OpenRouter voice', () => {
       preservesPitch = false
       constructor(public src: string) {}
       play() {
+        if (refuse) return Promise.reject(new DOMException('The element has no supported sources.', 'NotSupportedError'))
         played.push(this)
         return Promise.resolve()
       }
@@ -150,6 +153,13 @@ describe('speak with an OpenRouter voice', () => {
 
   it('reads with the browser voice when the cloud cannot make the audio', async () => {
     answer = (path) => (path === '/api/voices' ? cloud(path) : Response.json({ error: 'OpenRouter could not read the text.' }, { status: 502 }))
+    expect(await voice.speak('der Hund', { language: 'de', voiceURI: 'openrouter' })).toBe(true)
+    expect(played).toEqual([])
+    expect(spoken).toEqual(['der Hund'])
+  })
+
+  it('reads with the browser voice when the browser will not play the audio', async () => {
+    refuse = true
     expect(await voice.speak('der Hund', { language: 'de', voiceURI: 'openrouter' })).toBe(true)
     expect(played).toEqual([])
     expect(spoken).toEqual(['der Hund'])

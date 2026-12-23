@@ -10,7 +10,7 @@ import { SYNC_VERSION, SYNC_VERSION_HEADER, UPDATE_NEEDED, type PullResponse, ty
 import { isResync } from '@lernzeit/core/syncRules'
 import type { Role } from '@lernzeit/core/roles'
 import type { LanguageCode } from '@lernzeit/core/languages'
-import type { SpeechMaterial } from '@lernzeit/core/openRouterVoices'
+import { openRouterSpeechBody, type SpeechMaterial } from '@lernzeit/core/openRouterVoices'
 
 export class ApiError extends Error {
   readonly status: number
@@ -197,7 +197,7 @@ export function createApi({ baseUrl, getToken, onSignedOut, fetch: fetchImpl }: 
     openRouterSpeech: (language, text, material) =>
       request(
         '/voices/speech',
-        { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ language, text, library: material === 'library' }) },
+        { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(openRouterSpeechBody(language, text, material)) },
         async (response) => ({ bytes: await response.arrayBuffer(), type: response.headers.get('Content-Type') ?? 'audio/mpeg' }),
         { timeout: SPEECH_TIMEOUT },
       ),
