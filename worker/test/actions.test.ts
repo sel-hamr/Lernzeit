@@ -46,13 +46,13 @@ const store = (now: number) => createD1Store(env.DB, OWNER, 'admin', { now: () =
 
 describe('the tool actions on D1', () => {
   it('creates a deck and its cards, which a device then pulls, each call under one seq', async () => {
-    const created = await runAction(await store(1000), 'create_deck', { name: 'Küche' })
+    const created = await runAction(await store(1000), 'create_deck', { language: 'de', name: 'Küche' })
     expect(created.created).toBe(true)
     const added = await runAction(await store(2000), 'create_cards', {
       deck: 'Küche',
       cards: [
-        { german: 'Löffel', english: 'spoon', gender: 'der' },
-        { german: 'Gabel', english: 'fork', gender: 'die' },
+        { text: 'Löffel', meaning: 'spoon', gender: 'der', partOfSpeech: 'noun' },
+        { text: 'Gabel', meaning: 'fork', gender: 'die', partOfSpeech: 'noun' },
       ],
     })
     expect(added).toEqual({ deck: 'Küche', added: 2, skipped: [] })
@@ -74,7 +74,7 @@ describe('the tool actions on D1', () => {
     expect([...cards, ...reviews].every((c) => c.updatedAt === 2000)).toBe(true)
 
     // Asking again finds the cards already there and writes nothing.
-    const again = await runAction(await store(3000), 'create_cards', { deck: 'Küche', cards: [{ german: 'Löffel', english: 'spoon' }] })
+    const again = await runAction(await store(3000), 'create_cards', { deck: 'Küche', cards: [{ text: 'Löffel', meaning: 'spoon', partOfSpeech: 'noun' }] })
     expect(again).toEqual({ deck: 'Küche', added: 0, skipped: ['Löffel'] })
     expect(await pullAll()).toHaveLength(changes.length)
   })
@@ -82,7 +82,7 @@ describe('the tool actions on D1', () => {
   it('lists decks with their card counts from D1', async () => {
     await seedLibrary(OWNER, fixtureLibrary())
     const decks = await runAction(await store(1000), 'list_decks', {})
-    expect(decks.map((d) => [d.name, d.cards])).toEqual([
+    expect(decks.decks.map((d) => [d.name, d.cards])).toEqual([
       ['My Words', 3],
       ['German Top Words', 1],
       ['German Everyday Sentences', 1],
@@ -93,7 +93,7 @@ describe('the tool actions on D1', () => {
   it('writes nothing when the action fails', async () => {
     await seedLibrary(OWNER, fixtureLibrary())
     const before = await pullAll()
-    await expect(runAction(await store(5000), 'create_cards', { deck: 'Nope', cards: [{ german: 'Haus', english: 'house' }] })).rejects.toThrow()
+    await expect(runAction(await store(5000), 'create_cards', { deck: 'Nope', cards: [{ text: 'Haus', meaning: 'house', partOfSpeech: 'noun' }] })).rejects.toThrow()
     expect(await pullAll()).toEqual(before)
   })
 
@@ -228,8 +228,8 @@ describe('D1 queries per tool call', () => {
     const counts = {
       list_decks: await queries('list_decks', {}),
       list_cards: await queries('list_cards', {}),
-      create_cards: await queries('create_cards', { deck: 'Empty', cards: [{ german: 'Löffel', english: 'spoon' }] }),
-      create_deck: await queries('create_deck', { name: 'Neu' }),
+      create_cards: await queries('create_cards', { deck: 'Empty', cards: [{ text: 'Löffel', meaning: 'spoon', partOfSpeech: 'noun' }] }),
+      create_deck: await queries('create_deck', { language: 'de', name: 'Neu' }),
       log_study_time: await queries('log_study_time', { topic: 'German', minutes: 30 }),
       list_docs: await queries('list_docs', {}),
       read_doc: await queries('read_doc', { doc: 'Doc 3' }),

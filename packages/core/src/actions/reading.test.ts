@@ -83,6 +83,7 @@ describe('list_stories and read_story', () => {
     expect(all.stories.map((s) => s.id)).toEqual(['s-new', 's-old', 's-twin-2', 's-twin-1'])
     expect(all.stories[1]).toEqual({
       id: 's-old',
+      language: 'de',
       title: 'Im Café',
       level: 'A1',
       words: 6,
@@ -127,7 +128,7 @@ describe('list_stories and read_story', () => {
 
 describe('list_questions', () => {
   it('reads every question with the sets, the user answer and the last practice answer', async () => {
-    await runAction(store, 'create_questions', { set: 'Arbeit', questions: [{ question: 'Was bist du von Beruf?', suggested: 'Ich bin Lehrer.', words: ['der Arzt'] }] })
+    await runAction(store, 'create_questions', { language: 'de', set: 'Arbeit', questions: [{ question: 'Was bist du von Beruf?', suggested: 'Ich bin Lehrer.', words: ['der Arzt'] }] })
     store.put('answers', { id: 'q-1', text: 'Ich heiße Sam.', updatedAt: NOW })
 
     const result = await runAction(store, 'list_questions', {})
@@ -138,6 +139,7 @@ describe('list_questions', () => {
     expect(result.total).toBe(4)
     expect(result.questions[0]).toEqual({
       id: 'q-1',
+      language: 'de',
       set: 'Sich vorstellen',
       question: 'Wie heißt du?',
       myAnswer: 'Ich heiße Sam.',
@@ -162,13 +164,14 @@ describe('read_grammar_topic', () => {
     const result = await runAction(store, 'read_grammar_topic', { topic: 'der dativ' })
     expect(result).toEqual({
       id: 'g-dativ',
+      language: 'de',
       title: 'Der Dativ',
       english: 'The dative case',
       level: 'A2',
       group: 'Cases',
       summary: 'To whom?',
       rule: 'helfen takes the dative.',
-      examples: [{ de: 'Ich helfe dem Mann.', en: 'I help the man.' }],
+      examples: [{ text: 'Ich helfe dem Mann.', meaning: 'I help the man.' }],
       exercises: [
         { id: 'e-1', text: 'Ich helfe {{dem|den|der}} Mann.', why: 'helfen takes the dative.', right: 1, wrong: 4 },
         { id: 'e-2', text: 'Du {{gibst}} mir das Buch.' },

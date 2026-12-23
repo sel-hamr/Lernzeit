@@ -28,7 +28,7 @@ const note = (word: string, extra: Partial<NewSentenceWord> = {}): NewSentenceWo
 
 /** "Kannst du mir bitte das Salz geben?", with a note on every word. */
 const salt = (extra: Partial<NewSentence> = {}): NewSentence => ({
-  german: 'Kannst du mir bitte das Salz geben?',
+  text: 'Kannst du mir bitte das Salz geben?',
   translation: 'Can you pass me the salt, please?',
   source: "Dinner at Anna's",
   grammar: [
@@ -56,8 +56,8 @@ const saved = () => store.list<Sentence>('sentences')
 
 describe('create_sentences', () => {
   it("saves a Sentence with a note on every word to the User's own Progress, linked to grammar topics by id", async () => {
-    const result = await runAction(store, 'create_sentences', { sentences: [salt()] })
-    expect(result).toEqual({ saved: [{ id: expect.any(String), german: 'Kannst du mir bitte das Salz geben?' }], skipped: [] })
+    const result = await runAction(store, 'create_sentences', { language: 'de', sentences: [salt()] })
+    expect(result).toEqual({ saved: [{ id: expect.any(String), text: 'Kannst du mir bitte das Salz geben?' }], skipped: [] })
     const [sentence] = await saved()
     expect(sentence).toMatchObject({
       id: result.saved[0].id,
@@ -86,14 +86,15 @@ describe('create_sentences', () => {
   })
 
   describe('a note on every word', () => {
-    const plain = (german: string, words: string[]) => salt({ german, grammar: [{ rule: 'A rule.', why: 'Why.' }], words: words.map((w) => note(w)) })
+    const plain = (german: string, words: string[]) => salt({ text: german, grammar: [{ rule: 'A rule.', why: 'Why.' }], words: words.map((w) => note(w)) })
 
     it('takes one note per occurrence, skips punctuation, counts a hyphenated word as one, and lets alsoTap cover a separable verb', async () => {
       const { saved: ok } = await runAction(store, 'create_sentences', {
+      language: 'de',
         sentences: [
           plain('Das ist das Buch.', ['Das', 'ist', 'das', 'Buch']),
           plain('Schreib mir eine E-Mail, bitte!', ['Schreib', 'mir', 'eine', 'E-Mail', 'bitte']),
-          salt({ german: 'Er steigt in den Bus ein.', words: [note('Er'), note('steigt', { alsoTap: ['ein'] }), note('in'), note('den'), note('Bus')] }),
+          salt({ text: 'Er steigt in den Bus ein.', words: [note('Er'), note('steigt', { alsoTap: ['ein'] }), note('in'), note('den'), note('Bus')] }),
         ],
       })
       expect(ok).toHaveLength(3)
@@ -103,6 +104,7 @@ describe('create_sentences', () => {
     it('refuses the whole call, naming the Sentence and the word without a note', async () => {
       const error = await expectCode(
         runAction(store, 'create_sentences', {
+      language: 'de',
           sentences: [salt(), plain('Das ist das Buch.', ['Das', 'ist', 'Buch'])],
         }),
         'invalid_input',
@@ -114,43 +116,44 @@ describe('create_sentences', () => {
 
     it('refuses notes out of sentence order, a note on a word the Sentence does not have, and an alsoTap word that is not later in it', async () => {
       const refused = async (sentence: NewSentence, word: RegExp) => {
-        const error = await expectCode(runAction(store, 'create_sentences', { sentences: [sentence] }), 'invalid_input')
+        const error = await expectCode(runAction(store, 'create_sentences', { language: 'de', sentences: [sentence] }), 'invalid_input')
         expect(error.message).toMatch(/Sentence 1/)
         expect(error.message).toMatch(word)
       }
       await refused(plain('Ich esse gern.', ['Ich', 'gern', 'esse']), /"esse"/)
       await refused(plain('Ich esse gern.', ['Ich', 'esse', 'gern', 'Brot']), /"Brot"/)
-      await refused(salt({ german: 'Er steigt ein.', words: [note('Er'), note('steigt', { alsoTap: ['aus'] })] }), /"aus"/)
+      await refused(salt({ text: 'Er steigt ein.', words: [note('Er'), note('steigt', { alsoTap: ['aus'] })] }), /"aus"/)
       expect(await saved()).toEqual([])
     })
   })
 
   it('links a grammar topic by its title in any case, and refuses the whole call for one it cannot find, listing the real ones', async () => {
     const ich = (grammarTopic: string) =>
-      salt({ german: 'Ich bin da.', words: [note('Ich'), note('bin', { whyHere: { form: 'sein.', position: 'second.', grammarTopic } }), note('da')] })
-    await runAction(store, 'create_sentences', { sentences: [ich(' der dativ ')] })
+      salt({ text: 'Ich bin da.', words: [note('Ich'), note('bin', { whyHere: { form: 'sein.', position: 'second.', grammarTopic } }), note('da')] })
+    await runAction(store, 'create_sentences', { language: 'de', sentences: [ich(' der dativ ')] })
     expect((await saved())[0].words[1].whyHere.grammarTopicId).toBe('g-dativ')
 
     await store.remove('sentences', (await saved())[0].id)
-    const error = await expectCode(runAction(store, 'create_sentences', { sentences: [salt(), ich('Konjunktiv')] }), 'grammar_topic_not_found')
+    const error = await expectCode(runAction(store, 'create_sentences', { language: 'de', sentences: [salt(), ich('Konjunktiv')] }), 'grammar_topic_not_found')
     expect(error.message).toMatch(/"Konjunktiv".*Der Dativ, Ja\/Nein-Fragen/)
     expect(await saved()).toEqual([])
   })
 
   it('skips German the User already has, or sent twice in the call, ignoring case, spaces and the final punctuation, and saves the rest', async () => {
-    const ich = (german: string) => salt({ german, words: [note('Ich'), note('bin'), note('da')] })
-    const first = await runAction(store, 'create_sentences', { sentences: [salt()] })
+    const ich = (german: string) => salt({ text: german, words: [note('Ich'), note('bin'), note('da')] })
+    const first = await runAction(store, 'create_sentences', { language: 'de', sentences: [salt()] })
     const kept = first.saved[0].id
 
     const result = await runAction(store, 'create_sentences', {
-      sentences: [salt({ german: '  kannst du mir bitte das Salz geben ' }), ich('Ich bin da.'), ich('ich bin da!')],
+      language: 'de',
+      sentences: [salt({ text: '  kannst du mir bitte das Salz geben ' }), ich('Ich bin da.'), ich('ich bin da!')],
     })
     const ichId = result.saved[0]?.id
     expect(result).toEqual({
-      saved: [{ id: expect.any(String), german: 'Ich bin da.' }],
+      saved: [{ id: expect.any(String), text: 'Ich bin da.' }],
       skipped: [
-        { german: 'kannst du mir bitte das Salz geben', existingId: kept },
-        { german: 'ich bin da!', existingId: ichId },
+        { text: 'kannst du mir bitte das Salz geben', existingId: kept },
+        { text: 'ich bin da!', existingId: ichId },
       ],
     })
     expect((await saved()).map((s) => s.german).sort()).toEqual(['Ich bin da.', 'Kannst du mir bitte das Salz geben?'])
@@ -171,27 +174,27 @@ describe('create_sentences', () => {
       ['a note without a position', salt({ words: [{ ...kannst, whyHere: { form: 'Du-form.', position: ' ' } }, ...rest] })],
       ['a note without whyHere', loose({ ...salt(), words: [{ ...kannst, whyHere: undefined }, ...rest] })],
       ['a gender that is not der, die or das', salt({ words: [{ ...kannst, gender: 'den' as 'der' }, ...rest] })],
-      ['German over 300 characters', salt({ german: 'Donaudampfschifffahrtsgesellschaft '.repeat(9), words: Array.from({ length: 9 }, () => note('Donaudampfschifffahrtsgesellschaft')) })],
-      ['German over 40 words', salt({ german: `${'ja '.repeat(41)}`, words: Array.from({ length: 41 }, () => note('ja')) })],
+      ['German over 300 characters', salt({ text: 'Donaudampfschifffahrtsgesellschaft '.repeat(9), words: Array.from({ length: 9 }, () => note('Donaudampfschifffahrtsgesellschaft')) })],
+      ['German over 40 words', salt({ text: `${'ja '.repeat(41)}`, words: Array.from({ length: 41 }, () => note('ja')) })],
       ['a translation over 300 characters', salt({ translation: long(301) })],
       ['a source over 200 characters', salt({ source: long(201) })],
       ['a note text over 300 characters', salt({ words: [{ ...kannst, tip: long(301) }, ...rest] })],
       ['no words at all', loose({ ...salt(), words: undefined })],
     ])('refuses %s, naming the Sentence, and saves nothing', async (_, sentence) => {
-      const error = await expectCode(runAction(store, 'create_sentences', { sentences: [salt({ german: 'Ich bin da.', words: [note('Ich'), note('bin'), note('da')] }), sentence] }), 'invalid_input')
+      const error = await expectCode(runAction(store, 'create_sentences', { language: 'de', sentences: [salt({ text: 'Ich bin da.', words: [note('Ich'), note('bin'), note('da')] }), sentence] }), 'invalid_input')
       expect(error.message).toMatch(/^Sentence 2/)
       expect(await saved()).toEqual([])
     })
 
     it('takes 1 to 10 Sentences a call', async () => {
-      await expectCode(runAction(store, 'create_sentences', { sentences: [] }), 'invalid_input')
-      const eleven = Array.from({ length: 11 }, (_, i) => salt({ german: `Ich bin ${'sehr '.repeat(i)}da.`, words: [] }))
-      await expectCode(runAction(store, 'create_sentences', { sentences: eleven }), 'invalid_input')
+      await expectCode(runAction(store, 'create_sentences', { language: 'de', sentences: [] }), 'invalid_input')
+      const eleven = Array.from({ length: 11 }, (_, i) => salt({ text: `Ich bin ${'sehr '.repeat(i)}da.`, words: [] }))
+      await expectCode(runAction(store, 'create_sentences', { language: 'de', sentences: eleven }), 'invalid_input')
     })
 
     it('keeps only the fields a note has, trimmed', async () => {
       const words = [{ ...note(' Ich '), sentence: 'Ich bin da.', grammar: { rule: 'x' }, tip: ' ' }, note('bin', { forms: ' bin, war, bin gewesen ' }), note('da')]
-      await runAction(store, 'create_sentences', { sentences: [salt({ german: ' Ich bin da. ', source: ' ', words })] })
+      await runAction(store, 'create_sentences', { language: 'de', sentences: [salt({ text: ' Ich bin da. ', source: ' ', words })] })
       const [sentence] = await saved()
       expect(sentence.german).toBe('Ich bin da.')
       expect(sentence).not.toHaveProperty('source')
@@ -239,7 +242,8 @@ describe('list_sentences', () => {
     expect(result.sentences.map((s) => s.id)).toEqual(['s-new', 's-mid', 's-old'])
     expect(result.sentences[1]).toEqual({
       id: 's-mid',
-      german: 'Kannst du mir das Salz geben?',
+      language: 'de',
+      text: 'Kannst du mir das Salz geben?',
       translation: 'Can you pass me the salt?',
       createdAt: '2026-10-13T10:00',
       updatedAt: '2026-10-13T10:00',
@@ -267,12 +271,12 @@ describe('list_sentences', () => {
 
 describe('read_sentence', () => {
   it('reads every field by id or by its German, with grammar topic links as id and title, leaving out a deleted topic', async () => {
-    const { saved: [{ id }] } = await runAction(store, 'create_sentences', { sentences: [salt()] })
+    const { saved: [{ id }] } = await runAction(store, 'create_sentences', { language: 'de', sentences: [salt()] })
     store.put('sentenceStudy', { id, seenCount: 2, seenAt: NOW, updatedAt: NOW } satisfies SentenceStudy)
     store.remove('grammarTopics', 'g-fragen')
 
     const read = await runAction(store, 'read_sentence', { sentence: id })
-    expect(read).toMatchObject({ id, german: 'Kannst du mir bitte das Salz geben?', source: "Dinner at Anna's", seenCount: 2, lastSeen: '2026-10-15T10:00' })
+    expect(read).toMatchObject({ id, text: 'Kannst du mir bitte das Salz geben?', source: "Dinner at Anna's", seenCount: 2, lastSeen: '2026-10-15T10:00' })
     expect(read.grammar).toEqual([
       { rule: 'The verb comes first in a yes/no question.', why: 'You ask whether someone can do it.' },
       { rule: 'The person who receives takes the Dativ.', why: 'You get the salt: mir.' },
@@ -302,14 +306,14 @@ describe('update_sentence', () => {
 
   it('keeps the Learning language of the Sentence', async () => {
     store.put('sentences', stored('s-sel', 'Passe-moi le sel.', 1, { language: 'fr' }))
-    await runAction(store, 'update_sentence', { sentence: 's-sel', ...salt({ german: 'Gib mir Salz.', words: [note('Gib'), note('mir'), note('Salz')] }) })
+    await runAction(store, 'update_sentence', { sentence: 's-sel', ...salt({ text: 'Gib mir Salz.', grammar: [{ rule: 'A rule.', why: 'Why.' }], words: [note('Gib'), note('mir'), note('Salz')] }) })
     expect(await store.get<Sentence>('sentences', 's-sel')).toMatchObject({ german: 'Gib mir Salz.', language: 'fr' })
   })
 
   it('rewrites the whole Sentence, keeping its id, createdAt and seen count, and returns it as read_sentence does', async () => {
     const updated = await runAction(store, 'update_sentence', {
       sentence: ' kannst du mir bitte das salz geben ',
-      ...salt({ german: 'Kannst du mir das Salz geben?', source: undefined, words: salt().words.filter((w) => w.word !== 'bitte') }),
+      ...salt({ text: 'Kannst du mir das Salz geben?', source: undefined, words: salt().words.filter((w) => w.word !== 'bitte') }),
     })
     const [sentence] = await saved()
     expect(sentence).toMatchObject({ id: 's-salt', german: 'Kannst du mir das Salz geben?', createdAt: NOW - 2 * 86_400_000, updatedAt: NOW })
@@ -323,11 +327,11 @@ describe('update_sentence', () => {
 
   it("refuses German that a different Sentence has with duplicate_sentence, naming it, but takes the Sentence's own German", async () => {
     store.put('sentences', stored('s-ich', 'Ich bin da.', 1))
-    const error = await expectCode(runAction(store, 'update_sentence', { sentence: 's-salt', ...salt({ german: 'ich bin da!', words: [note('ich'), note('bin'), note('da')] }) }), 'duplicate_sentence')
+    const error = await expectCode(runAction(store, 'update_sentence', { sentence: 's-salt', ...salt({ text: 'ich bin da!', words: [note('ich'), note('bin'), note('da')] }) }), 'duplicate_sentence')
     expect(error.message).toMatch(/s-ich/)
     expect((await store.get<Sentence>('sentences', 's-salt'))?.german).toBe('Kannst du mir bitte das Salz geben?')
 
-    await runAction(store, 'update_sentence', { sentence: 's-salt', ...salt({ german: 'kannst du mir bitte das Salz geben', words: salt().words.map((w) => (w.word === 'Kannst' ? { ...w, word: 'kannst' } : w)) }) })
+    await runAction(store, 'update_sentence', { sentence: 's-salt', ...salt({ text: 'kannst du mir bitte das Salz geben', words: salt().words.map((w) => (w.word === 'Kannst' ? { ...w, word: 'kannst' } : w)) }) })
     expect((await store.get<Sentence>('sentences', 's-salt'))?.german).toBe('kannst du mir bitte das Salz geben')
   })
 
@@ -356,8 +360,8 @@ describe('delete_sentences', () => {
     const result = await runAction(store, 'delete_sentences', { sentences: ['s-salt', ' ich bin da ', 's-salt', 'Wo ist der Bahnhof?'] })
     expect(result).toEqual({
       deleted: [
-        { id: 's-salt', german: 'Kannst du mir bitte das Salz geben?' },
-        { id: 's-ich', german: 'Ich bin da.' },
+        { id: 's-salt', text: 'Kannst du mir bitte das Salz geben?' },
+        { id: 's-ich', text: 'Ich bin da.' },
       ],
       notFound: ['Wo ist der Bahnhof?'],
     })
@@ -373,7 +377,7 @@ describe('delete_sentences', () => {
 })
 
 describe('notes on a French or English Sentence', () => {
-  const french = (words: NewSentenceWord[]): NewSentence => ({ german: 'Je mange la pomme.', translation: 'I eat the apple.', grammar: [{ rule: 'A rule.', why: 'Why.' }], words })
+  const french = (words: NewSentenceWord[]): NewSentence => ({ text: 'Je mange la pomme.', translation: 'I eat the apple.', grammar: [{ rule: 'A rule.', why: 'Why.' }], words })
   const words = (pomme: Partial<NewSentenceWord>) => [note('Je'), note('mange'), note('la'), note('pomme', { baseForm: 'la pomme', partOfSpeech: 'noun', ...pomme })]
 
   beforeEach(() => store.put('sentences', stored('s-fr', 'Je mange une pomme.', 1, { language: 'fr' })))
@@ -391,12 +395,12 @@ describe('notes on a French or English Sentence', () => {
 
   it('cover a French negation and est-ce que with alsoTap', async () => {
     const neg: NewSentence = {
-      german: "Est-ce que tu n'aimes pas ça ?",
+      text: "Est-ce que tu n'aimes pas ça ?",
       translation: "Don't you like that?",
       grammar: [{ rule: 'A rule.', why: 'Why.' }],
       words: [note('Est-ce', { alsoTap: ['que'] }), note('tu'), note("n'", { baseForm: 'ne … pas', alsoTap: ['pas'] }), note('aimes'), note('ça')],
     }
     await runAction(store, 'update_sentence', { sentence: 's-fr', ...neg })
-    expect((await store.get<Sentence>('sentences', 's-fr'))!.german).toBe(neg.german)
+    expect((await store.get<Sentence>('sentences', 's-fr'))!.german).toBe(neg.text)
   })
 })

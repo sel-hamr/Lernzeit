@@ -29,11 +29,23 @@ A User's Private topics ([cloud.md](cloud.md#private-topics)) are part of their 
 
 A User's [Sentences](sentences.md) are part of their Progress too ([ADR 0002](adr/0002-sentences-are-progress.md)), so the Sentence tools work for every role and only ever see that User's own:
 
-- `create_sentences` saves up to 10 at once. Claude checks the German first, saves the corrected sentence and says what it changed. Validation is all-or-nothing: a Sentence without 1 to 3 grammar points or without a note on every word (in order, one per occurrence) refuses the whole call with `[invalid_input]`, naming the Sentence and the word. German the User already has is skipped and listed under `skipped` with its id.
-- `update_sentence` takes a Sentence (its id or German) and its **full** new content, checked as on create: there are no partial edits. It keeps the id, `createdAt` and how often the User saw it, and returns the Sentence as `read_sentence` does. If the new German is a different Sentence's, nothing changes and the error `[duplicate_sentence]` names that one's id.
-- `delete_sentences` deletes up to 100, each by id or German, and their seen counts with them, and lists the ones it cannot find under `notFound`. There is no count guard, since only the User's own Progress is touched; its description tells Claude to name the Sentences back and ask first.
-- A grammar topic link takes a title or id from `list_grammar_topics`; one that matches no topic refuses the call with `[grammar_topic_not_found]`.
-- `list_sentences` searches wider than the app (the German, translation, source and each word's base form, ignoring case and accents), up to 100 at a time. `read_sentence` takes an id or the German, and answers `[sentence_not_found]` for one the User does not have.
+- `create_sentences` saves up to 10 at once, all in the `language` it names. Claude checks the sentence first, saves the corrected one and says what it changed. Validation is all-or-nothing: a Sentence without 1 to 3 grammar points, without a note on every word (in order, one per occurrence), or with its translation in the wrong script refuses the whole call with `[invalid_input]`, naming the Sentence and the word. Text the User already has in that language is skipped and listed under `skipped` with its id.
+- `update_sentence` takes a Sentence (its id or text) and its **full** new content, checked as on create: there are no partial edits. It keeps the id, the Learning language, `createdAt` and how often the User saw it, and returns the Sentence as `read_sentence` does. A `language` other than the Sentence's is refused. If the new text is a different Sentence's in that language, nothing changes and the error `[duplicate_sentence]` names that one's id.
+- `delete_sentences` deletes up to 100, each by id or text, and their seen counts with them, and lists the ones it cannot find under `notFound`. There is no count guard, since only the User's own Progress is touched; its description tells Claude to name the Sentences back and ask first.
+- A grammar topic link takes a title or id from `list_grammar_topics`, of the Sentence's own language; one that matches no topic refuses the call with `[grammar_topic_not_found]`.
+- `list_sentences` searches wider than the app (the text, translation, source and each word's base form, ignoring case and accents), up to 100 at a time. `read_sentence` takes an id or the text, and answers `[sentence_not_found]` for one the User does not have.
+
+### Learning languages
+
+The Library holds German, French and English ([languages.md](languages.md#claude-mcp)), and Claude names the language of what it adds:
+
+- `create_deck`, `create_story`, `create_questions`, `add_grammar` and `create_sentences` take a **required** `language`: `de`, `fr` or `en`. `create_cards` takes none: a card has its Deck's.
+- The list tools (`list_decks`, `list_cards`, `list_stories`, `list_questions`, `list_grammar_topics`, `list_sentences`) read the User's current Learning language, or the one in `language`, or `all`. Every answer says the `language` it read and, under `otherLanguages`, how many of the same kind each other language has. Every item names its `language`.
+- Claude reads the current Learning language (`kv/learningLanguage` in the User's Progress) and never writes it. Until a new User has picked one, Claude reads German, and what it saves does not stop the first screen from asking.
+- Names are looked up and duplicates found inside one language: "Food" can be a German Deck and a French one. A name used in several languages is refused with the id and language of each; an id always works. `move_cards` between languages is refused.
+- The fields have neutral names, mapped to the stored ones: a card's `text`, `meaning`, `example` and `exampleMeaning` (stored `german`, `english`, `exampleDe`, `exampleEn`), a question's `meaning` (`english`), a grammar example's and exercise's `text` and `meaning` (`de`, `en`), and a Sentence's `text` (`german`). A call with an old name saves nothing, and its error names the new fields and `language`. Connections made before stay connected.
+- `create_cards` takes `nounGender`, `feminine` and the tense `future` too, and needs `partOfSpeech` on every word card. One card that does not fit its language refuses the whole call, naming the card and the fix: "Card 3 (le chien): French nouns use nounGender (m or f), not gender." The rules are core's, in `packages/core/src/wordCards.ts`, the ones the card editors use.
+- A card's `meaning` and the `translation` of a story or Sentence are checked for their script: English material has Arabic letters there, German and French none.
 - How often a Sentence was seen is written by the apps. Claude reads it and cannot change it; it is only deleted with its Sentence.
 
 ## Connect Claude
@@ -76,7 +88,7 @@ Examples are in the [README](../README.md#what-you-can-ask-claude). Behind them 
 | Tool | Does |
 |---|---|
 | `list_topics`, `list_decks`, `list_grammar_topics` | Look before adding. `list_topics` includes the User's Private topics |
-| `create_deck`, `create_cards` | Add decks and cards, tagged `ai`; a German word already in the deck is skipped. Up to 100 cards per call. Admins only, like every tool that adds to, moves or deletes Library material |
+| `create_deck`, `create_cards` | Add decks in a Learning language and cards, tagged `ai`; a word already in the deck is skipped. Up to 100 cards per call. Admins only, like every tool that adds to, moves or deletes Library material |
 | `list_cards`, `move_cards` | Read cards (never their review progress) and move them to another deck of the same Learning language, with every User's Progress on them |
 | `delete_cards`, `delete_deck` | Delete the cards or the deck you name. They cannot be undone, so Claude names them back to you first |
 | `list_stories`, `read_story` | List stories and read one with its translation and, if asked, its word notes |

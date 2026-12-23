@@ -4,10 +4,8 @@
  * share these rules.
  */
 import { cleanConjugation } from './conjugation'
-import { splitArticle } from './german'
-import type { NewCard } from './protocol'
 import { directionsFor, newReview } from './srs'
-import type { Card, CardReview, CardType, Conjugation, Deck, DeckDirections, Gender } from './types'
+import type { Card, CardReview, CardType, Conjugation, Deck, DeckDirections, Gender, NounGender } from './types'
 
 /**
  * A shareable set of decks and cards (`"format": "lernzeit-cards"`), as in
@@ -31,6 +29,10 @@ export interface CardPackCard {
   english: string
   german: string
   gender?: Gender | null
+  /** A French noun's gender. */
+  nounGender?: NounGender | null
+  /** A French adjective's feminine. */
+  feminine?: string | null
   plural?: string | null
   verbForms?: string | null
   /** Each tense as six forms for ich, du, er/sie/es, wir, ihr, sie. */
@@ -60,35 +62,6 @@ const clean = (v: string | null | undefined) => (typeof v === 'string' && v.trim
 /** How two cards' text is compared for duplicates: trimmed, ignoring case. */
 export const cardTextKey = (text: string) => text.trim().toLowerCase()
 
-/** Fills in the card type and moves a leading article into `gender`, as the CSV import does. */
-export function normalizeNewCard(card: NewCard): NewCard {
-  const german = card.german.trim()
-  const type = card.type ?? (german.includes('{{') ? 'cloze' : 'word')
-  if (type !== 'word') return { ...card, german, type, gender: undefined }
-  const split = splitArticle(german)
-  return { ...card, german: split.word, type, gender: card.gender ?? split.gender }
-}
-
-/**
- * Normalises new cards and leaves out the ones whose text a deck already has
- * (`existing`, the German of its cards) or that come twice in `cards`.
- * `skipped` holds their text as normalised.
- */
-export function newCardsFor(cards: NewCard[], existing: Iterable<string>): { fresh: NewCard[]; skipped: string[] } {
-  const seen = new Set([...existing].map(cardTextKey))
-  const fresh: NewCard[] = []
-  const skipped: string[] = []
-  for (const card of cards.map(normalizeNewCard)) {
-    if (seen.has(cardTextKey(card.german))) {
-      skipped.push(card.german)
-      continue
-    }
-    seen.add(cardTextKey(card.german))
-    fresh.push(card)
-  }
-  return { fresh, skipped }
-}
-
 /**
  * A pack card as stored, with a new review for each direction its deck
  * practises. `index` keeps the pack's order: the card is created at `now + index`.
@@ -102,7 +75,9 @@ export function packCardRows(pc: CardPackCard, deck: Deck, at: { id: string; now
     english: pc.english.trim(),
     german: pc.german.trim(),
     gender: type === 'word' && pc.gender && GENDERS.has(pc.gender) ? pc.gender : undefined,
+    nounGender: type === 'word' && (pc.nounGender === 'm' || pc.nounGender === 'f') ? pc.nounGender : undefined,
     plural: clean(pc.plural),
+    feminine: clean(pc.feminine),
     verbForms: clean(pc.verbForms),
     conjugation: cleanConjugation(pc.conjugation),
     partOfSpeech: clean(pc.partOfSpeech),

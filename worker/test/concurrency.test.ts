@@ -71,11 +71,11 @@ const taskTitles = async () => (await (await createD1Store(env.DB, OWNER, 'admin
 
 describe('tool calls at the same time', () => {
   it('two add_grammar calls on one topic keep both sets of exercises', async () => {
-    json(await runTool(env.DB, ADMIN, 'add_grammar', { topic: 'Dativ', rule: 'Some verbs take the dative.' }))
+    json(await runTool(env.DB, ADMIN, 'add_grammar', { language: 'de', topic: 'Dativ', rule: 'Some verbs take the dative.' }))
     const [a, b] = interleaved()
     const results = await Promise.all([
-      runTool(a.db, ADMIN, 'add_grammar', { topic: 'Dativ', exercises: [{ text: 'Ich helfe {{dem|den}} Mann.' }, { text: 'Er dankt {{der|die}} Frau.' }] }),
-      runTool(b.db, ADMIN, 'add_grammar', { topic: 'Dativ', exercises: [{ text: 'Wir folgen {{dem|den}} Weg.' }] }),
+      runTool(a.db, ADMIN, 'add_grammar', { language: 'de', topic: 'Dativ', exercises: [{ text: 'Ich helfe {{dem|den}} Mann.' }, { text: 'Er dankt {{der|die}} Frau.' }] }),
+      runTool(b.db, ADMIN, 'add_grammar', { language: 'de', topic: 'Dativ', exercises: [{ text: 'Wir folgen {{dem|den}} Weg.' }] }),
     ])
     expect(results.map((result) => json<{ added: number }>(result).added)).toEqual([2, 1])
     // One of them was refused once and ran again.
@@ -89,7 +89,7 @@ describe('tool calls at the same time', () => {
 
   it('two create_deck calls with one name make one deck', async () => {
     const [a, b] = interleaved()
-    const results = await Promise.all([runTool(a.db, ADMIN, 'create_deck', { name: 'Küche' }), runTool(b.db, ADMIN, 'create_deck', { name: 'Küche' })])
+    const results = await Promise.all([runTool(a.db, ADMIN, 'create_deck', { language: 'de', name: 'Küche' }), runTool(b.db, ADMIN, 'create_deck', { language: 'de', name: 'Küche' })])
     const created = results.map((result) => json<{ created: boolean; deck: { id: string } }>(result))
     expect(created.map((result) => result.created).sort()).toEqual([false, true])
     expect(created[0].deck.id).toBe(created[1].deck.id)

@@ -27,8 +27,8 @@ describe('runAction', () => {
 
   it('commits once per call, after every write is staged', async () => {
     const commit = vi.spyOn(store, 'commit')
-    await runAction(store, 'create_deck', { name: 'Food' })
-    await runAction(store, 'create_cards', { deck: 'Food', cards: [{ english: 'spoon', german: 'Löffel' }, { english: 'fork', german: 'Gabel' }] })
+    await runAction(store, 'create_deck', { language: 'de', name: 'Food' })
+    await runAction(store, 'create_cards', { deck: 'Food', cards: [{ meaning: 'spoon', text: 'Löffel', partOfSpeech: 'noun' }, { meaning: 'fork', text: 'Gabel', partOfSpeech: 'noun' }] })
     expect(commit).toHaveBeenCalledTimes(2)
     await runAction(store, 'list_decks', {})
     expect(commit).toHaveBeenCalledTimes(3)
@@ -41,8 +41,8 @@ describe('runAction', () => {
   })
 
   it('stages nothing in the store and never commits when a call fails partway', async () => {
-    await runAction(store, 'create_deck', { name: 'Food' })
-    await runAction(store, 'create_cards', { deck: 'Food', cards: [{ english: 'spoon', german: 'Löffel' }, { english: 'fork', german: 'Gabel' }] })
+    await runAction(store, 'create_deck', { language: 'de', name: 'Food' })
+    await runAction(store, 'create_cards', { deck: 'Food', cards: [{ meaning: 'spoon', text: 'Löffel', partOfSpeech: 'noun' }, { meaning: 'fork', text: 'Gabel', partOfSpeech: 'noun' }] })
     const before = store.committed.length
 
     // The store fails while the second card's reviews are read, after the first card was moved.
@@ -65,7 +65,7 @@ describe('runAction', () => {
     // The next call starts clean: the half-done move is gone.
     await runAction(store, 'list_decks', {})
     expect(store.committed).toHaveLength(before)
-    const food = (await runAction(store, 'list_cards', { deck: 'Food' })).cards.map((c) => c.german)
+    const food = (await runAction(store, 'list_cards', { deck: 'Food' })).cards.map((c) => c.text)
     expect(food).toEqual(['Löffel', 'Gabel'])
     expect((await store.list<Card>('cards', { deckId: 'my-words' })).some((c) => c.german === 'Löffel')).toBe(false)
   })

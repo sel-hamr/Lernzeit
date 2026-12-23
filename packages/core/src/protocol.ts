@@ -2,7 +2,8 @@
  * What the AI's tools take and return, and the errors written for it to read. The Worker's MCP
  * server and the actions in `./actions` both use this file.
  */
-import type { CardType, Conjugation, DocStatus, DrillKind, Gender, Priority, SentenceWord, StoryLevel, StoryWord, TaskStatus, Tense } from './types.ts'
+import type { LanguageCode } from './languages.ts'
+import type { CardType, Conjugation, DocStatus, DrillKind, Gender, NounGender, Priority, SentenceWord, StoryLevel, StoryWord, TaskStatus, Tense } from './types.ts'
 
 export const MAX_CARDS_PER_CALL = 100
 /** Most cards delete_deck deletes with the deck. A bigger deck is emptied with delete_cards first. */
@@ -62,6 +63,24 @@ export const CLOSE_REPLACED = 4000
 
 /* ------------------------------------------------------------- Actions ---- */
 
+/**
+ * Which Learning language a list tool reads: one, or `all`. Left out, it is the User's current one.
+ * The tools name fields neutrally (`text`, `meaning`), whatever the language; the actions map them
+ * to the stored names (`german`, `english`), which are from before there were several languages.
+ */
+export type LanguageChoice = LanguageCode | 'all'
+
+export interface ListParams {
+  language?: LanguageChoice
+}
+
+/** What a list tool read, and how much of the same kind each other Learning language holds. */
+export interface ReadIn {
+  language: LanguageChoice
+  /** How many of the same kind each other language has. Left out when every language was read. */
+  otherLanguages?: Partial<Record<LanguageCode, number>>
+}
+
 export interface TopicSummary {
   id: string
   name: string
@@ -70,31 +89,40 @@ export interface TopicSummary {
 export interface DeckSummary {
   id: string
   name: string
+  language: LanguageCode
   /** Topic name. */
   topic?: string
   cards: number
 }
 
+/** A card as Claude sends it. It takes its Deck's Learning language. */
 export interface NewCard {
-  english: string
-  /** Without the article; cloze cards mark the gap with {{word}}. */
-  german: string
+  /** In the Meaning language. Stored as `english`. */
+  meaning: string
+  /** In the Learning language, stored as `german`. A German noun without its article; cloze cards mark the gap with {{word}}. */
+  text: string
   type?: CardType
-  gender?: Gender
+  /** Any text, as Claude may send it: the card rules (wordCards.ts) refuse what does not fit. */
+  gender?: string
+  nounGender?: string
   plural?: string
+  feminine?: string
   verbForms?: string
-  /** Each tense as six forms for ich, du, er/sie/es, wir, ihr, sie. Grammar practice asks these. */
+  /** Each tense as six forms, one per person. Grammar practice asks these. */
   conjugation?: Conjugation
-  /** noun, verb, adjective… Only nouns are practised from the picture. */
+  /** The Kind: noun, verb, adjective… Required on a word card. */
   partOfSpeech?: string
-  exampleDe?: string
-  exampleEn?: string
+  /** Stored as `exampleDe`. */
+  example?: string
+  /** Stored as `exampleEn`. */
+  exampleMeaning?: string
   tags?: string[]
   emoji?: string
   imageQuery?: string
 }
 
 export interface CreateDeckParams {
+  language: LanguageCode
   name: string
   /** Topic name or id. */
   topic?: string
@@ -119,10 +147,10 @@ export interface CreateCardsResult {
   skipped: string[]
 }
 
-export interface ListCardsParams {
-  /** Deck name or id. Every deck when left out. */
+export interface ListCardsParams extends ListParams {
+  /** Deck name or id. Every deck of the language when left out. */
   deck?: string
-  /** Text to find in the German (with its article) or the English, ignoring case. */
+  /** Text to find in the text (with its article) or the meaning, ignoring case. */
   search?: string
   tag?: string
   /** Defaults to MAX_CARDS_PER_LIST. */
@@ -135,16 +163,19 @@ export interface CardDetails {
   id: string
   /** Deck name. */
   deck: string
+  language: LanguageCode
   type: CardType
-  german: string
-  english: string
+  text: string
+  meaning: string
   gender?: Gender
+  nounGender?: NounGender
   plural?: string
+  feminine?: string
   verbForms?: string
   conjugation?: Conjugation
   partOfSpeech?: string
-  exampleDe?: string
-  exampleEn?: string
+  example?: string
+  exampleMeaning?: string
   tags: string[]
   emoji?: string
   imageQuery?: string
@@ -152,14 +183,14 @@ export interface CardDetails {
   hasImage: boolean
 }
 
-export interface ListCardsResult {
+export interface ListCardsResult extends ReadIn {
   /** Cards that match, before limit and offset. */
   total: number
   offset: number
   cards: CardDetails[]
 }
 
-/** Each entry is a card id from list_cards, or its German text as in create_cards; a leading article is ignored for words. */
+/** Each entry is a card id from list_cards, or its text as in create_cards; a leading German article is ignored for words. */
 export interface DeleteCardsParams {
   /** Deck name or id. */
   deck: string
@@ -168,7 +199,7 @@ export interface DeleteCardsParams {
 
 export interface DeleteCardsResult {
   deck: string
-  /** German text of the deleted cards, as saved. */
+  /** Text of the deleted cards, as saved. */
   deleted: string[]
   /** Texts that matched no card in the deck. */
   notFound: string[]
@@ -179,14 +210,14 @@ export interface MoveCardsParams {
   deck: string
   /** Deck name or id to move them to. */
   to: string
-  /** Card ids or German texts, as in delete_cards. */
+  /** Card ids or texts, as in delete_cards. */
   cards: string[]
 }
 
 export interface MoveCardsResult {
   from: string
   to: string
-  /** German text of the moved cards. */
+  /** Text of the moved cards. */
   moved: string[]
   /** Cards left where they were, because the target deck has a card with the same text. */
   skipped: string[]
@@ -207,10 +238,11 @@ export interface DeleteDeckResult {
 }
 
 export interface CreateStoryParams {
+  language: LanguageCode
   title: string
   /** In the language you learn; an empty line starts a new paragraph. */
   text: string
-  /** English translation with the same paragraphs. */
+  /** Translation into the Meaning language, with the same paragraphs. */
   translation?: string
   level?: StoryLevel
   tags?: string[]
@@ -222,6 +254,7 @@ export interface CreateStoryParams {
 
 export interface StorySummary {
   id: string
+  language: LanguageCode
   title: string
   level?: StoryLevel
   words: number
@@ -242,7 +275,7 @@ export interface CreateStoryResult {
   }
 }
 
-export interface ListStoriesParams {
+export interface ListStoriesParams extends ListParams {
   /** Text to find in the title, text or translation, ignoring case and accents. */
   search?: string
   tag?: string
@@ -266,7 +299,7 @@ export interface StoryListItem extends StorySummary {
   createdAt: string
 }
 
-export interface ListStoriesResult {
+export interface ListStoriesResult extends ReadIn {
   /** Stories that match, before limit and offset. */
   total: number
   offset: number
@@ -289,10 +322,11 @@ export interface StoryDetails extends StoryListItem {
 }
 
 export interface NewQuestion {
-  /** German question, e.g. "Was ist dein Beruf?" */
+  /** In the Learning language, e.g. "Was ist dein Beruf?" */
   question: string
-  english?: string
-  /** A model answer in German. The user writes their own answer in the app. */
+  /** Its translation into the Meaning language. Stored as `english`. */
+  meaning?: string
+  /** A model answer in the Learning language. The user writes their own answer in the app. */
   suggested?: string
   /** Useful words for an answer, shown as hints. */
   words?: string[]
@@ -301,6 +335,7 @@ export interface NewQuestion {
 }
 
 export interface CreateQuestionsParams {
+  language: LanguageCode
   /** Set name, e.g. "Arbeit". A new name starts a new set. */
   set: string
   questions: NewQuestion[]
@@ -313,7 +348,7 @@ export interface CreateQuestionsResult {
   skipped: string[]
 }
 
-export interface ListQuestionsParams {
+export interface ListQuestionsParams extends ListParams {
   /** Set name, ignoring case. Every set when left out. */
   set?: string
   /** Text to find in the question, the translation or the answers, ignoring case and accents. */
@@ -326,9 +361,10 @@ export interface ListQuestionsParams {
 
 export interface QuestionDetails {
   id: string
+  language: LanguageCode
   set: string
   question: string
-  english?: string
+  meaning?: string
   /** The user's own answer, written in the app. */
   myAnswer?: string
   suggested?: string
@@ -341,8 +377,8 @@ export interface QuestionDetails {
   lastPractice?: { text: string; at: string }
 }
 
-export interface ListQuestionsResult {
-  /** Every set with its number of questions, in the order the app shows them. */
+export interface ListQuestionsResult extends ReadIn {
+  /** Every set of the language read with its number of questions, in the order the app shows them. */
   sets: { name: string; questions: number }[]
   /** Questions that match, before limit and offset. */
   total: number
@@ -353,7 +389,8 @@ export interface ListQuestionsResult {
 
 export interface GrammarTopicSummary {
   id: string
-  /** German name, e.g. "Der Dativ". */
+  language: LanguageCode
+  /** In the Learning language, e.g. "Der Dativ". */
   title: string
   english?: string
   level?: StoryLevel
@@ -371,11 +408,11 @@ export interface GrammarTopicDetails extends Omit<GrammarTopicSummary, 'exercise
   summary?: string
   /** The explanation, in the app's plain-text format. */
   rule: string
-  examples: { de: string; en?: string }[]
+  examples: NewGrammarExample[]
   exercises: {
     id: string
     text: string
-    en?: string
+    meaning?: string
     why?: string
     /** How the user has done on it so far. Left out before the first answer. */
     right?: number
@@ -383,6 +420,12 @@ export interface GrammarTopicDetails extends Omit<GrammarTopicSummary, 'exercise
   }[]
   /** A card drill the topic also practises. */
   drill?: { kind: DrillKind; tense?: Tense }
+}
+
+/** A grammar example, stored as `de` and `en`. */
+export interface NewGrammarExample {
+  text: string
+  meaning?: string
 }
 
 export interface NewGrammarExercise {
@@ -393,12 +436,14 @@ export interface NewGrammarExercise {
    * "Ich esse Pizza. (Perfekt) => Ich habe Pizza gegessen." (write the sentence).
    */
   text: string
-  en?: string
+  /** Stored as `en`. */
+  meaning?: string
   /** One short sentence: why the answer is right. */
   why?: string
 }
 
 export interface AddGrammarParams {
+  language: LanguageCode
   /** Title or id of a topic. A new title starts a new topic. */
   topic: string
   english?: string
@@ -408,7 +453,7 @@ export interface AddGrammarParams {
   summary?: string
   /** The explanation, for a new topic or one without a rule yet. */
   rule?: string
-  examples?: { de: string; en?: string }[]
+  examples?: NewGrammarExample[]
   exercises?: NewGrammarExercise[]
 }
 
@@ -578,8 +623,8 @@ export interface NewSentenceWord extends Omit<SentenceWord, 'whyHere'> {
 
 /** A whole Sentence, as Claude writes it. */
 export interface NewSentence {
-  /** Corrected German. */
-  german: string
+  /** Corrected, in the Learning language. Stored as `german`. */
+  text: string
   translation: string
   source?: string
   grammar: NewSentenceGrammar[]
@@ -588,17 +633,18 @@ export interface NewSentence {
 }
 
 export interface CreateSentencesParams {
+  language: LanguageCode
   sentences: NewSentence[]
 }
 
 export interface CreateSentencesResult {
-  saved: { id: string; german: string }[]
-  /** German the User already had, or sent twice in the call, with the id of the Sentence that has it. */
-  skipped: { german: string; existingId: string }[]
+  saved: { id: string; text: string }[]
+  /** Text the User already had in the language, or sent twice in the call, with the id of the Sentence that has it. */
+  skipped: { text: string; existingId: string }[]
 }
 
-export interface ListSentencesParams {
-  /** Text in the German, translation, source or a word's base form, ignoring case and accents. */
+export interface ListSentencesParams extends ListParams {
+  /** Text in the sentence, translation, source or a word's base form, ignoring case and accents. */
   search?: string
   /** Defaults to MAX_SENTENCES_PER_LIST. */
   limit?: number
@@ -608,7 +654,8 @@ export interface ListSentencesParams {
 /** A Sentence in a list: without its notes. */
 export interface SentenceListItem {
   id: string
-  german: string
+  language: LanguageCode
+  text: string
   translation: string
   source?: string
   /** Local date and time. */
@@ -621,7 +668,7 @@ export interface SentenceListItem {
   lastSeen?: string
 }
 
-export interface ListSentencesResult {
+export interface ListSentencesResult extends ReadIn {
   /** Sentences that match, before limit and offset. */
   total: number
   offset: number
@@ -630,7 +677,7 @@ export interface ListSentencesResult {
 }
 
 export interface ReadSentenceParams {
-  /** A Sentence's id, or its German. */
+  /** A Sentence's id, or its text. */
   sentence: string
 }
 
@@ -647,27 +694,37 @@ export interface SentenceDetails extends SentenceListItem {
 
 /** The Sentence to change and its full new content: there are no partial edits. */
 export interface UpdateSentenceParams extends NewSentence {
-  /** The Sentence's id, or its German as it is now. */
+  /** The Sentence's id, or its text as it is now. */
   sentence: string
+  /** Its Learning language, which cannot change: a different one is refused. */
+  language?: LanguageCode
 }
 
 export interface DeleteSentencesParams {
-  /** Each a Sentence's id or its German. */
+  /** Each a Sentence's id or its text. */
   sentences: string[]
 }
 
 export interface DeleteSentencesResult {
-  deleted: { id: string; german: string }[]
+  deleted: { id: string; text: string }[]
   /** The entries that matched no Sentence of the User's. */
   notFound: string[]
 }
 
 type NoParams = Record<string, never>
 
+export interface ListDecksResult extends ReadIn {
+  decks: DeckSummary[]
+}
+
+export interface ListGrammarTopicsResult extends ReadIn {
+  topics: GrammarTopicSummary[]
+}
+
 /** What each action takes and returns. */
 export interface ActionMap {
   list_topics: { params: NoParams; result: TopicSummary[] }
-  list_decks: { params: NoParams; result: DeckSummary[] }
+  list_decks: { params: ListParams; result: ListDecksResult }
   list_cards: { params: ListCardsParams; result: ListCardsResult }
   create_deck: { params: CreateDeckParams; result: CreateDeckResult }
   create_cards: { params: CreateCardsParams; result: CreateCardsResult }
@@ -679,7 +736,7 @@ export interface ActionMap {
   create_story: { params: CreateStoryParams; result: CreateStoryResult }
   list_questions: { params: ListQuestionsParams; result: ListQuestionsResult }
   create_questions: { params: CreateQuestionsParams; result: CreateQuestionsResult }
-  list_grammar_topics: { params: NoParams; result: GrammarTopicSummary[] }
+  list_grammar_topics: { params: ListParams; result: ListGrammarTopicsResult }
   read_grammar_topic: { params: ReadGrammarTopicParams; result: GrammarTopicDetails }
   add_grammar: { params: AddGrammarParams; result: AddGrammarResult }
   list_docs: { params: ListDocsParams; result: ListDocsResult }

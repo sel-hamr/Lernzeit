@@ -18,8 +18,8 @@ describe('create_cards', () => {
     const result = await runAction(store, 'create_cards', {
       deck: 'My Words',
       cards: [
-        { english: 'spoon', german: 'der Löffel', plural: 'die Löffel', partOfSpeech: 'noun', emoji: '🥄' },
-        { english: 'I {{cook}} pasta.', german: 'Ich {{koche}} Nudeln.', tags: ['kitchen'] },
+        { meaning: 'spoon', text: 'der Löffel', plural: 'die Löffel', partOfSpeech: 'noun', emoji: '🥄' },
+        { meaning: 'I {{cook}} pasta.', text: 'Ich {{koche}} Nudeln.', tags: ['kitchen'] },
       ],
     })
     expect(result).toEqual({ deck: 'My Words', added: 2, skipped: [] })
@@ -37,7 +37,7 @@ describe('create_cards', () => {
   })
 
   it('commits the cards and their reviews in one go', async () => {
-    await runAction(store, 'create_cards', { deck: 'My Words', cards: [{ english: 'spoon', german: 'der Löffel', emoji: '🥄' }] })
+    await runAction(store, 'create_cards', { deck: 'My Words', cards: [{ meaning: 'spoon', text: 'der Löffel', emoji: '🥄', partOfSpeech: 'noun' }] })
     const spoon = (await findCard('Löffel'))!
     expect(store.committed.map((c) => `${c.tbl}/${c.id}`)).toEqual([
       `cards/${spoon.id}`,
@@ -52,9 +52,9 @@ describe('create_cards', () => {
     const result = await runAction(store, 'create_cards', {
       deck: 'german-top-words',
       cards: [
-        { english: 'dog', german: 'der Hund' },
-        { english: 'fork', german: 'Gabel', gender: 'die' },
-        { english: 'fork', german: 'gabel' },
+        { meaning: 'dog', text: 'der Hund', partOfSpeech: 'noun' },
+        { meaning: 'fork', text: 'Gabel', gender: 'die', partOfSpeech: 'noun' },
+        { meaning: 'fork', text: 'gabel', partOfSpeech: 'noun' },
       ],
     })
     expect(result).toEqual({ deck: 'German Top Words', added: 1, skipped: ['Hund', 'gabel'] })
@@ -64,10 +64,10 @@ describe('create_cards', () => {
     const result = await runAction(store, 'create_cards', {
       deck: 'My Words',
       cards: [
-        { english: 'house', german: '  DAS haus ' },
-        { english: 'cat', german: 'katze', type: 'sentence' },
-        { english: 'the cat', german: 'die Katze', type: 'sentence' },
-        { english: 'run', german: 'Laufen' },
+        { meaning: 'house', text: '  DAS haus ', partOfSpeech: 'noun' },
+        { meaning: 'cat', text: 'katze', type: 'sentence' },
+        { meaning: 'the cat', text: 'die Katze', type: 'sentence' },
+        { meaning: 'run', text: 'Laufen', partOfSpeech: 'noun' },
       ],
     })
     // A sentence keeps its article, so "die Katze" is new text; "katze" is the word card's text.
@@ -77,28 +77,28 @@ describe('create_cards', () => {
   })
 
   it('rejects an unknown deck and lists the real ones', async () => {
-    const error = await expectCode(runAction(store, 'create_cards', { deck: 'Food', cards: [{ english: 'a', german: 'b' }] }), 'deck_not_found')
+    const error = await expectCode(runAction(store, 'create_cards', { deck: 'Food', cards: [{ meaning: 'a', text: 'b', partOfSpeech: 'noun' }] }), 'deck_not_found')
     expect(error.message).toContain('My Words, German Top Words')
   })
 
   it('rejects empty calls, blank cards and too many cards without saving anything', async () => {
     const before = await store.count('cards')
     await expectCode(runAction(store, 'create_cards', { deck: 'My Words', cards: [] }), 'invalid_input')
-    await expectCode(runAction(store, 'create_cards', { deck: 'My Words', cards: [{ english: 'ok', german: 'gut' }, { english: ' ', german: 'x' }] }), 'invalid_input')
-    const many = Array.from({ length: 101 }, (_, i) => ({ english: `w${i}`, german: `W${i}` }))
+    await expectCode(runAction(store, 'create_cards', { deck: 'My Words', cards: [{ meaning: 'ok', text: 'gut', partOfSpeech: 'noun' }, { meaning: ' ', text: 'x', partOfSpeech: 'noun' }] }), 'invalid_input')
+    const many = Array.from({ length: 101 }, (_, i) => ({ meaning: `w${i}`, text: `W${i}` }))
     await expectCode(runAction(store, 'create_cards', { deck: 'My Words', cards: many }), 'invalid_input')
     expect(await store.count('cards')).toBe(before)
   })
 
   it('writes nothing when one card of many is invalid, and says which', async () => {
     const cards = [
-      { english: 'spoon', german: 'Löffel' },
-      { english: 'fork', german: 'Gabel' },
-      { english: 'knife', german: '  ' },
-      { english: 'plate', german: 'Teller' },
+      { meaning: 'spoon', text: 'Löffel', partOfSpeech: 'noun' },
+      { meaning: 'fork', text: 'Gabel', partOfSpeech: 'noun' },
+      { meaning: 'knife', text: '  ', partOfSpeech: 'noun' },
+      { meaning: 'plate', text: 'Teller', partOfSpeech: 'noun' },
     ]
     const error = await expectCode(runAction(store, 'create_cards', { deck: 'My Words', cards }), 'invalid_input')
-    expect(error.message).toBe('Card 3 needs both english (the meaning) and german (the word in the language you learn).')
+    expect(error.message).toBe('Card 3: it needs both text (in the language being learned) and meaning. Nothing was saved.')
     expect(store.committed).toEqual([])
     expect(await findCard('Löffel')).toBeUndefined()
   })
@@ -106,17 +106,17 @@ describe('create_cards', () => {
 
 describe('list_cards, move_cards and delete_cards', () => {
   beforeEach(async () => {
-    await runAction(store, 'create_deck', { name: 'Food' })
+    await runAction(store, 'create_deck', { language: 'de', name: 'Food' })
     await runAction(store, 'create_cards', {
       deck: 'Food',
       cards: [
-        { english: 'spoon', german: 'der Löffel' },
-        { english: 'fork', german: 'die Gabel' },
-        { english: 'I {{cook}} pasta.', german: 'Ich {{koche}} Nudeln.' },
-        { english: 'Spoon?', german: 'Löffel?', type: 'sentence' },
+        { meaning: 'spoon', text: 'der Löffel', partOfSpeech: 'noun' },
+        { meaning: 'fork', text: 'die Gabel', partOfSpeech: 'noun' },
+        { meaning: 'I {{cook}} pasta.', text: 'Ich {{koche}} Nudeln.' },
+        { meaning: 'Spoon?', text: 'Löffel?', type: 'sentence' },
       ],
     })
-    await runAction(store, 'create_cards', { deck: 'My Words', cards: [{ english: 'spoon', german: 'Löffel' }] })
+    await runAction(store, 'create_cards', { deck: 'My Words', cards: [{ meaning: 'spoon', text: 'Löffel', partOfSpeech: 'noun' }] })
   })
 
   const foodDeck = async () => (await store.list<Deck>('decks')).find((d) => d.name === 'Food')!
@@ -125,20 +125,20 @@ describe('list_cards, move_cards and delete_cards', () => {
   it('reads a deck in order with every field and an id, and no progress', async () => {
     const { total, offset, cards } = await runAction(store, 'list_cards', { deck: 'food' })
     expect({ total, offset }).toEqual({ total: 4, offset: 0 })
-    expect(cards.map((c) => c.german)).toEqual(['Löffel', 'Gabel', 'Ich {{koche}} Nudeln.', 'Löffel?'])
+    expect(cards.map((c) => c.text)).toEqual(['Löffel', 'Gabel', 'Ich {{koche}} Nudeln.', 'Löffel?'])
     const spoon = (await foodCards()).find((c) => c.german === 'Löffel')!
-    expect(cards[0]).toEqual({ id: spoon.id, deck: 'Food', type: 'word', german: 'Löffel', english: 'spoon', gender: 'der', tags: [AI_TAG], hasImage: false })
+    expect(cards[0]).toEqual({ id: spoon.id, deck: 'Food', language: 'de', type: 'word', text: 'Löffel', meaning: 'spoon', gender: 'der', partOfSpeech: 'noun', tags: [AI_TAG], hasImage: false })
   })
 
   it('finds cards in every deck by German with its article, English or tag, and pages through them', async () => {
     const spoons = await runAction(store, 'list_cards', { search: 'Spoon', tag: 'ai' })
-    expect(spoons.cards.map((c) => `${c.deck}: ${c.german}`)).toEqual(['My Words: Löffel', 'Food: Löffel', 'Food: Löffel?'])
+    expect(spoons.cards.map((c) => `${c.deck}: ${c.text}`)).toEqual(['My Words: Löffel', 'Food: Löffel', 'Food: Löffel?'])
     // The My Words spoon was added without an article.
-    expect((await runAction(store, 'list_cards', { search: 'DER LÖF', tag: 'ai' })).cards.map((c) => `${c.deck}: ${c.german}`)).toEqual(['Food: Löffel'])
-    expect((await runAction(store, 'list_cards', { search: 'cook', tag: 'AI' })).cards.map((c) => c.german)).toEqual(['Ich {{koche}} Nudeln.'])
+    expect((await runAction(store, 'list_cards', { search: 'DER LÖF', tag: 'ai' })).cards.map((c) => `${c.deck}: ${c.text}`)).toEqual(['Food: Löffel'])
+    expect((await runAction(store, 'list_cards', { search: 'cook', tag: 'AI' })).cards.map((c) => c.text)).toEqual(['Ich {{koche}} Nudeln.'])
     const page = await runAction(store, 'list_cards', { tag: 'ai', limit: 2, offset: 2 })
     expect(page.total).toBe(5)
-    expect(page.cards.map((c) => c.german)).toEqual(['Gabel', 'Ich {{koche}} Nudeln.'])
+    expect(page.cards.map((c) => c.text)).toEqual(['Gabel', 'Ich {{koche}} Nudeln.'])
     expect((await runAction(store, 'list_cards', { search: 'Messer', tag: 'ai' })).total).toBe(0)
   })
 
@@ -271,5 +271,126 @@ describe('list_cards, move_cards and delete_cards', () => {
     await runAction(store, 'delete_cards', { deck: 'Food', cards: [spoon.id] })
     expect(await store.get('cards', spoon.id)).toBeUndefined()
     expect(await store.get('images', 'img')).toBeDefined()
+  })
+})
+
+describe('cards in French and English', () => {
+  beforeEach(async () => {
+    await runAction(store, 'create_deck', { language: 'fr', name: 'Animaux' })
+    await runAction(store, 'create_deck', { language: 'en', name: 'Animals' })
+  })
+
+  const setCurrent = async (value: string) => {
+    store.put('kv', { key: 'learningLanguage', value })
+    await store.commit()
+  }
+
+  it('saves a French noun with its article and its gender, in the Deck’s language', async () => {
+    const result = await runAction(store, 'create_cards', {
+      deck: 'Animaux',
+      cards: [
+        { text: 'le chien', meaning: 'dog', partOfSpeech: 'noun' },
+        { text: "l'école", meaning: 'school', partOfSpeech: 'noun', nounGender: 'f' },
+        { text: 'beau', meaning: 'beautiful', partOfSpeech: 'adjective', feminine: 'belle' },
+        { text: 'aller', meaning: 'to go', partOfSpeech: 'verb', conjugation: { future: 'irai, iras, ira, irons, irez, iront' } },
+      ],
+    })
+    expect(result).toEqual({ deck: 'Animaux', added: 4, skipped: [] })
+    expect(await findCard('le chien')).toMatchObject({ german: 'le chien', english: 'dog', nounGender: 'm', partOfSpeech: 'noun' })
+    expect((await findCard('le chien'))?.gender).toBeUndefined()
+    expect(await findCard("l'école")).toMatchObject({ nounGender: 'f' })
+    expect(await findCard('beau')).toMatchObject({ feminine: 'belle' })
+    expect(await findCard('aller')).toMatchObject({ conjugation: { future: 'irai, iras, ira, irons, irez, iront' } })
+  })
+
+  it('saves an English word without its article and its Arabic meanings with "; "', async () => {
+    await runAction(store, 'create_cards', {
+      deck: 'Animals',
+      cards: [
+        { text: 'the dog', meaning: 'كلب', partOfSpeech: 'noun', plural: 'dogs' },
+        { text: 'to go', meaning: 'ذهب؛ مضى', partOfSpeech: 'verb', verbForms: 'go – went – gone' },
+      ],
+    })
+    expect(await findCard('dog')).toMatchObject({ english: 'كلب' })
+    expect(await findCard('go')).toMatchObject({ english: 'ذهب; مضى', verbForms: 'go – went – gone' })
+  })
+
+  it('refuses the whole call when one card does not fit, naming the card and the fix', async () => {
+    const cards = [
+      { text: 'le chat', meaning: 'cat', partOfSpeech: 'noun' },
+      { text: 'la maison', meaning: 'house', partOfSpeech: 'noun' },
+      { text: 'le chien', meaning: 'dog', partOfSpeech: 'noun', gender: 'der' },
+    ]
+    const error = await expectCode(runAction(store, 'create_cards', { deck: 'Animaux', cards }), 'invalid_input')
+    expect(error.message).toBe('Card 3 (le chien): French nouns use nounGender (m or f), not gender. Nothing was saved.')
+    expect(store.committed.filter((c) => c.tbl === 'cards')).toEqual([])
+  })
+
+  it.each([
+    ['Animaux', { text: 'la pomme', meaning: 'apple', partOfSpeech: 'noun', nounGender: 'm' }, '“la pomme” is feminine: its nounGender is f.'],
+    ['Animaux', { text: 'pomme', meaning: 'apple', partOfSpeech: 'noun', nounGender: 'f' }, 'Write the article in the word: la pomme, l’école.'],
+    ['Animaux', { text: 'le chien', meaning: 'كلب', partOfSpeech: 'noun' }, 'French material has its meaning in English, with no Arabic letters.'],
+    ['Animals', { text: 'dog', meaning: 'dog', partOfSpeech: 'noun' }, 'English material has its meaning in Arabic.'],
+    ['Animals', { text: 'dog', meaning: 'كلب', partOfSpeech: 'noun', nounGender: 'm' }, 'English nouns have no gender'],
+    ['Animals', { text: 'go', meaning: 'ذهب', partOfSpeech: 'verb', conjugation: { present: 'go, go, goes, go, go, go' } }, 'English verbs have verb forms only'],
+    ['My Words', { text: 'Hund', meaning: 'كلب', partOfSpeech: 'noun', gender: 'der' }, 'German material has its meaning in English, with no Arabic letters.'],
+    ['My Words', { text: 'gehen', meaning: 'to go', partOfSpeech: 'verb', conjugation: { future: 'werde gehen' } }, 'German verbs conjugate present, past and perfect, not future.'],
+    ['My Words', { text: 'Hund', meaning: 'dog', partOfSpeech: 'noun', gender: 'le' }, 'German nouns take gender der, die or das.'],
+  ])('refuses a card of %s that does not fit: %o', async (deck, card, message) => {
+    const error = await expectCode(runAction(store, 'create_cards', { deck, cards: [card] }), 'invalid_input')
+    expect(error.message).toContain(message)
+  })
+
+  it('needs partOfSpeech on a word card, but not on a sentence or cloze', async () => {
+    const error = await expectCode(runAction(store, 'create_cards', { deck: 'Animaux', cards: [{ text: 'le chien', meaning: 'dog' }] }), 'invalid_input')
+    expect(error.message).toMatch(/^Card 1 \(le chien\): a word card needs partOfSpeech/)
+    const result = await runAction(store, 'create_cards', {
+      deck: 'Animaux',
+      cards: [
+        { text: 'Le chien dort.', meaning: 'The dog sleeps.', type: 'sentence' },
+        { text: 'Le chien {{dort}}.', meaning: 'The dog sleeps.' },
+      ],
+    })
+    expect(result.added).toBe(2)
+  })
+
+  it('reads the current Learning language, another one, or all, and says how much the others hold', async () => {
+    await runAction(store, 'create_cards', { deck: 'Animaux', cards: [{ text: 'le chien', meaning: 'dog', partOfSpeech: 'noun' }] })
+    // Until the User picks a language, Claude reads German.
+    const german = await runAction(store, 'list_cards', {})
+    expect(german).toMatchObject({ language: 'de', otherLanguages: { fr: 1, en: 0 }, total: 5 })
+    expect(german.cards.every((c) => c.language === 'de')).toBe(true)
+
+    await setCurrent('fr')
+    const french = await runAction(store, 'list_cards', {})
+    expect(french).toMatchObject({ language: 'fr', otherLanguages: { de: 5, en: 0 }, total: 1 })
+    expect(french.cards[0]).toMatchObject({ deck: 'Animaux', language: 'fr', text: 'le chien', nounGender: 'm' })
+    expect(await runAction(store, 'list_cards', { language: 'en' })).toMatchObject({ language: 'en', total: 0 })
+    const all = await runAction(store, 'list_cards', { language: 'all' })
+    expect(all).toMatchObject({ language: 'all', total: 6 })
+    expect(all.otherLanguages).toBeUndefined()
+    await expectCode(runAction(store, 'list_cards', { language: 'es' as 'de' }), 'invalid_input')
+  })
+
+  it('refuses a Deck name used in several languages, listing each id and language, and takes an id', async () => {
+    await runAction(store, 'create_deck', { language: 'fr', name: 'My Words' })
+    const french = (await store.list<Deck>('decks')).find((d) => d.name === 'My Words' && d.language === 'fr')!
+    const error = await expectCode(runAction(store, 'create_cards', { deck: 'my words', cards: [{ text: 'le chat', meaning: 'cat', partOfSpeech: 'noun' }] }), 'invalid_input')
+    expect(error.message).toBe(`"my words" is a deck in more than one language: my-words (German), ${french.id} (French). Use its id.`)
+    expect((await runAction(store, 'create_cards', { deck: french.id, cards: [{ text: 'le chat', meaning: 'cat', partOfSpeech: 'noun' }] })).added).toBe(1)
+    // A list tool's language picks one.
+    expect((await runAction(store, 'list_cards', { deck: 'My Words', language: 'fr' })).cards.map((c) => c.text)).toEqual(['le chat'])
+  })
+
+  it('moves cards to the Deck of that name in their own language, and never to another language', async () => {
+    await runAction(store, 'create_deck', { language: 'fr', name: 'Food' })
+    await runAction(store, 'create_deck', { language: 'fr', name: 'Nourriture' })
+    const nourriture = (await store.list<Deck>('decks')).find((d) => d.name === 'Nourriture')!
+    await runAction(store, 'create_cards', { deck: nourriture.id, cards: [{ text: 'le pain', meaning: 'bread', partOfSpeech: 'noun' }] })
+    await runAction(store, 'create_deck', { language: 'de', name: 'Food' })
+    // "Food" is German and French: the French one is meant.
+    const moved = await runAction(store, 'move_cards', { deck: 'Nourriture', to: 'Food', cards: ['le pain'] })
+    expect(moved).toMatchObject({ moved: ['le pain'] })
+    await expectCode(runAction(store, 'move_cards', { deck: 'Animals', to: 'Animaux', cards: ['dog'] }), 'invalid_input')
   })
 })
