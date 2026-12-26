@@ -10,7 +10,7 @@ export function sideCounts(ratings: RoundRatings): { again: number; good: number
   return { again: c[1], good: c[3] + c[4] }
 }
 
-/** How many cards got each rating so far, for the four counters above the card. */
+/** How many cards got each rating so far, for the counters above the card. */
 export function gradeCounts(ratings: RoundRatings): Record<1 | 2 | 3 | 4, number> {
   const c = countRatings(ratings)
   return { 1: c[1], 2: c[2], 3: c[3], 4: c[4] }

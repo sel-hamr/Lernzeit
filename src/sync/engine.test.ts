@@ -19,13 +19,14 @@ let counter = 0
 const card = (id: string, german = 'Hund'): Card => ({ id, deckId: 'd1', type: 'word', english: 'dog', german, createdAt: 1 }) as Card
 const cursorOf = async (database: LernzeitDB) => (await database.meta.get('cursor'))?.value
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(1_000)
   server = createTestServer()
   setFetch(server.fetch)
   a = new LernzeitDB(`engine-a-${counter}`)
   b = new LernzeitDB(`engine-b-${counter++}`)
+  await Promise.all([signedIn(a), signedIn(b)])
 })
 
 afterEach(async () => {
@@ -124,6 +125,66 @@ describe('syncNow', () => {
     expect(server.record('cards', 'c1')).toMatchObject({ data: card('c1', 'Maus'), updatedAt: 3_000 })
     await syncNow(a)
     expect((await a.cards.get('c1'))?.german).toBe('Maus')
+  })
+
+  it('an edit the cloud ignored takes the version that won, once the cloud numbers it again', async () => {
+    await a.cards.put(card('c1', 'Hund'))
+    await syncNow(a)
+    await syncNow(b)
+    // B edited it before A did, and is only online now.
+    await b.cards.put(card('c1', 'Katze'))
+    await b.outbox.put({ tbl: 'cards', id: 'c1', at: 500 })
+    setFetch(async (input, init) => {
+      const response = await server.fetch(input, init)
+      // As the Worker does for a change that lost (worker/src/changes.ts RENUMBER_WINNERS): the winner gets a new seq.
+      if (String(input).endsWith('/sync/push')) {
+        const changes = [{ tbl: 'cards', id: 'c1', data: card('c1', 'Hund'), updatedAt: 1_000, deleted: false }]
+        await server.fetch(input, { ...init, body: JSON.stringify({ changes }) })
+      }
+      return response
+    })
+    await syncNow(b)
+    expect((await b.cards.get('c1'))?.german).toBe('Hund')
+    expect(server.record('cards', 'c1')?.data).toEqual(card('c1', 'Hund'))
+    expect(await b.outbox.count()).toBe(0)
+  })
+
+  it('an edit made on a device whose clock is behind comes after what it already pulled', async () => {
+    await a.cards.put(card('c1', 'Hund'))
+    await syncNow(a)
+    await syncNow(b)
+    vi.setSystemTime(500)
+    await b.cards.put(card('c1', 'Katze'))
+    await syncNow(b)
+    expect((await b.cards.get('c1'))?.german).toBe('Katze')
+    expect(server.record('cards', 'c1')).toMatchObject({ data: card('c1', 'Katze'), updatedAt: 1_001 })
+    vi.setSystemTime(2_000)
+    await syncNow(a)
+    expect((await a.cards.get('c1'))?.german).toBe('Katze')
+  })
+
+  it('a far-ahead time kept from an earlier pull does not date later edits, and a pending edit dated by it settles', async () => {
+    const FAR = Date.UTC(2090, 0, 1)
+    vi.setSystemTime(10_000)
+    await a.meta.put({ key: 'newestPulled', value: FAR })
+    await a.cards.put(card('c1', 'Hund'))
+    expect((await a.outbox.get(['cards', 'c1']))?.at).toBe(10_000)
+
+    // The Worker brings times back to its own, going up and coming down.
+    const latest = () => Date.now() + 5_000
+    setFetch(async (input, init) => {
+      const pushing = String(input).endsWith('/sync/push')
+      const body = pushing ? JSON.parse(String(init?.body), (key, value) => (key === 'updatedAt' ? Math.min(value as number, latest()) : value)) : undefined
+      const response = await server.fetch(input, pushing ? { ...init, body: JSON.stringify(body) } : init)
+      if (!String(input).includes('/sync/pull')) return response
+      return Response.json(JSON.parse(await response.text(), (key, value) => (key === 'updatedAt' ? Math.min(value as number, latest()) : value)), { status: response.status })
+    })
+    await a.outbox.put({ tbl: 'cards', id: 'c1', at: FAR })
+    expect((await syncNow(a)).pushed).toBe(1)
+    expect(await a.outbox.count()).toBe(0)
+    expect(await syncNow(a)).toEqual({ pushed: 0, pulled: 0 })
+    await a.cards.put(card('c2'))
+    expect((await a.outbox.get(['cards', 'c2']))?.at).toBeLessThanOrEqual(latest() + 1)
   })
 
   it('a pending local edit older than a pulled change gives way on both sides', async () => {
@@ -383,6 +444,26 @@ describe('changes the cloud refuses', () => {
     expect(server.record('cards', 'c1')).toBeUndefined()
     const reasons = Object.fromEntries((await stuckChanges(a)).map((change) => [change.id, change.reason]))
     expect(reasons).toEqual({ c1: expect.stringContaining('only Admins'), pic: expect.stringContaining('only Admins') })
+  })
+
+  it("a Normal user's waiting Library changes are parked without asking the cloud about each, and a Private topic still goes up", async () => {
+    server.role = 'normal'
+    await a.meta.put({ key: 'account', value: { email: server.email, role: 'normal' } })
+    await a.cards.bulkPut(Array.from({ length: 920 }, (_, i) => card(`c${i}`)))
+    await a.privateTopics.put({ id: 'gym', name: 'Gym' } as never)
+    expect(await syncNow(a)).toMatchObject({ pushed: 1 })
+    expect(server.record('privateTopics', 'gym')?.deleted).toBe(false)
+    expect(server.requests.filter((r) => r === 'POST /api/sync/push')).toHaveLength(1)
+    const stuck = await stuckChanges(a)
+    expect(stuck).toHaveLength(920)
+    expect(stuck[0].reason).toContain('only Admins')
+
+    // Made an Admin, they go up the next time the app starts.
+    server.role = 'admin'
+    await a.meta.put({ key: 'account', value: { email: server.email, role: 'admin' } })
+    startSync(a)
+    await vi.waitFor(async () => expect(await a.outbox.count()).toBe(0), 5_000)
+    expect(server.record('cards', 'c0')?.deleted).toBe(false)
   })
 
   it('an oversized SVG image entry is parked and reported, and so is a file that is not an image', async () => {

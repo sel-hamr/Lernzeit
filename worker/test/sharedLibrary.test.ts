@@ -262,6 +262,22 @@ describe('deleting a Library card', () => {
     expect(await live(admin)).toEqual(['cards/c1', 'cards/c2', ...progressIds('c1'), ...progressIds('c2')].sort())
   })
 
+  it('Progress pushed after the card was deleted stays: losing it is worse than a review the queues leave out', async () => {
+    expect((await push([tombstone('c1', 5)], admin)).status).toBe(200)
+    const late = progressOn('c1').map((change) => ({ ...change, updatedAt: 9 }))
+    expect((await push(late, sam)).status).toBe(200)
+    expect(await live(sam)).toEqual(['cards/c2', ...progressIds('c1'), ...progressIds('c2')].sort())
+  })
+
+  it('Progress pushed with, or after, the card an Admin brings back stays', async () => {
+    await push([tombstone('c1', 5)], admin)
+    const back = progressOn('c1').map((change) => ({ ...change, updatedAt: 9 }))
+    await push([...back, card('c1', 9)], admin)
+    expect(await live(admin)).toEqual(['cards/c1', 'cards/c2', ...progressIds('c1'), ...progressIds('c2')].sort())
+    await push(back, sam)
+    expect(await live(sam)).toEqual(['cards/c1', 'cards/c2', ...progressIds('c1'), ...progressIds('c2')].sort())
+  })
+
   it("an Admin's Claude deleting a card deletes every User's Progress on it too", async () => {
     const store = await createD1Store(env.DB, 'owner', 'admin')
     store.remove('cards', 'c2')
@@ -312,6 +328,18 @@ describe('Delete all data and restore (POST /api/sync/reset)', () => {
     expect((await push([card('c1', Date.now() + 1000)], admin)).status).toBe(200)
 
     expect(await live(sam)).toEqual(['cards/c1', ...progressIds('c1')])
+  })
+
+  it('for a restore keeps what a User rates before its cards are back, stale pushes included', async () => {
+    await push([card('c1')], admin)
+    await push(progressOn('c1').map((change) => ({ ...change, updatedAt: 5 })), sam)
+    expect((await reset(admin, { keepCards: ['c1'] })).status).toBe(200)
+
+    // The Admin's upload is still waiting. Sam sends an offline day's work: a new rating, and one older than what is stored.
+    const [review, log, drill] = progressOn('c1')
+    await push([{ ...review, updatedAt: 9 }, { ...log, id: 'log-new', data: { id: 'log-new', cardId: 'c1' }, updatedAt: 9 }, { ...drill, updatedAt: 1 }], sam)
+    await push([card('c1', Date.now() + 1000)], admin)
+    expect(await live(sam)).toEqual(['cards/c1', 'reviewLogs/log-new', ...progressIds('c1')].sort())
   })
 
   it("keeps the Admin's current Learning language, which a restore then replaces with the backup's", async () => {

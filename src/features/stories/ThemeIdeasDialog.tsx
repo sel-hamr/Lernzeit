@@ -33,7 +33,7 @@ function ThemeIdeasList({ theme, onPick }: { theme: string; onPick: (scene: stri
 
   return (
     <div className="flex flex-col gap-3 pb-1">
-      <label className="flex h-10 items-center gap-2 rounded-img border border-line bg-field px-3 text-muted transition-colors focus-within:border-line-strong">
+      <label className="flex h-(--control-md) items-center gap-2 rounded-img border border-line bg-field px-3 text-muted transition-colors focus-within:border-line-strong">
         <Search size={15} strokeWidth={1.8} aria-hidden />
         <input
           type="search"
@@ -55,7 +55,7 @@ function ThemeIdeasList({ theme, onPick }: { theme: string; onPick: (scene: stri
             onClick={() => setGroup(g)}
             className={clsx(
               'h-7 rounded-full border px-2.5 text-chip font-medium transition-colors',
-              group === g ? 'border-button-dark bg-button-dark text-on-dark' : 'border-line bg-main text-ink-2 hover:border-line-strong hover:text-ink',
+              group === g ? 'border-accent bg-accent text-on-accent' : 'border-line bg-main text-ink-2 hover:border-line-strong hover:text-ink',
             )}
           >
             {g ?? 'All'}

@@ -2,9 +2,11 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ChevronLeft, FileText, Folder, FolderInput, FolderPlus, Pencil, Pin, Plus, Search, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
+import { buttonClass } from '@/components/ui/buttonClass'
 import { Segmented } from '@/components/ui/form'
 import { useFeedback } from '@/components/ui/feedback'
 import { useCanEditLibrary } from '@/app/libraryAccess'
+import { useFeatures } from '@/app/plugins'
 import { Chip, EmptyState, PageHeader, SectionHeader } from '@/components/ui/primitives'
 import { countDocFolder, createDocFolder, deleteDocFolder, moveDocFolder, renameDocFolder } from '@/data/docs'
 import { useDocFolders, useDocs } from '@/data/hooks'
@@ -77,6 +79,7 @@ export function DocsPage() {
   const folders = useDocFolders()
   const { confirm, toast } = useFeedback()
   const canEdit = useCanEditLibrary()
+  const features = useFeatures()
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState<StatusFilter>('all')
@@ -136,7 +139,7 @@ export function DocsPage() {
   const header = (
     <PageHeader
       title={folder?.name ?? 'Docs'}
-      subtitle={folder ? count(itemsIn(folder.id), 'item') : `${count(docs.length, 'doc')} · save Markdown and read it like a README`}
+      subtitle={folder ? count(itemsIn(folder.id), 'item') : `${count(docs.length, 'doc')} · notes and summaries to read`}
       actions={
         canEdit && (
           <>
@@ -176,7 +179,7 @@ export function DocsPage() {
       {scope.length > 0 && (
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-3">
-            <label className="flex h-10 min-w-50 flex-1 items-center gap-2 rounded-img border border-line bg-main px-3 text-body text-muted transition-[border-color,box-shadow] hover:border-line-strong focus-within:border-sage-dot focus-within:ring-3 focus-within:ring-sage-dot/15">
+            <label className="flex h-(--control-md) min-w-50 flex-1 items-center gap-2 rounded-img border border-line bg-main px-3 text-body text-muted transition-[border-color,box-shadow] hover:border-line-strong focus-within:border-accent focus-within:ring-3 focus-within:ring-accent/15">
               <Search size={16} strokeWidth={1.8} aria-hidden />
               <input
                 type="search"
@@ -259,14 +262,21 @@ export function DocsPage() {
                 icon={<FileText size={20} strokeWidth={1.6} />}
                 title={folder ? 'This folder is empty' : 'No docs yet'}
                 action={
-                  canEdit && (
+                  !canEdit ? (
+                    !folder &&
+                    features.some((f) => f.id === 'stories') && (
+                      <Link to="/stories" className={buttonClass({ variant: 'primary' })}>
+                        Read a story
+                      </Link>
+                    )
+                  ) : (
                     <Button variant="soft" icon={<Plus size={16} strokeWidth={1.8} />} onClick={() => navigate(folderId ? `/docs/new?folder=${folderId}` : '/docs/new')}>
                       New doc
                     </Button>
                   )
                 }
               >
-                {canEdit ? 'Paste your Markdown text and read it like a README.' : 'Docs to read show up here once an Admin adds them.'}
+                {canEdit ? 'Paste a text, such as notes or a grammar summary, and read it here as a clean page.' : 'Notes and summaries show up here once an Admin adds them. A story is a good read until then.'}
               </EmptyState>
             </div>
           )}

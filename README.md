@@ -17,7 +17,7 @@ An app for learning German, French and English on the web and Android, for you o
 
 </div>
 
-Lernzeit is a study app for learning German, French and English, alone or in a small group (up to about 50 people). You study one [Learning language](docs/languages.md) at a time and switch with tabs; English is explained in Arabic, German and French in English. It has flashcards with spaced repetition, a focus timer with daily goals, short stories to read with your own words, a grammar course, speaking questions, a Markdown docs reader, a task board and a study history. It runs as a web app you can install as a PWA and as an Android app. Both keep an offline copy and sync through a Cloudflare Worker that you deploy to your own account. The same Worker runs a remote MCP server, so Claude on the web, on your phone or in Claude Code can make cards, stories and grammar lessons straight into the Library.
+Lernzeit is a study app for learning German, French and English, alone or in a small group (up to about 50 people). You study one [Learning language](docs/languages.md) at a time and switch in Settings (on Android, with tabs); English is explained in Arabic, German and French in English. It has flashcards with spaced repetition, a focus timer with daily goals, short stories to read with your own words, a grammar course, speaking questions, training for genders, story recall, speaking and similar sounds, a Markdown docs reader, a task board and a study history. It runs as a web app you can install as a PWA and as an Android app. Both keep an offline copy and sync through a Cloudflare Worker that you deploy to your own account. The same Worker runs a remote MCP server, so Claude on the web, on your phone or in Claude Code can make cards, stories and grammar lessons straight into the Library.
 
 Everyone with an account is a **User**, and every User is an **Admin** or a **Normal user** ([GLOSSARY.md](GLOSSARY.md)):
 
@@ -93,7 +93,7 @@ flowchart LR
 4. **Ask for any grammar rule.** Say *"Explain the Dativ and give me 12 exercises"*. Claude adds a grammar topic with the rule, tables, examples you can listen to, and exercises of four kinds, each with a one-line *why*.
 5. **Speak about your life.** Claude adds speaking questions like the ones in an exam, with a suggested answer. You write your own answer once, then answer from memory and compare.
 
-Everything also works without AI. You can type your own cards, stories, questions and grammar, and the German starter in the cloud Library gives you 898 words, 107 stories, 44 questions and 27 grammar topics on day one. The French and English Starters are smaller ([Starter content](#starter-content)).
+Everything also works without AI. You can type your own cards, stories, questions and grammar, and the German starter in the cloud Library gives you 1,163 cards, 115 stories, 50 questions and 31 grammar topics on day one. The French and English Starters are smaller ([Starter content](#starter-content)).
 
 ### What you can ask Claude
 
@@ -150,7 +150,7 @@ The Android app uses the Lime design: a light grey canvas, a lime accent (`#D4F2
 
 | Feature | Web / PWA | Android |
 |---|---|---|
-| Today: goals per topic, sessions, word of the day, tasks due | Yes | Yes |
+| Today: the day plan, goals per topic, sessions, word of the day, tasks due | Yes | Yes |
 | Focus timer: countdown, Pomodoro, free | Yes | Yes (the end rings as a notification, also with the app closed) |
 | Flashcards: decks, editor, quick add, search | Yes | Yes (Cards tab) |
 | Practice sessions and practice history | Yes | Yes |
@@ -158,6 +158,7 @@ The Android app uses the Lime design: a light grey canvas, a lime accent (`#D4F2
 | Grammar: course, exercises, review | Yes | Yes |
 | Sentences: your own, saved by Claude, with a note on every word | Yes | Yes |
 | Questions: speaking practice | Yes | Yes |
+| Train: Genders, Story recall, Speak and Sounds | Yes | No |
 | Docs: Markdown in folders | Yes | Yes |
 | CSV import, backup and restore (import and restore for Admins) | Yes | Yes |
 | Reset my Progress | Yes | Yes |
@@ -321,7 +322,7 @@ Every grant carries the time its User's password was set (`passwordSetAt`, from 
 
 | Limit | Value | Where |
 |---|---|---|
-| Failed password tries, shared by app sign-in and `/authorize` | 10 per address in 15 minutes | `worker/src/auth.ts` |
+| Failed password tries, shared by app sign-in and `/authorize` | 10 per address in 15 minutes (an IPv6 address counts as its /64 network), and 20 per address and email in an hour | `worker/src/auth.ts` |
 | Client registrations | 10 per address an hour | `REGISTER_LIMIT` in `worker/src/rateLimit.ts` |
 | Openings and submissions of `/authorize` | 30 per address in 15 minutes | `AUTHORIZE_LIMIT` in `worker/src/rateLimit.ts` |
 | KV-writing sign-in steps from all addresses together | 200 a day | `SIGN_IN_BUDGET` in `worker/src/rateLimit.ts` |
@@ -417,7 +418,7 @@ Windows PowerShell 5.1 has no `&&`: run the four commands one after another, or 
 | `npm start` | Builds if the code changed, then serves and opens the production build (the same as `lz`) |
 | `npm run worker:dev` | Runs the Worker locally on http://127.0.0.1:8787 with a local database |
 | `npm run cloud:owner` | Makes an email an Admin with a new password (`-- --local` for the local database) |
-| `npm run cloud:starter -- fr` | Adds the French (or `en`, English) Starter's new records to the Library (`--local` for the local database) |
+| `npm run cloud:starter -- fr` | Adds the French (or `en`, `de`) Starter's new records to the Library (`--local` for the local database) |
 | `npm test` | Runs every workspace's tests |
 | `npm run lint` | Runs ESLint |
 | `npm run typecheck` | Runs the TypeScript compiler on every workspace |
@@ -507,7 +508,8 @@ The Android `versionCode` is derived from `version` in `mobile/package.json`, so
 │   ├── data/           Database actions and React hooks
 │   ├── db/             Dexie schema
 │   ├── features/       One folder per page: today, timer, flashcards, grammar, stories,
-│   │                   questions, docs, history, board, settings, login
+│   │                   sentences, questions, genders, recall, speak, sounds, docs,
+│   │                   history, board, settings, login, welcome
 │   ├── languages/      The German pack (A1, A2, B1)
 │   ├── lib/            Pure logic: speech, image resizing
 │   └── sync/           Outbox, sync engine, account, first-sign-in merge
@@ -523,7 +525,7 @@ The Android `versionCode` is derived from `version` in `mobile/package.json`, so
 │   ├── src/            Screens' parts, the SQLite store, sync, account, theme
 │   ├── plugins/        Release signing for prebuild
 │   └── scripts/        build-apk
-├── docs/               How each part works, plus design specs in docs/superpowers/specs
+├── docs/               How each part works, the audits, plus design specs in docs/superpowers/specs
 ├── public/             Icons and the German, French and English Starters that cloud:owner puts in the Library
 ├── scripts/            cloud-owner, cloud-starter, make-starter and starter-review
 ├── bin/                The lz command
@@ -546,12 +548,14 @@ Tests sit next to the code they test, as `*.test.ts`.
 
 | Page | What it does |
 |---|---|
-| Today | Progress per topic with time left, today's sessions, flashcard practice time, word of the day, tasks due today |
+| Today | The day plan (review your words, read a story, practise grammar, answer questions), progress per topic with time left, today's sessions, flashcard practice time, word of the day, tasks due today |
 | Focus timer | Countdown, Pomodoro and free mode. Keeps running through a refresh, a closed tab or a sleeping phone |
-| Flashcards | Your decks, each practised whole in the directions you pick, practice history, word, sentence and cloze cards, typing and listening modes |
-| Grammar | A course in each Learning language: topics with the rule, examples and explained exercises of four kinds, a path with progress, and spaced review. German's starter has 27 topics from A1 to B1 and 384 exercises |
-| Stories | Short stories read with your decks: words light up by how well you know them, and any word can become a card |
-| Questions | Speaking questions: write your own answer once, then answer from memory and compare |
+| Flashcards | Your decks, the daily review, extra practice in the directions and length you pick, practice history, word, sentence and cloze cards, typing and listening modes |
+| Grammar | A course in each Learning language: topics with the rule, examples and explained exercises of four kinds, a path with progress, and spaced review. German's starter has 31 topics from A1 to B1 and 421 exercises |
+| Stories | Short stories read with your decks, with one to start with: words light up by how well you know them, and any word shows what it means |
+| Sentences | Your own sentences, saved by Claude with a note on every word |
+| Questions | Speaking questions, 5 a round: answer, compare with your own answer or the example, and say whether it was right |
+| Genders, Story recall, Speak, Sounds | The **Train** group: nouns by their ending, the missing words of a story you read, one answer said three times, and two similar sounds ([docs/training.md](docs/training.md)) |
 | Docs | Markdown in nested folders, read like a README. Pinned and recent docs, tags, read status, search |
 | History | Week calendar, 16-week heatmap, streaks, hours per topic and flashcard stats |
 | Board | Backlog, To do, Doing and Done, with drag and drop on desktop and touch |
@@ -574,12 +578,16 @@ Press <kbd>/</kbd> anywhere to search cards, tasks and docs.
 <summary><b>Flashcards</b></summary>
 <br />
 
-- Tabs under the title switch between German, French and English (on the web and Android). Grammar, Stories, Sentences, Questions, Today and the web's History have the same tabs. Each deck belongs to one of them, and everything on the page follows the switch. Goals, study time, tasks and docs are the same in all three. [docs/languages.md](docs/languages.md) has the rules.
+- **Settings → Learning language** switches between German, French and English. On Android, tabs on Today, Flashcards, Grammar, Stories, Sentences and Questions do. Each deck belongs to one of them, and everything on the page follows the switch. Goals, study time, tasks and docs are the same in all three. [docs/languages.md](docs/languages.md) has the rules.
 - Word, sentence and cloze cards (`Der Hund {{spielt}} im Garten.`), coloured by gender: <b>der</b> blue, <b>die</b> red, <b>das</b> green. French masculine and feminine nouns take der's and die's colours, and English has none.
-- Deck tabs fit on one line; the rest sit behind a **more** button that opens a deck search (case, accents and ß don't matter). There are no due counts.
-- **Practise deck** asks which directions to take: Image → German, English → German, German → English or Cloze (the labels name the two languages of the card, such as Arabic → English). The session asks every card in those directions, and your rating says when it comes back: **Again** 3 cards later, **Hard** 8, **Good** 15, and **Easy** not again. The session ends once every card is rated **Easy**. Ratings are still kept with FSRS ([ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs)).
+- Deck tabs fit on one line; the rest sit behind a **more** button that opens a deck search (case, accents and ß don't matter). The cards are in deck order.
+- **Review today's words** asks what FSRS has due today and up to 10 new words a day over all decks, in rounds of at most 30 cards. It is the first step of the day plan on Today, and also takes one open deck. A new word brings in one direction a day, so it is one question on its first day and not three; the next directions come on later days, at most 20 a day.
+- **A word you meet for the first time** says **New word** and has three answers: **New to me** (saved as Again), **I knew it** (saved as Good) and **Too easy** (saved as Easy). After that they are **Again**, **Good** and **Easy**. Each says when the card comes back.
+- **A word that keeps slipping** (forgotten 8 times) says so and shows its example sentence.
+- **Extra practice** asks more, due or not, from the open deck or every deck, in the directions you tick (a picture, English → German, German → English or a gap; the labels name the two languages of the card, such as Arabic → English) and as 20, 50 or all questions. Your rating says when a card comes back in the round: **Again** 3 cards later, **Good** 15, and **Easy** not again. The round ends once every card is rated **Easy**. Ratings are kept with FSRS ([ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs)): the first rating of a known card on a day sets how well it is known, and a better one later that day moves it out by 2 days at most. **Again** always counts.
+- **After a round** you see the words rated Again, and the next step of the day plan.
 - **Practice history** saves every session after each rating, so one you leave half-way counts too: start and end, time on the cards (at most two minutes a card), reviews and how many were right, and the time per deck.
-- **Select** lets you tick cards across decks and practise only those.
+- **Pick cards** lets you tick cards across decks and practise only those.
 - After a card, the next one is always a different word. A word repeats only when it is the last one left.
 - Typing mode accepts small slips (`ue` for `ü`, a missing umlaut, lowercase, a missing article), then shows the exact spelling with the wrong letters marked. French and English have rules of their own, such as *oe* for *œ* and British or American spelling ([docs/languages.md](docs/languages.md#checking-answers)). Listening mode plays the word and you type what you hear, at 0.6×, 0.8×, 1× or 1.2×.
 - German, French and English are each read by a voice of the browser or phone, chosen per language in Settings. A language the device has no voice for is never read with another one's: the speaker button says "No French voice on this device". Once the owner sets an OpenRouter key and voices in the Worker, a User can pick OpenRouter for a language instead: Library audio is made once and kept in the cloud for everyone, each User may have 20,000 characters of new audio a day, and the device voice reads whenever OpenRouter cannot. [docs/voice.md](docs/voice.md) explains it, and [docs/cloud.md](docs/cloud.md#openrouter-voices) how to set it up.
@@ -592,11 +600,11 @@ Press <kbd>/</kbd> anywhere to search cards, tasks and docs.
 <summary><b>Grammar</b></summary>
 <br />
 
-- German's starter has 27 topics from A1 to B1 in seven sections, each with the rule and its tables, examples you can listen to, and 12 to 16 exercises: 384 in all. French's has 7 topics and English's 6, for A1 and A2.
+- German's starter has 31 topics from A1 to B1 in seven sections, each with the rule and its tables, examples you can listen to, and 9 to 16 exercises: 421 in all. French's has 21 topics and English's 22, also from A1 to B1.
 - Four kinds of exercise: fill the gap, find the mistake, put the words in order, and write the sentence.
 - Every answer is explained, and **Ask Claude why** opens a Claude chat with the exercise, your answer and the rule.
 - Topics are ordered by level with a ring that fills as you learn them. A topic is mastered at 80% of its exercises.
-- A wrong answer comes back in the same round and again minutes later; right answers come back after 1, 3, 7, 16, 35 and 75 days.
+- A round shows how many questions are done and never grows. It repeats up to 4 exercises from older topics. A wrong answer comes back once in the same round, and in the review from 10 minutes later; right answers come back after 1, 3, 7, 16, 35 and 75 days.
 - Topics that fit your cards also drill your own words: your nouns' genders and plurals, and your verbs in Präsens, Präteritum and Perfekt from each card's conjugation. French and English cards have drills of their own ([docs/languages.md](docs/languages.md#drills-on-your-own-cards)).
 - `ue` for `ü` and lowercase are accepted, but a missing umlaut is wrong. French and English answers follow their own rules. [docs/grammar.md](docs/grammar.md) has the details.
 
@@ -608,7 +616,8 @@ Press <kbd>/</kbd> anywhere to search cards, tasks and docs.
 
 - Words from your decks are highlighted by how well you know them: yellow for new, green for learning, a thin underline once known. Nouns take their gender colour.
 - Words are found in their forms too: plurals, verb endings, past tenses, adjective endings, *im* for *in*, *ihn* for *er*. French and English stories are read by their own forms ([docs/stories.md](docs/stories.md#french-and-english)).
-- Tap a word to see its card. A word that is not in a deck can be added in one step, with the story's sentence as its example.
+- **Start here** is the one story to read now; the others come easiest first, by level.
+- Tap a word to see what it means in this story, and its card. A word with neither shows what its sentence means and a dictionary link. An Admin can add it to a deck in one step, with the story's sentence as its example.
 - A bar shows how much of the story you know. Reading is easy from about 95% known.
 - **Write with AI** builds a prompt from the decks you tick, at your level and theme, with 89 theme ideas in 16 groups for each Learning language. [docs/stories.md](docs/stories.md) explains how words are matched.
 
@@ -618,7 +627,7 @@ Press <kbd>/</kbd> anywhere to search cards, tasks and docs.
 <summary><b>Questions, Docs, History and Board</b></summary>
 <br />
 
-- **Questions** have the question, its meaning, your own answer and a suggested answer, grouped in sets. You type your answer from memory and compare; every answer you type is kept, so you can see it improve. There is no grading. [docs/questions.md](docs/questions.md)
+- **Questions** have the question, its meaning, your own answer and a suggested answer, grouped in sets. You type your answer from memory; the words that differ are marked, and you say whether it was right. Every answer you type is kept, so you can see it improve. [docs/questions.md](docs/questions.md)
 - **Docs** read like a GitHub README: tables, task lists, highlighted code with a Copy button, images and a table of contents. A doc reopens where you stopped. [docs/docs.md](docs/docs.md)
 - **History** has a week calendar (zoom with <kbd>Ctrl</kbd> + wheel), a day view, a 16-week heatmap, streaks, hours per topic and flashcard stats. A changed goal applies from that day on, so past days keep their goal.
 - **Board** has four columns with drag and drop on desktop and touch, and filters by topic, priority or **Today**.
@@ -633,13 +642,15 @@ Press <kbd>/</kbd> anywhere to search cards, tasks and docs.
 |---|---|---|
 | <kbd>/</kbd> | Anywhere | Search cards, tasks and docs |
 | <kbd>Space</kbd> | Focus timer | Start or pause |
-| <kbd>Space</kbd> | Review | Show the answer, then press again to rate it Good |
-| <kbd>1</kbd> to <kbd>4</kbd> | Review | Rate Again, Hard, Good or Easy |
+| <kbd>Space</kbd> | Review | Show the answer, then press again for the main answer (Good, or New to me on a new word) |
+| <kbd>1</kbd> to <kbd>3</kbd> | Review | Rate Again, Good or Easy; on a new word they are New to me, I knew it and Too easy |
 | <kbd>Z</kbd> | Review | Undo the last rating |
 | <kbd>Esc</kbd> | Review | Back to the library |
 | <kbd>1</kbd> to <kbd>4</kbd> | Grammar practice | Pick a choice; der, die, das are always 1, 2, 3 |
 | <kbd>Enter</kbd> | Grammar and Questions practice | Check the answer, then go to the next question |
 | <kbd>Backspace</kbd> | Grammar practice | Take back the last word when putting words in order |
+| <kbd>1</kbd> to <kbd>3</kbd> | Questions practice | Say whether your answer was right |
+| <kbd>1</kbd> to <kbd>3</kbd> | Genders and Sounds | Pick an answer |
 | <kbd>Shift</kbd> + <kbd>Enter</kbd> | Questions practice | New line in your answer |
 | <kbd>Ctrl</kbd> + wheel | History week | Zoom the calendar |
 
@@ -651,9 +662,9 @@ Reminders and end-of-timer notifications in the web app use the browser's Notifi
 
 You can study the ready-made Starters, let Claude build your decks, or both.
 
-The starter is in the cloud Library from the start: `npm run cloud:owner` puts it there when it sets up the first Admin of a fresh database, so every User finds it after signing in. It holds 898 words and phrases in 52 decks, 107 short stories, 44 speaking questions and 27 grammar topics, all with no history ([public/starter/german.json](public/starter/german.json)). The apps themselves offer and add no starter.
+The starter is in the cloud Library from the start: `npm run cloud:owner` puts it there when it sets up the first Admin of a fresh database, so every User finds it after signing in. It holds 1,163 words and phrases in 69 decks, 115 short stories, 50 speaking questions and 31 grammar topics, all with no history ([public/starter/german.json](public/starter/german.json)). The apps themselves offer and add no starter.
 
-French and English start smaller, from the old language packs: each has 145 cards (120 words and 25 sentences) in 2 decks, 5 stories, 16 questions and 6 or 7 grammar topics, for A1 and A2 ([public/starter/french.json](public/starter/french.json), [public/starter/english.json](public/starter/english.json)). A new database gets them with the German one. An older one gets them with `npm run cloud:starter -- fr` and `-- en`, which add only what was never in the Library ([docs/cloud.md](docs/cloud.md#add-the-french-or-english-starter)). Before they go in, the owner reads their review tables in [docs/starters/](docs/starters/).
+French has 885 cards in 49 decks and English 877 in 48, by theme (family, food, travel, verbs, colours and so on), each with 13 stories and 28 questions, and 21 and 22 grammar topics, from A1 to B1 ([public/starter/french.json](public/starter/french.json), [public/starter/english.json](public/starter/english.json)). A new database gets them with the German one. An older one gets what is new with `npm run cloud:starter -- fr`, `-- en` and `-- de`, which add only what was never in the Library, and once sort the two decks of the first version into the new ones ([docs/cloud.md](docs/cloud.md#add-a-starters-new-records)). Before they go in, the owner reads their review tables in [docs/starters/](docs/starters/). No native speaker has read the Starters yet; [the Starter audit](docs/starters/audit-2026-12-26.md) lists what to check, and the corrections an Admin makes by hand in a Library that exists.
 
 To bring your own cards (as an Admin), ask Claude, import a CSV into the current Learning language (`text, meaning`, or the languages' names such as `german, english`, `french, english` or `english, arabic`, plus optional `kind`, `gender`, `plural`, `feminine`, `example`, `example_meaning`, `tags`, `deck`, `emoji`, `verb_forms`, `present`, `past`, `perfect` and `future`; the **CSV template** button gives the current language's file), import a card pack (JSON with `"format": "lernzeit-cards"`, each deck naming its `language`, German when it names none), or type them in the editor. Both file kinds import in **Settings → Decks → Import**. The rules are in [docs/languages.md](docs/languages.md#backups-and-csv-import).
 
@@ -685,6 +696,8 @@ node scripts/make-starter.ts path/to/lernzeit-backup.json
 - [docs/mcp.md](docs/mcp.md): connecting Claude, the tools, disconnecting, the redirect allowlist
 - [docs/android.md](docs/android.md): building, signing and installing the Android app
 - [docs/grammar.md](docs/grammar.md), [docs/stories.md](docs/stories.md), [docs/questions.md](docs/questions.md), [docs/docs.md](docs/docs.md), [docs/languages.md](docs/languages.md), [docs/voice.md](docs/voice.md): how each part of the app works
-- [docs/journal.md](docs/journal.md), [docs/speaking.md](docs/speaking.md) and [docs/sentences.md](docs/sentences.md): three planned features
+- [docs/sentences.md](docs/sentences.md) and [docs/training.md](docs/training.md): Sentences, and the four features under Train with the research behind them
+- [docs/journal.md](docs/journal.md) and [docs/speaking.md](docs/speaking.md): planned features
+- [docs/audit-2026-12-26.md](docs/audit-2026-12-26.md), [docs/audit-2026-12-24.md](docs/audit-2026-12-24.md) and [the Starter audit](docs/starters/audit-2026-12-26.md): what was found, what was fixed and what is open
 - [docs/superpowers/specs/2026-11-21-mobile-app-and-cloud-design.md](docs/superpowers/specs/2026-11-21-mobile-app-and-cloud-design.md): the design of the phone app and the cloud
 - [design/](design/): the original design mockups

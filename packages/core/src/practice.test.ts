@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { PracticeRun } from './types'
-import { addDeckTime, addRating, countRatings, formatLastPractised, formatPracticeTime, inPlan, percentCorrect, planHref, practiceTotals, readPlan, runPart, totalsByDeck } from './practice'
+import type { Grade, PracticeRun } from './types'
+import { addDeckTime, addMissed, addRating, countRatings, formatLastPractised, formatPracticeTime, inPlan, percentCorrect, planHref, practiceTotals, readPlan, roundSizes, runPart, totalsByDeck, type ReviewPlan } from './practice'
 
 describe('rating counts', () => {
   it('moves a card to its latest rating when it comes back', () => {
@@ -96,5 +96,28 @@ describe('practice sessions', () => {
     expect(formatLastPractised(new Date(2026, 10, 3, 8, 0).getTime(), now)).toBe('Today')
     expect(formatLastPractised(new Date(2026, 10, 2, 23, 0).getTime(), now)).toBe('Yesterday')
     expect(formatLastPractised(new Date(2026, 9, 28, 12, 0).getTime(), now)).toBe('28 Oct')
+  })
+})
+
+describe('a shorter round', () => {
+  it('offers 20, 50 and every question, and no length the deck does not reach', () => {
+    expect(roundSizes(1245)).toEqual([20, 50, 1245])
+    expect(roundSizes(50)).toEqual([20, 50])
+    expect(roundSizes(20)).toEqual([20])
+    expect(roundSizes(3)).toEqual([3])
+  })
+
+  it('keeps its length in the address, and ignores one that is no number of questions', () => {
+    const plan: ReviewPlan = { deckIds: ['a'], directions: [], scope: 'all', size: 20 }
+    expect(planHref(plan, [])).toBe('/flashcards/review?decks=a&cards=all&size=20')
+    expect(readPlan(new URLSearchParams('decks=a&cards=all&size=20'))).toEqual(plan)
+    for (const size of ['0', '-3', '2.5', 'many', '']) expect(readPlan(new URLSearchParams(`size=${size}`)).size).toBeUndefined()
+  })
+})
+
+describe('the words to look at again', () => {
+  it('are those rated Again or Hard at any time, once each, whatever they were rated later', () => {
+    const rated: [string, Grade][] = [['a', 3], ['b', 1], ['c', 2], ['b', 3], ['c', 1], ['d', 4]]
+    expect(rated.reduce<string[]>((missed, [id, grade]) => addMissed(missed, id, grade), [])).toEqual(['b', 'c'])
   })
 })

@@ -98,7 +98,7 @@ function DayView({ day }: { day: string }) {
 
       {words.length > 8 && (
         <div className="flex items-center gap-3">
-          <label className="flex h-10.5 min-w-0 flex-1 items-center gap-2 rounded-row border border-transparent bg-field px-3 text-muted transition-[background-color,border-color,box-shadow] hover:bg-track focus-within:border-sage-dot focus-within:bg-main focus-within:ring-3 focus-within:ring-sage-dot/15 sm:max-w-72">
+          <label className="flex h-(--control-md) min-w-0 flex-1 items-center gap-2 rounded-row border border-transparent bg-field px-3 text-muted transition-[background-color,border-color,box-shadow] hover:bg-track focus-within:border-accent focus-within:bg-main focus-within:ring-3 focus-within:ring-accent/15 sm:max-w-72">
             <Search size={15} strokeWidth={1.8} aria-hidden />
             <input
               type="search"

@@ -78,11 +78,16 @@ it('switches the screens with tabs, whichever device it was made on', async () =
 
 it('runs an open round to its end in its language, then shows the new one', async () => {
   await open('/flashcards')
-  await press('Practise all decks')
-  await press('Start')
+  await press('Extra practice: all decks')
+  await press('Start 1 question')
   expect(await screen.findByText('0 done · 1 left')).toBeTruthy()
   await switchElsewhere('de')
   expect(screen.getByText('0 done · 1 left')).toBeTruthy()
+  expect(screen.getAllByText(/ · in French$/)).not.toHaveLength(0)
+  await press('Show answer')
+  // A new word comes back once before it is done, still in French.
+  await press(/^I knew it, /)
+  expect(await screen.findByText('1 done · 1 left', {}, { timeout: 3000 })).toBeTruthy()
   expect(screen.getAllByText(/ · in French$/)).not.toHaveLength(0)
   await press('Show answer')
   await press(/^Easy, /)

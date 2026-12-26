@@ -10,6 +10,7 @@ import { act, createElement, type ReactElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db, LernzeitDB } from '@/db/db'
 import { uniformGoals } from '@lernzeit/core/goals'
+import { signedIn } from '@/test/cloud'
 import { createTestServer, type TestServer } from '@/test/syncServer'
 import { renderPage, type Screen, type Viewer } from '@/test/screen'
 import { createPrivateTopic, createTopic } from '@/data/topics'
@@ -30,6 +31,7 @@ let counter = 0
 /** Syncs this browser (`db`) as `user`. */
 async function syncHere(user: 'owner' | 'sam') {
   server.signInAs(user, user === 'owner' ? 'admin' : 'normal')
+  await signedIn(db)
   await syncNow(db)
 }
 
@@ -42,10 +44,12 @@ beforeEach(async () => {
   other = new LernzeitDB(`pickers-sam-${counter++}`)
   await createTopic({ name: 'Deutsch', color: 'blue', goals: uniformGoals(30) }, admin)
   server.signInAs('owner', 'admin')
+  await signedIn(admin)
   await syncNow(admin)
   await admin.delete()
   await createPrivateTopic({ name: 'Gym', color: 'clay', goals: uniformGoals(20) }, other)
   server.signInAs('sam', 'normal')
+  await signedIn(other)
   await syncNow(other)
 })
 

@@ -34,32 +34,106 @@ export interface MeaningPart {
   italic?: boolean
 }
 
-/**
- * A run of English words or digits: from a Latin letter or digit to the last one, with the spaces and
- * apostrophes between. Digits count too, so they keep the English font.
- */
-const LATIN_RUN = /[\p{Script=Latin}\d](?:[\p{Script=Latin}\d '’-]*[\p{Script=Latin}\d])?/gu
+/** A piece of a meaning that runs in one direction. A `latin` run is shown left to right as one unit, bold words and all. */
+export interface MeaningRun {
+  latin?: true
+  parts: MeaningPart[]
+}
+
+const LATIN_WORD = /[\p{Script=Latin}\d]+/gu
+/** What ends a run of English: Arabic letters, digits or punctuation, a semicolon, or a colon before a space ("do: Who lives here?"). */
+const ENDS_RUN = /[\p{Script=Arabic}\u0600-\u06FF;]|:\s/u
 
 /**
- * Arabic text split into what is shown in one direction. **Bold** English becomes one part with its
- * own punctuation; other English is cut at its first and last letter, so the Arabic punctuation
- * around it stays Arabic.
+ * Arabic text split into what runs in one direction. An English sentence is one run with its bold
+ * words, commas and brackets inside it: as several, right-to-left order would turn them around
+ * ("I am **not** tired" would read "tired not I am"). The full stop after a run is the Arabic
+ * sentence's, unless the run is an example sentence of its own.
  */
-export function meaningParts(text: string): MeaningPart[] {
-  const parts: MeaningPart[] = []
-  for (const inline of parseInline(text)) {
-    const style = { ...(inline.bold ? { bold: true } : {}), ...(inline.italic ? { italic: true } : {}) }
-    if (inline.bold && !hasArabic(inline.text)) {
-      parts.push({ text: inline.text, latin: true, ...style })
-      continue
-    }
-    let at = 0
-    for (const m of inline.text.matchAll(LATIN_RUN)) {
-      if (m.index > at) parts.push({ text: inline.text.slice(at, m.index), ...style })
-      parts.push({ text: m[0], latin: true, ...style })
-      at = m.index + m[0].length
-    }
-    if (at < inline.text.length) parts.push({ text: inline.text.slice(at), ...style })
+export function meaningRuns(text: string): MeaningRun[] {
+  const inlines: (MeaningPart & { start: number; end: number })[] = []
+  let plain = ''
+  for (const { text: piece, bold, italic } of parseInline(text)) {
+    inlines.push({ text: piece, ...(bold ? { bold } : {}), ...(italic ? { italic } : {}), start: plain.length, end: plain.length + piece.length })
+    plain += piece
   }
-  return parts
+
+  const runs: MeaningRun[] = []
+  const add = (start: number, end: number, latin: boolean) => {
+    if (start >= end) return
+    const parts = inlines.flatMap(({ start: from, end: to, ...style }) => {
+      const piece = plain.slice(Math.max(from, start), Math.min(to, end))
+      return from < end && to > start ? [{ ...style, text: piece, ...(latin ? { latin } : {}) }] : []
+    })
+    runs.push({ ...(latin ? { latin } : {}), parts })
+  }
+  let at = 0
+  for (const { start, end } of latinRanges(plain, inlines)) {
+    add(at, start, false)
+    add(start, end, true)
+    at = end
+  }
+  add(at, plain.length, false)
+  return runs
+}
+
+/** The same text as one flat list of parts. A part does not know its neighbours: to show it, use `meaningRuns`. */
+export function meaningParts(text: string): MeaningPart[] {
+  return meaningRuns(text).flatMap((run) => run.parts)
+}
+
+interface Range {
+  start: number
+  end: number
+}
+
+/** Where the English runs are: words, and **bold** English with its own punctuation, joined when only neutral text is between them. */
+function latinRanges(plain: string, inlines: (MeaningPart & Range)[]): Range[] {
+  const pieces: Range[] = [
+    ...[...plain.matchAll(LATIN_WORD)].map((m) => ({ start: m.index, end: m.index + m[0].length })),
+    ...inlines.filter((i) => i.bold && !hasArabic(i.text)).map(({ start, end }) => ({ start, end })),
+  ].sort((a, b) => a.start - b.start)
+
+  const ranges: Range[] = []
+  for (const piece of pieces) {
+    const last = ranges.at(-1)
+    if (last && joins(plain, last.end, piece.start)) last.end = Math.max(last.end, piece.end)
+    else ranges.push({ ...piece })
+  }
+  return ranges.map((range) => withEdges(plain, range))
+}
+
+/** Whether the text between two English pieces belongs to one run. A bracket does only when its whole pair holds no Arabic. */
+function joins(plain: string, from: number, to: number): boolean {
+  if (from >= to) return true
+  if (ENDS_RUN.test(plain.slice(from, to))) return false
+  for (let i = from; i < to; i++) {
+    if (plain[i] === '(') {
+      const close = plain.indexOf(')', i)
+      if (close < 0 || ENDS_RUN.test(plain.slice(i, close))) return false
+    } else if (plain[i] === ')') {
+      const open = plain.lastIndexOf('(', i)
+      if (open < 0 || ENDS_RUN.test(plain.slice(open, i))) return false
+    }
+  }
+  return true
+}
+
+/** A run with the marks at its edges that are its own: the dash of "-ing", the other half of a bracket pair, and the end of a sentence. */
+function withEdges(plain: string, { start, end }: Range): Range {
+  if (/(^|[\s(])-$/.test(plain.slice(0, start))) start--
+  const inside = plain.slice(start, end)
+  const open = inside.split('(').length - inside.split(')').length
+  if (open > 0 && plain[end] === ')') end++
+  if (open < 0 && plain[start - 1] === '(') start--
+  // An Arabic question ends in "؟", so "?" is the English one's.
+  const mark = /^[?!…]+/.exec(plain.slice(end))
+  if (mark) end += mark[0].length
+  else if (plain[end] === '.' && isExampleSentence(plain, start, end)) end++
+  return { start, end }
+}
+
+/** Several words from a capital letter, right after a colon or the end of a sentence: "للنفي نضيف not: I am not tired." */
+function isExampleSentence(plain: string, start: number, end: number): boolean {
+  return /^\p{Lu}.*\s/u.test(plain.slice(start, end)) && /(^|[:.?!؟(/])$/.test(plain.slice(0, start).trimEnd())
 }

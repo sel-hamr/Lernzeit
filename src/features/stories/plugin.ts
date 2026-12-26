@@ -4,6 +4,7 @@ import { definePlugin } from '@/app/plugin'
 
 export const storiesPlugin = definePlugin({
   id: 'stories',
+  group: 'Learn',
   label: 'Stories',
   short: 'Stories',
   icon: BookOpen,

@@ -6,7 +6,7 @@
 import { Hono } from 'hono'
 import { createMiddleware } from 'hono/factory'
 import type { Role } from '@lernzeit/core/roles'
-import { requireUser } from './auth.ts'
+import { forgetFailedTries, requireUser } from './auth.ts'
 import { normalEmail } from './email.ts'
 import type { AppEnv } from './env.ts'
 import { jsonFields, requireJson } from './http.ts'
@@ -65,6 +65,7 @@ manageUsers.post('/:id/password', requireJson, async (c) => {
   const next = readNewPassword((await jsonFields(c)).password)
   if (!next.ok) return c.json({ error: next.problem }, 400)
   if (!(await setPassword(c.env.DB, c.req.param('id'), next.password))) return c.json(NO_SUCH_USER, 404)
+  await forgetFailedTries(c.env.DB, c.req.param('id'))
   return c.body(null, 204)
 })
 

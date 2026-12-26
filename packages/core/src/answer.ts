@@ -235,7 +235,9 @@ const MEANING_SEPARATOR = /[,;/،؛]/
  */
 export function checkMeaning(typed: string, meaning: string, language: AnswerLanguage): CheckResult {
   const bare = (s: string) => (language === 'en' ? s.trim().replace(ENGLISH_LEAD, '') : s)
-  const options = meaning.split(MEANING_SEPARATOR).map((s) => s.trim()).filter(Boolean)
+  // A hint in brackets helps to tell two cards apart, so it may be left out: "you" for "you (informal)".
+  const plain = meaning.replace(/\s*\([^()]*\)/g, '')
+  const options = [...meaning.split(MEANING_SEPARATOR), plain, ...plain.split(MEANING_SEPARATOR)].map((s) => s.trim()).filter(Boolean)
   const best = bestCheck([meaning, ...options].map((o) => checkAnswer(bare(typed), bare(o), { language })))
   return { ...best, diff: diffChars(tidy(typed), tidy(meaning)) }
 }

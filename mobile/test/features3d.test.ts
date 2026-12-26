@@ -40,7 +40,7 @@ describe('stories', () => {
     expect(annotated.coverage.words).toBe(6)
     expect(annotated.coverage.known).toBe(1)
     expect(annotated.coverage.new).toBe(1)
-    expect(difficulty(annotated.coverage)?.label).toBe('Hard for now')
+    expect(difficulty(annotated.coverage)).toBeNull()
   })
 
   it('reads a French story with the French cards, by French forms', () => {
@@ -59,7 +59,7 @@ describe('stories', () => {
     expect(difficulty({ words: 0, known: 0, learning: 0, new: 0, unknown: 0 })).toBeNull()
     expect(difficulty({ words: 100, known: 90, learning: 6, new: 4, unknown: 0 })).toEqual({ label: 'Easy read', tone: 'lime' })
     expect(difficulty({ words: 100, known: 80, learning: 6, new: 4, unknown: 10 })?.label).toBe('Good challenge')
-    expect(difficulty({ words: 100, known: 40, learning: 0, new: 45, unknown: 15 })?.label).toBe('Study its words first')
+    expect(difficulty({ words: 100, known: 40, learning: 0, new: 45, unknown: 15 })).toBeNull()
     expect(readLabel(0)).toBeUndefined()
     expect(readLabel(1)).toBe('Read once')
     expect(readLabel(3)).toBe('Read 3 times')

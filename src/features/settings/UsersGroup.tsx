@@ -1,7 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import clsx from 'clsx'
 import { Plus } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
+import { LongList } from '@/components/ui/LongList'
 import { Chip } from '@/components/ui/primitives'
 import { Field, Input, Select } from '@/components/ui/form'
 import { useFeedback } from '@/components/ui/feedback'
@@ -20,7 +22,7 @@ const ROLE_LABEL: Record<Role, string> = { admin: 'Admin', normal: 'Normal user'
 export function removeQuestion(user: ManagedUser) {
   return {
     title: `Remove ${user.email}?`,
-    body: `${user.email} is signed out on every browser, phone and connected app, and all of their Progress is deleted: ratings, answers, study sessions, goals and tasks. This cannot be undone.`,
+    body: `${user.email} is signed out on every browser, phone and connected app, and all of their progress is deleted: ratings, answers, study sessions, goals and tasks. This cannot be undone.`,
     confirmLabel: 'Remove',
     danger: true,
   }
@@ -81,7 +83,7 @@ function ManageUsers() {
     <Group
       id={USERS_ID}
       title="Users"
-      description="Everyone who can sign in to your Lernzeit cloud. Admins change the library and manage Users; Normal users study from it. Each keeps their own Progress."
+      description="Everyone who can sign in here. Admins change the shared cards, stories and grammar, and manage users. Normal users study them. Each has their own progress."
       action={
         <Button size="sm" icon={<Plus size={15} strokeWidth={1.8} />} onClick={() => setAdding(true)}>
           Add user
@@ -89,7 +91,11 @@ function ManageUsers() {
       }
     >
       {error && <p className="text-small text-muted">Users could not be loaded. {error}</p>}
-      {users && <UserRows users={users} onRoleChange={(user, role) => void changeRole(user, role)} onResetPassword={setResetting} onRemove={(user) => void remove(user)} />}
+      {users && (
+        <LongList items={users} title="Users" noun="user" labelOf={(user) => user.email}>
+          {(list) => <UserRows users={list} onRoleChange={(user, role) => void changeRole(user, role)} onResetPassword={setResetting} onRemove={(user) => void remove(user)} />}
+        </LongList>
+      )}
       {adding && (
         <AddUserDialog
           onClose={() => setAdding(false)}
@@ -118,10 +124,11 @@ export function UserRows({
   onRemove: (user: ManagedUser) => void
 }) {
   return (
-    <div className="flex flex-col">
+    <div className="@container flex flex-col">
       {users.map((user) => (
-        <div key={user.id} className="flex flex-wrap items-center gap-3 border-t border-line py-3 first:border-t-0">
-          <span className="flex min-w-0 flex-1 items-center gap-2 truncate text-body">
+        <div key={user.id} className="flex flex-wrap items-center gap-2 border-t border-line py-3 first:border-t-0">
+          {/* Where it is narrow, as in the drawer, the email has a line of its own, above the controls. */}
+          <span className={clsx('flex min-w-0 items-center gap-2 truncate text-body', user.current ? 'flex-1' : 'basis-full @xl:flex-1')}>
             {user.email}
             {user.current && <Chip tone="sage">You</Chip>}
           </span>
@@ -129,7 +136,7 @@ export function UserRows({
             <span className="text-small text-muted">{ROLE_LABEL[user.role]}</span>
           ) : (
             <>
-              <Select aria-label={`Role of ${user.email}`} value={user.role} onChange={(e) => onRoleChange(user, e.target.value as Role)} className="w-40">
+              <Select aria-label={`Role of ${user.email}`} value={user.role} onChange={(e) => onRoleChange(user, e.target.value as Role)} className="min-w-0 flex-[1_1_128px] @xl:w-40 @xl:flex-none">
                 {(Object.keys(ROLE_LABEL) as Role[]).map((role) => (
                   <option key={role} value={role}>
                     {ROLE_LABEL[role]}

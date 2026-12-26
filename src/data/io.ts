@@ -5,6 +5,7 @@ import { MERGED_KEY } from '@/sync/firstSignIn'
 import { MISSING_IMAGES_KEY, REVIEWS_CURSOR_KEY, stopSync, syncNow, withLock } from '@/sync/engine'
 import { applyRemote } from '@/sync/outbox'
 import { getLearningLanguage } from './learningLanguage'
+import { clearLocalResults } from './localProgress'
 import { recordTimeZone } from './timeZone'
 import { db, getSettings, KV_KEYS, newId, type LernzeitDB, type OutboxEntry } from '@/db/db'
 import type { Card, Deck, KV, StoredImage, CardReview } from '@lernzeit/core/types'
@@ -471,6 +472,8 @@ export async function resetMyProgress(database: LernzeitDB = db): Promise<void> 
         ])
         await resetSyncedKeys(database)
       })
+      // The results of the Train features are the User's Progress too, but they never leave this browser.
+      await clearLocalResults()
     })
   } finally {
     replacing = false

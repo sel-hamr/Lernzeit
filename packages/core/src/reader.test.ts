@@ -1,20 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  alignTranslation,
-  annotate,
-  buildLexicon,
-  cardForms,
-  cardKnowledge,
-  countWords,
-  coverage,
-  sentenceAt,
-  splitParagraphs,
-  tokenize,
-  wordStatus,
-  type Knowledge,
-  type LexCard,
-  type Piece,
-} from './reader'
+import { alignTranslation, annotate, buildLexicon, cardForms, cardKnowledge, countWords, coverage, sentenceAt, splitParagraphs, tokenize, wordStatus, type Knowledge, type LexCard, type Piece, countNewWords, dictionaryLink, passageMeaning, splitSentences } from './reader'
 import { newFsrs, State } from './srs'
 
 function card(id: string, german: string, extra: Partial<LexCard> = {}): LexCard {
@@ -236,5 +221,62 @@ describe('knowledge', () => {
       { text: 'Katze', start: 14, words: 1, cardIds: [] },
     ]
     expect(coverage([pieces], statusOf)).toEqual({ words: 4, known: 2, learning: 0, new: 1, unknown: 1 })
+  })
+})
+
+describe('countNewWords', () => {
+  it('counts each word not studied yet once, whatever its form', () => {
+    const piece = (text: string, ...cardIds: string[]): Piece => ({ text, start: 0, words: 1, cardIds })
+    const statusOf = (p: Piece) => wordStatus(p.cardIds, (id) => (id === 'hund' ? 'learning' : 'new'))
+    const text = [[piece('Hund', 'hund'), piece('geht', 'gehen'), { ...piece(' '), words: 0 }, piece('Katze')], [piece('gehen', 'gehen'), piece('katze')]]
+    expect(countNewWords(text, statusOf)).toBe(2)
+  })
+})
+
+describe('splitSentences', () => {
+  const sentences = (text: string) => splitSentences(text).map((s) => s.text)
+
+  it('keeps a quote with the words that say who spoke', () => {
+    expect(sentences('„Hallo?“, sagte Frau Seidel. Es war still.')).toEqual(['„Hallo?“, sagte Frau Seidel.', 'Es war still.'])
+    expect(sentences('"Hello?" said Mrs. Seidel. It was quiet.')).toEqual(['"Hello?" said Mrs. Seidel.', 'It was quiet.'])
+    expect(sentences('« Ça va ? » demande Tom. « Oui. » Il part.')).toEqual(['« Ça va ? » demande Tom.', '« Oui. »', 'Il part.'])
+  })
+
+  it('does not end at a price, a date or a title', () => {
+    expect(sentences('Es kostet 3.50 Euro. Am 3. Mai kommt Dr. Müller.')).toEqual(['Es kostet 3.50 Euro.', 'Am 3. Mai kommt Dr. Müller.'])
+  })
+
+  it('ends at an Arabic question mark', () => {
+    expect(sentences('أين القطة؟ هي في البيت.')).toEqual(['أين القطة؟', 'هي في البيت.'])
+  })
+})
+
+describe('passageMeaning', () => {
+  const text = 'Anna hat Hunger. Sie kauft Brot.'
+
+  it('gives the sentence of the word with its meaning', () => {
+    expect(passageMeaning(text, 'Anna is hungry. She buys bread.', text.indexOf('Brot'))).toEqual({ of: 'sentence', text: 'Sie kauft Brot.', translation: 'She buys bread.' })
+    expect(passageMeaning(text, 'Anna is hungry. She buys bread.', 0)?.translation).toBe('Anna is hungry.')
+  })
+
+  it('gives the whole paragraph when the sentences do not line up', () => {
+    expect(passageMeaning(text, 'Anna is hungry, so she buys bread.', 0)).toEqual({ of: 'paragraph', text, translation: 'Anna is hungry, so she buys bread.' })
+  })
+
+  it('gives nothing without a translation', () => {
+    expect(passageMeaning(text, undefined, 0)).toBeUndefined()
+  })
+})
+
+describe('dictionaryLink', () => {
+  it('uses a dictionary from the Learning language to its Meaning language', () => {
+    expect(dictionaryLink('Käse', 'de')).toEqual({ name: 'LEO', href: 'https://dict.leo.org/englisch-deutsch/K%C3%A4se' })
+    expect(dictionaryLink('école', 'fr')).toEqual({ name: 'WordReference', href: 'https://www.wordreference.com/fren/%C3%A9cole' })
+    expect(dictionaryLink('cheese', 'en').href).toBe('https://www.wordreference.com/enar/cheese')
+  })
+
+  it('looks up the main word of a joined one', () => {
+    expect(dictionaryLink('J’', 'fr').href).toMatch(/\/fren\/je$/)
+    expect(dictionaryLink("Anna's", 'en').href).toMatch(/\/enar\/anna$/)
   })
 })

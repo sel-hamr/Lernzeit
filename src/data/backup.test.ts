@@ -6,13 +6,14 @@
 import 'fake-indexeddb/auto'
 import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getSettings, LernzeitDB } from '@/db/db'
+import { db, getSettings, LernzeitDB } from '@/db/db'
 import { setFetch } from '@/sync/api'
 import { syncNow } from '@/sync/engine'
 import { signedIn, useTestCloud } from '@/test/cloud'
 import type { TestServer } from '@/test/syncServer'
 import type { Deck } from '@lernzeit/core/types'
 import { exportBackup, resetAllData, resetMyProgress, restoreBackup, restoreWarningFor, type Backup } from './io'
+import { clearLocalResults, saveLocalResult } from './localProgress'
 import { getLearningLanguage, setLearningLanguage } from './learningLanguage'
 
 const file = (version: 1 | 2) => JSON.parse(readFileSync(`src/test/backup-v${version}.json`, 'utf8')) as Backup
@@ -157,4 +158,25 @@ describe('the current Learning language and the resets', () => {
       await late.delete()
     })
   }
+})
+
+describe('Reset my Progress and the results kept on this device', () => {
+  const results = () => db.meta.where('key').startsWith('train:').count()
+
+  afterEach(() => clearLocalResults())
+
+  it('deletes them too', async () => {
+    await saveLocalResult('sounds', 'de', 'ü-u', () => ({ right: 3 }))
+    await resetMyProgress(database)
+    expect(await results()).toBe(0)
+  })
+
+  it('keeps them when the cloud could not be reset', async () => {
+    await saveLocalResult('sounds', 'de', 'ü-u', () => ({ right: 3 }))
+    setFetch(async () => {
+      throw new TypeError('offline')
+    })
+    await expect(resetMyProgress(database)).rejects.toThrow()
+    expect(await results()).toBe(1)
+  })
 })

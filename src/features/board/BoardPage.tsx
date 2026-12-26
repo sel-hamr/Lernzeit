@@ -19,12 +19,13 @@ import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, v
 import { CSS } from '@dnd-kit/utilities'
 import { AlignLeft, CalendarClock, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
-import { Dot, PageHeader, PriorityChip } from '@/components/ui/primitives'
+import { useFeedback } from '@/components/ui/feedback'
+import { Dot, PageHeader, PriorityChip, Section } from '@/components/ui/primitives'
 import { Segmented, TextSelect } from '@/components/ui/form'
 import { useUI } from '@/app/ui'
 import type { Priority, Task, TaskStatus, Topic } from '@lernzeit/core/types'
 import { useTasks, useToday, useTopics } from '@/data/hooks'
-import { isDueToday, isOverdue, setColumnOrder, STATUS_LABEL, STATUSES } from '@/data/tasks'
+import { createTask, isDueToday, isOverdue, setColumnOrder, STATUS_LABEL, STATUSES } from '@/data/tasks'
 import { addDays, formatDayMonthShort } from '@lernzeit/core/time'
 
 type Columns = Record<TaskStatus, string[]>
@@ -109,7 +110,7 @@ function Column({ status, ids, tasks, topics, today, onAdd, onOpen }: { status: 
           {STATUS_LABEL[status]}
           <span className="text-chip font-normal text-muted tabular-nums">{ids.length}</span>
         </h2>
-        <button type="button" onClick={onAdd} aria-label={`Add task to ${STATUS_LABEL[status]}`} className="flex size-7 items-center justify-center rounded-full text-muted hover:bg-main hover:text-ink">
+        <button type="button" onClick={onAdd} aria-label={`Add task to ${STATUS_LABEL[status]}`} className="-my-1.5 flex size-10 items-center justify-center rounded-full text-muted hover:bg-main hover:text-ink">
           <Plus size={16} strokeWidth={1.8} />
         </button>
       </div>
@@ -122,12 +123,39 @@ function Column({ status, ids, tasks, topics, today, onAdd, onOpen }: { status: 
           })}
           {ids.length === 0 && (
             <button type="button" onClick={onAdd} className="flex flex-1 items-center justify-center rounded-row border border-dashed border-line-strong py-6 text-small text-muted hover:bg-main hover:text-ink">
-              {status === 'backlog' ? 'Park ideas for later here' : 'Drop tasks here'}
+              {status === 'backlog' ? 'Add an idea for later' : 'Add a task'}
             </button>
           )}
         </div>
       </SortableContext>
     </section>
+  )
+}
+
+/** First tasks that fit every Learning language. */
+const FIRST_TASKS = ['Review my flashcards', 'Read one story', 'Answer 5 questions']
+
+/** A start for an empty board: one press adds a task to "To do". */
+function FirstTasks() {
+  const { toast } = useFeedback()
+  const add = async (title: string) => {
+    await createTask({ title, status: 'todo', priority: 'medium' })
+    toast('Task added')
+  }
+  return (
+    <Section className="flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-4">
+      <div className="flex min-w-0 flex-[1_1_240px] flex-col gap-0.5">
+        <h2 className="text-section font-semibold">Start with one small task</h2>
+        <p className="text-small text-muted">Choose one, or add your own. Move it to Done when you finish.</p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {FIRST_TASKS.map((title) => (
+          <Button key={title} variant="outline" icon={<Plus size={15} strokeWidth={1.8} />} onClick={() => void add(title)}>
+            {title}
+          </Button>
+        ))}
+      </div>
+    </Section>
   )
 }
 
@@ -265,6 +293,8 @@ export default function BoardPage() {
           </Button>
         }
       />
+
+      {tasks?.length === 0 && <FirstTasks />}
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <Segmented

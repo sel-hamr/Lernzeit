@@ -8,6 +8,7 @@ import { createDeck, deleteDeck, updateDeck } from '@/data/cards'
 import { useAllDecks, useCards, useLanguage, useLibraryTopics } from '@/data/hooks'
 import { KeepLanguage } from '@/app/learningLanguage'
 import { languageOf } from '@lernzeit/core/languages'
+import { directionLabel } from '@lernzeit/core/srs'
 import type { Deck, DeckDirections } from '@lernzeit/core/types'
 
 /** Create a deck (deckId = null) in the current Learning language, or edit one: name, topic and practice directions. */
@@ -89,7 +90,7 @@ function DeckForm({ deck, onDone, onCreated }: { deck?: Deck; onDone: () => void
       </div>
       <div className="flex flex-col gap-1 rounded-row bg-field px-4 py-3">
         <div className="pb-1 text-small font-medium text-ink-2">Practice directions</div>
-        <Switch label={`Image → ${language.name}`} description={`Only the image is shown; answer in ${language.name}. Needs an image.`} checked={directions.imageToDe} onChange={toggle('imageToDe')} />
+        <Switch label={directionLabel('imageToDe', language)} description={`Only the picture is shown; answer in ${language.name}. Needs a picture.`} checked={directions.imageToDe} onChange={toggle('imageToDe')} />
         <Switch label={`${language.meaning.name} → ${language.name}`} description="Sentence cards always use this direction." checked={directions.enToDe} onChange={toggle('enToDe')} />
         <Switch label={`${language.name} → ${language.meaning.name}`} checked={directions.deToEn} onChange={toggle('deToEn')} />
       </div>

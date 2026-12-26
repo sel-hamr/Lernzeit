@@ -21,7 +21,7 @@ import { KeepCardLanguage } from './KeepCardLanguage'
 const TYPES: { value: CardType; label: string }[] = [
   { value: 'word', label: 'Word' },
   { value: 'sentence', label: 'Sentence' },
-  { value: 'cloze', label: 'Cloze' },
+  { value: 'cloze', label: 'Fill the gap' },
 ]
 const GENDERS: (Gender | '')[] = ['', 'der', 'die', 'das']
 const NOUN_GENDERS: [NounGender | '', string][] = [['', 'None'], ['m', 'masculine'], ['f', 'feminine']]

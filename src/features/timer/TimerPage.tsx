@@ -1,24 +1,29 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 import clsx from 'clsx'
 import { Pause, Play, SkipForward, Square } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
-import { Dot, PageHeader, Section } from '@/components/ui/primitives'
+import { Dot, Kbd, PageHeader, Section } from '@/components/ui/primitives'
 import { SelectRow, Textarea } from '@/components/ui/form'
 import { useFeedback } from '@/components/ui/feedback'
-import { StationClock } from '@/components/StationClock'
+import { topicVars } from '@/lib/colors'
 import { updateSettings } from '@/db/db'
 import type { ActiveTimer, EndSound, TimerMode, Topic } from '@lernzeit/core/types'
 import { useSettings, useTopics } from '@/data/hooks'
 import { useTodayProgress } from '@/data/progress'
+import { useLanguageTopicId } from '@/data/streak'
 import { discardTimer, patchTimer, pauseTimer, resumeTimer, skipBreak, stopTimer } from '@/data/timer'
 import { END_SOUND_LABEL, playEndSound, unlockAudio } from '@/lib/sound'
-import { formatClock, formatHM, formatMinutesShort, formatTimer, MINUTE } from '@lernzeit/core/time'
+import { formatClock, formatMinutesShort, formatTimer, MINUTE } from '@lernzeit/core/time'
 import { elapsedMs, isAwaitingFocus, isPaused, phaseLengthMs, remainingMs } from '@lernzeit/core/timer'
+import { adjustedLength, dialFill } from './dial'
+import { FocusDial } from './FocusDial'
 import { defaultCountdown, useStartTimer } from './useStartTimer'
 
 const MODE_LABEL: Record<TimerMode, string> = { countdown: 'Countdown', pomodoro: 'Pomodoro', free: 'Free' }
 const PRESETS = [15, 20, 25, 30, 45, 60, 90, 120, 180]
+/** The lengths one tap away under the dial. The Length row has them all. */
+const QUICK_LENGTHS = [15, 25, 45, 60]
 const POMODORO_PRESETS: [number, number][] = [
   [25, 5],
   [30, 5],
@@ -27,21 +32,20 @@ const POMODORO_PRESETS: [number, number][] = [
   [60, 15],
 ]
 
-function StatusChip({ timer }: { timer: ActiveTimer | null | undefined }) {
-  if (!timer) return null
-  const awaiting = isAwaitingFocus(timer)
-  const state = timer.phase === 'break' ? 'Break' : awaiting ? 'Ready' : isPaused(timer) ? 'Paused' : 'Running'
-  const tone =
-    state === 'Running'
-      ? 'bg-sage text-sage-ink'
-      : state === 'Break'
-        ? 'bg-(--t-sand-soft) text-(--t-sand-ink)'
-        : 'bg-neutral-chip text-neutral-ink'
+type DialState = 'Ready' | 'Running' | 'Paused' | 'Break'
+
+function stateOf(timer: ActiveTimer | null): DialState {
+  if (!timer || isAwaitingFocus(timer)) return 'Ready'
+  return timer.phase === 'break' ? 'Break' : isPaused(timer) ? 'Paused' : 'Running'
+}
+
+/** One fact under the dial, such as when the session ends. */
+function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <span className={clsx('flex h-8 items-center gap-2 rounded-full px-3.5 text-small font-medium', tone)}>
-      <span className={clsx('size-2 rounded-full', state === 'Running' ? 'animate-pulse bg-sage-dot' : state === 'Break' ? 'bg-(--t-sand-dot)' : 'bg-muted')} />
-      {state}
-    </span>
+    <div className="flex min-w-0 flex-col items-center gap-0.5 px-2 py-3 text-center">
+      <dt className="text-chip text-muted">{label}</dt>
+      <dd className="max-w-full truncate text-body font-medium tabular-nums">{children}</dd>
+    </div>
   )
 }
 
@@ -77,7 +81,10 @@ export function TimerPage() {
   const [params] = useSearchParams()
 
   // Setup used before a timer is running.
-  const firstOpen = progress.topics.find((r) => r.goal > 0 && !r.hit)?.topic ?? topics[0]
+  // The Learning language's topic first; once its goal is reached, another one that is still open.
+  const languageTopicId = useLanguageTopicId()
+  const languageRow = progress.topics.find((r) => r.topic.id === languageTopicId)
+  const firstOpen = (languageRow && !languageRow.hit ? languageRow.topic : progress.topics.find((r) => r.goal > 0 && !r.hit)?.topic) ?? languageRow?.topic ?? topics[0]
   const [pickedTopic, setPickedTopic] = useState<string | undefined>(params.get('topic') ?? undefined)
   const [pickedMode, setPickedMode] = useState<TimerMode | undefined>(undefined)
   const [pickedMinutes, setPickedMinutes] = useState<number | undefined>(undefined)
@@ -98,14 +105,6 @@ export function TimerPage() {
   const remaining = timer ? remainingMs(timer, now) : mode === 'free' ? undefined : (mode === 'pomodoro' ? settings.pomodoroFocus : setupMinutes) * MINUTE
   const lengthMinutes = timer ? (phaseLengthMs(timer) ?? 0) / MINUTE : mode === 'pomodoro' ? settings.pomodoroFocus : setupMinutes
 
-  const readout = remaining !== undefined ? formatTimer(remaining) : formatTimer(elapsed)
-  let caption: string
-  if (!timer) caption = mode === 'free' ? 'counts up until you stop' : `${formatMinutesShort(lengthMinutes)} session`
-  else if (isBreak) caption = `left in this ${formatMinutesShort(lengthMinutes)} break`
-  else if (awaiting) caption = `Break over · round ${timer.cycle} is ready`
-  else if (timer.mode === 'free') caption = 'studied in this session'
-  else caption = `left in this ${formatMinutesShort(lengthMinutes)} session`
-
   // Time left on the topic once this session is over.
   const afterSession = useMemo(() => {
     if (!row || row.goal === 0) return null
@@ -119,6 +118,17 @@ export function TimerPage() {
     set.add(timer?.targetMinutes ?? setupMinutes)
     return [...set].sort((a, b) => a - b)
   }, [leftToday, timer?.targetMinutes, setupMinutes])
+
+  const state = stateOf(timer ?? null)
+  const fill = dialFill({ elapsedMs: elapsed, lengthMinutes: remaining === undefined ? undefined : lengthMinutes, goal: row?.goal ?? 0, doneToday: row?.done ?? 0 })
+
+  const readout = remaining !== undefined ? formatTimer(remaining) : formatTimer(elapsed)
+  let caption: string
+  if (!timer) caption = mode === 'free' ? 'counts up' : `${formatMinutesShort(lengthMinutes)} session`
+  else if (isBreak) caption = `left of ${formatMinutesShort(lengthMinutes)}`
+  else if (awaiting) caption = `Break over · round ${timer.cycle} is ready`
+  else if (timer.mode === 'free') caption = fill.toward !== 'goal' ? 'this session' : fill.share >= 1 ? 'Goal reached' : `${formatMinutesShort(row!.left)} to your goal`
+  else caption = `left of ${formatMinutesShort(lengthMinutes)}`
 
   const start = () => {
     if (!topicId) return
@@ -166,22 +176,56 @@ export function TimerPage() {
 
   return (
     <>
-      <PageHeader title="Focus timer" subtitle={subtitle} actions={<StatusChip timer={timer} />} />
+      <PageHeader title="Focus timer" subtitle={subtitle} />
 
       <div className="flex flex-wrap items-start gap-5">
-        <Section data-tour="timer-clock" className="flex min-w-0 flex-[3_1_420px] flex-col items-center gap-5.5 bg-soft px-6 pt-9 pb-7">
-          <StationClock
-            elapsedMs={elapsed}
-            remainingMs={timer ? remaining : mode === 'free' ? undefined : remaining}
-            tone={isBreak ? 'break' : 'focus'}
+        <Section data-tour="timer-clock" className="flex min-w-0 flex-[3_1_420px] flex-col overflow-hidden">
+          <div className="flex flex-col items-center gap-5 px-6 pt-8 pb-6">
+          <FocusDial
+            share={fill.share}
+            seconds={timer && !awaiting ? Math.floor(elapsed / 1000) % 60 : undefined}
+            state={!timer || awaiting ? 'idle' : paused ? 'paused' : 'running'}
+            style={topicVars(isBreak ? 'sand' : topic?.color)}
             label={clockLabel}
-          />
-          <div className="flex flex-col items-center gap-1.5 text-center">
-            <div className={clsx('text-timer font-normal tabular-nums transition-opacity', paused && !awaiting && 'opacity-50')} aria-live="off">
+          >
+            <span className="flex max-w-full items-center gap-1.5 text-small font-medium text-ink-2">
+              <Dot color={isBreak ? 'sand' : topic?.color} className={clsx(state === 'Running' && 'animate-pulse')} />
+              <span className="truncate">{state === 'Break' ? 'Break' : (topic?.name ?? 'No topic')}</span>
+            </span>
+            <span className={clsx('text-timer font-medium whitespace-nowrap tabular-nums transition-colors', readout.length > 5 && 'text-[46px]', state === 'Paused' && 'text-muted')} aria-live="off">
               {readout}
+            </span>
+            <span className="text-small text-balance text-muted">{state === 'Paused' ? 'Paused' : caption}</span>
+          </FocusDial>
+          {timer?.mode === 'pomodoro' && (
+            <span className="flex items-center gap-1.5 text-small text-muted">
+              {Array.from({ length: 4 }, (_, i) => (
+                <span key={i} aria-hidden className={clsx('h-1.5 rounded-full transition-[width]', i === (timer.cycle - 1) % 4 ? 'w-5 bg-accent' : i < (timer.cycle - 1) % 4 ? 'w-1.5 bg-accent' : 'w-1.5 bg-line-strong')} />
+              ))}
+              <span className="pl-1 tabular-nums">Round {timer.cycle}</span>
+            </span>
+          )}
+          {!timer && mode === 'countdown' && (
+            <div role="group" aria-label="Session length" className="flex flex-wrap justify-center gap-1.5">
+              {QUICK_LENGTHS.map((m) => (
+                <Button key={m} size="sm" variant="outline" aria-pressed={setupMinutes === m} className={clsx('tabular-nums', setupMinutes === m && 'border-accent! bg-accent-soft! text-accent-ink!')} onClick={() => setPickedMinutes(m)}>
+                  {m} min
+                </Button>
+              ))}
             </div>
-            <div className="text-body text-muted">{caption}</div>
-          </div>
+          )}
+          {timer?.mode === 'countdown' && (
+            <div className="flex gap-1.5">
+              {[-5, 5].map((by) => {
+                const next = adjustedLength(timer.targetMinutes ?? 25, by, elapsed)
+                return (
+                  <Button key={by} size="sm" variant="ghost" className="tabular-nums" disabled={next === undefined} aria-label={by > 0 ? 'Add 5 minutes' : 'Take 5 minutes off'} onClick={() => void patchTimer({ targetMinutes: next })}>
+                    {by > 0 ? '+5' : '−5'} min
+                  </Button>
+                )
+              })}
+            </div>
+          )}
           <div className="flex flex-wrap justify-center gap-2.5">
             {!timer && (
               <Button variant="primary" size="lg" className="min-w-40" onClick={start} disabled={!topicId} icon={<Play size={13} fill="currentColor" strokeWidth={0} />}>
@@ -211,19 +255,29 @@ export function TimerPage() {
             {timer && !isBreak && !awaiting && (
               <>
                 <Button
-                  variant="outline"
+                  variant="primary"
                   size="lg"
+                  className="min-w-32"
                   onClick={() => void (paused ? resumeTimer() : pauseTimer())}
                   icon={paused ? <Play size={13} fill="currentColor" strokeWidth={0} /> : <Pause size={14} fill="currentColor" strokeWidth={0} />}
                 >
                   {paused ? 'Resume' : 'Pause'}
                 </Button>
-                <Button variant="primary" size="lg" onClick={() => void stop()} icon={<Square size={11} fill="currentColor" strokeWidth={0} />}>
+                <Button variant="outline" size="lg" onClick={() => void stop()} icon={<Square size={11} fill="currentColor" strokeWidth={0} />}>
                   Stop and save
                 </Button>
               </>
             )}
           </div>
+          <span className="hidden items-center gap-1.5 text-chip text-muted md:flex pointer-coarse:hidden">
+            <Kbd>Space</Kbd> {!timer ? 'start' : paused ? 'resume' : 'pause'}
+          </span>
+          </div>
+          <dl className="grid grid-cols-3 divide-x divide-line border-t border-line bg-soft">
+            <Fact label={timer ? 'Started' : 'Mode'}>{timer ? formatClock(timer.firstStartedAt) : MODE_LABEL[mode]}</Fact>
+            <Fact label="Ends">{remaining === undefined ? 'When you stop' : paused && !awaiting ? 'Paused' : formatClock(now + remaining)}</Fact>
+            <Fact label="Today">{!row ? '—' : row.goal > 0 ? `${formatMinutesShort(row.done)} of ${formatMinutesShort(row.goal)}` : formatMinutesShort(row.done)}</Fact>
+          </dl>
         </Section>
 
         <div className="flex min-w-0 flex-[2_1_300px] flex-col gap-5">
@@ -326,7 +380,7 @@ export function TimerPage() {
             <div className="flex justify-between gap-3 border-t border-line bg-sidebar px-5.5 py-3.5 text-small text-muted tabular-nums">
               <span>After this session</span>
               <span className="font-medium text-ink">
-                {!topic ? '—' : afterSession === null ? `${topic.name} has no goal today` : afterSession === 0 ? `${topic.name} goal reached` : `${topic.name} ${formatHM(afterSession)} h left today`}
+                {!topic ? '—' : afterSession === null ? `${topic.name} has no goal today` : afterSession === 0 ? `${topic.name} goal reached` : `${topic.name}: ${formatMinutesShort(afterSession)} left today`}
               </span>
             </div>
           </section>

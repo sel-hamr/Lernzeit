@@ -42,11 +42,11 @@ describe('Settings → Users', () => {
 })
 
 describe('removing a User', () => {
-  it('asks first, naming the person and saying their Progress goes', () => {
+  it('asks first, naming the person and saying their progress goes', () => {
     const question = removeQuestion(users[1])
     expect(question.title).toBe('Remove sam@example.com?')
     expect(question.body).toContain('sam@example.com is signed out')
-    expect(question.body).toContain('Progress is deleted')
+    expect(question.body).toContain('progress is deleted')
     expect(question).toMatchObject({ confirmLabel: 'Remove', danger: true })
   })
 })

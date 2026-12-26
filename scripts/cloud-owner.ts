@@ -24,8 +24,8 @@ import { createInterface } from 'node:readline'
 import { Writable } from 'node:stream'
 import { fileURLToPath } from 'node:url'
 import { MIN_PASSWORD_LENGTH, hashPassword } from '../worker/src/password.ts'
-import { normalEmail } from '../worker/src/email.ts'
-import { cloudOwnerStatements } from './cloud-owner-sql.ts'
+import { emailHash, normalEmail } from '../worker/src/email.ts'
+import { cloudOwnerStatements, forgetTriesStatement } from './cloud-owner-sql.ts'
 import type { StarterFile } from './starter-sql.ts'
 const DATABASE = 'lernzeit'
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
@@ -67,6 +67,12 @@ export function ownerFromEnv(env: Record<string, string | undefined>, local: boo
   if (!local || !email || !password) return undefined
   checkPassword(password, password)
   return { email: checkEmail(email), password }
+}
+
+/** The SQL that makes `email` an Admin with `password`, of which it holds only the hash. */
+export async function ownerSql(email: string, password: string, starter: StarterFile, others: StarterFile[]): Promise<string> {
+  const stored = await hashPassword(password)
+  return [...cloudOwnerStatements(email, stored, Date.now(), crypto.randomUUID(), starter, others), forgetTriesStatement(await emailHash(email))].join(';\n') + ';\n'
 }
 
 export function wranglerArgs(file: string, local: boolean): string[] {
@@ -148,14 +154,12 @@ async function main(args: string[]): Promise<number> {
 
   const { email, password } = ownerFromEnv(process.env, local) ?? (await askOwner())
 
-  const stored = await hashPassword(password)
   const starter = JSON.parse(readFileSync(STARTER, 'utf8')) as StarterFile
   const others = OTHER_STARTERS.map((file) => JSON.parse(readFileSync(file, 'utf8')) as StarterFile)
   const dir = mkdtempSync(join(tmpdir(), 'lernzeit-owner-'))
   const file = join(dir, 'owner.sql')
   try {
-    const sql = cloudOwnerStatements(email, stored, Date.now(), crypto.randomUUID(), starter, others).join(';\n') + ';\n'
-    writeFileSync(file, sql, { mode: 0o600 })
+    writeFileSync(file, await ownerSql(email, password, starter, others), { mode: 0o600 })
     const status = wrangler(wranglerArgs(file, local))
     if (status !== 0) {
       console.error(`wrangler failed (exit ${status}). Nothing was changed if it stopped before running the SQL.`)

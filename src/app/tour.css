@@ -312,12 +312,12 @@
 
 .lz-tour .driver-popover-footer-btn.driver-popover-next-btn {
   border-color: transparent;
-  background: var(--color-button-dark);
-  color: var(--color-on-dark);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
 }
 
 .lz-tour .driver-popover-footer-btn.driver-popover-next-btn:hover {
-  background: var(--color-button-dark-hover);
+  background: var(--color-accent-hover);
 }
 
 .lz-tour .driver-popover-footer-btn.lz-tour-skip {
@@ -371,5 +371,13 @@
   .lz-tour .lz-tour-recall,
   .lz-tour .lz-tour-dot {
     animation: none;
+  }
+}
+
+/* On a phone the popover is as wide as the screen allows; driver.js would push it against an edge. */
+@media (max-width: 404px) {
+  .lz-tour.driver-popover {
+    right: auto !important;
+    left: 16px !important;
   }
 }

@@ -5,6 +5,14 @@
  * partition (the shared Library or the User's Progress, see partition.ts), stamps every record it
  * changes with one new `seq` from the database's one counter, and drops the bytes of images it deleted.
  * Deleting a Library card deletes every User's Progress on it in the same write (see CARD_PROGRESS_TABLES).
+ * Progress that arrives later for a deleted card is stored: the card may be on its way back (a restore
+ * empties the Library before it uploads the backup), and the apps' queues leave out a review with no card.
+ *
+ * Devices stamp their changes with their own clocks. A time ahead of the server's is brought back to it
+ * (MAX_CLOCK_AHEAD), or a device with a fast clock would beat every later edit. A change that loses has
+ * the record it lost to numbered again, so the device that pushed it pulls the winner although its
+ * cursor was past it. That needs nothing of the apps, so older ones get it too.
+ *
  * A Library record comes in without the fields that are a User's own (a Question's answer, doc and
  * story reading, a Topic's Goal: PERSONAL_FIELDS in core's personal.ts), which an older app still
  * sends: they live in the User's Progress now, and kept on the Library every User would read them.
@@ -33,6 +41,9 @@ import { COUNTER, LIBRARY, LIBRARY_TABLES_SQL } from './partition.ts'
  */
 export const D1_MAX_VALUE_BYTES = 2_000_000
 
+/** How far ahead of the server's clock a change's time may be, in ms: clocks that keep themselves right are off by less. */
+export const MAX_CLOCK_AHEAD = 5_000
+
 export const BUMP_COUNTER = `INSERT INTO counters (owner, seq) VALUES ('${COUNTER}', 1) ON CONFLICT (owner) DO UPDATE SET seq = seq + 1`
 export const CURRENT_SEQ = `(SELECT seq FROM counters WHERE owner = '${COUNTER}')`
 
@@ -46,14 +57,28 @@ const BUMP_COUNTER_FROM_NOTHING = `INSERT INTO counters (owner, seq) VALUES ('${
 const BUMP_COUNTER_FROM = `UPDATE counters SET seq = CASE WHEN seq = ?1 THEN seq + 1 ELSE NULL END WHERE owner = '${COUNTER}'`
 const MOVED_ON = /NOT NULL constraint failed: (counters|records)\.seq/
 
-/** ?1 is the User writing: their Progress goes to their partition, Library records to the Library's. */
+/** The partition of the change `j.value`, written by the User ?1: their own for Progress, the Library's for Library records. */
+const CHANGE_PARTITION = `CASE WHEN j.value ->> 'tbl' IN (${LIBRARY_TABLES_SQL}) THEN '${LIBRARY}' ELSE ?1 END`
+
+/**
+ * ?1 is the User writing, ?2 the changes and ?3 the latest time a change may have now. A record stored
+ * with a later time than that (before times were brought back) says nothing about when it was written,
+ * so it gives way.
+ */
 const UPSERT_RECORDS = `INSERT INTO records (owner, tbl, id, data, updated_at, deleted, seq)
-SELECT CASE WHEN j.value ->> 'tbl' IN (${LIBRARY_TABLES_SQL}) THEN '${LIBRARY}' ELSE ?1 END, j.value ->> 'tbl', j.value ->> 'id', j.value ->> 'data', j.value ->> 'updatedAt', j.value ->> 'deleted',
+SELECT ${CHANGE_PARTITION}, j.value ->> 'tbl', j.value ->> 'id', j.value ->> 'data', j.value ->> 'updatedAt', j.value ->> 'deleted',
        ${CURRENT_SEQ}
 FROM json_each(?2) AS j WHERE true
 ON CONFLICT (owner, tbl, id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at,
   deleted = excluded.deleted, seq = excluded.seq
-WHERE excluded.updated_at >= records.updated_at`
+WHERE excluded.updated_at >= records.updated_at OR records.updated_at > ?3`
+
+/**
+ * Gives the records this write's changes lost to its `seq`, so that they are pulled again (?1 and ?2
+ * as in UPSERT_RECORDS, which numbered the changes that won).
+ */
+const RENUMBER_WINNERS = `UPDATE records SET seq = ${CURRENT_SEQ}
+WHERE seq < ${CURRENT_SEQ} AND (owner, tbl, id) IN (SELECT ${CHANGE_PARTITION}, j.value ->> 'tbl', j.value ->> 'id' FROM json_each(?2) AS j)`
 
 /** The bytes of the images this write deleted go with them. */
 const DELETE_TOMBSTONED_BLOBS = `DELETE FROM blobs WHERE owner = '${LIBRARY}' AND id IN (SELECT id FROM records WHERE owner = '${LIBRARY}'
@@ -168,11 +193,12 @@ export async function applyChanges(
     const row = await db.prepare(READ_SEQ).first<{ seq: number | null }>()
     return { applied: 0, seq: row?.seq ?? 0 }
   }
+  const latest = Date.now() + MAX_CLOCK_AHEAD
   const stored: StoredChange[] = changes.map((change) => ({
     tbl: change.tbl,
     id: change.id,
     data: change.deleted ? null : JSON.stringify(change.data),
-    updatedAt: change.updatedAt,
+    updatedAt: Math.min(change.updatedAt, latest),
     deleted: change.deleted ? 1 : 0,
   }))
   const payload = JSON.stringify(stored)
@@ -191,9 +217,10 @@ export async function applyChanges(
   try {
     results = await db.batch([
       bump,
-      db.prepare(UPSERT_RECORDS).bind(userId, payload),
+      db.prepare(UPSERT_RECORDS).bind(userId, payload, latest),
       db.prepare(DELETE_TOMBSTONED_BLOBS),
       ...TOMBSTONE_CARD_PROGRESS.map((sql) => db.prepare(sql).bind(deletedCards)),
+      db.prepare(RENUMBER_WINNERS).bind(userId, payload),
       db.prepare(READ_SEQ),
     ])
   } catch (error) {

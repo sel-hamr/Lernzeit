@@ -79,8 +79,8 @@ export function DeckPicker({ id, decks, value, onChange, unit = 'card' }: { id?:
         aria-haspopup="listbox"
         aria-expanded={open}
         className={clsx(
-          'flex h-10 w-full items-center gap-2 rounded-img border bg-main pr-3 pl-3 text-left text-body text-ink outline-none transition-[border-color,box-shadow] hover:border-line-strong focus-visible:border-sage-dot focus-visible:ring-3 focus-visible:ring-sage-dot/15',
-          open ? 'border-sage-dot ring-3 ring-sage-dot/15' : 'border-line',
+          'flex h-(--control-md) w-full items-center gap-2 rounded-img border bg-main pr-3 pl-3 text-left text-body text-ink outline-none transition-[border-color,box-shadow] hover:border-line-strong focus-visible:border-sage-dot focus-visible:ring-3 focus-visible:ring-sage-dot/15',
+          open ? 'border-accent ring-3 ring-accent/15' : 'border-line',
         )}
       >
         <span className="min-w-0 flex-1 truncate">{selected.length ? selected[0].label : 'All decks'}</span>
@@ -193,7 +193,7 @@ function DeckPickerPanel({ decks, value, onChange, unit, onDone }: { decks: Deck
                     aria-hidden
                     className={clsx(
                       'flex size-4 shrink-0 items-center justify-center rounded-[5px] border transition-colors',
-                      checked ? 'border-sage-dot bg-sage-dot text-on-dark' : 'border-line-strong bg-main',
+                      checked ? 'border-accent bg-accent text-on-accent' : 'border-line-strong bg-main',
                     )}
                   >
                     {checked && <Check size={11} strokeWidth={3} />}
@@ -216,7 +216,7 @@ function DeckPickerPanel({ decks, value, onChange, unit, onDone }: { decks: Deck
             Clear
           </button>
         )}
-        <button type="button" onClick={onDone} className="rounded-img bg-button-dark px-3 py-1 text-small font-medium text-on-dark transition-colors hover:bg-button-dark-hover">
+        <button type="button" onClick={onDone} className="rounded-img bg-accent px-3 py-1 text-small font-medium text-on-accent transition-colors hover:bg-accent-hover">
           Done
         </button>
       </div>

@@ -79,7 +79,7 @@ function DocReader({ doc, folders, onEdit }: { doc: DocWithReading; folders: Doc
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(doc.body)
-      toast('Markdown copied')
+      toast('Text copied')
     } catch {
       toast('Could not copy the text', { tone: 'error' })
     }
@@ -127,7 +127,7 @@ function DocReader({ doc, folders, onEdit }: { doc: DocWithReading; folders: Doc
                   icon={doc.pinned ? <PinOff size={16} strokeWidth={1.8} /> : <Pin size={16} strokeWidth={1.8} />}
                   onClick={() => void setDocPinned(doc.id, !doc.pinned)}
                 />
-                <Button variant="ghost" iconOnly aria-label="Copy Markdown" title="Copy Markdown" icon={<Copy size={16} strokeWidth={1.8} />} onClick={() => void copy()} />
+                <Button variant="ghost" iconOnly aria-label="Copy text" title="Copy text" icon={<Copy size={16} strokeWidth={1.8} />} onClick={() => void copy()} />
                 {canEdit && (
                   <>
                     <Button variant="ghost" iconOnly aria-label="Move doc" title="Move doc" icon={<FolderInput size={16} strokeWidth={1.8} />} onClick={() => setMoving(true)} />

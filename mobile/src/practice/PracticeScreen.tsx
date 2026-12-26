@@ -4,9 +4,9 @@ import { checkCardAnswer, expectedAnswer, type CardAnswer, type CheckResult } fr
 import { hasArabic } from '@lernzeit/core/meaning'
 import { parseCloze, stripCloze, wordKind } from '@lernzeit/core/german'
 import { cardText, isPluralOnly } from '@lernzeit/core/wordCards'
-import { addDeckTime, addRating, readPlan, type ReviewPlan } from '@lernzeit/core/practice'
-import { comesBackSoon, deckReturn, pickNextReview, requeueAfterRating, returnLabel, studiesAhead, type RoundReturn } from '@lernzeit/core/queue'
-import { GRADE_LABEL, GRADES, previewGrades } from '@lernzeit/core/srs'
+import { addDeckTime, addMissed, addRating, readPlan, type ReviewPlan } from '@lernzeit/core/practice'
+import { comesBackSoon, deckReturn, isFirstMeeting, metCards, pickNextReview, requeueAfterRating, returnLabel, studiesAhead, type RoundReturn } from '@lernzeit/core/queue'
+import { answersFor, GRADE_LABEL, intervalLabel, keepsSlipping, OFFERED_GRADES, previewGrades, type OfferedGrade } from '@lernzeit/core/srs'
 import { dayKeyAt } from '@lernzeit/core/today'
 import { MINUTE } from '@lernzeit/core/time'
 import type { Card, CardReview, Deck, Grade, PracticeRun, ReviewLog } from '@lernzeit/core/types'
@@ -70,7 +70,7 @@ export function PracticeScreen() {
 
 function Round() {
   // `day`: practise every word of that practice day again (Practice days).
-  const params = useLocalSearchParams<{ decks?: string; dirs?: string; cards?: string; card?: string; day?: string }>()
+  const params = useLocalSearchParams<{ decks?: string; dirs?: string; cards?: string; card?: string; day?: string; size?: string }>()
   const router = useRouter()
   const library = useLocalLibrary()
   const canEdit = useCanEditLibrary()
@@ -87,7 +87,7 @@ function Round() {
 
   const plan: ReviewPlan = useMemo(() => {
     const search = new URLSearchParams()
-    for (const key of ['decks', 'dirs', 'cards'] as const) if (params[key]) search.set(key, String(params[key]))
+    for (const key of ['decks', 'dirs', 'cards', 'size'] as const) if (params[key]) search.set(key, String(params[key]))
     return readPlan(search)
   }, [params])
   const cardParam = params.card ? String(params.card) : undefined
@@ -142,6 +142,9 @@ function Round() {
   const deck: Deck | undefined = card ? deckById.get(card.deckId) : undefined
   const listening = settings.listeningMode
   const typing = settings.typingMode || listening
+  // The very first time a word is shown: it says so, and asks only whether the word is known.
+  const met = useMemo(() => metCards(reviews), [reviews])
+  const firstMeeting = !!review && isFirstMeeting(review, met)
 
   // Skip reviews whose card was deleted mid-round.
   useEffect(() => {
@@ -227,6 +230,7 @@ function Round() {
       reviewed: progress.reviewed + 1,
       correct: progress.correct + (g > 1 ? 1 : 0),
       ratings: addRating(progress.ratings, review.id, g),
+      missed: addMissed(progress.missed, review.cardId, g),
       activeMs: progress.activeMs + durationMs,
       lastAt: now,
       decks: addDeckTime(progress.decks, review.deckId, durationMs, g > 1),
@@ -259,12 +263,14 @@ function Round() {
     saveRound(last.progress)
   }
 
-  const again = cardParam ? undefined : dayParam ? ('picked' as const) : plan.scope === 'all' ? ('all' as const) : ('practice' as const)
+  // Another round: the same cards again, or what is still due, or cards ahead of schedule.
+  const nextRound = () => buildIds(plan.scope)
   const practiseMore = () => {
     const lastId = history.at(-1)?.previous.id
     setHistory([])
     const now = Date.now()
-    setProgress(pickNext(startRound(again!, buildIds(again === 'all' ? 'all' : 'due').ids, now), now, lastId))
+    const { ids, kind } = nextRound()
+    setProgress(pickNext(startRound(kind, ids, now), now, lastId))
   }
 
   const leave = () => router.back()
@@ -299,7 +305,7 @@ function Round() {
     const direction = german ? undefined : meaningInput
     return {
       front: (
-        <Front card={c} review={r} listening={listening} typing={typing} onFlip={flipToReveal} onPlay={() => speak(cardText(c, language.code))}>
+        <Front card={c} review={r} listening={listening} typing={typing} firstMeeting={isFirstMeeting(r, met)} onFlip={flipToReveal} onPlay={() => speak(cardText(c, language.code))}>
           {typing ? (
             <View style={{ gap: spacing.sm }}>
               {live ? (
@@ -345,6 +351,7 @@ function Round() {
   if (!progress) return null
   const remaining = (progress.current ? 1 : 0) + progress.main.length + progress.learning.length
   const total = progress.reviewed + remaining
+  const more = !progress.current && !cardParam ? nextRound() : undefined
   const pct = total ? progress.reviewed / total : 1
   const suggested: Grade | null = check ? (check.verdict === 'wrong' ? 1 : 3) : null
   const now = Date.now()
@@ -375,12 +382,11 @@ function Round() {
       <AnimatedBar value={pct} height={4} color={colors.primary} track={colors.track} label="Round progress" style={{ marginHorizontal: spacing.pageX }} />
 
       {over ? (
-        <Done progress={progress} noCards={cards.length === 0} moreLabel={progress.kind === 'picked' || progress.kind === 'all' ? 'Practise again' : 'Practise more'} onUndo={history.length ? undo : undefined} onMore={again && buildIds(again === 'all' ? 'all' : 'due').ids.length > 0 ? practiseMore : undefined} onLeave={leave} />
+        <Done progress={progress} missed={progress.missed.flatMap((id) => cardById.get(id) ?? [])} dayDone={progress.kind === 'due' && more?.kind !== 'due'} onSpeak={speak} noCards={cards.length === 0} moreLabel={more?.kind === 'due' ? 'Keep going' : progress.kind === 'picked' || progress.kind === 'all' ? 'Practise again' : 'Practise more'} onUndo={history.length ? undo : undefined} onMore={more?.ids.length ? practiseMore : undefined} onLeave={leave} />
       ) : (
         <KeyboardAvoidingView style={styles.grow} behavior="padding">
           <View style={[styles.row, { paddingHorizontal: spacing.pageX, paddingTop: spacing.md, gap: spacing.sm }]}>
             <Counter value={graded[1]} label="Again" tone="again" pull={pullAgain} />
-            <Counter value={graded[2]} label="Hard" tone="hard" pull={pullNone} />
             <Counter value={graded[3]} label="Good" tone="good" pull={pullGood} />
             <Counter value={graded[4]} label="Easy" tone="easy" pull={pullNone} />
           </View>
@@ -395,6 +401,7 @@ function Round() {
               onLeave={() => setLeaving(true)}
               onFlip={typing ? undefined : flipToReveal}
               pull={{ again: pullAgain, good: pullGood }}
+              firstMeeting={firstMeeting}
             />
           </View>
 
@@ -405,16 +412,16 @@ function Round() {
                 <Chunky label={typing ? 'Check' : 'Show answer'} bg={colors.primary} fg={colors.onPrimary} round onPress={flipToReveal} />
               </View>
             ) : (
-              // Two by two, so each rating has room for its word and when the card comes back.
-              <View style={[styles.grid, { gap: spacing.sm }]}>
-                {GRADES.map((g) => {
+              <View style={[styles.row, { gap: spacing.sm, minHeight: RATINGS_HEIGHT }]}>
+                {answersFor(firstMeeting).map(({ grade: g, label }) => {
                   const t = tones[g]
                   const back = returnOf(g)
-                  const caption = back ? returnLabel(back) : undefined
+                  // A review says when the card is next due; other rounds, when it comes back in the round.
+                  const caption = progress.kind === 'due' && preview ? intervalLabel(preview[g].due, now) : back ? returnLabel(back) : undefined
                   return (
                     <View key={g} style={styles.cell}>
                       <Chunky
-                        label={GRADE_LABEL[g]}
+                        label={label}
                         caption={caption ? captionText(caption) : undefined}
                         bg={t.bg}
                         fg={t.fg}
@@ -422,7 +429,7 @@ function Round() {
                         edge={t.edge}
                         ring={suggested === g ? colors.ink : undefined}
                         height={56}
-                        accessibilityLabel={`${GRADE_LABEL[g]}${caption ? `, ${caption}` : ''}`}
+                        accessibilityLabel={`${label}${caption ? `, ${caption}` : ''}`}
                         onPress={() => rateWith(g)}
                       />
                     </View>
@@ -497,12 +504,11 @@ function captionText(label: string): string {
   return label.charAt(0).toUpperCase() + label.slice(1)
 }
 
-/** The rating tiles: Again soft red, Hard plain, Good black (a soft grey in dark mode, where lime is Easy's), Easy lime. */
-function rateTones(colors: ReturnType<typeof useTheme>['colors'], scheme: 'light' | 'dark'): Record<Grade, Tone> {
+/** The rating tiles: Again soft red, Good black (a soft grey in dark mode, where lime is Easy's), Easy lime. */
+function rateTones(colors: ReturnType<typeof useTheme>['colors'], scheme: 'light' | 'dark'): Record<OfferedGrade, Tone> {
   const good = scheme === 'dark' ? { bg: colors.ink2, fg: colors.canvas } : { bg: colors.primary, fg: colors.onPrimary }
   return {
     1: { bg: colors.dangerSoft, fg: colors.dangerInk, sub: colors.dangerInk },
-    2: { bg: colors.card, fg: colors.ink, sub: colors.muted, edge: colors.lineStrong },
     3: { ...good, sub: good.fg },
     4: { bg: colors.accent, fg: colors.onAccent, sub: colors.onAccent, edge: colors.heat[3] },
   }
@@ -510,8 +516,8 @@ function rateTones(colors: ReturnType<typeof useTheme>['colors'], scheme: 'light
 
 /** The 4 px lip under a chunky button; it sinks into it while held. */
 const LIP = 4
-/** Two rows of 56 px rating tiles with their lips, 8 px apart. */
-const RATINGS_HEIGHT = 2 * (56 + LIP) + 8
+/** One row of 56 px rating tiles with their lip. */
+const RATINGS_HEIGHT = 56 + LIP
 
 /**
  * A chunky button in the Duolingo way: a face on a darker lip that compresses on press. The lip is
@@ -577,7 +583,7 @@ function Chunky({
 }
 
 /** A counter beside the card (Quizlet's): it bumps when it goes up and swells as the card is dragged its way. */
-function Counter({ value, label, tone, pull }: { value: number; label: string; tone: 'again' | 'hard' | 'good' | 'easy'; pull: SharedValue<number> }) {
+function Counter({ value, label, tone, pull }: { value: number; label: string; tone: 'again' | 'good' | 'easy'; pull: SharedValue<number> }) {
   const { colors, topics, type, fonts } = useTheme()
   const reduced = useReducedMotion()
   const bump = useSharedValue(1)
@@ -588,7 +594,6 @@ function Counter({ value, label, tone, pull }: { value: number; label: string; t
   }, [value, reduced, bump])
   const c = {
     again: { bg: colors.dangerSoft, fg: colors.dangerInk, ring: colors.danger },
-    hard: { bg: colors.card, fg: colors.ink2, ring: colors.lineStrong },
     good: { bg: topics.sage.soft, fg: topics.sage.ink, ring: topics.sage.dot },
     easy: { bg: colors.accentSoft, fg: colors.accentInk, ring: colors.accent },
   }[tone]
@@ -606,8 +611,8 @@ function Counter({ value, label, tone, pull }: { value: number; label: string; t
 const bigFor = (card: Card) => (card.type === 'word' ? { fontSize: 34, lineHeight: 41 } : { fontSize: 24, lineHeight: 31 })
 
 /** The front of the card: a big rounded picture when there is one, the prompt big in the middle, "Tap to flip" (or the answer field) at the bottom. */
-function Front({ card, review, listening, typing, onFlip, onPlay, children }: { card: Card; review: CardReview; listening: boolean; typing: boolean; onFlip: () => void; onPlay: () => void; children?: ReactNode }) {
-  const { colors, type, spacing } = useTheme()
+function Front({ card, review, listening, typing, firstMeeting, onFlip, onPlay, children }: { card: Card; review: CardReview; listening: boolean; typing: boolean; firstMeeting: boolean; onFlip: () => void; onPlay: () => void; children?: ReactNode }) {
+  const { colors, topics, type, spacing, radius } = useTheme()
   const { name } = useLanguage()
   const { height } = useWindowDimensions()
   const [hint, setHint] = useState(false)
@@ -679,6 +684,14 @@ function Front({ card, review, listening, typing, onFlip, onPlay, children }: { 
           <IconButton icon={Volume2} label={`Play ${name} audio`} variant="raised" size={44} onPress={onPlay} />
         </View>
       ) : null}
+      {firstMeeting ? (
+        <View style={[styles.row, { gap: spacing.sm, minHeight: 32 }]}>
+          <View style={{ borderRadius: radius.block, paddingHorizontal: spacing.md, paddingVertical: 4, backgroundColor: topics.sage.soft }}>
+            <Text style={[type.chip, { color: topics.sage.ink }]}>New word</Text>
+          </View>
+          <Text style={[type.small, { color: colors.muted }]}>Guess, then look</Text>
+        </View>
+      ) : null}
       <View style={[styles.grow, { justifyContent: 'center', paddingVertical: spacing.lg }]}>{prompt}</View>
       {typing ? (
         children
@@ -718,8 +731,9 @@ function ClozeSentence({ text, reveal, style }: { text: string; reveal: boolean;
 
 /** The back: the word big with its article in colour, the plural, the meaning and the example with the word marked; audio in the corner. */
 function Back({ card, review, listening, onSpeak, onPlay }: { card: Card; review: CardReview; listening: boolean; onSpeak: (text: string) => void; onPlay: () => void }) {
-  const { colors, type, spacing, radius, fonts } = useTheme()
+  const { colors, topics, type, spacing, radius, fonts } = useTheme()
   const { name, code } = useLanguage()
+  const slipping = keepsSlipping(review)
   const big = { ...type.title, ...bigFor(card), textAlign: 'center' as const, color: colors.ink }
   const line = [type.body, { color: colors.muted, textAlign: 'center' as const }]
   const english = review.direction === 'deToEn' && !listening
@@ -729,6 +743,11 @@ function Back({ card, review, listening, onSpeak, onPlay }: { card: Card; review
         <IconButton icon={Volume2} label={`Play ${name} audio`} variant="raised" size={44} onPress={onPlay} />
       </View>
       <View style={[styles.grow, { justifyContent: 'center', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xxxl }]}>
+        {slipping ? (
+          <View style={{ borderRadius: radius.block, paddingHorizontal: spacing.md, paddingVertical: 4, backgroundColor: topics.sand.soft }}>
+            <Text style={[type.chip, { color: topics.sand.ink }]}>Keeps slipping</Text>
+          </View>
+        ) : null}
         {hasPicture(card) ? <CardPicture card={card} height={88} emojiSize={42} style={[styles.thumb, { marginBottom: spacing.sm }]} /> : null}
         {english ? (
           <>
@@ -754,7 +773,7 @@ function Back({ card, review, listening, onSpeak, onPlay }: { card: Card; review
           </>
         )}
         {card.verbForms ? <Text style={line}>{card.verbForms}</Text> : null}
-        {card.type === 'word' && card.exampleDe && card.exampleDe !== card.german ? (
+        {(card.type === 'word' || slipping) && card.exampleDe && card.exampleDe !== card.german ? (
           <Pressable
             onPress={() => onSpeak(card.exampleDe!)}
             scaleTo={0.98}
@@ -867,7 +886,7 @@ function Arc({ seg, sweep, size, stroke, color, gap }: { seg: RingSegment; sweep
   )
 }
 
-/** The end ring: Again, Hard, Good and Easy as segments that sweep in, with anything in the middle. */
+/** The end ring: Again, Good and Easy as segments that sweep in, with anything in the middle. */
 function Donut({ segments, colorOf, size = 184, stroke = 16, label, children }: { segments: RingSegment[]; colorOf: (g: Grade) => string; size?: number; stroke?: number; label: string; children?: ReactNode }) {
   const { colors } = useTheme()
   const reduced = useReducedMotion()
@@ -890,9 +909,9 @@ function Donut({ segments, colorOf, size = 184, stroke = 16, label, children }: 
 }
 
 /** The end of a round: the ring of ratings sweeps in around a check that draws itself, then a headline, the numbers and what next. */
-function Done({ progress, noCards, moreLabel, onUndo, onMore, onLeave }: { progress: Progress; /** The Learning language has none at all. */ noCards: boolean; moreLabel: string; onUndo?: () => void; onMore?: () => void; onLeave: () => void }) {
+function Done({ progress, missed, dayDone, onSpeak, noCards, moreLabel, onUndo, onMore, onLeave }: { progress: Progress; /** The words rated Again. */ missed: Card[]; /** Nothing more is due today, so the way on is back to the plan. */ dayDone: boolean; onSpeak: (text: string) => void; /** The Learning language has none at all. */ noCards: boolean; moreLabel: string; onUndo?: () => void; onMore?: () => void; onLeave: () => void }) {
   const { colors, type, spacing, radius, shadow, scheme } = useTheme()
-  const { name } = useLanguage()
+  const { name, code } = useLanguage()
   const insets = useSafeAreaInsets()
   const summary = roundSummary(progress.ratings)
   const reviewed = progress.reviewed
@@ -906,8 +925,8 @@ function Done({ progress, noCards, moreLabel, onUndo, onMore, onLeave }: { progr
       </View>
     )
   }
-  const colorOf = (g: Grade) => (g === 1 ? colors.danger : g === 2 ? colors.muted : g === 3 ? (scheme === 'dark' ? colors.ink2 : colors.primary) : colors.accent)
-  const legend = GRADES.map((g) => ({ g, label: GRADE_LABEL[g], n: summary.counts[g] }))
+  const colorOf = (g: Grade) => (g === 1 ? colors.danger : g === 3 ? (scheme === 'dark' ? colors.ink2 : colors.primary) : colors.accent)
+  const legend = OFFERED_GRADES.map((g) => ({ g, label: GRADE_LABEL[g], n: summary.counts[g] }))
   return (
     <ScrollView contentContainerStyle={{ flexGrow: 1, paddingHorizontal: spacing.pageX, paddingTop: spacing.xl, paddingBottom: Math.max(insets.bottom, spacing.md) + spacing.xs, gap: spacing.xl }}>
       <View style={[styles.grow, { alignItems: 'center', justifyContent: 'center', gap: spacing.lg }]}>
@@ -935,13 +954,37 @@ function Done({ progress, noCards, moreLabel, onUndo, onMore, onLeave }: { progr
             </View>
           ))}
         </FadeInUp>
+        {missed.length ? (
+          <FadeInUp index={3} style={{ alignSelf: 'stretch', gap: spacing.sm }}>
+            <Text style={[type.bodyMedium, { color: colors.ink2 }]} accessibilityRole="header">
+              Look at these again
+            </Text>
+            <View style={{ backgroundColor: colors.card, borderRadius: radius.block + 4, paddingLeft: spacing.lg, paddingRight: spacing.xs, paddingVertical: spacing.xs }}>
+              {missed.map((card) => (
+                <View key={card.id} style={[styles.row, { gap: spacing.sm, minHeight: 56 }]}>
+                  <View style={styles.grow}>
+                    <GermanLine card={card} style={[type.bodyMedium, { color: colors.ink }]} />
+                    <Meaning text={card.english} style={[type.small, { color: colors.muted }]} />
+                  </View>
+                  <IconButton icon={Volume2} label={`Play ${name} audio: ${cardText(card, code)}`} size={44} onPress={() => onSpeak(cardText(card, code))} />
+                </View>
+              ))}
+            </View>
+          </FadeInUp>
+        ) : null}
       </View>
-      <FadeInUp index={3} style={{ gap: spacing.sm }}>
-        {onMore ? <Chunky label={moreLabel} bg={colors.primary} fg={colors.onPrimary} round onPress={onMore} /> : null}
+      <FadeInUp index={4} style={{ gap: spacing.sm }}>
+        {dayDone ? <Chunky label="Done" bg={colors.primary} fg={colors.onPrimary} round onPress={onLeave} /> : onMore ? <Chunky label={moreLabel} bg={colors.primary} fg={colors.onPrimary} round onPress={onMore} /> : null}
         <View style={[styles.row, { gap: spacing.sm }]}>
           {onUndo ? <IconButton icon={Undo2} label="Undo the last rating" size={48} onPress={onUndo} haptic="select" /> : null}
           <View style={styles.grow}>
-            {onMore ? <Button label="Done" variant="soft" size="lg" onPress={onLeave} /> : <Chunky label="Done" bg={colors.primary} fg={colors.onPrimary} round onPress={onLeave} />}
+            {dayDone ? (
+              onMore ? <Button label={moreLabel} variant="soft" size="lg" onPress={onMore} /> : null
+            ) : onMore ? (
+              <Button label="Done" variant="soft" size="lg" onPress={onLeave} />
+            ) : (
+              <Chunky label="Done" bg={colors.primary} fg={colors.onPrimary} round onPress={onLeave} />
+            )}
           </View>
         </View>
       </FadeInUp>
@@ -956,8 +999,7 @@ const styles = StyleSheet.create({
   position: { alignItems: 'center', justifyContent: 'center' },
   top: { height: 56, flexDirection: 'row', alignItems: 'center' },
   ask: { justifyContent: 'flex-end' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap' },
-  cell: { flexBasis: '47%', flexGrow: 1 },
+  cell: { flex: 1 },
   answerInput: { height: 56, textAlign: 'center' },
   placeholder: { alignItems: 'center', justifyContent: 'center' },
   listen: { width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center' },

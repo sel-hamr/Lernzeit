@@ -1,8 +1,8 @@
 # Speaking
 
-> Status: planned. This page describes the feature before it is built.
+> Status: planned. This page describes two features before they are built: **shadowing** and **say the answer**. What exists today is [Speak](training.md#speak), where you answer a Question out loud three times and hear yourself; it does not turn your voice into text.
 
-Speak German out loud. Everything else in Lernzeit is reading, listening or typing; this adds speaking.
+Speak out loud while you read a story or practise a card, and see what the app heard.
 
 There are two parts: **shadowing** in Stories, and **say the answer** on cards and questions.
 
@@ -47,7 +47,7 @@ You can still type after speaking, to fix what the app heard wrong.
 
 ## How it hears you
 
-The browser turns your voice into text with the Web Speech API, set to German (`de-DE`). The app compares that text with the right answer using the typing-mode check ([src/lib/answer.ts](../src/lib/answer.ts)).
+The browser turns your voice into text with the Web Speech API, set to the Learning language (`de-DE` for German). The app compares that text with the right answer using the typing-mode check ([packages/core/src/answer.ts](../packages/core/src/answer.ts)).
 
 ## Settings
 

@@ -5,7 +5,7 @@ import { ChevronRight } from 'lucide-react'
 import type { Priority, TopicColor } from '@lernzeit/core/types'
 import { PRIORITY_LABEL, topicVars } from '@/lib/colors'
 
-/* Section: the white rounded card used everywhere (16px radius, 1px line). */
+/* Section: the white rounded card used everywhere (--radius-section, 1px line). */
 export function Section({ className, children, ...rest }: HTMLAttributes<HTMLElement>) {
   return (
     <section className={clsx('rounded-section border border-line bg-main', className)} {...rest}>
@@ -30,11 +30,11 @@ export function SectionHeader({ title, subtitle, action, className }: { title: R
 export function PageHeader({ title, subtitle, actions, inline }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode; inline?: boolean }) {
   return (
     <header className="flex flex-wrap items-start justify-between gap-4">
-      <div className={clsx('flex min-w-0', inline ? 'flex-wrap items-baseline gap-x-3 gap-y-1' : 'flex-col gap-1.5')}>
+      <div className={clsx('flex min-w-0', inline ? 'flex-wrap items-baseline gap-x-3 gap-y-1' : 'flex-col gap-0.5')}>
         <h1 className="text-title font-semibold">{title}</h1>
-        {subtitle && <div className="text-body text-muted tabular-nums">{subtitle}</div>}
+        {subtitle && <div className="text-small text-muted tabular-nums">{subtitle}</div>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2.5">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </header>
   )
 }
@@ -45,20 +45,20 @@ export function StatStrip({ items, className }: { items: { value: ReactNode; lab
     <div className={clsx('grid auto-cols-fr grid-flow-col overflow-hidden rounded-section border border-line bg-main', className)}>
       {items.map((item, i) => {
         const cls = clsx(
-          'relative flex min-w-0 flex-col gap-1 px-3.5 py-4 sm:gap-1.5 sm:px-6 sm:py-5',
+          'relative flex min-w-0 flex-col gap-1 px-3.5 py-3 sm:px-5 sm:py-3.5',
           i > 0 && 'border-l border-line',
           item.to && 'group transition-colors hover:bg-soft focus-visible:-outline-offset-2',
         )
         const body = (
           <>
-            <div className={clsx('truncate text-[24px] leading-tight font-normal tracking-[-0.03em] tabular-nums sm:text-stat', item.to && 'pr-4')}>{item.value}</div>
-            <div className="text-chip text-pretty text-muted sm:text-body">{item.label}</div>
+            <div className={clsx('truncate text-stat font-medium tabular-nums', item.to && 'pr-4')}>{item.value}</div>
+            <div className="text-chip text-pretty text-muted sm:text-small">{item.label}</div>
             {item.to && (
               <ChevronRight
                 size={16}
                 strokeWidth={1.8}
                 aria-hidden
-                className="absolute top-3.5 right-3 text-muted transition-[color,translate] group-hover:translate-x-0.5 group-hover:text-ink sm:top-5 sm:right-5"
+                className="absolute top-3.5 right-3 text-muted transition-[color,translate] group-hover:translate-x-0.5 group-hover:text-ink sm:right-4"
               />
             )}
           </>
@@ -104,7 +104,7 @@ export function Chip({
   return (
     <span
       className={clsx(
-        'inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.75 text-chip font-medium tabular-nums',
+        'inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-chip font-medium tabular-nums',
         tone === 'topic' ? 'bg-(--t-soft) text-(--t-ink)' : chipTones[tone],
         className,
       )}
@@ -144,7 +144,7 @@ export function ProgressBar({ value, color, className, label }: { value: number;
       aria-valuemax={100}
       aria-valuenow={Math.round(pct)}
       aria-label={label}
-      className={clsx('h-2 overflow-hidden rounded-full bg-track', className)}
+      className={clsx('h-1.5 overflow-hidden rounded-full bg-track', className)}
       style={topicVars(color)}
     >
       <div className="h-full rounded-full bg-(--t-bar) transition-[width] duration-500 ease-out" style={{ width: `${pct}%` }} />
@@ -154,8 +154,8 @@ export function ProgressBar({ value, color, className, label }: { value: number;
 
 export function EmptyState({ icon, title, children, action, className }: { icon?: ReactNode; title: ReactNode; children?: ReactNode; action?: ReactNode; className?: string }) {
   return (
-    <div className={clsx('flex flex-col items-center gap-2 px-6 py-8 text-center', className)}>
-      {icon && <div className="mb-1 flex size-11 items-center justify-center rounded-full bg-field text-muted">{icon}</div>}
+    <div className={clsx('flex flex-col items-center gap-2 px-6 py-7 text-center', className)}>
+      {icon && <div className="mb-0.5 flex size-9 items-center justify-center rounded-row bg-field text-muted">{icon}</div>}
       <div className="text-body font-medium text-balance">{title}</div>
       {children && <div className="max-w-sm text-small text-pretty text-muted">{children}</div>}
       {action && <div className="mt-2">{action}</div>}

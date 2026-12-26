@@ -4,9 +4,10 @@ import { LernzeitDB } from '@/db/db'
 import { SYNC_TABLES } from '@lernzeit/core/sync'
 import type { Card } from '@lernzeit/core/types'
 import { createTestServer, type TestServer } from '@/test/syncServer'
-import { ApiError, setFetch } from './api'
-import { cancelSignIn, finishMerge, getMergeProgress, opensApp, readAccount, runMerge, signIn, signOut, startAccountSync, stopAccountSync, continueOffline } from './account'
+import { ApiError, push, setFetch } from './api'
+import { cancelSignIn, finishMerge, getMergeProgress, opensApp, readAccount, runMerge, signIn, signOut, startAccountSync, stopAccountSync, continueOffline, OtherAccountError, removeBrowserData, unsyncedHere } from './account'
 import { syncNow } from './engine'
+import { maskEmail, removalWarning } from './owner'
 import { getSyncStatus } from './status'
 import { fetchRole } from './role'
 
@@ -62,6 +63,7 @@ describe('signIn', () => {
   it('a second sign-in after the merge does not merge again', async () => {
     await signedIn(database)
     await database.meta.delete('account')
+    await database.meta.put({ key: 'lastAccount', value: server.email })
     await database.cards.put(card('c1'))
     await signIn(server.email, server.password, database)
     // The outbox went up by sync, not by a merge.
@@ -121,6 +123,19 @@ describe('a merge that cannot reach the cloud', () => {
     expect(await readAccount(database)).toEqual({ email: server.email, merged: true, role: 'admin' })
   })
 
+  it('a merge whose session ended goes back to the sign-in page, with this browser’s data kept', async () => {
+    await database.cards.put(card('c1'))
+    await signIn(server.email, server.password, database)
+    await database.meta.delete('merged')
+    finishMerge()
+    server.beforeRequest = (_method, path) => (path.startsWith('/api/sync/') ? Response.json({ error: 'Not signed in' }, { status: 401 }) : undefined)
+    expect(await runMerge(database)).toBe(false)
+    expect(await readAccount(database)).toBeNull()
+    expect(getMergeProgress().state).toBe('idle')
+    expect(getSyncStatus().state).toBe('signedOut')
+    expect(await database.cards.get('c1')).toBeDefined()
+  })
+
   it('a merge that failed for another reason is not offered offline', async () => {
     server.beforeRequest = (method, path) => (method === 'POST' && path === '/api/sync/push' ? Response.json({ error: 'D1 is down' }, { status: 500 }) : undefined)
     await database.cards.put(card('c1'))
@@ -152,11 +167,12 @@ describe('a merge that cannot reach the cloud', () => {
     expect(server.record('cards', 'c2')?.deleted).toBe(false)
   })
 
-  it('the app opens only when merged with no merge to show, or with the merge put off', () => {
+  it('the app opens only when merged with no merge running, or with the merge put off', () => {
     const merged = { email: server.email, role: 'admin' as const, merged: true }
     const unmerged = { email: server.email, role: 'admin' as const, merged: false }
     expect(opensApp(merged, { state: 'idle' })).toBe(true)
-    expect(opensApp(merged, { state: 'done' })).toBe(false)
+    expect(opensApp(merged, { state: 'done' })).toBe(true)
+    expect(opensApp(merged, { state: 'running' })).toBe(false)
     expect(opensApp(unmerged, { state: 'idle' })).toBe(false)
     expect(opensApp(unmerged, { state: 'running' })).toBe(false)
     expect(opensApp(unmerged, { state: 'offline' })).toBe(true)
@@ -194,6 +210,8 @@ describe('signOut', () => {
     await database.kv.bulkPut([
       { key: 'settings', value: { pomodoroFocus: 40 } },
       { key: 'deviceSettings', value: { theme: 'dark' } },
+      // The note of the session that just ended is this User's, though it does not sync.
+      { key: 'pendingNote', value: { minutes: 25 } },
     ])
     server.offline = true
     expect(await signOut({ force: true }, database)).toBe('done')
@@ -203,6 +221,23 @@ describe('signOut', () => {
     expect(await database.outbox.count()).toBe(0)
     expect(await database.meta.toArray()).toEqual([{ key: 'deviceId', value: 'device-1' }])
     expect(await readAccount(database)).toBeNull()
+  })
+})
+
+describe('the address after signing out', () => {
+  afterEach(() => void vi.unstubAllGlobals())
+
+  it('is the landing page after a deliberate sign-out, and stays when the session ends by itself', async () => {
+    const replace = vi.fn()
+    vi.stubGlobal('window', Object.assign(new EventTarget(), { location: { replace } }))
+    await signIn(server.email, server.password, database)
+    server.signOut()
+    await syncNow(database).catch(() => {})
+    await vi.waitFor(async () => expect(await readAccount(database)).toBeNull())
+    expect(replace).not.toHaveBeenCalled()
+    await signIn(server.email, server.password, database)
+    await signOut({ force: true }, database)
+    expect(replace).toHaveBeenCalledWith('/')
   })
 })
 
@@ -286,5 +321,261 @@ describe('the role', () => {
   it('reads as Admin for an account kept from before roles: that was the owner', async () => {
     await signedIn(database)
     expect((await readAccount(database))?.role).toBe('admin')
+  })
+})
+
+describe('another User on a browser that still holds the first User’s data', () => {
+  const LEA = 'lea@else.test'
+
+  /** The first User signed in, worked, and their session ended (a password reset, or Remove under Devices). */
+  async function sessionEnded() {
+    await signIn(server.email, server.password, database)
+    await database.tasks.put({ id: 'synced', title: 'Synced' } as never)
+    await syncNow(database)
+    server.signOut()
+    vi.setSystemTime(2_000)
+    await database.tasks.put({ id: 'secret', title: 'Not uploaded yet' } as never)
+    await syncNow(database).catch(() => {})
+    await vi.waitFor(async () => expect(await readAccount(database)).toBeNull())
+    server.requests.length = 0
+  }
+
+  /** From now on the cloud knows Lea, who types her own email and password. */
+  function leaComes() {
+    server.user = 'lea'
+    server.role = 'normal'
+    server.email = LEA
+  }
+
+  it('is refused before the cloud is asked, and nothing of the first User goes into their account', async () => {
+    const first = server.email
+    await sessionEnded()
+    leaComes()
+    const refused = await signIn(LEA, server.password, database).catch((error: unknown) => error)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect([...server.records.values()].filter((record) => record.owner === 'lea')).toEqual([])
+    expect(refused).toBeInstanceOf(OtherAccountError)
+    expect(server.requests).toEqual([])
+    expect(await readAccount(database)).toBeNull()
+    // Everything of the first User is still here.
+    expect(await database.outbox.get(['tasks', 'secret'])).toBeDefined()
+    // It says whose data it is without giving the email away.
+    expect((refused as Error).message).toContain('o•••@l•••.test')
+    expect((refused as Error).message).not.toContain(first)
+  })
+
+  it('the same User, however the email is typed, signs in again and keeps every unsynced change', async () => {
+    await sessionEnded()
+    await signIn(`  ${server.email.toUpperCase()} `, server.password, database)
+    await vi.waitFor(() => expect(server.record('tasks', 'secret')?.data).toEqual({ id: 'secret', title: 'Not uploaded yet' }))
+    expect(await database.tasks.count()).toBe(2)
+  })
+
+  it('a wrong password for the first User keeps their data and still refuses the other', async () => {
+    await sessionEnded()
+    await expect(signIn(server.email, 'wrong', database)).rejects.toMatchObject({ status: 401 })
+    leaComes()
+    await expect(signIn(LEA, server.password, database)).rejects.toBeInstanceOf(OtherAccountError)
+    expect(await database.tasks.count()).toBe(2)
+  })
+
+  it('signs in once the first User’s data was removed, and gets only their own Progress', async () => {
+    await sessionEnded()
+    leaComes()
+    server.put({ tbl: 'tasks', id: 'leas', data: { id: 'leas', title: 'Mine' }, updatedAt: 500, deleted: false, seq: 1 })
+    expect(await unsyncedHere(database)).toEqual({ changes: 1, trainResults: false })
+    await database.meta.put({ key: 'train:recall:de', value: { s1: 1 } })
+    expect(await unsyncedHere(database)).toEqual({ changes: 1, trainResults: true })
+    await removeBrowserData(database)
+    await signIn(LEA, server.password, database)
+    await syncNow(database)
+    expect((await database.tasks.toArray()).map((task) => task.id)).toEqual(['leas'])
+    expect([...server.records.values()].filter((record) => record.owner === 'lea').map((record) => record.id)).toEqual(['leas'])
+    expect(server.records.get('owner|tasks/synced')?.deleted).toBe(false)
+  })
+
+  it('is guarded on a browser that signed in before it kept who did', async () => {
+    await signedIn(database)
+    await database.tasks.put({ id: 'secret', title: 'x' } as never)
+    server.signOut()
+    startAccountSync(database)
+    await vi.waitFor(async () => expect(await readAccount(database)).toBeNull())
+    leaComes()
+    await expect(signIn(LEA, server.password, database)).rejects.toBeInstanceOf(OtherAccountError)
+  })
+
+  it('when nobody knows whose data it is, asks; saying it is theirs keeps it', async () => {
+    // An older app ended the session: it dropped the account and kept no name.
+    await signedIn(database)
+    await database.meta.delete('account')
+    await database.tasks.put({ id: 'secret', title: 'x' } as never)
+    const refused = await signIn(server.email, server.password, database).catch((error: unknown) => error)
+    expect(refused).toMatchObject({ name: 'OtherAccountError', owner: undefined })
+    expect(server.requests).toEqual([])
+    await signIn(server.email, server.password, database, { dataIsMine: true })
+    await vi.waitFor(() => expect(server.record('tasks', 'secret')?.deleted).toBe(false))
+  })
+
+  it('saying the data is theirs does not get past a known owner', async () => {
+    await sessionEnded()
+    leaComes()
+    await expect(signIn(LEA, server.password, database, { dataIsMine: true })).rejects.toBeInstanceOf(OtherAccountError)
+  })
+
+  it('data made without ever signing in still merges into whoever signs in first', async () => {
+    await database.cards.put(card('c1'))
+    await signIn(server.email, server.password, database)
+    expect(server.record('cards', 'c1')?.deleted).toBe(false)
+  })
+
+  it('a first User who gave up a merge that did not finish still owns the data', async () => {
+    await database.cards.put(card('c1'))
+    server.beforeRequest = (method, path) => (method === 'POST' && path === '/api/sync/push' ? Response.json({ error: 'D1 is down' }, { status: 500 }) : undefined)
+    await signIn(server.email, server.password, database)
+    await cancelSignIn(database)
+    server.beforeRequest = undefined
+    leaComes()
+    await expect(signIn(LEA, server.password, database)).rejects.toBeInstanceOf(OtherAccountError)
+    expect(await unsyncedHere(database)).toMatchObject({ changes: 'all' })
+  })
+
+  it('a browser with nothing on it takes another User, starting from the beginning', async () => {
+    await database.meta.bulkPut([
+      { key: 'lastAccount', value: 'first@lernzeit.test' },
+      { key: 'merged', value: true },
+      { key: 'cursor', value: 'theirs' },
+    ])
+    await push([{ tbl: 'tasks', id: 't1', data: { id: 't1', title: 'Mine' }, updatedAt: 1, deleted: false }])
+    await signIn(server.email, server.password, database)
+    expect(await database.tasks.count()).toBe(1)
+  })
+
+  it('removing the data leaves a browser alone that someone signed in on meanwhile', async () => {
+    await sessionEnded()
+    await signIn(server.email, server.password, database)
+    await expect(removeBrowserData(database)).rejects.toThrow('signed in')
+    expect(await database.tasks.count()).toBe(2)
+  })
+})
+
+describe('signing out while a sync runs', () => {
+  it('a pull already under way writes nothing back into the cleared browser', async () => {
+    await signIn(server.email, server.password, database)
+    await syncNow(database)
+    server.put({ tbl: 'tasks', id: 'late', data: { id: 'late', title: 'Late' }, updatedAt: 1, deleted: false, seq: 50 })
+    let release = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    let asked = () => {}
+    const pulling = new Promise<void>((resolve) => (asked = resolve))
+    // The answer is made for the session that asked, then held up.
+    const realFetch = server.fetch
+    setFetch(async (input, init) => {
+      const response = await realFetch(input, init)
+      if (String(input).includes('/sync/pull')) {
+        asked()
+        await held
+      }
+      return response
+    })
+    const sync = syncNow(database).catch(() => {})
+    await pulling
+    const out = signOut({ force: true }, database)
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    release()
+    await Promise.all([sync, out])
+    expect(await database.tasks.count()).toBe(0)
+    expect(await database.meta.toArray()).toEqual([])
+  })
+
+  it('a sync that starts after signing out does nothing, even while the session is still valid', async () => {
+    await signIn(server.email, server.password, database)
+    await database.tasks.put({ id: 't1', title: 'x' } as never)
+    await syncNow(database)
+    server.offline = true
+    await signOut({ force: true }, database)
+    server.offline = false
+    await expect(syncNow(database)).rejects.toMatchObject({ name: 'SignedOutError' })
+    expect(await database.tasks.count()).toBe(0)
+  })
+})
+
+describe('signing out in one tab while another waits, or while signing in again', () => {
+  afterEach(() => void vi.unstubAllGlobals())
+
+  it('a merge put off in another tab does not bring the data back', async () => {
+    vi.stubGlobal('window', Object.assign(new EventTarget(), { location: { replace: () => {} } }))
+    await signIn(server.email, server.password, database)
+    await database.tasks.put({ id: 't1', title: 'x' } as never)
+    await syncNow(database)
+    await database.meta.delete('merged')
+    server.offline = true
+    await runMerge(database)
+    continueOffline(database)
+    // The other tab signs out offline: the session stays valid.
+    await signOut({ force: true }, database)
+    server.offline = false
+    server.requests.length = 0
+    expect(await runMerge(database)).toBe(false)
+    expect(server.requests).toEqual([])
+    expect(await database.tasks.count()).toBe(0)
+    expect(await database.meta.toArray()).toEqual([])
+    expect(getMergeProgress().state).toBe('idle')
+  })
+
+  it('signing in again before a slow sign-out has cleared the browser keeps the data and the new work', async () => {
+    const replace = vi.fn()
+    vi.stubGlobal('window', Object.assign(new EventTarget(), { location: { replace } }))
+    await signIn(server.email, server.password, database)
+    let release = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    server.beforeRequest = async (_method, path) => {
+      if (path === '/api/auth/logout') await held
+    }
+    const out = signOut({ force: true }, database)
+    await vi.waitFor(async () => expect(await readAccount(database)).toBeNull())
+    await signIn(server.email, server.password, database)
+    await database.tasks.put({ id: 'new', title: 'x' } as never)
+    release()
+    await out
+    expect(await database.tasks.get('new')).toBeDefined()
+    // The late logout may have ended the new session as well: whose data it is stays known.
+    expect((await database.meta.get('lastAccount'))?.value).toBe(server.email)
+    expect(replace).not.toHaveBeenCalled()
+  })
+
+  it('another User is refused while a slow sign-out has not cleared the browser yet, and it still clears', async () => {
+    await signIn(server.email, server.password, database)
+    await database.tasks.put({ id: 'secret', title: 'x' } as never)
+    let release = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    server.beforeRequest = async (_method, path) => {
+      if (path === '/api/auth/logout') await held
+    }
+    const out = signOut({ force: true }, database)
+    await vi.waitFor(async () => expect(await readAccount(database)).toBeNull())
+    await expect(signIn('lea@else.test', 'their password', database)).rejects.toBeInstanceOf(OtherAccountError)
+    release()
+    await out
+    expect(await database.tasks.count()).toBe(0)
+    expect(await database.meta.toArray()).toEqual([])
+  })
+})
+
+describe('what the sign-in page says of the data here', () => {
+  it('masks the email, whatever its shape', () => {
+    expect(maskEmail('sam@example.com')).toBe('s•••@e•••.com')
+    expect(maskEmail(' a@b.co.uk ')).toBe('a•••@b•••.uk')
+    expect(maskEmail('owner')).toBe('o•••@•••')
+  })
+
+  it('says how much would be lost', () => {
+    const removalOf = (changes: number | 'all', trainResults = false) => removalWarning({ changes, trainResults })
+    expect(removalOf(1)).toMatch(/^1 change was not uploaded and will be lost for good\./)
+    expect(removalOf(3)).toMatch(/^3 changes were not uploaded/)
+    expect(removalOf(0)).toMatch(/nothing is lost/)
+    expect(removalOf(0, true)).not.toMatch(/nothing is lost/)
+    expect(removalOf(0, true)).toMatch(/Recall, Sounds and Speak .* will be lost/)
+    expect(removalOf(2, true)).toMatch(/^2 changes were not uploaded .* Recall, Sounds and Speak/)
+    expect(removalOf('all')).toMatch(/may never have been uploaded/)
   })
 })

@@ -16,7 +16,7 @@ function Speaker({ label, size, onClick }: { label: string; size: 'md' | 'sm'; o
       title="Listen"
       className={clsx(
         'flex shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:text-ink',
-        size === 'md' ? 'size-8 bg-field hover:bg-line' : 'size-7 hover:bg-field',
+        size === 'md' ? 'size-8 bg-field hover:bg-line max-md:size-10' : 'size-7 hover:bg-field max-md:size-10',
       )}
     >
       <Volume2 size={size === 'md' ? 16 : 14} strokeWidth={1.8} />

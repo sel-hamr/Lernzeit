@@ -1,23 +1,36 @@
 # Stories
 
-Read short stories with your decks. Every word that is in a deck is highlighted by how well you know it, nouns take their gender colour, and tapping any word shows its card or adds it to a deck. In AI stories, important words also explain themselves: what they mean, why they have this form here, and a tip.
+Read short stories with your decks. Every word that is in a deck is highlighted by how well you know it, nouns take their gender colour, and tapping any word shows what it means here, or its card. In many stories, important words also explain themselves: what they mean, why they have this form here, and a tip.
 
-Each story stores its [Learning language](languages.md), which never changes. Tabs under the title switch between German, French and English: the page lists only the stories of the current Learning language, and a new story gets that one. An open story stays in its own, with the words of the decks in it. This page's examples and its rules for word forms are German.
+Each story stores its [Learning language](languages.md), which never changes. You switch it in Settings, on Android with tabs under the title: the page lists only the stories of the current Learning language, and a new story gets that one. An open story stays in its own, with the words of the decks in it. This page's examples and its rules for word forms are German.
 
 ## Where things live
 
 | Part | File | Job |
 |---|---|---|
-| Word matching | [src/lib/reader.ts](../src/lib/reader.ts) | Splits a text into words, lists the forms each card stands for, finds the cards behind each word, says how well a card is known |
-| Word notes | [src/lib/storyWords.ts](../src/lib/storyWords.ts) | Links the AI's teaching notes to the words of a story |
-| Active time | [src/lib/activity.ts](../src/lib/activity.ts) | Counts reading time while the page is visible and someone scrolled, tapped or typed in the last two minutes |
+| Word matching | [packages/core/src/reader.ts](../packages/core/src/reader.ts) | Splits a text into words, lists the forms each card stands for, finds the cards behind each word, says how well a card is known |
+| Word notes | [packages/core/src/storyWords.ts](../packages/core/src/storyWords.ts) | Links the AI's teaching notes to the words of a story |
+| Active time | [packages/core/src/activity.ts](../packages/core/src/activity.ts) | Counts reading time while the page is visible and someone scrolled, tapped or typed in the last two minutes |
 | Data | [src/data/stories.ts](../src/data/stories.ts) | Save, delete, mark as read |
-| Starter stories | [src/languages/de/stories/](../src/languages/de/stories) | The German pack's 103 stories by theme. |
+| Starter stories | [src/languages/de/stories/](../src/languages/de/stories) | The older German pack, for a browser that never signed in. The cloud Library gets its stories from `public/starter/`: 115 German, 13 French and 13 English ones |
 | Pages | [src/features/stories/](../src/features/stories) | Stories list, reader, word panel, note box, editor, Write with AI |
 | Prompt | [packages/core/src/storyPrompt.ts](../packages/core/src/storyPrompt.ts), [storyThemes.ts](../packages/core/src/storyThemes.ts) | Picks a deck's words and builds the prompt for Claude in the Learning language; the theme ideas of each language |
 | AI | [packages/core/src/actions/](../packages/core/src/actions), [worker/src/mcp/tools.ts](../worker/src/mcp/tools.ts) | The `create_story` tool and the `write_story` prompt |
 
 Stories are a Dexie table (`stories`, schema version 2), included in backups. Backups made before stories still restore. Stories are in the shared Library, so only Admins add, edit and delete them (and only Admins see **Write with AI**). How often you read a story and when you last opened it are your own Progress, in `storyReading` (schema version 11). Teaching notes are the story's `words` field, so they need no schema change and go into backups with it.
+
+## The Stories page
+
+On the web, from top to bottom:
+
+1. **Level** filters, when the stories have more than one level. The choice stays in the address, so Back from a story returns to it.
+2. **Start here:** one story, with the page's main button. It is the unread story of the easiest level with the most words you know or are learning.
+3. **More stories:** the other unread ones, the easiest for you first.
+4. **Stories you have read.**
+
+A tile shows the level, the bar, how many words are new to you and how long it takes ("28 new words · 1 min"). The story ends with **Mark as read**; then **Next story** names the one to read next, or **All stories** once you have read them all. [Story recall](training.md#story-recall) uses the stories you have read.
+
+Android lists the stories newest first, without the filters, **Start here** or the count of new words.
 
 ## How words are matched
 
@@ -61,15 +74,15 @@ A story is read only with the cards of its own Learning language, by that langua
 | New | Every review is still new | Yellow |
 | Learning | Studied, but no review is three weeks out yet | Green |
 | Known | A review is scheduled 21 days or more out (Anki calls this mature) | Thin underline |
-| Not in your decks | No card has this form | None, tap to add |
+| Not in your decks | No card has this form | None |
 
 A word with several cards takes the best status: knowing one meaning of a word is knowing the word.
 
-The story's bar counts running words by status. The difficulty chip reads it: *Easy read* from 95% known or learning, *Good challenge* from 85%, *Study its words first* when 80% are at least in a deck, otherwise *Hard for now*.
+The story's bar counts running words by status. The difficulty chip reads it: *Easy read* from 95% known or learning, *Good challenge* from 85%. Below that there is no chip: the number of new words tells enough, and no story is called too hard.
 
 ## Word notes
 
-The app has no AI of its own, so it cannot explain a word when you tap it. Claude writes the notes with the story and sends them to `create_story`. Stories without notes, like the starter stories, show the panel as before.
+The app has no AI of its own, so it cannot explain a word when you tap it. Claude writes the notes with the story and sends them to `create_story`. The Starters' notes were written the same way: all 13 French and 13 English stories have some, and 11 of the 115 German ones. The rest have none.
 
 Claude is asked to explain every word that needs help, up to 150 notes, and to skip the rest, such as names and words you surely know at your level, so a tapped word can have no note. Hard words and words whose form changes get a full note: the word, its dictionary form, its type, a translation, a one-line meaning, a tip and a `grammar` part with the rule, why it applies in this sentence, and a new example. Simple words that only need a translation get a short note, which keeps the call small. A note names its word and copies its sentence, rather than giving an offset:
 
@@ -80,14 +93,16 @@ Claude is asked to explain every word that needs help, up to 150 notes, and to s
 
 **French and English notes** ([languages.md](languages.md#word-notes)): a French noun writes its article in `baseForm` (*la pomme*) and takes `nounGender` (`m` or `f`); English has no gender. A note whose gender does not fit the story's language is skipped and listed with its reason, and the others are saved. The note shows the gender written out ("noun, feminine"), a French noun always shows its base form, and an English word shows it only when it differs ("verb · go" on *went*). Colours in the story come from the word's card, not its note: a French noun takes der's colour when masculine and die's when feminine, its article is not coloured, and the key names *le* and *la*. English has no gender colours. **Add to a deck** fills in the word, meaning, gender and Kind from the note.
 
-The note opens in its own box above the tapped word and follows it as the page scrolls. It grows out of the word on a soft spring, its contents arrive just after it, and it shrinks back when it closes. *Reduce motion* in the system settings turns this off. Near the top of the window the box goes below the word. Escape or a click elsewhere closes it, and tapping the word opens it again. On wider screens a note with grammar has two columns, so it stays short and covers little of the story. The word panel keeps the deck side: on wide screens it stays beside the story, and on narrow ones **Show card** or **Add to a deck** in the box opens it.
+The note opens in its own box above the tapped word and follows it as the page scrolls. It grows out of the word on a soft spring, its contents arrive just after it, and it shrinks back when it closes. *Reduce motion* in the system settings turns this off. Near the top of the window the box goes below the word. Escape or a click elsewhere closes it, and tapping the word opens it again. On wider screens a note with grammar has two columns, so it stays short and covers little of the story. The word panel keeps the deck side: on wide screens it stays beside the story, and on narrow ones **Show card** in the box opens it, or for Admins **Add to a deck**.
+
+Only Admins add words, so a Normal user never sees **Add to a deck** or the add form. A word with neither a note nor a card shows what its sentence means (or its paragraph, when the translation does not line up sentence by sentence) and a link to a dictionary: LEO for German, WordReference for French to English and English to Arabic.
 
 | Tapped word | Note box | Word panel |
 |---|---|---|
-| Has a note, in a deck | The note | The card |
-| Has a note, not in a deck | The note | The add form, filled in from the note |
-| Same word has a note in another sentence | The note, without *Why this form?*, which may not apply here. A note that had grammar is marked as from another sentence | The card, or the add form |
-| No note | None | The card, or the add form |
+| Has a note, in a deck | The note | The meaning in this story, then **Your card** |
+| Has a note, not in a deck | The note | The meaning in this story. Admins: the add form, filled in from the note |
+| Same word has a note in another sentence | The note, without *Why this form?*, which may not apply here. A note that had grammar is marked as from another sentence | The card, or what the sentence means and the dictionary link. Admins: the add form |
+| No note | None | The card, or what the sentence means and the dictionary link. Admins: the add form |
 
 The speaker plays the word as it stands in the story, and the two parts of a split verb together. The example has its own speaker. Both use the voice from Settings.
 
@@ -124,7 +139,7 @@ The reader saves active reading time as a study session, the way review time is 
 ## Known limits
 
 - Separable verbs split in a sentence (*stand ... auf*) are not joined back, so *stand* alone does not count for *aufstehen*.
-- Names (*Anna*, *Berlin*) are never in a deck, so they lower a story's share. The starter stories average 93% of their words in the starter decks.
+- Names (*Anna*, *Berlin*) are never in a deck, so they lower a story's share. 
 - Feminine forms such as *Lehrerin* are not matched to *Lehrer*: they would take *der*'s colour while being *die* words.
 - A word that is also a form of another card (*gefallen*: the verb, and the participle of *fallen*) shows both cards.
 - Seeing a word in a story does not count as a review. FSRS schedules from real recall, and a passive look would push reviews later than they should be.

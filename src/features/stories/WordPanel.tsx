@@ -8,17 +8,18 @@ import { Field, Input, Select } from '@/components/ui/form'
 import { useFeedback } from '@/components/ui/feedback'
 import { CardImage } from '@/components/CardImage'
 import { CardGerman } from '@/components/GermanWord'
+import { Inline } from '@/features/grammar/RuleText'
 import { useUI } from '@/app/ui'
 import { useCanEditLibrary } from '@/app/libraryAccess'
 import { createDeck, INCOMPLETE_TAG, saveCard } from '@/data/cards'
-import { useDecks, useLanguage, useLearningText, useMeaningField, useLibraryTopics } from '@/data/hooks'
+import { useDecks, useLanguage, useLearningText, useMeaningField, useMeaningText, useLibraryTopics } from '@/data/hooks'
 import { setLearningLanguage } from '@/data/learningLanguage'
 import { STORY_TAG } from '@/data/stories'
 import type { Card, StoryWord, TopicColor } from '@lernzeit/core/types'
 import { LAST_DECK_KEY } from '@/features/flashcards/QuickAdd'
 import { storage } from '@/lib/browser'
-import { cardForms, cardFromNote, cardText, kindLine, noteBaseForm } from '@lernzeit/core/wordCards'
-import { lookupKey, type Knowledge } from '@lernzeit/core/reader'
+import { cardForms, cardFromNote, cardText, kindLine, noteBaseForm, noteKindLine } from '@lernzeit/core/wordCards'
+import { dictionaryLink, lookupKey, type Knowledge, type PassageMeaning } from '@lernzeit/core/reader'
 import { useSay } from '@/components/useSay'
 import type { Vocabulary } from './vocabulary'
 
@@ -36,8 +37,9 @@ export type PanelNote = Pick<StoryWord, 'alsoTap' | 'baseForm' | 'gender' | 'nou
 export type WordSource = 'story' | 'sentence'
 
 /**
- * What a tapped word is in your decks: its card (or cards), or a form to add it. The AI's note on
- * the word where it stands, if any, fills that form in.
+ * What a tapped word means here, by the AI's note on it, and what it is in your decks: its card (or
+ * cards). A word with neither gets the meaning of the text around it and a dictionary, and those who
+ * change the Library a form to add it, which the note fills in.
  */
 export function WordPanel({
   word,
@@ -45,6 +47,7 @@ export function WordPanel({
   cardIds,
   vocabulary,
   note,
+  passage,
   from = 'story',
 }: {
   word: string
@@ -53,6 +56,8 @@ export function WordPanel({
   vocabulary: Vocabulary
   /** Only a note about this very sentence: one from elsewhere may mean something else here. */
   note?: PanelNote
+  /** What the text around the word means, for a word without a note or a card. */
+  passage?: PassageMeaning
   from?: WordSource
 }) {
   // A word added here has no form that matches the text when it was saved in its base form.
@@ -64,18 +69,48 @@ export function WordPanel({
   const ids = matched.length ? matched : addedId ? [addedId] : []
   const cards = ids.map((id) => vocabulary.cards.get(id)).filter((c): c is Card => !!c)
 
-  if (cards.length) return <WordCards word={word} cards={cards} vocabulary={vocabulary} from={from} onSpeak={say} />
+  if (cards.length) return <WordCards word={word} cards={cards} vocabulary={vocabulary} note={note} from={from} onSpeak={say} />
   // The card was just added and the live query has not caught up yet.
   if (addedId) return null
-  return <UnknownWord word={partOfVerb && note ? note.baseForm : word} sentence={sentence} note={note} from={from} onSpeak={say} onAdded={setAddedId} />
+  return <UnknownWord word={partOfVerb && note ? note.baseForm : word} sentence={sentence} note={note} passage={passage} from={from} onSpeak={say} onAdded={setAddedId} />
 }
 
-function WordCards({ word, cards, vocabulary, from, onSpeak }: { word: string; cards: Card[]; vocabulary: Vocabulary; from: WordSource; onSpeak: (text: string) => void }) {
+/** The meaning the note gives the word where it stands. A card may show another one. */
+function MeaningHere({ note, from }: { note: PanelNote; from: WordSource }) {
+  const { code } = useLanguage()
+  return (
+    <div className="flex flex-col gap-0.5 px-2">
+      <p className="text-chip text-muted">In this {from}</p>
+      <p className="text-section leading-snug font-medium text-sage-ink">
+        <Meaning text={note.translation} />
+      </p>
+      <p className="text-chip text-muted">{noteKindLine(note, code)}</p>
+    </div>
+  )
+}
+
+function WordCards({
+  word,
+  cards,
+  vocabulary,
+  note,
+  from,
+  onSpeak,
+}: {
+  word: string
+  cards: Card[]
+  vocabulary: Vocabulary
+  note?: PanelNote
+  from: WordSource
+  onSpeak: (text: string) => void
+}) {
   const learning = useLearningText()
   const { code } = useLanguage()
   const isForm = cards.every((c) => ![c.german, cardText(c, code)].some((text) => lookupKey(text) === lookupKey(word)))
   return (
     <div className="flex flex-col gap-5">
+      {note && <MeaningHere note={note} from={from} />}
+      <h2 className="-mb-2 px-2 text-small font-medium text-muted">{cards.length > 1 ? 'Your cards' : 'Your card'}</h2>
       {isForm && (
         <p className="px-2 text-small text-muted">
           <span {...learning} className="font-medium text-ink">
@@ -154,6 +189,7 @@ function UnknownWord({
   word,
   sentence,
   note,
+  passage,
   from,
   onSpeak,
   onAdded,
@@ -161,12 +197,15 @@ function UnknownWord({
   word: string
   sentence: string
   note?: PanelNote
+  passage?: PassageMeaning
   from: WordSource
   onSpeak: (text: string) => void
   onAdded: (cardId: string) => void
 }) {
   const learning = useLearningText()
+  const meaningText = useMeaningText()
   const language = useLanguage()
+  const dictionary = dictionaryLink(word, language.code)
   // Only those who change the Library add a word as a card.
   const canEdit = useCanEditLibrary()
   return (
@@ -182,15 +221,29 @@ function UnknownWord({
           <Volume2 size={18} strokeWidth={1.8} />
         </Button>
       </div>
-      {/* A note from another sentence may mean something else here, so the dictionary (LEO's is German) stays one tap away. */}
-      {!note && language.code === 'de' && (
+      {note && <MeaningHere note={note} from={from} />}
+      {!note && passage && (
+        <div className="flex flex-col gap-1.5 rounded-row bg-field px-3.5 py-3">
+          <p className="text-chip text-muted">What this {passage.of} means</p>
+          {passage.of === 'sentence' && (
+            <p {...learning} className="text-small text-pretty text-ink-2">
+              {passage.text}
+            </p>
+          )}
+          <p {...meaningText} className="text-body text-pretty">
+            <Inline text={passage.translation} />
+          </p>
+        </div>
+      )}
+      {/* A note from another sentence may mean something else here, so a dictionary stays one tap away. */}
+      {!note && (
         <a
-          href={`https://dict.leo.org/englisch-deutsch/${encodeURIComponent(word)}`}
+          href={dictionary.href}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex items-center gap-1 self-start px-1 text-small text-sage-ink hover:text-ink"
+          className="inline-flex min-h-10 items-center gap-1 self-start px-1 text-small text-accent-ink hover:text-ink"
         >
-          Look it up on LEO <ExternalLink size={13} strokeWidth={1.8} />
+          Look it up on {dictionary.name} <ExternalLink size={13} strokeWidth={1.8} aria-hidden />
         </a>
       )}
       {canEdit && <AddWordForm word={word} sentence={sentence} note={note} from={from} onAdded={onAdded} />}

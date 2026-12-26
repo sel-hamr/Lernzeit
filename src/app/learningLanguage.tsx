@@ -29,7 +29,7 @@ export function KeepLanguage({ language, children }: { language?: LanguageCode; 
 }
 
 /**
- * KeepLanguage for a page without the tabs. The page that opens it can name its own language
+ * KeepLanguage for a round or a page of days. The page that opens it can name its own language
  * (`state.language`), for a switch that came while that one was open.
  */
 export function KeepPageLanguage({ children }: { children?: ReactNode }) {

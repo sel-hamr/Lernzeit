@@ -4,6 +4,7 @@ import { Volume2 } from 'lucide-react'
 import type { Gender } from '@lernzeit/core/types'
 import type { Piece, WordStatus } from '@lernzeit/core/reader'
 import { statusOf, type AnnotatedStory, type Vocabulary } from './vocabulary'
+import { useCanEditLibrary } from '@/app/libraryAccess'
 import { useLanguage, useLearningText, useMeaningText } from '@/data/hooks'
 import { wordColour } from '@lernzeit/core/wordCards'
 import { Inline } from '@/features/grammar/RuleText'
@@ -102,7 +103,7 @@ export function StoryText({
                     '-mx-px rounded-sm px-px leading-[1.35] box-decoration-clone transition-colors duration-150',
                     highlights ? STATUS_CLASS[statusOf(piece, vocabulary)] : 'hover:bg-field',
                     gender && GENDER_CLASS[gender],
-                    key === selectedKey && 'outline-2 outline-offset-1 outline-sage-dot',
+                    key === selectedKey && 'outline-2 outline-offset-1 outline-accent',
                   )}
                 >
                   {piece.text}
@@ -115,7 +116,7 @@ export function StoryText({
             onClick={() => onSpeak(paragraph.text)}
             aria-label={`Listen to paragraph ${index + 1}`}
             title="Listen"
-            className="mt-1 flex size-8 items-center justify-center rounded-full text-muted transition-colors hover:bg-field hover:text-ink"
+            className="mt-1 flex size-8 max-md:size-10 items-center justify-center rounded-full text-muted transition-colors hover:bg-field hover:text-ink"
           >
             <Volume2 size={16} strokeWidth={1.7} />
           </button>
@@ -134,13 +135,14 @@ export function StoryText({
 export function HighlightKey() {
   const learning = useLearningText()
   const { code } = useLanguage()
+  const canEdit = useCanEditLibrary()
   const sample = (i: number) => HIGHLIGHT_SAMPLES[code][i]
   const genders = GENDER_KEY[code]
   const rows: { sample: string; status: WordStatus; text: string }[] = [
     { sample: sample(0), status: 'new', text: 'In a deck, not studied yet' },
     { sample: sample(1), status: 'learning', text: 'Learning' },
     { sample: sample(2), status: 'known', text: 'Known: next review three weeks or more away' },
-    { sample: sample(3), status: 'unknown', text: 'Not in your decks: tap it to add it' },
+    { sample: sample(3), status: 'unknown', text: canEdit ? 'Not in your decks: tap it to add it' : 'Not in your decks: tap it to see what it means' },
   ]
   return (
     <div className="flex flex-col gap-3 text-small">

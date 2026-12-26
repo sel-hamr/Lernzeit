@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router'
 import { Bell, ChevronRight, Compass, Plus, Trash2, Upload, Volume2 } from 'lucide-react'
+import { LANGUAGE_ID, LanguagePicker } from '@/components/LanguagePicker'
 import { Button } from '@/components/ui/Button'
+import { LongList } from '@/components/ui/LongList'
 import { Chip, Dot, PageHeader } from '@/components/ui/primitives'
 import { Field, Input, Segmented, Select, Switch } from '@/components/ui/form'
 import { useFeedback } from '@/components/ui/feedback'
 import { updateSettings } from '@/db/db'
-import type { EndSound, ThemePref } from '@lernzeit/core/types'
+import type { Deck, EndSound, ThemePref } from '@lernzeit/core/types'
 import { useCards, useDecks, useLanguage, useSettings, useTopics } from '@/data/hooks'
 import { queueTour } from '@/data/tour'
 import { DeckDialog } from '@/features/flashcards/DeckDialog'
@@ -22,6 +24,7 @@ import { AccountGroup } from './AccountGroup'
 import { DataGroup } from './DataGroup'
 import { ClaudeGroup } from './ClaudeGroup'
 import { FeaturesGroup } from './FeaturesGroup'
+import { GOALS_ID } from './goalsCard'
 import { Group } from './Group'
 import { TopicDialog } from './TopicDialog'
 import { UsersGroup } from './UsersGroup'
@@ -49,6 +52,7 @@ function TopicsGroup() {
   const [dialog, setDialog] = useState<{ id: string | null; makePrivate?: boolean } | null>(null)
   return (
     <Group
+      id={GOALS_ID}
       title="Topics and daily goals"
       description="Each topic has a colour and a goal in minutes, which can differ by weekday."
       action={
@@ -68,78 +72,85 @@ function TopicsGroup() {
         )
       }
     >
-      <div className="flex flex-col">
-        {topics.map((t) => (
-          <button key={t.id} type="button" onClick={() => setDialog({ id: t.id })} className={rowClass}>
-            <Dot color={t.color} />
-            <span className="flex-1 text-body font-medium">{t.name}</span>
-            {t.private && <Chip tone="soft">Private</Chip>}
-            {t.archived && <Chip tone="soft">Archived</Chip>}
-            <span className="text-small text-muted tabular-nums">{describeGoals(t.goalMinutes, formatHM)}</span>
-            <RowChevron />
-          </button>
-        ))}
-        {topics.length === 0 && <p className="text-small text-muted">No topics yet.</p>}
-      </div>
+      {topics.length === 0 && <p className="text-small text-muted">No topics yet.</p>}
+      <LongList items={topics} title="Topics and daily goals" noun="topic" labelOf={(t) => t.name}>
+        {(list) => (
+          <div className="flex flex-col">
+            {list.map((t) => (
+              <button key={t.id} type="button" onClick={() => setDialog({ id: t.id })} className={rowClass}>
+                <Dot color={t.color} />
+                <span className="flex-1 text-body font-medium">{t.name}</span>
+                {t.private && <Chip tone="soft">Private</Chip>}
+                {t.archived && <Chip tone="soft">Archived</Chip>}
+                <span className="text-small text-muted tabular-nums">{describeGoals(t.goalMinutes, formatHM)}</span>
+                <RowChevron />
+              </button>
+            ))}
+          </div>
+        )}
+      </LongList>
       <TopicDialog open={!!dialog} topicId={dialog?.id ?? null} makePrivate={dialog?.makePrivate} onClose={() => setDialog(null)} />
     </Group>
   )
 }
 
-/** The decks of the current Learning language. Only those who change the Library open a deck's settings, add one or import cards; others see the list. */
+/** Decks as rows. Only those who change the Library open a deck's settings (`onOpen`); others see the list. */
+function DeckRows({ decks, onOpen }: { decks: Deck[]; onOpen?: (id: string) => void }) {
+  const cards = useCards()
+  const topics = useTopics(true)
+  return (
+    <div className="flex flex-col">
+      {decks.map((d) => {
+        const topic = topics.find((t) => t.id === d.topicId)
+        const cardCount = cards?.filter((c) => c.deckId === d.id).length ?? 0
+        const content = (
+          <>
+            <Dot color={topic?.color} />
+            <span className="min-w-0 flex-1 truncate text-body font-medium">{d.name}</span>
+            <span className="shrink-0 text-small text-muted tabular-nums">{count(cardCount, 'card')}</span>
+          </>
+        )
+        return onOpen ? (
+          <button key={d.id} type="button" onClick={() => onOpen(d.id)} className={rowClass}>
+            {content}
+            <RowChevron />
+          </button>
+        ) : (
+          <div key={d.id} className={staticRowClass}>
+            {content}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+/** The decks of the current Learning language: the first few, and all of them in a drawer with a search. */
 function DecksGroup() {
   const decks = useDecks()
-  const cards = useCards()
   const language = useLanguage()
-  const topics = useTopics(true)
   const canEdit = useCanEditLibrary()
   const [dialog, setDialog] = useState<{ id: string | null } | null>(null)
   const [importOpen, setImportOpen] = useState(false)
+  const openDeck = canEdit ? (id: string) => setDialog({ id }) : undefined
+
+  const add = canEdit && (
+    <div className="flex flex-wrap justify-end gap-2">
+      <Button size="sm" variant="ghost" icon={<Upload size={15} strokeWidth={1.8} />} onClick={() => setImportOpen(true)}>
+        Import
+      </Button>
+      <Button size="sm" icon={<Plus size={15} strokeWidth={1.8} />} onClick={() => setDialog({ id: null })}>
+        New deck
+      </Button>
+    </div>
+  )
 
   return (
-    <Group
-      title="Decks"
-      description={`Your ${language.name} decks. Switch the language in Flashcards. Daily limits and practice directions are set per deck.`}
-      action={
-        canEdit && (
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button size="sm" variant="ghost" icon={<Upload size={15} strokeWidth={1.8} />} onClick={() => setImportOpen(true)}>
-              Import
-            </Button>
-            <Button size="sm" icon={<Plus size={15} strokeWidth={1.8} />} onClick={() => setDialog({ id: null })}>
-              New deck
-            </Button>
-          </div>
-        )
-      }
-    >
-      <div className="flex flex-col">
-        {decks.map((d) => {
-          const topic = topics.find((t) => t.id === d.topicId)
-          const cardCount = cards?.filter((c) => c.deckId === d.id).length ?? 0
-          const content = (
-            <>
-              <Dot color={topic?.color} />
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="text-body font-medium">{d.name}</span>
-                <span className="text-chip text-muted">{count(cardCount, 'card')}</span>
-              </span>
-              <span className="hidden text-small text-muted sm:block">{topic ? `Counts toward ${topic.name}` : 'No topic'}</span>
-            </>
-          )
-          return canEdit ? (
-            <button key={d.id} type="button" onClick={() => setDialog({ id: d.id })} className={rowClass}>
-              {content}
-              <RowChevron />
-            </button>
-          ) : (
-            <div key={d.id} className={staticRowClass}>
-              {content}
-            </div>
-          )
-        })}
-        {decks.length === 0 && <p className="text-small text-muted">No {language.name} decks yet.</p>}
-      </div>
+    <Group title={`${language.name} decks`} description={canEdit ? 'Open a deck to change its name, topic and practice directions.' : undefined} action={add}>
+      {decks.length === 0 && <p className="text-small text-muted">No {language.name} decks yet.</p>}
+      <LongList items={decks} title={`${language.name} decks`} noun="deck" labelOf={(d) => d.name}>
+        {(list) => <DeckRows decks={list} onOpen={openDeck} />}
+      </LongList>
       {canEdit && (
         <>
           <DeckDialog open={!!dialog} deckId={dialog?.id ?? null} onClose={() => setDialog(null)} />
@@ -216,19 +227,22 @@ export default function SettingsPage() {
 
   return (
     <>
-      <PageHeader title="Settings" subtitle="Goals, decks, timer, audio, your data and your account." />
+      <PageHeader title="Settings" subtitle="Language, decks, goals, timer, audio, your data and your account." />
 
       <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-5">
-          <TopicsGroup />
+          <Group id={LANGUAGE_ID} title="Learning language" description="The app shows the decks, stories, grammar and questions of this language. Your progress in the others is kept.">
+            <LanguagePicker />
+          </Group>
           <DecksGroup />
+          <TopicsGroup />
 
           <Group title="Focus timer">
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Pomodoro focus (minutes)" htmlFor="pomo-focus">
+              <Field label="Focus time (minutes)" htmlFor="pomo-focus">
                 <Input id="pomo-focus" type="number" inputMode="numeric" min={5} max={120} value={settings.pomodoroFocus} onChange={(e) => void updateSettings({ pomodoroFocus: Math.max(1, Math.min(180, Number(e.target.value) || 25)) })} />
               </Field>
-              <Field label="Pomodoro break (minutes)" htmlFor="pomo-break">
+              <Field label="Break (minutes)" htmlFor="pomo-break">
                 <Input id="pomo-break" type="number" inputMode="numeric" min={1} max={60} value={settings.pomodoroBreak} onChange={(e) => void updateSettings({ pomodoroBreak: Math.max(1, Math.min(60, Number(e.target.value) || 5)) })} />
               </Field>
               <Field label="Sound at the end" htmlFor="end-sound">
@@ -257,7 +271,7 @@ export default function SettingsPage() {
             </div>
             <Switch
               label="Count flashcard reviews as study time"
-              description="Review time goes to the deck's topic, for example German."
+              description="Review time goes to the deck's topic."
               checked={settings.countReviewTime}
               onChange={(v) => void updateSettings({ countReviewTime: v })}
             />
@@ -269,19 +283,19 @@ export default function SettingsPage() {
             />
             <Switch
               label="Count question practice as study time"
-              description="Active practice time goes to the first deck's topic, for example German, unless a timer is already running for it."
+              description="Active practice time goes to your first deck's topic, unless a timer is already running for it."
               checked={settings.countQuestionTime}
               onChange={(v) => void updateSettings({ countQuestionTime: v })}
             />
             <Switch
               label="Count grammar practice as study time"
-              description="Active practice time goes to the first deck's topic, for example German, unless a timer is already running for it."
+              description="Active practice time goes to your first deck's topic, unless a timer is already running for it."
               checked={settings.countGrammarTime}
               onChange={(v) => void updateSettings({ countGrammarTime: v })}
             />
             <Switch
               label="Count sentence study as study time"
-              description="Active time on Sentences goes to the first deck's topic, for example German, unless a timer is already running for it."
+              description="Active time on Sentences goes to your first deck's topic, unless a timer is already running for it."
               checked={settings.countSentenceTime}
               onChange={(v) => void updateSettings({ countSentenceTime: v })}
             />
@@ -302,7 +316,7 @@ export default function SettingsPage() {
                 step={0.05}
                 value={settings.speechRate}
                 onChange={(e) => void updateSettings({ speechRate: Number(e.target.value) })}
-                className="accent-button-dark"
+                className="accent-accent"
               />
             </Field>
             <Switch label="Play audio when the answer is shown" checked={settings.autoPlayAudio} onChange={(v) => void updateSettings({ autoPlayAudio: v })} />
@@ -326,7 +340,7 @@ export default function SettingsPage() {
             />
           </Group>
 
-          <Group title="Reminders" description="A notification if a goal is still open at these times, for example “You still have 1:00 h of German today”.">
+          <Group title="Reminders" description={`A notification if a goal is still open at these times, for example “You still have 1:00 h of ${language.name} today”.`}>
             <Switch
               label="Goal reminders"
               description={
@@ -353,7 +367,7 @@ export default function SettingsPage() {
           <Group
             id="tour"
             title="Tour"
-            description="A two-minute walk through Lernzeit: each part, and why it helps you remember."
+            description="A walk through every part of Lernzeit, and why each one helps you remember."
             action={
               <Button size="sm" icon={<Compass size={15} strokeWidth={1.8} />} onClick={() => void queueTour()}>
                 Take the tour

@@ -88,7 +88,7 @@ describe('the German starter file', () => {
 
   it('holds what the docs say', () => {
     const { pack, stories, questions, grammarTopics } = JSON.parse(text)
-    expect([pack.decks, pack.cards, stories, questions, grammarTopics].map((list) => list.length)).toEqual([52, 898, 107, 44, 27])
+    expect([pack.decks, pack.cards, stories, questions, grammarTopics].map((list) => list.length)).toEqual([69, 1163, 115, 50, 31])
   })
 
   it('holds nothing personal', () => {

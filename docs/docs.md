@@ -4,13 +4,13 @@ A place to save Markdown and read it later, shown like a GitHub README. Docs are
 
 ## Using it
 
-1. Open **Docs** and go to a folder, or stay at the top level. On a phone, Docs is the page icon in the header, because the bottom bar fits eight items.
+1. Open **Docs** and go to a folder, or stay at the top level. On a phone, Docs is in the menu, under **Plan**.
 2. Press **New doc** and paste your Markdown.
 3. Press **Save**, or Ctrl+S. The doc opens in the reader.
 
 If the text has a `# Heading`, that fills in the title until you type your own. Without a title, the first line of the text is used.
 
-Press **Copy Markdown** to take the text back out. Images you pasted only work inside Lernzeit, because the text points to the app's own storage.
+Press **Copy text** to take the Markdown back out. Images you pasted only work inside Lernzeit, because the text points to the app's own storage.
 
 ## What it shows
 
@@ -30,7 +30,7 @@ GitHub-style Markdown: headings, lists, tables, task lists, quotes, footnotes, l
 
 | Part | File | Job |
 |---|---|---|
-| Helpers | [src/lib/docs.ts](../src/lib/docs.ts) | Titles, folder paths, image links, search and filters |
+| Helpers | [packages/core/src/docs.ts](../packages/core/src/docs.ts) | Titles, folder paths, image links, search and filters |
 | Data | [src/data/docs.ts](../src/data/docs.ts) | Save, move and delete docs and folders, clean up images |
 | Renderer | [src/features/docs/DocMarkdown.tsx](../src/features/docs/DocMarkdown.tsx) | Markdown to README-style elements |
 | Headings | [src/features/docs/headings.ts](../src/features/docs/headings.ts) | Heading ids, shared by the renderer and the table of contents |

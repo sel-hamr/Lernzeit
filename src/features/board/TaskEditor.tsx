@@ -71,7 +71,7 @@ function TaskForm({ task, request, onDone }: { task?: Task; request: TaskEditorR
             setTitle(e.target.value)
             setError('')
           }}
-          placeholder="Akkusativ exercises, chapter 4"
+          placeholder="Read one story"
           maxLength={160}
         />
       </Field>

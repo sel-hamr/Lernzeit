@@ -18,3 +18,5 @@ mobile/credentials.json
 mobile/android
 mobile/ios
 mobile/expo-env.d.ts
+# Evidence from the reanimate skill (captures and comparisons)
+.reanimate

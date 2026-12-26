@@ -6,7 +6,7 @@ import { tenseProblem } from '../packages/core/src/conjugation.ts'
 import type { Library } from '../packages/core/src/fold.ts'
 import type { LanguageCode } from '../packages/core/src/languages.ts'
 import { createMemoryStore } from '../packages/core/src/library.ts'
-import { MAX_CARDS_PER_CALL, type NewCard } from '../packages/core/src/protocol.ts'
+import { MAX_CARDS_PER_CALL, type CreateStoryResult, type NewCard } from '../packages/core/src/protocol.ts'
 import type { Card, Deck } from '../packages/core/src/types.ts'
 import { meaningProblem, tensesOf } from '../packages/core/src/wordCards.ts'
 import type { StarterFile } from './starter-sql.ts'
@@ -21,8 +21,8 @@ const read = (name: string) => JSON.parse(readFileSync(fileURLToPath(new URL(`..
 
 const STARTERS: { name: string; language: LanguageCode; topic: string; counts: number[] }[] = [
   // Decks, cards, stories, Questions, grammar topics.
-  { name: 'french', language: 'fr', topic: 'French', counts: [2, 145, 5, 16, 7] },
-  { name: 'english', language: 'en', topic: 'English', counts: [2, 145, 5, 16, 6] },
+  { name: 'french', language: 'fr', topic: 'French', counts: [49, 885, 13, 28, 21] },
+  { name: 'english', language: 'en', topic: 'English', counts: [48, 877, 13, 28, 22] },
 ]
 
 /** A card of the file as Claude would send it to create_cards. */
@@ -50,7 +50,13 @@ for (const { name, language, topic, counts } of STARTERS) {
     const starter = read(name)
     const { pack, stories, questions, grammarTopics } = starter
 
-    it('holds the old pack, with its ids', () => {
+    it('has Decks by theme, each with a name no other Deck of a Starter has', () => {
+      const names = ['german', 'french', 'english'].flatMap((file) => read(file).pack.decks.map((d) => d.name.toLowerCase()))
+      expect(new Set(names).size).toBe(names.length)
+      for (const deck of pack.decks) expect(pack.cards.filter((c) => c.deckId === deck.id).length, deck.name).toBeGreaterThanOrEqual(9)
+    })
+
+    it('holds what the docs say, with ids of its language', () => {
       expect([pack.decks, pack.cards, stories, questions, grammarTopics].map((list) => list.length)).toEqual(counts)
       const ids = [...pack.decks, ...pack.cards, ...stories, ...questions, ...grammarTopics].map((row) => row.id)
       expect(new Set(ids).size).toBe(ids.length)
@@ -121,12 +127,58 @@ for (const { name, language, topic, counts } of STARTERS) {
   })
 }
 
+/** Every Starter, the German one included, held to what Claude's other tools accept. */
+for (const [name, language] of [['german', 'de'], ['french', 'fr'], ['english', 'en']] as const) {
+  describe(`the material of ${name}.json`, () => {
+    const { pack, stories, questions, grammarTopics } = read(name)
+    const emptyStore = () => createMemoryStore({ decks: pack.decks.map((d, order) => ({ ...d, order })) } as unknown as Library, { timeZone: 'Europe/Berlin', now: () => 1 })
+
+    it('has a Kind and a level on every card, and an example on every word but a number', () => {
+      for (const card of pack.cards) {
+        expect(card.tags?.some((tag) => /^[ABC][12]$/.test(tag)), card.id).toBe(true)
+        if (card.type !== 'word') continue
+        expect(card.partOfSpeech, card.id).toBeTruthy()
+        if (/^num/.test(card.partOfSpeech!)) continue
+        expect(card.exampleDe, card.id).toBeTruthy()
+        expect(card.exampleEn, card.id).toBeTruthy()
+        for (const tense of card.partOfSpeech === 'verb' ? tensesOf(language) : []) {
+          expect(card.conjugation?.[tense], `${card.id} ${tense}`).toBeTruthy()
+          expect(tenseProblem(card.conjugation?.[tense]), `${card.id} ${tense}`).toBeUndefined()
+        }
+      }
+    })
+
+    it('has stories with a translation of each paragraph, and every word note on its word', async () => {
+      const store = emptyStore()
+      for (const { id, title, text, translation, level, words } of stories) {
+        expect(translation?.split('\n\n').length, id).toBe(text.split('\n\n').length)
+        const { words: saved } = (await runAction(store, 'create_story', { language, title, text, translation, level, words })) as CreateStoryResult
+        expect(saved?.skipped ?? [], id).toEqual([])
+      }
+    })
+
+    it('has Questions with an answer and useful words, and exercises that can be used and say why', async () => {
+      for (const q of questions) {
+        expect(q.suggested, q.id).toBeTruthy()
+        expect(q.words?.length, q.id).toBeGreaterThanOrEqual(3)
+      }
+      const store = emptyStore()
+      for (const topic of grammarTopics) {
+        const exercises = topic.exercises.map(({ text, en, why }) => ({ text, meaning: en, why }))
+        const added = await runAction(store, 'add_grammar', { language, topic: topic.title, english: topic.english, group: topic.group, level: topic.level, rule: topic.rule, exercises })
+        expect(added, topic.id).toMatchObject({ added: exercises.length, skipped: [] })
+        for (const e of topic.exercises) expect(e.why, e.id).toBeTruthy()
+      }
+    })
+  })
+}
+
 describe('the French Starter', () => {
   const { pack } = read('french')
   const card = (german: string) => pack.cards.find((c) => c.german === german)!
 
   it('has the gender of nouns, the feminine of adjectives and irregular plurals', () => {
-    expect(pack.cards.filter((c) => c.nounGender)).toHaveLength(59)
+    expect(pack.cards.filter((c) => c.nounGender)).toHaveLength(298)
     expect(card("l'école")).toMatchObject({ nounGender: 'f' })
     expect(card("l'enfant").nounGender).toBeUndefined()
     expect(card('beau')).toMatchObject({ feminine: 'belle' })
@@ -152,8 +204,9 @@ describe('the English Starter', () => {
 
   it('has the Arabic of every word example, and irregular plurals', () => {
     const words = pack.cards.filter((c) => c.type === 'word')
-    expect(words).toHaveLength(120)
-    for (const c of words) expect(c.exampleEn, c.id).toBeTruthy()
+    expect(words).toHaveLength(732)
+    // A number is learned on its own.
+    for (const c of words) if (c.partOfSpeech !== 'number') expect(c.exampleEn, c.id).toBeTruthy()
     expect(card('child')).toMatchObject({ plural: 'children' })
   })
 })

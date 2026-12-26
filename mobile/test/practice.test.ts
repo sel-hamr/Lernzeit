@@ -1,4 +1,7 @@
+import { newReview, State } from '@lernzeit/core/srs'
+import type { Card, Deck } from '@lernzeit/core/types'
 import { markExample } from '../src/practice/example'
+import { dueQueue, dueReview, roundFor } from '../src/practice/round'
 import { flyDuration, leanFor, liftFor, MAX_TILT, ratingHaptic, TAP_FLY_SPEED, tiltFor } from '../src/practice/swipe'
 import { pictureHeights } from '../src/practice/layout'
 import { doneLine, progressLabel, practiceTime, roundSummary, sideCounts } from '../src/practice/summary'
@@ -118,5 +121,35 @@ describe('the stack and the layout', () => {
     expect(pictureHeights(640, false)).toEqual({ large: 173, small: 134 })
     expect(pictureHeights(640, true).large).toBeLessThan(130)
     expect(pictureHeights(400, true)).toEqual({ large: 120, small: 96 })
+  })
+})
+
+describe('the cards a review holds', () => {
+  const now = Date.now()
+  const deck = (id: string, order: number): Deck => ({ id, name: id, newPerDay: 15, reviewsPerDay: 150, directions: { imageToDe: false, enToDe: true, deToEn: false }, order, createdAt: 1 })
+  const card = (id: string, deckId: string): Card => ({ id, deckId, type: 'word', german: id, english: id, tags: [], createdAt: 1, updatedAt: 1 })
+  const cards = [...Array.from({ length: 12 }, (_, i) => card(`a${i}`, 'a')), ...Array.from({ length: 12 }, (_, i) => card(`b${i}`, 'b'))]
+  const data = { cards, decks: [deck('a', 0), deck('b', 1)], reviews: cards.map((c) => newReview(c, 'enToDe', 1)), logs: [], today: '2026-11-19', now }
+
+  it('brings one deck its new words, and all decks theirs in turn', () => {
+    expect(dueQueue({ deckIds: ['b'], directions: [] }, data).map((r) => r.deckId)).toEqual(Array(10).fill('b'))
+    expect(dueQueue({ deckIds: [], directions: [] }, data).map((r) => r.deckId)).toEqual(Array(5).fill(['a', 'b']).flat())
+  })
+
+  it('asks one new Direction of a word a day, and a deck you practise in every Direction', () => {
+    const both = { ...data, reviews: cards.flatMap((c) => [newReview(c, 'enToDe', 1), newReview(c, 'deToEn', 1)]) }
+    const { queue, counts } = dueReview({ deckIds: [], directions: [] }, both)
+    expect(counts).toMatchObject({ newWords: 10, newCount: 10, total: 10 })
+    expect(queue.every((r) => r.direction === 'deToEn')).toBe(true)
+    expect(roundFor({ deckIds: ['a'], directions: [], scope: 'all' }, both).ids).toHaveLength(24)
+    const short = roundFor({ deckIds: ['a'], directions: [], scope: 'all', size: 6 }, both).ids
+    expect(short.filter((id) => id.endsWith(':enToDe'))).toHaveLength(3)
+  })
+
+  it('leaves out a review whose card was deleted on another device', () => {
+    const gone = { ...newReview(card('gone', 'a'), 'enToDe', 1), state: State.Review }
+    const left = { ...data, cards: [], reviews: [gone] }
+    expect(dueQueue({ deckIds: [], directions: [] }, left)).toEqual([])
+    expect(roundFor({ deckIds: [], directions: [], scope: 'due' }, left)).toEqual({ ids: [], kind: 'practice' })
   })
 })

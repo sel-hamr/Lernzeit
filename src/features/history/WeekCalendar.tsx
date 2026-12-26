@@ -4,7 +4,7 @@ import { Check } from 'lucide-react'
 import type { Session, Topic } from '@lernzeit/core/types'
 import type { DayResult } from '@lernzeit/core/goals'
 import { topicVars } from '@/lib/colors'
-import { formatHours, parseDateKey, weekdayOf, WEEKDAY_SHORT } from '@lernzeit/core/time'
+import { formatDayMonth, formatMinutesShort, parseDateKey, weekdayOf, WEEKDAY_LONG, WEEKDAY_SHORT } from '@lernzeit/core/time'
 import { WHEEL_STEP, ZOOM_PX } from './weekZoom'
 
 /** One column per day with each session drawn as a block on a time axis. */
@@ -157,13 +157,13 @@ export function WeekCalendar({
               key={day}
               type="button"
               onClick={() => onOpenDay(day)}
-              className="sticky top-0 z-10 flex items-baseline gap-1.5 rounded-md bg-main pb-2.5 text-left text-small hover:text-sage-ink"
-              aria-label={`Open ${WEEKDAY_SHORT[weekdayOf(day)]}`}
+              className="sticky top-0 z-10 flex min-h-10 items-center gap-1.5 rounded-md bg-main text-left text-small hover:text-sage-ink"
+              aria-label={`${WEEKDAY_LONG[weekdayOf(day)]} ${formatDayMonth(day)}, ${formatMinutesShort(r.totalMinutes)}${r.allHit ? ', every goal hit' : ''}. Open the day`}
             >
               <strong className={clsx('font-semibold', isToday && 'text-sage-ink')}>{WEEKDAY_SHORT[weekdayOf(day)]}</strong>
               <span className="flex items-center gap-0.5 text-chip text-muted tabular-nums">
-                {formatHours(r.totalMinutes)} h
-                {r.allHit && <Check size={12} strokeWidth={2.2} aria-label="every goal hit" />}
+                {r.totalMinutes >= 1 && formatMinutesShort(r.totalMinutes)}
+                {r.allHit && <Check size={12} strokeWidth={2.2} aria-hidden />}
               </span>
             </button>
           )
@@ -181,10 +181,10 @@ export function WeekCalendar({
           const midnight = parseDateKey(day).getTime()
           const daySessions = sessions.filter((s) => s.date === day)
           return (
+            // A bigger place to click. The day's button above does the same, by name, for a keyboard and a screen reader.
             <div
               key={day}
-              role="button"
-              tabIndex={-1}
+              aria-hidden
               onClick={() => onOpenDay(day)}
               className={clsx('relative cursor-pointer border-t border-line', day === today && 'bg-sage/25')}
               style={{

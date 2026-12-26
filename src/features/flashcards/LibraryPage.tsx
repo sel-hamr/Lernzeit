@@ -9,12 +9,12 @@ import { TextSelect } from '@/components/ui/form'
 import { Dialog } from '@/components/ui/Dialog'
 import { CardImage } from '@/components/CardImage'
 import { CardGerman } from '@/components/GermanWord'
-import { LanguageTabs } from '@/components/LanguageTabs'
+import { LanguageLink } from '@/components/LanguagePicker'
 import { useUI } from '@/app/ui'
 import { useCanEditLibrary } from '@/app/libraryAccess'
 import { KeepLanguage } from '@/app/learningLanguage'
 import { INCOMPLETE_TAG } from '@/data/cards'
-import { useAllDecks, useCard, useCards, useDecks, useLanguage, useLogsForCard, usePracticeRuns, useTopics } from '@/data/hooks'
+import { useAllDecks, useCard, useCards, useDecks, useLanguage, useLogsForCard, usePracticeRuns, useStudyQueue, useTopics } from '@/data/hooks'
 import { languageOf } from '@lernzeit/core/languages'
 import type { Card, Deck, Topic } from '@lernzeit/core/types'
 import { useMediaQuery } from '@/lib/browser'
@@ -22,8 +22,9 @@ import { stripCloze, wordKind } from '@lernzeit/core/german'
 import { cardForms, cardText, kindLine } from '@lernzeit/core/wordCards'
 import { useSay } from '@/components/useSay'
 import { directionLabel, directionsFor } from '@lernzeit/core/srs'
+import { count } from '@lernzeit/core/text'
 import { pickedState } from '@lernzeit/core/picked'
-import { formatLastPractised, formatPracticeTime, practiceTotals, type PracticeTotals } from '@lernzeit/core/practice'
+import { formatLastPractised, formatPracticeTime, planHref, practiceTotals, type PracticeTotals } from '@lernzeit/core/practice'
 import { DeckDialog } from './DeckDialog'
 import { DeckTabs } from './DeckTabs'
 import { ImportCsvDialog } from './ImportCsvDialog'
@@ -31,7 +32,7 @@ import { PracticeHistoryDialog } from './PracticeHistoryDialog'
 import { PractiseDialog } from './PractiseDialog'
 import { deckChipLabel, reviewScore } from './summary'
 
-type SortKey = 'newest' | 'az' | 'incomplete'
+type SortKey = 'deck' | 'newest' | 'az' | 'incomplete'
 const PAGE = 120
 
 /** "52 cards · 12 min practised · Today" */
@@ -51,7 +52,7 @@ function CardTile({ card, deck, topic, selected, picking, onSelect }: { card: Ca
       aria-pressed={selected}
       className={clsx(
         'relative flex flex-col gap-2.5 rounded-flash border p-1.5 pb-3 text-left transition-colors',
-        selected ? (picking ? 'border-sage-border bg-sage/50' : 'border-line-strong bg-sidebar') : 'border-transparent hover:bg-soft',
+        selected ? (picking ? 'border-accent/40 bg-accent-soft' : 'border-line-strong bg-sidebar') : 'border-transparent hover:bg-field/60',
       )}
     >
       {picking && (
@@ -59,7 +60,7 @@ function CardTile({ card, deck, topic, selected, picking, onSelect }: { card: Ca
           aria-hidden
           className={clsx(
             'absolute top-3 left-3 z-1 flex size-6 items-center justify-center rounded-full border transition-colors',
-            selected ? 'border-button-dark bg-button-dark text-on-dark' : 'border-line-strong bg-main/90',
+            selected ? 'border-accent bg-accent text-on-accent' : 'border-line-strong bg-main/90',
           )}
         >
           {selected && <Check size={14} strokeWidth={2.4} />}
@@ -125,7 +126,7 @@ function CardDetail({ card, deck }: { card: Card; deck?: Deck }) {
       <CardImage imageId={card.imageId} emoji={card.emoji} label={card.german} seed={card.id} alt={card.english} className="h-47.5" />
       <div className="flex items-start justify-between gap-3 px-2">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <h2 className="text-[22px] leading-tight font-semibold tracking-[-0.01em]">
+          <h2 className="text-[19px] leading-tight font-semibold tracking-[-0.01em]">
             <CardGerman card={card} />
           </h2>
           <div className="text-small text-muted">{kind}</div>
@@ -163,7 +164,7 @@ function CardDetail({ card, deck }: { card: Card; deck?: Deck }) {
             Edit card
           </Button>
         )}
-        <Button variant="primary" className="flex-1" onClick={() => navigate(`/flashcards/review?card=${card.id}`, { state: { language: language.code } })}>
+        <Button variant="outline" className="flex-1" onClick={() => navigate(`/flashcards/review?card=${card.id}`, { state: { language: language.code } })}>
           Practise card
         </Button>
       </div>
@@ -183,7 +184,7 @@ export function LibraryPage() {
   const topics = useTopics(true)
   const runs = usePracticeRuns()
   const wide = useMediaQuery('(min-width: 1100px)')
-  const [sort, setSort] = useState<SortKey>('newest')
+  const [sort, setSort] = useState<SortKey>('deck')
   const [filter, setFilter] = useState('')
   const [shown, setShown] = useState(PAGE)
   const [deckDialog, setDeckDialog] = useState<{ id: string | null } | null>(null)
@@ -213,10 +214,15 @@ export function LibraryPage() {
         return list.sort((a, b) => stripCloze(a.german).localeCompare(stripCloze(b.german), language.code))
       case 'incomplete':
         return list.sort((a, b) => Number(b.tags.includes(INCOMPLETE_TAG)) - Number(a.tags.includes(INCOMPLETE_TAG)) || b.createdAt - a.createdAt)
-      default:
+      case 'newest':
         return list.sort((a, b) => b.createdAt - a.createdAt)
+      default: {
+        // The decks in their own order, each deck's cards as Review brings them in: as added, then by id.
+        const rank = new Map(decks.map((d, i) => [d.id, i]))
+        return list.sort((a, b) => rank.get(a.deckId)! - rank.get(b.deckId)! || a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1))
+      }
     }
-  }, [cards, deckFilter, deferredFilter, sort, language])
+  }, [cards, decks, deckFilter, deferredFilter, sort, language])
 
   const selectedId = params.get('card')
   // The open card stays when another device switches: it is not one of `cards` then. While `cards`
@@ -244,6 +250,9 @@ export function LibraryPage() {
     setParams(next, { replace: true })
     setShown(PAGE)
   }
+
+  const deckPlan = useMemo(() => ({ deckIds: deckFilter === 'all' ? [] : [deckFilter], directions: [] }), [deckFilter])
+  const { total: due, loaded: dueLoaded } = useStudyQueue(deckPlan)
 
   const total = cards?.length ?? 0
   const countByDeck = useMemo(() => {
@@ -279,18 +288,19 @@ export function LibraryPage() {
     setPicking(false)
     setPicked(new Set())
   }
-  // Nothing of the language you leave stays open: its deck, card, filter and picks.
-  const closeAll = () => {
-    setDeck('all')
-    setFilter('')
-    stopPicking()
-  }
 
   return (
     <>
       <PageHeader
         title="Flashcards"
-        subtitle={cards && subtitle}
+        subtitle={
+          cards && (
+            <>
+              <LanguageLink /> · {subtitle}
+              {due > 0 && ` · ${count(due, 'question')} to review today`}
+            </>
+          )
+        }
         actions={
           <>
             {canEdit && (
@@ -305,19 +315,23 @@ export function LibraryPage() {
               <CalendarDays size={18} strokeWidth={1.7} />
             </Button>
             {canEdit && (
-              <Button variant="soft" icon={<Plus size={16} strokeWidth={1.8} />} onClick={() => openCardEditor({ deckId: deck?.id })}>
+              <Button variant="ghost" className="max-md:hidden" icon={<Plus size={15} strokeWidth={1.8} />} onClick={() => openCardEditor({ deckId: deck?.id })}>
                 Add card
               </Button>
             )}
-            {/* Opens the directions popup for the open deck, or every deck on All. */}
-            <Button data-tour="flashcards-practise" variant="primary" disabled={!cardsHere} onClick={() => setPractise({ deck })}>
-              {deck ? 'Practise deck' : 'Practise'}
+            {/* Any cards, due or not: opens the popup with the directions and the length for the open deck, or every deck on All. */}
+            <Button data-tour="flashcards-practise" variant={dueLoaded && !due ? 'primary' : 'outline'} disabled={!cardsHere} onClick={() => setPractise({ deck })}>
+              Extra practice
             </Button>
+            {/* What is due today with the day's new words, of the open deck or of every deck. */}
+            {due > 0 && (
+              <Button variant="primary" onClick={() => navigate(planHref({ deckIds: deck ? [deck.id] : [], directions: [], scope: 'due' }, []), { state: { language: language.code } })}>
+                Review today’s words
+              </Button>
+            )}
           </>
         }
       />
-
-      <LanguageTabs onSwitch={closeAll} />
 
       {/* The deck tabs fill a line of their own; below them the filter on the left, sort and select on the right. */}
       <div className="flex flex-col gap-3">
@@ -338,7 +352,7 @@ export function LibraryPage() {
         </div>
         <div className="flex items-center gap-2">
           {/* Same height and fill as the deck tabs above it. */}
-          <label className="mr-auto flex h-10.5 min-w-0 flex-1 items-center gap-2 rounded-row border border-transparent bg-field px-3 text-muted transition-[background-color,border-color,box-shadow] hover:bg-track focus-within:border-sage-dot focus-within:bg-main focus-within:ring-3 focus-within:ring-sage-dot/15 sm:w-60 sm:flex-none">
+          <label className="mr-auto flex h-(--control-md) min-w-0 flex-1 items-center gap-2 rounded-row border border-line bg-main px-2.5 text-muted transition-[background-color,border-color,box-shadow] hover:border-line-strong focus-within:border-accent focus-within:ring-3 focus-within:ring-accent/15 sm:w-60 sm:flex-none">
             <Search size={15} strokeWidth={1.8} aria-hidden />
             <input
               type="search"
@@ -350,6 +364,7 @@ export function LibraryPage() {
             />
           </label>
           <TextSelect label="Sort cards" value={sort} onChange={(v) => setSort(v as SortKey)}>
+            <option value="deck">Deck order</option>
             <option value="newest">Newest</option>
             <option value="az">A to Z</option>
             <option value="incomplete">Incomplete first</option>
@@ -363,7 +378,7 @@ export function LibraryPage() {
             icon={<ListChecks size={16} strokeWidth={1.8} />}
             onClick={() => (picking ? stopPicking() : setPicking(true))}
           >
-            Select
+            Pick cards
           </Button>
         </div>
       </div>
@@ -393,7 +408,7 @@ export function LibraryPage() {
       ) : (
         <div className="flex flex-wrap items-start gap-6">
           <div className="flex min-w-0 flex-[999_1_480px] flex-col gap-4">
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3.5 sm:grid-cols-[repeat(auto-fill,minmax(170px,1fr))]">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2 sm:grid-cols-[repeat(auto-fill,minmax(164px,1fr))]">
               {visible.slice(0, shown).map((card) => (
                 <CardTile
                   key={card.id}

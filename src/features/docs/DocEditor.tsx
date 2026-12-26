@@ -159,7 +159,7 @@ export function DocEditor({
       ) : (
         <Section className="flex flex-col gap-5 p-5 sm:p-6">
           <div className="grid gap-4 sm:grid-cols-3">
-            <Field label="Title" htmlFor="doc-title" hint="Filled in from the first # heading" className="sm:col-span-2">
+            <Field label="Title" htmlFor="doc-title" hint="Filled in from your first heading" className="sm:col-span-2">
               <Input
                 id="doc-title"
                 value={title}
@@ -182,7 +182,7 @@ export function DocEditor({
               </Select>
             </Field>
           </div>
-          <Field label="Markdown" htmlFor="doc-body" hint="Paste your text here. You can paste or drop images too.">
+          <Field label="Text" htmlFor="doc-body" hint="Paste or drop images too. # makes a heading, **two stars** make bold text, - starts a list.">
             <Textarea
               id="doc-body"
               ref={textarea}

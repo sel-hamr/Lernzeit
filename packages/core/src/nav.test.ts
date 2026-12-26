@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { menuIds, phoneTabIds, PHONE_TAB_IDS } from './nav'
+import { menuIds, opensFromMenu, phoneTabIds, PHONE_TAB_IDS } from './nav'
 
 const ALL = ['today', 'timer', 'flashcards', 'grammar', 'stories', 'sentences', 'questions', 'docs', 'history', 'board']
 const without = (...ids: string[]) => ALL.filter((id) => !ids.includes(id))
@@ -11,6 +11,13 @@ describe('phoneTabIds', () => {
   })
   it('leaves a turned-off page out without replacing it', () => {
     expect(phoneTabIds(without('stories'))).toEqual(['today', 'flashcards', 'timer'])
+  })
+})
+
+describe('opensFromMenu', () => {
+  it('is true for every page without a tab', () => {
+    expect(ALL.filter(opensFromMenu)).toEqual(menuIds(ALL))
+    expect(opensFromMenu('timer')).toBe(false)
   })
 })
 

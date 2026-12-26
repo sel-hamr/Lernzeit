@@ -4,6 +4,7 @@ import { definePlugin } from '@/app/plugin'
 
 export const boardPlugin = definePlugin({
   id: 'board',
+  group: 'Plan',
   label: 'Board',
   short: 'Board',
   icon: Kanban,

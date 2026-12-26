@@ -51,7 +51,9 @@ const EMPTY = `${NO_USERS} AND NOT EXISTS (SELECT 1 FROM records WHERE owner = $
 export const SETTING_UP = `${NO_USERS} AND EXISTS (SELECT 1 FROM records WHERE owner = ${LIBRARY} AND tbl = 'topics' AND id = '${STARTER_TOPIC_ID}' AND seq = ${CURRENT_SEQ})`
 
 /** D1 refuses a statement longer than this. A picture's statement is its bytes in hex, all ASCII. */
-const D1_MAX_STATEMENT_BYTES = 100_000
+export const D1_MAX_STATEMENT_BYTES = 100_000
+/** What a picture's statement needs besides its bytes. */
+const PICTURE_STATEMENT_ROOM = 1_000
 
 export const sqlString = (text: string) => `'${text.replaceAll("'", "''")}'`
 
@@ -66,9 +68,32 @@ function insertRecord(row: Row, now: number, when: string): string {
   return `INSERT INTO records (owner, tbl, id, data, updated_at, deleted, seq) SELECT ${values.join(', ')} WHERE ${when} ON CONFLICT DO NOTHING`
 }
 
-function insertBlob(id: string, type: string, base64: string): string {
+/** A card's picture from the file: its record and its bytes. */
+interface Picture {
+  id: string
+  type: string
+  base64: string
+  data: object
+}
+
+/** The statement that stores a picture's bytes, run only `when` an SQL condition is true. */
+export function insertBlob({ id, type, base64 }: Picture, when: string): string {
   const hex = Array.from(atob(base64), (ch) => ch.charCodeAt(0).toString(16).padStart(2, '0')).join('')
-  return `INSERT INTO blobs (owner, id, type, bytes) SELECT ${LIBRARY}, ${sqlString(id)}, ${sqlString(type)}, X'${hex}' WHERE ${SETTING_UP} ON CONFLICT DO NOTHING`
+  return `INSERT INTO blobs (owner, id, type, bytes) SELECT ${LIBRARY}, ${sqlString(id)}, ${sqlString(type)}, X'${hex}' WHERE ${when} ON CONFLICT DO NOTHING`
+}
+
+/**
+ * The picture of a card in the file, or undefined when it has none or one too large for one
+ * statement, which is left out: the card keeps its emoji, as on the phone.
+ */
+export function pictureOf(card: CardPack['cards'][number]): Picture | undefined {
+  const image = /^data:(image\/[^;,]+);base64,(.*)$/.exec(card.image ?? '')
+  if (!image) return undefined
+  const [, type, base64] = image
+  // Two hex digits a byte, with room for the rest of the statement.
+  if ((base64.length / 4) * 3 * 2 + PICTURE_STATEMENT_ROOM > D1_MAX_STATEMENT_BYTES) return undefined
+  const id = `starter-image-${card.id}`
+  return { id, type, base64, data: { id, width: 0, height: 0, fit: type === 'image/svg+xml' ? 'contain' : 'cover', type } }
 }
 
 /** A Deck from the file as the apps store it, without its Topic and place, which the caller knows. */
@@ -116,20 +141,12 @@ export function starterStatements(starter: StarterFile, now: number): string[] {
     rows.push({ tbl: 'decks', id: deck.id, data: deck })
   })
   starter.pack.cards.forEach((pc, i) => {
-    let imageId: string | undefined
-    const image = /^data:(image\/[^;,]+);base64,(.*)$/.exec(pc.image ?? '')
-    if (image) {
-      const [, type, base64] = image
-      const id = `starter-image-${pc.id}`
-      const blob = insertBlob(id, type, base64)
-      // A picture too large for one statement is left out; the card keeps its emoji, as on the phone.
-      if (blob.length <= D1_MAX_STATEMENT_BYTES) {
-        imageId = id
-        rows.push({ tbl: 'images', id, data: { id, width: 0, height: 0, fit: type === 'image/svg+xml' ? 'contain' : 'cover', type } })
-        blobs.push(blob)
-      }
+    const picture = pictureOf(pc)
+    if (picture) {
+      rows.push({ tbl: 'images', id: picture.id, data: picture.data })
+      blobs.push(insertBlob(picture, SETTING_UP))
     }
-    const card = cardOf(pc, i, now, imageId)
+    const card = cardOf(pc, i, now, picture?.id)
     rows.push({ tbl: 'cards', id: card.id, data: card })
   })
   // The Stories page shows the newest first, so later entries get earlier times to keep the file's order.

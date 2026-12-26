@@ -53,24 +53,24 @@ afterEach(async () => {
 })
 
 describe('Settings → Your data', () => {
-  it('offers a Normal user Reset my Progress, and no Restore backup or Delete all data', async () => {
+  it('offers a Normal user Reset my progress, and no Restore backup or Delete all data', async () => {
     const page = await settingsAs('normal')
-    await page.findText('Reset my Progress')
-    expect(page.controls()).toContain('Reset my Progress')
+    await page.findText('Reset my progress')
+    expect(page.controls()).toContain('Reset my progress')
     expect(page.controls()).not.toContain('Restore backup')
     expect(page.controls()).not.toContain('Delete all data')
   })
 
-  it('offers an Admin Restore backup, Delete all data and Reset my Progress', async () => {
+  it('offers an Admin Restore backup, Delete all data and Reset my progress', async () => {
     const page = await settingsAs('admin')
-    await page.findText('Reset my Progress')
-    expect(page.controls()).toEqual(expect.arrayContaining(['Restore backup', 'Delete all data', 'Reset my Progress']))
+    await page.findText('Reset my progress')
+    expect(page.controls()).toEqual(expect.arrayContaining(['Restore backup', 'Delete all data', 'Reset my progress']))
   })
 
-  it('offers local-only use Restore backup and Delete all data, as before, and no Reset my Progress', async () => {
+  it('offers local-only use Restore backup and Delete all data, as before, and no Reset my progress', async () => {
     const page = await settingsAs('local')
     expect(page.controls()).toEqual(expect.arrayContaining(['Restore backup', 'Delete all data']))
-    expect(page.controls()).not.toContain('Reset my Progress')
+    expect(page.controls()).not.toContain('Reset my progress')
   })
 })
 
@@ -116,7 +116,7 @@ describe('Restore backup', () => {
   })
 })
 
-describe('Reset my Progress', () => {
+describe('Reset my progress', () => {
   /** The cloud holds the Library's card and this User's Progress, as after a sync. */
   function cloudHoldsThisBrowser() {
     for (const [tbl, row] of [['cards', card], ['decks', deck], ['tasks', task], ['sessions', session], ...reviewChanges(card, deck, [], 1).add.map((review) => ['reviews', review] as const)] as const) {
@@ -128,18 +128,18 @@ describe('Reset my Progress', () => {
   it('asks first, then clears a Normal user’s Progress on this browser and in the cloud, and keeps the Library', async () => {
     cloudHoldsThisBrowser()
     const page = await settingsAs('normal')
-    await page.findText('Reset my Progress')
+    await page.findText('Reset my progress')
 
-    await page.click('Reset my Progress')
-    await page.findText('Reset your Progress?')
+    await page.click('Reset my progress')
+    await page.findText('Reset your progress?')
     await page.click('Cancel')
     expect(await db.tasks.count()).toBe(1)
     expect(server.requests).not.toContain('POST /api/sync/reset-progress')
 
-    await page.click('Reset my Progress')
-    await page.findText('Reset your Progress?')
+    await page.click('Reset my progress')
+    await page.findText('Reset your progress?')
     await page.click('Reset')
-    await page.findText('Your Progress was reset on every device.')
+    await page.findText('Your progress was reset on every device.')
 
     expect(server.requests).toContain('POST /api/sync/reset-progress')
     expect(server.requests).not.toContain('POST /api/sync/reset')

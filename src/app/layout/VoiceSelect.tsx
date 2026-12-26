@@ -60,8 +60,8 @@ export function SidebarVoiceSelect() {
   const voice = useVoiceSelect()
   if (!voice) return null
   return (
-    <div title={voice.label} className="relative flex h-9 items-center gap-2.5 rounded-img px-3 text-small text-ink-2 transition-colors hover:bg-main/60 hover:text-ink">
-      <AudioLines size={16} strokeWidth={1.7} aria-hidden />
+    <div title={voice.label} className="relative flex h-7.5 items-center gap-2.5 rounded-img px-2.5 text-small text-ink-2 transition-colors hover:bg-track/60 hover:text-ink pointer-coarse:h-10 max-md:h-11 max-md:text-body">
+      <AudioLines size={16} strokeWidth={1.7} aria-hidden className="max-md:size-4.5" />
       <span className="flex-1">Voice</span>
       <span className="flex min-w-0 items-center gap-1 text-chip text-muted">
         <span className="truncate">{voice.display}</span>
