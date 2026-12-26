@@ -91,6 +91,20 @@ describe('POST /api/voices/speech', () => {
     expect(JSON.parse(init.body as string)).toEqual({ model: 'microsoft/mai-voice-2.1-flash', voice: 'de-DE-Klaus:MAI-Voice-2.1-Flash', input: 'der Hund', response_format: 'mp3' })
   })
 
+  it('asks Gemini for WAV, as it makes no MP3, and names the language, as it would guess it from the text', async () => {
+    openRouter.mockResolvedValueOnce(new Response(MP3, { headers: { 'Content-Type': 'audio/wav' } }))
+    const response = await speech({ language: 'fr', text: 'table', library: true }, { ...SET, OPENROUTER_MODEL: 'google/gemini-3.8-flash-lite-tts', OPENROUTER_VOICE_FR: 'Kore' })
+    expect(response.headers.get('Content-Type')).toBe('audio/wav')
+    const [, init] = openRouter.mock.calls[0] as [string, RequestInit]
+    expect(JSON.parse(init.body as string)).toEqual({
+      model: 'google/gemini-3.8-flash-lite-tts',
+      voice: 'Kore',
+      input: 'table',
+      instructions: 'Native French pronunciation, clear and natural, as a language teacher.',
+      response_format: 'wav',
+    })
+  })
+
   it('makes Library audio once for every User, and kept audio costs nothing', async () => {
     await speech({ language: 'de', text: 'der Hund', library: true })
     expect(await used()).toBe(8)

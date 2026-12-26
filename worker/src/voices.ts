@@ -77,13 +77,24 @@ async function refund(db: D1Database, userId: string, day: string, characters: n
   await db.prepare('UPDATE speech_usage SET characters = MAX(0, characters - ?3) WHERE user_id = ?1 AND day = ?2').bind(userId, day, characters).run()
 }
 
+/**
+ * What OpenRouter is asked. Gemini's voices make no MP3, and they guess the language from the text: a
+ * lone French "table" is read as English. So Gemini is asked for WAV and told the language. Other
+ * models have a voice per language, and some refuse `instructions`.
+ */
+function speechRequest({ model, voice }: OpenRouterVoice, code: LanguageCode, text: string) {
+  if (!model.startsWith('google/gemini-')) return { model, voice, input: text, response_format: 'mp3' }
+  const instructions = `Native ${learningLanguage(code).name} pronunciation, clear and natural, as a language teacher.`
+  return { model, voice, input: text, instructions, response_format: 'wav' }
+}
+
 /** Asks OpenRouter to read the text. Undefined when it fails or does not answer in time. */
-async function askOpenRouter(key: string, { model, voice }: OpenRouterVoice, text: string): Promise<{ bytes: ArrayBuffer; type: string } | undefined> {
+async function askOpenRouter(key: string, voice: OpenRouterVoice, code: LanguageCode, text: string): Promise<{ bytes: ArrayBuffer; type: string } | undefined> {
   try {
     const response = await fetch(OPENROUTER_SPEECH_URL, {
       method: 'POST',
       headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model, voice, input: text, response_format: 'mp3' }),
+      body: JSON.stringify(speechRequest(voice, code, text)),
       signal: AbortSignal.timeout(OPENROUTER_TIMEOUT),
     })
     if (!response.ok) {
@@ -135,7 +146,7 @@ voices.post('/speech', requireJson, async (c) => {
   if (!(await spend(db, userId, day, characters))) {
     return c.json({ error: `Today's ${DAILY_SPEECH_CHARACTERS.toLocaleString('en')} characters of OpenRouter audio are used up. The device voice reads until tomorrow.` }, 429)
   }
-  const made = await askOpenRouter(c.env.OPENROUTER_API_KEY!.trim(), voice, text.trim())
+  const made = await askOpenRouter(c.env.OPENROUTER_API_KEY!.trim(), voice, code, text.trim())
   if (!made) {
     await refund(db, userId, day, characters)
     return c.json({ error: 'OpenRouter could not read the text.' }, 502)

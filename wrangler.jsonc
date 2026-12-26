@@ -14,12 +14,12 @@
     "OAUTH_REDIRECT_HOSTS": "claude.ai,claude.com,localhost,127.0.0.1,[::1]",
     // OpenRouter voices (worker/src/voices.ts): the speech model and its voice for each Learning
     // language. A language with an empty voice is not offered, and none is without the secret
-    // OPENROUTER_API_KEY (`npx wrangler secret put OPENROUTER_API_KEY`). The owner picks the voices
-    // after listening to them, such as "de-DE-Klaus:MAI-Voice-2.1-Flash" (docs/cloud.md).
-    "OPENROUTER_MODEL": "microsoft/mai-voice-2.1-flash",
-    "OPENROUTER_VOICE_DE": "",
-    "OPENROUTER_VOICE_FR": "",
-    "OPENROUTER_VOICE_EN": ""
+    // OPENROUTER_API_KEY (`npx wrangler secret put OPENROUTER_API_KEY`). A Gemini voice, such
+    // as "Kore", reads every language; the Worker tells it which (docs/cloud.md).
+    "OPENROUTER_MODEL": "google/gemini-3.8-flash-lite-tts",
+    "OPENROUTER_VOICE_DE": "Kore",
+    "OPENROUTER_VOICE_FR": "Kore",
+    "OPENROUTER_VOICE_EN": "Kore"
   },
   "assets": {
     "binding": "ASSETS",

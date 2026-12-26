@@ -299,7 +299,7 @@ Each Learning language is spoken by one of the device's own voices, or by OpenRo
 
 - One key, the owner's, kept as a secret in the Worker. The apps ask the Worker, and the Worker asks OpenRouter.
 - The model and the voice for each language are environment variables, set together. With no key, or no voice for a language, it is not offered. There is no Admin page for this.
-- Start with `microsoft/mai-voice-2.1-flash`. The owner listens to its voices before setting them.
+- The model is `google/gemini-3.8-flash-lite-tts`, with the voice Kore for every language.
 - If OpenRouter fails, there is no internet, or the limit is reached, the device voice speaks.
 - Audio of Library material is made once, saved in the cloud for every User, and copied to the device. A new model or voice makes it again only when someone plays it. Audio of Sentences is saved only on the device.
 - Each User gets up to 20,000 characters of new audio a day; saved audio does not count. The owner also sets a spending limit on the key.

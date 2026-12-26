@@ -260,8 +260,8 @@ Each time after:
 
 Optional. The Worker can have OpenRouter read each Learning language ([voice.md](voice.md#openrouter-voices)). It is off until the owner sets all of this; there is no Admin page for it.
 
-1. **Listen to the voices** of `microsoft/mai-voice-2.1-flash` on [OpenRouter](https://openrouter.ai/microsoft/mai-voice-2.1-flash) and choose one per language. Its ids look like `de-DE-Klaus:MAI-Voice-2.1-Flash`; the German ones are Grant, Harper, Klaus and Mia, the French ones Grant, Harper, Marc and Soleil, and the American English ones Ethan, Grant, Harper, Iris, Jasper, Olivia and Sage.
-2. **Write them in [wrangler.jsonc](../wrangler.jsonc)** under `vars`: `OPENROUTER_VOICE_DE`, `OPENROUTER_VOICE_FR` and `OPENROUTER_VOICE_EN`. `OPENROUTER_MODEL` is already `microsoft/mai-voice-2.1-flash`; a voice must be one of that model's. A language left empty is not offered. Set them here rather than in the dashboard: `wrangler deploy` replaces the dashboard's variables with these.
+1. **Listen to the voices** of `google/gemini-3.8-flash-lite-tts` on [OpenRouter](https://openrouter.ai/google/gemini-3.8-flash-lite-tts) and choose. It has 30, such as Kore, Puck, Zephyr and Charon, and each reads every language.
+2. **Write them in [wrangler.jsonc](../wrangler.jsonc)** under `vars`: `OPENROUTER_VOICE_DE`, `OPENROUTER_VOICE_FR` and `OPENROUTER_VOICE_EN`, all `Kore` now. A voice must be one of `OPENROUTER_MODEL`'s. A language left empty is not offered. Set them here rather than in the dashboard: `wrangler deploy` replaces the dashboard's variables with these. Gemini makes no MP3 and guesses the language from the text, so the Worker asks it for WAV and names the language. A WAV over about 39 seconds is too large to keep in D1 and is made again each time. A new OpenRouter account may make 20 Gemini requests a minute; past that the device voice reads.
 3. **Make a key** at [openrouter.ai/settings/keys](https://openrouter.ai/settings/keys) with a **credit limit** (the spending limit), and give it to the Worker as a secret. It never reaches the apps:
 
    ```bash
