@@ -37,7 +37,7 @@ import {
   type SyncTable,
 } from '@lernzeit/core/sync'
 import { requireUser } from './auth.ts'
-import { CURRENT_SEQ, ChangeError, applyChanges, validateChanges } from './changes.ts'
+import { CURRENT_SEQ, ChangeError, MAX_CLOCK_AHEAD, applyChanges, validateChanges } from './changes.ts'
 import type { AppEnv } from './env.ts'
 import { requireJson } from './http.ts'
 import { parseKeepCards, resetLibrary, resetProgress } from './reset.ts'
@@ -146,11 +146,14 @@ sync.get('/pull', async (c) => {
   if (seq > 0 && (seq > (counter ?? 0) || at === null || at < seq)) return c.json({ error: 'Resync needed', resync: true }, 409)
   const results = page.results as { tbl: SyncTable; id: string; data: string | null; updatedAt: number; deleted: number; seq: number }[]
   const rows = results.slice(0, limit)
+  // A time further ahead was stored before pushes were limited (changes.ts). The web app dates its next
+  // edits after what it pulled, so handed out as it is, one such record would date them all in the future.
+  const latest = Date.now() + MAX_CLOCK_AHEAD
   const changes: PulledChange[] = rows.map((row) => ({
     tbl: row.tbl,
     id: row.id,
     data: row.data === null ? null : JSON.parse(row.data),
-    updatedAt: row.updatedAt,
+    updatedAt: Math.min(row.updatedAt, latest),
     deleted: row.deleted === 1,
     seq: row.seq,
   }))

@@ -419,3 +419,74 @@ describe('sync push checks that data matches its id', () => {
     await refused([{ tbl: 'kv', id: 'settings', data: { key: 'seeded', value: 1 }, updatedAt: 1, deleted: false }], /^Change 0 .*key/)
   })
 })
+
+describe('a device whose clock is fast', () => {
+  const DAY = 24 * 60 * 60 * 1000
+
+  it('does not beat an edit another device makes later', async () => {
+    const before = Date.now()
+    await push([change('c1', before + DAY, { id: 'c1', by: 'phone' })])
+    const { changes, cursor } = await pull()
+    expect(changes[0].updatedAt).toBeLessThan(Date.now() + 60_000)
+    expect(changes[0].updatedAt).toBeGreaterThanOrEqual(before)
+
+    // The laptop pulled that, and edits the same record after the few seconds a clock may be off.
+    await env.DB.prepare('UPDATE records SET updated_at = updated_at - 60000').run()
+    expect(await push([change('c1', Date.now(), { id: 'c1', by: 'laptop' })])).toEqual({ applied: 1 })
+    expect((await pull(cursor)).changes.map((c) => c.data)).toEqual([{ id: 'c1', by: 'laptop' }])
+  })
+
+  it('a time in the future that was stored before gives way to the next edit', async () => {
+    await push([change('c1', 1)])
+    await env.DB.prepare('UPDATE records SET updated_at = ?').bind(Date.now() + DAY).run()
+    expect(await push([change('c1', Date.now(), { id: 'c1', v: 'later' })])).toEqual({ applied: 1 })
+    expect((await pull()).changes[0].data).toEqual({ id: 'c1', v: 'later' })
+  })
+
+  it('a time a moment ahead is kept as it is', async () => {
+    const at = Date.now() + 2_000
+    await push([change('c1', at)])
+    expect((await pull()).changes[0].updatedAt).toBe(at)
+  })
+})
+
+describe('a record stored with a time far ahead, before times were brought back', () => {
+  const FAR = Date.UTC(2090, 0, 1)
+
+  it('is handed out with a time near now, once, and gives way to an edit made after that', async () => {
+    await push([change('c1', 1000, { id: 'c1', v: 'old' }), change('c2', 1000)])
+    await env.DB.prepare("UPDATE records SET updated_at = ? WHERE id = 'c1'").bind(FAR).run()
+    const { changes, cursor } = await pull()
+    const times = Object.fromEntries(changes.map((c) => [c.id, c.updatedAt]))
+    expect(times.c1).toBeLessThanOrEqual(Date.now() + 5_000)
+    expect(times.c1).toBeGreaterThan(Date.now() - 60_000)
+    expect(times.c2).toBe(1000)
+    // The cursor goes by number, not by time: nothing comes twice.
+    expect(await pull(cursor)).toEqual({ changes: [], cursor, more: false })
+    // A device that stamps its edit just after what it pulled wins, and settles too.
+    expect(await push([change('c1', times.c1 + 1, { id: 'c1', v: 'new' })])).toEqual({ applied: 1 })
+    const next = await pull(cursor)
+    expect(next.changes.map((c) => c.data)).toEqual([{ id: 'c1', v: 'new' }])
+    expect((await pull(next.cursor)).changes).toEqual([])
+  })
+})
+
+describe('a pushed change that lost to a newer record', () => {
+  it('has the winner pulled again by the device that pushed it, though its cursor was past it', async () => {
+    await push([change('c1', 2000, { id: 'c1', by: 'phone' }), change('other', 1000)])
+    const { cursor } = await pull()
+    expect(await push([change('c1', 1500, { id: 'c1', by: 'laptop' }), change('new', 1500)])).toEqual({ applied: 1 })
+    const { changes } = await pull(cursor)
+    expect(changes.map((c) => [c.id, c.data, c.updatedAt])).toEqual([
+      ['c1', { id: 'c1', by: 'phone' }, 2000],
+      ['new', { id: 'new', front: 'card new' }, 1500],
+    ])
+  })
+
+  it('has a winning delete pulled again too', async () => {
+    await push([tombstone('c1', 2000)])
+    const { cursor } = await pull()
+    await push([change('c1', 1500)])
+    expect((await pull(cursor)).changes).toEqual([{ tbl: 'cards', id: 'c1', data: null, updatedAt: 2000, deleted: true, seq: expect.any(Number) }])
+  })
+})

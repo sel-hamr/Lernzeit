@@ -8,7 +8,7 @@ import { heatLevel, topicWeek, weekSummary } from './history'
 import { buildPickedQueue, buildPracticeQueue, buildQueue, comesBackSoon, deckReturn, pickNextReview, requeueAfterRating, returnLabel, studiesAhead, usageToday } from './queue'
 import { pickedState, readPicked } from './picked'
 import { splitAtMidnight } from './sessions'
-import { applyGrade, newFsrs, previewGrades, State } from './srs'
+import { applyGrade, GRADES, keepsSlipping, newFsrs, previewGrades, State, MAX_INTERVAL_DAYS, intervalLabel } from './srs'
 import { addDays, dateKey, formatHM, formatTimer, startOfWeek, weekdayOf, DAY, MINUTE } from './time'
 import { elapsedMs, isPhaseComplete, pause, remainingMs, resume, studiedMinutes } from './timer'
 
@@ -244,14 +244,14 @@ describe('review queue', () => {
     id: `${cardId}:${direction}`, cardId, deckId: 'd', direction, fsrs: { ...newFsrs(0), state, due }, due, state,
   })
 
-  it('limits new cards per card, not per direction, and caps reviews', () => {
+  it('brings in one direction of each new word up to the deck limit, and caps reviews', () => {
     const reviews = [
       review('a', 'imageToDe', State.New, now), review('a', 'enToDe', State.New, now),
       review('b', 'enToDe', State.New, now), review('c', 'enToDe', State.New, now),
       review('x', 'enToDe', State.Review, now - 1000), review('y', 'enToDe', State.Review, now - 2000),
     ]
     const { counts, queue } = buildQueue({ reviews, decks: [deck], usage: new Map(), now })
-    expect(counts.newCount).toBe(3) // a (two directions) + b
+    expect(counts.newCount).toBe(2) // one direction of a, and b
     expect(counts.reviewCount).toBe(1)
     expect(queue.some((r) => r.cardId === 'c')).toBe(false)
   })
@@ -260,15 +260,159 @@ describe('review queue', () => {
     const logs: ReviewLog[] = [
       { id: 'l', reviewId: 'a:imageToDe', cardId: 'a', deckId: 'd', direction: 'imageToDe', rating: 3, prevState: State.New, reviewedAt: now, durationMs: 0, day: dateKey(now) },
     ]
-    const reviews = [review('a', 'enToDe', State.New, now), review('b', 'enToDe', State.New, now), review('c', 'enToDe', State.New, now)]
-    const { queue } = buildQueue({ reviews, decks: [deck], usage: usageToday(logs, dateKey(now)), now })
-    expect(queue.map((r) => r.cardId).sort()).toEqual(['a', 'b'])
+    const reviews = [review('a', 'imageToDe', State.Learning, now + DAY), review('a', 'enToDe', State.New, now), review('b', 'enToDe', State.New, now), review('c', 'enToDe', State.New, now)]
+    const { queue } = buildQueue({ reviews, decks: [deck], usage: usageToday(logs, dateKey(now), reviews), now })
+    // b takes the second place; the other direction of a waits for tomorrow.
+    expect(queue.map((r) => r.cardId)).toEqual(['b'])
+  })
+
+  it('caps the new words of every deck together, those started today included', () => {
+    const decks = [deck, { ...deck, id: 'o' }]
+    const reviews = ['a', 'b', 'c', 'e'].flatMap((id, i) => [
+      { ...review(id, 'imageToDe', State.New, now), deckId: i < 2 ? 'd' : 'o' },
+      { ...review(id, 'enToDe', State.New, now), deckId: i < 2 ? 'd' : 'o' },
+    ])
+    const { counts, queue } = buildQueue({ reviews, decks, usage: new Map(), now, newLimit: 3 })
+    expect(counts).toMatchObject({ newWords: 3, newCount: 3 })
+    expect(queue.some((r) => r.cardId === 'e')).toBe(false)
+    const usage = new Map([['d', { newCards: new Set(['a']), startedCards: new Set(['a']), reviewsDone: 0 }]])
+    const later = buildQueue({ reviews, decks, usage, now, newLimit: 1 })
+    expect(later.queue).toEqual([])
   })
 
   it('includes learning cards that are due soon', () => {
     const reviews = [review('l', 'enToDe', State.Learning, now + 5 * MINUTE), review('m', 'enToDe', State.Learning, now + 2 * 60 * MINUTE)]
     const { queue } = buildQueue({ reviews, decks: [deck], usage: new Map(), now })
     expect(queue.map((r) => r.cardId)).toEqual(['l'])
+  })
+
+  const inDeck = (deckId: string, cardId: string, direction: CardReview['direction'] = 'enToDe'): CardReview => ({ ...review(cardId, direction, State.New, now), deckId })
+  const three = ['d', 'o', 'p'].map((id, order) => ({ ...deck, id, order, newPerDay: 15 }))
+
+  it('takes new words from the decks in turn, each in the order its cards were added', () => {
+    const created: Record<string, number> = { d1: 1, d2: 2, d3: 3, o1: 10, o2: 11, p1: 20 }
+    const reviews = ['p1', 'd3', 'o2', 'd1', 'o1', 'd2'].map((id) => inDeck(id[0]!, id))
+    const words = (newLimit: number, usage = new Map()) => buildQueue({ reviews, decks: three, usage, now, newLimit, createdAt: (id) => created[id] }).queue.map((r) => r.cardId)
+    expect(words(4)).toEqual(['d1', 'o1', 'p1', 'd2'])
+    expect(words(10)).toEqual(['d1', 'o1', 'p1', 'd2', 'o2', 'd3'])
+    expect(buildPracticeQueue({ reviews, decks: three, now, createdAt: (id) => created[id] }).map((r) => r.cardId)).toEqual(['d1', 'o1', 'p1', 'd2', 'o2', 'd3'])
+  })
+
+  it('goes on with the next deck later in the day, and orders cards added together by id', () => {
+    const reviews = ['d3', 'd2', 'o2', 'o1', 'p1'].map((id) => inDeck(id[0]!, id))
+    // d1 was started this morning, so it is the other decks' turn.
+    const usage = new Map([['d', { newCards: new Set(['d1']), startedCards: new Set(['d1']), reviewsDone: 0 }]])
+    const { queue } = buildQueue({ reviews, decks: three, usage, now, newLimit: 4, createdAt: () => 5 })
+    expect(queue.map((r) => r.cardId)).toEqual(['o1', 'p1', 'd2'])
+  })
+
+  it('brings one deck its new words, out of the same limit a day', () => {
+    const reviews = [...Array.from({ length: 12 }, (_, i) => inDeck('d', `d${i}`)), ...Array.from({ length: 12 }, (_, i) => inDeck('p', `p${i}`))]
+    const plan = { deckIds: ['p'], directions: [] }
+    const { queue } = buildQueue({ reviews, decks: three, usage: new Map(), now, newLimit: 10, plan })
+    expect(queue.map((r) => r.deckId)).toEqual(Array(10).fill('p'))
+    // Seven started in another deck today leave three.
+    const words = ['x1', 'x2', 'x3', 'x4', 'x5', 'x6', 'x7']
+    const usage = new Map([['d', { newCards: new Set(words), startedCards: new Set(words), reviewsDone: 0 }]])
+    expect(buildQueue({ reviews, decks: three, usage, now, newLimit: 10, plan }).counts.newWords).toBe(3)
+  })
+
+  it('leaves out the reviews of a card that is gone', () => {
+    const reviews = [review('gone', 'enToDe', State.Review, now - DAY), review('here', 'enToDe', State.Review, now), review('gone2', 'enToDe', State.New, now)]
+    const createdAt = (id: string) => (id === 'here' ? 1 : undefined)
+    const { queue, counts } = buildQueue({ reviews, decks: [deck], usage: new Map(), now, createdAt })
+    expect(queue.map((r) => r.cardId)).toEqual(['here'])
+    expect(counts).toMatchObject({ reviewCount: 1, newCount: 0, total: 1 })
+    expect(buildPracticeQueue({ reviews, decks: [deck], now, createdAt }).map((r) => r.cardId)).toEqual(['here'])
+  })
+
+  it('counts a known card once toward the reviews of a day, however often it is rated', () => {
+    const log = (id: string, cardId: string): ReviewLog => ({ id, reviewId: `${cardId}:enToDe`, cardId, deckId: 'd', direction: 'enToDe', rating: 3, prevState: State.Review, reviewedAt: now, durationMs: 0, day: dateKey(now) })
+    const usage = usageToday([log('1', 'a'), log('2', 'a'), log('3', 'a'), log('4', 'b')], dateKey(now), [])
+    expect(usage.get('d')!.reviewsDone).toBe(2)
+  })
+})
+
+describe('review intervals', () => {
+  it('reads as a rating button says it', () => {
+    expect([1, 10, 180, 60 * 24, 60 * 24 * 12, 60 * 24 * 90].map((m) => intervalLabel(m * MINUTE, 0))).toEqual(['1 min', '10 min', '3 h', '1 day', '12 days', '3 months'])
+    expect(intervalLabel(-5, 0)).toBe('1 min')
+  })
+
+  it('counts only the first rating of a known card on a day, but always Again', () => {
+    const morning = at(2026, 10, 14, 9)
+    const known = { ...newFsrs(morning - 5 * DAY), state: State.Review, stability: 5, difficulty: 5, reps: 3, last_review: morning - 5 * DAY, due: morning }
+    const first = applyGrade(known, 3, morning)
+    expect(first.stability).toBeGreaterThan(5)
+    const noon = morning + 180 * MINUTE
+    expect(applyGrade(first, 3, noon)).toEqual(first)
+    expect(applyGrade(first, 4, noon, true)).toEqual(first)
+    expect(previewGrades(first, noon)[4]).toEqual(first)
+    const forgot = applyGrade(first, 1, noon)
+    expect(forgot.state).toBe(State.Relearning)
+    expect(previewGrades(first, noon)[1].due).toBe(forgot.due)
+    expect(applyGrade(first, 3, morning + DAY)).not.toEqual(first)
+  })
+
+  it('never waits longer than the maximum, however strong a card looks', () => {
+    const now = at(2026, 10, 14, 12)
+    // FSRS varies each wait a little, so one card alone may stay below the maximum by chance.
+    for (let i = 0; i < 50; i++) {
+      const strong = { ...newFsrs(now - 2 * DAY), state: State.Review, stability: 4000 + i, difficulty: 1, reps: 60, last_review: now - 2 * DAY, due: now }
+      const preview = previewGrades(strong, now)
+      for (const next of GRADES.flatMap((g) => [applyGrade(strong, g, now), preview[g]])) {
+        expect(next.due).toBeLessThanOrEqual(now + MAX_INTERVAL_DAYS * DAY)
+        expect(next.scheduled_days).toBeLessThanOrEqual(MAX_INTERVAL_DAYS)
+      }
+    }
+  })
+
+  it('lets a better rating later the same day move the next review out, but not what FSRS knows', () => {
+    const now = at(2026, 10, 14, 12)
+    const known = { ...newFsrs(now - 10 * DAY), state: State.Review, stability: 30, difficulty: 5, reps: 6, last_review: now - 10 * DAY, due: now + 20 * DAY }
+    const later = now + 5 * MINUTE
+    for (const [first, wait] of [[2, 60 * MINUTE], [3, DAY]] as const) {
+      const rated = applyGrade(known, first, now, true)
+      expect(rated.due).toBe(now + wait)
+      const easy = applyGrade(rated, 4, later, true)
+      expect(easy).toEqual({ ...rated, due: later + 2 * DAY, scheduled_days: 2 })
+      expect(previewGrades(rated, later, true)[4]).toEqual(easy)
+      // A lower rating after it never brings it closer.
+      expect(applyGrade(easy, 2, later + MINUTE, true)).toEqual(easy)
+    }
+  })
+
+  it('never moves a card past its own FSRS interval when it is rated again', () => {
+    const now = at(2026, 10, 14, 12)
+    const weak = { ...newFsrs(now - DAY), state: State.Review, stability: 1, difficulty: 9, reps: 6, last_review: now - 60 * MINUTE, due: now + 60 * MINUTE }
+    expect(applyGrade(weak, 4, now, true).due).toBe(now - 60 * MINUTE + DAY)
+  })
+
+  it('saves the wait its button promised, whenever the button is pressed', () => {
+    const now = at(2026, 10, 14, 12)
+    for (let i = 0; i < 20; i++) {
+      const card = { ...newFsrs(now - 40 * DAY), state: State.Review, stability: 30 + i, difficulty: 5, reps: 6, last_review: now - 30 * DAY - i, due: now }
+      const shown = previewGrades(card, now)
+      for (const grade of [2, 3, 4] as const) expect(applyGrade(card, grade, now + 4321).scheduled_days).toBe(shown[grade].scheduled_days)
+    }
+  })
+
+  it('still spreads cards of the same strength over different days', () => {
+    const now = at(2026, 10, 14, 12)
+    const days = Array.from({ length: 20 }, (_, i) => applyGrade({ ...newFsrs(0), state: State.Review, stability: 30, difficulty: 5, reps: 6, last_review: now - 30 * DAY - i, due: now }, 3, now).scheduled_days)
+    expect(new Set(days).size).toBeGreaterThan(1)
+  })
+
+  it('takes a card last rated by a clock that runs ahead, or before now', () => {
+    const now = at(2026, 10, 14, 12)
+    const ahead = { ...newFsrs(now), state: State.Review, stability: 10, difficulty: 5, reps: 4, last_review: now + 2 * DAY, due: now }
+    expect(previewGrades(ahead, now)[3].due).toBeGreaterThan(now)
+    expect(applyGrade(ahead, 3, now).state).toBe(State.Review)
+  })
+
+  it('says a card keeps slipping once it was forgotten 8 times', () => {
+    expect(keepsSlipping({ fsrs: { ...newFsrs(0), lapses: 7 } })).toBe(false)
+    expect(keepsSlipping({ fsrs: { ...newFsrs(0), lapses: 8 } })).toBe(true)
   })
 })
 

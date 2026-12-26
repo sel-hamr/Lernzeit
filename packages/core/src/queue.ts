@@ -1,30 +1,77 @@
 import type { CardReview, Deck, Direction, Grade, ReviewLog } from './types'
+import { inPlan, type ReviewPlan } from './practice'
 import { State } from './srs'
 
 const DIRECTION_RANK: Record<Direction, number> = { imageToDe: 0, cloze: 0, enToDe: 1, deToEn: 2 }
+
+/** The order a new word's Directions come in: recognising it (its meaning, then its picture) before producing it. */
+const NEW_WORD_RANK: Record<Direction, number> = { deToEn: 0, cloze: 0, imageToDe: 1, enToDe: 2 }
 
 /** Learning cards due within this window are shown early instead of ending the session. */
 export const LEARN_AHEAD_MS = 20 * 60_000
 
 export interface DeckUsage {
-  /** Cards introduced today (any direction seen for the first time). */
+  /** Words met for the first time today: no Direction of theirs was asked on an earlier day. */
   newCards: Set<string>
+  /** Cards with a Direction asked for the first time today: `newCards`, and words met earlier that got their next Direction. */
+  startedCards: Set<string>
+  /** Known cards reviewed today, each direction once however often it was rated. */
   reviewsDone: number
 }
 
-export function usageToday(logs: ReviewLog[], today: string): Map<string, DeckUsage> {
+/** What `logs` say was done today. `reviews` tell a word met today from one met before that got its next Direction today. */
+export function usageToday(logs: ReviewLog[], today: string, reviews: Iterable<CardReview>): Map<string, DeckUsage> {
   const usage = new Map<string, DeckUsage>()
+  const startedReviews = new Set(logs.filter((l) => l.day === today && l.prevState === State.New).map((l) => l.reviewId))
+  const metBefore = new Set<string>()
+  for (const r of reviews) if (r.state !== State.New && !startedReviews.has(r.id)) metBefore.add(r.cardId)
+  const reviewed = new Set<string>()
   for (const log of logs) {
     if (log.day !== today) continue
     let u = usage.get(log.deckId)
-    if (!u) usage.set(log.deckId, (u = { newCards: new Set(), reviewsDone: 0 }))
-    if (log.prevState === State.New) u.newCards.add(log.cardId)
-    else if (log.prevState === State.Review) u.reviewsDone++
+    if (!u) usage.set(log.deckId, (u = { newCards: new Set(), startedCards: new Set(), reviewsDone: 0 }))
+    if (log.prevState === State.New) {
+      u.startedCards.add(log.cardId)
+      if (!metBefore.has(log.cardId)) u.newCards.add(log.cardId)
+    } else if (log.prevState === State.Review && !reviewed.has(log.reviewId)) {
+      reviewed.add(log.reviewId)
+      u.reviewsDone++
+    }
   }
   return usage
 }
 
+/**
+ * New words the daily review brings in, across every deck of the Learning language. The per-deck limit
+ * alone does not hold with many decks: 50 decks of 15 are 750 new words a day.
+ */
+export const NEW_WORDS_PER_DAY = 10
+
+/**
+ * Words met on an earlier day that get their next Direction today. A word has up to three Directions, so
+ * twice the new words keeps up with them, and a big deck started in one Direction does not arrive all at once.
+ */
+export const NEXT_DIRECTIONS_PER_DAY = 2 * NEW_WORDS_PER_DAY
+
+/** The cards the User has met: at least one Direction was rated. */
+export function metCards(reviews: Iterable<CardReview>): Set<string> {
+  const met = new Set<string>()
+  for (const r of reviews) if (r.state !== State.New) met.add(r.cardId)
+  return met
+}
+
+/** Whether this review shows its word for the very first time, in any Direction (`met` from `metCards`). */
+export function isFirstMeeting(review: Pick<CardReview, 'cardId' | 'state'>, met: ReadonlySet<string>): boolean {
+  return review.state === State.New && !met.has(review.cardId)
+}
+
+/** The most cards one review round holds, so a day with many due cards still comes in short rounds. */
+export const REVIEW_ROUND_SIZE = 30
+
 export interface QueueCounts {
+  /** Words the User has never met. Each is one question: a word brings in one Direction a day. */
+  newWords: number
+  /** Questions never asked before: the new words, and the next Direction of words met earlier. */
   newCount: number
   reviewCount: number
   learningCount: number
@@ -32,37 +79,81 @@ export interface QueueCounts {
 }
 
 /**
+ * When a card was added, so new cards come in that order. `undefined` for a card that is gone: a review can
+ * outlive its card when another device deleted it, and such a review is left out or it would stay due forever.
+ */
+export type CreatedAt = (cardId: string) => number | undefined
+
+/**
+ * New cards from the decks in turn (in the order of `decks`), so one themed deck does not fill a day, each
+ * deck's in the order they were added, or by id when added together. `started`: the words each deck has
+ * brought in today, which have had their turn.
+ */
+function inDeckTurns(fresh: CardReview[], decks: Deck[], createdAt?: CreatedAt, started?: Map<string, DeckUsage>): CardReview[] {
+  const order = (r: CardReview) => createdAt?.(r.cardId) ?? 0
+  const byCard = (a: CardReview, b: CardReview) => (a.cardId === b.cardId ? 0 : a.cardId < b.cardId ? -1 : 1)
+  const added = [...fresh].sort((a, b) => order(a) - order(b) || byCard(a, b) || NEW_WORD_RANK[a.direction] - NEW_WORD_RANK[b.direction])
+  const deckRank = new Map(decks.map((d, i) => [d.id, i]))
+  const taken = new Map<string, number>()
+  const turn = new Map<string, number>()
+  for (const { cardId, deckId } of added) {
+    if (turn.has(cardId)) continue
+    const n = (taken.get(deckId) ?? started?.get(deckId)?.newCards.size ?? 0) + 1
+    taken.set(deckId, n)
+    turn.set(cardId, n)
+  }
+  return added.sort((a, b) => turn.get(a.cardId)! - turn.get(b.cardId)! || deckRank.get(a.deckId)! - deckRank.get(b.deckId)!)
+}
+
+/** Each card's first review in the list. */
+function oneEach(items: CardReview[]): CardReview[] {
+  const seen = new Set<string>()
+  return items.filter((r) => !seen.has(r.cardId) && seen.add(r.cardId))
+}
+
+/** The cards that got a Direction for the first time today, over every deck. */
+export function startedToday(usage: Map<string, DeckUsage>): Set<string> {
+  return new Set([...usage.values()].flatMap((u) => [...u.startedCards]))
+}
+
+/**
  * Builds today's queue. Learning cards are always included when due; review
- * and new cards are capped by each deck's daily limits. New cards from one
- * card (several directions) are spread out by ordering on card creation.
+ * and new cards are capped by each deck's daily limits. New cards come from
+ * the decks in turn. A word brings in one Direction a day: a new word its first,
+ * a word met earlier its next one, after everything that is due.
  */
 export function buildQueue(opts: {
   reviews: CardReview[]
   decks: Deck[]
   usage: Map<string, DeckUsage>
   now: number
-  /** Optional card creation time, so new cards come in the order they were added. */
-  createdAt?: (cardId: string) => number
+  createdAt?: CreatedAt
+  /** The most new words today over all of `decks`, on top of each deck's own limit. */
+  newLimit?: number
+  /** Only the reviews of these decks and directions. New words started today still count over all of `decks`. */
+  plan?: Pick<ReviewPlan, 'deckIds' | 'directions'>
 }): { queue: CardReview[]; counts: QueueCounts } {
-  const { reviews, decks, usage, now, createdAt } = opts
+  const { reviews, decks, usage, now, createdAt, newLimit = Infinity, plan } = opts
   const deckById = new Map(decks.map((d) => [d.id, d]))
   const learning: CardReview[] = []
   const due: CardReview[] = []
-  const fresh: CardReview[] = []
+  const newWords: CardReview[] = []
+  const nextDirections: CardReview[] = []
+  const met = metCards(reviews)
+  const started = startedToday(usage)
 
   for (const r of reviews) {
-    if (!deckById.has(r.deckId)) continue
-    if (r.state === State.New) fresh.push(r)
-    else if (r.state === State.Learning || r.state === State.Relearning) {
+    if (!deckById.has(r.deckId) || (createdAt && createdAt(r.cardId) === undefined) || (plan && !inPlan(r, plan))) continue
+    if (r.state === State.New) {
+      if (!met.has(r.cardId)) newWords.push(r)
+      else if (!started.has(r.cardId)) nextDirections.push(r)
+    } else if (r.state === State.Learning || r.state === State.Relearning) {
       if (r.due <= now + LEARN_AHEAD_MS) learning.push(r)
     } else if (r.due <= now) due.push(r)
   }
 
   due.sort((a, b) => a.due - b.due)
   learning.sort((a, b) => a.due - b.due)
-  const order = (r: CardReview) => createdAt?.(r.cardId) ?? 0
-  // Image → German is the main direction, so a new card starts with it.
-  fresh.sort((a, b) => order(a) - order(b) || DIRECTION_RANK[a.direction] - DIRECTION_RANK[b.direction])
 
   const pickedDue: CardReview[] = []
   const pickedNew: CardReview[] = []
@@ -81,29 +172,27 @@ export function buildQueue(opts: {
       pickedDue.push(r)
     }
   }
-  // New-card limits count cards, not directions: all directions of a new
-  // card share one slot so the limit means "new words per day".
-  const newCardSlots = new Map<string, Set<string>>()
-  for (const r of fresh) {
+  let newLeft = newLimit - decks.reduce((sum, d) => sum + (usage.get(d.id)?.newCards.size ?? 0), 0)
+  for (const r of oneEach(inDeckTurns(newWords, decks, createdAt, usage))) {
     const l = left.get(r.deckId)!
-    const seen = newCardSlots.get(r.deckId) ?? new Set<string>(usage.get(r.deckId)?.newCards)
-    newCardSlots.set(r.deckId, seen)
-    if (seen.has(r.cardId)) {
-      pickedNew.push(r)
-      continue
-    }
-    if (l.n > 0) {
+    if (l.n > 0 && newLeft > 0) {
       l.n--
-      seen.add(r.cardId)
+      newLeft--
       pickedNew.push(r)
     }
   }
+  const nextDone = decks.reduce((sum, d) => {
+    const u = usage.get(d.id)
+    return u ? sum + u.startedCards.size - u.newCards.size : sum
+  }, 0)
+  const pickedNext = oneEach(inDeckTurns(nextDirections, decks, createdAt)).slice(0, Math.max(0, NEXT_DIRECTIONS_PER_DAY - nextDone))
 
-  const queue = interleave([...learning, ...pickedDue], spreadSiblings(pickedNew))
+  const queue = [...interleave([...learning, ...pickedDue], pickedNew), ...pickedNext]
   return {
     queue,
     counts: {
-      newCount: pickedNew.length,
+      newWords: pickedNew.length,
+      newCount: pickedNew.length + pickedNext.length,
       reviewCount: pickedDue.length,
       learningCount: learning.length,
       total: queue.length,
@@ -120,33 +209,40 @@ export const PRACTICE_REST_MS = 60 * 60_000
 /**
  * Cards to practise when nothing is due, so a session never starts empty.
  * Studied cards come first, soonest due first (so cards held back by the
- * daily review limit lead), then new cards beyond the daily new limit, then
- * cards rated within PRACTICE_REST_MS, longest ago first.
+ * daily review limit lead), then new cards beyond the daily new limit, from
+ * the decks in turn, then cards rated within PRACTICE_REST_MS, longest ago first.
  * Grading them still updates the schedule, like reviewing ahead in Anki.
+ * `started` (see `startedToday`) keeps the rule of one new Direction a day; without it, as when
+ * practising a deck, a card brings in every Direction.
  */
 export function buildPracticeQueue(opts: {
   reviews: CardReview[]
   decks: Deck[]
   now: number
-  createdAt?: (cardId: string) => number
+  createdAt?: CreatedAt
   size?: number
+  started?: ReadonlySet<string>
 }): CardReview[] {
-  const { reviews, decks, now, createdAt, size = PRACTICE_SIZE } = opts
+  const { reviews, decks, now, createdAt, size = PRACTICE_SIZE, started } = opts
   const deckIds = new Set(decks.map((d) => d.id))
   const studied: CardReview[] = []
   const fresh: CardReview[] = []
   const recent: CardReview[] = []
   for (const r of reviews) {
-    if (!deckIds.has(r.deckId)) continue
+    if (!deckIds.has(r.deckId) || (createdAt && createdAt(r.cardId) === undefined)) continue
     if (r.state === State.New) fresh.push(r)
     else if ((r.fsrs.last_review ?? 0) > now - PRACTICE_REST_MS) recent.push(r)
     else studied.push(r)
   }
   studied.sort((a, b) => a.due - b.due)
-  const order = (r: CardReview) => createdAt?.(r.cardId) ?? 0
-  fresh.sort((a, b) => order(a) - order(b) || DIRECTION_RANK[a.direction] - DIRECTION_RANK[b.direction])
   recent.sort((a, b) => (a.fsrs.last_review ?? 0) - (b.fsrs.last_review ?? 0))
-  return [...spreadSiblings(studied.slice(0, size)), ...spreadSiblings(fresh), ...spreadSiblings(recent)].slice(0, size)
+  const inTurn = inDeckTurns(fresh, decks, createdAt)
+  const wanted = started ? oneEach(inTurn.filter((r) => !started.has(r.cardId))) : inTurn
+  // Cut before spreading, so a short round asks a few new words in every Direction and not many in one.
+  const known = studied.slice(0, size)
+  const round = [...spreadSiblings(known), ...spreadSiblings(wanted.slice(0, size - known.length)), ...spreadSiblings(recent)].slice(0, size)
+  // Only Directions that should wait for tomorrow are left: better those than an empty round.
+  return round.length ? round : spreadSiblings(inTurn).slice(0, size)
 }
 
 /**

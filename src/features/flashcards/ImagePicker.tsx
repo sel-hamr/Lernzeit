@@ -61,7 +61,7 @@ export function ImagePicker({
       }}
       className={clsx(
         'relative flex h-42 items-center justify-center overflow-hidden rounded-img border transition-colors',
-        dragging ? 'border-sage-dot border-dashed' : url ? 'border-transparent' : 'border-line-strong border-dashed',
+        dragging ? 'border-accent border-dashed' : url ? 'border-transparent' : 'border-line-strong border-dashed',
       )}
       style={{ background: url || emoji ? pastelFor(seed) : undefined }}
     >

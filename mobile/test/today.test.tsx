@@ -94,6 +94,18 @@ describe('Today, filled', () => {
     expect(within(screen.getByTestId('week-strip')).getByLabelText('Thu: 2:10 h of 3:30 h')).toBeTruthy()
   })
 
+  it('counts the days in a row with any study in the Learning language, not only time on a topic', async () => {
+    const library = setup()
+    fill(library)
+    const yesterday = NOON - 24 * 60 * MINUTE
+    library.put('stories', { id: 'park', title: 'Im Park', text: 'Der Hund spielt.', tags: [], createdAt: 1, updatedAt: 1 })
+    library.put('storyReading', { id: 'park', readCount: 1, openedAt: yesterday, updatedAt: yesterday })
+    // Another topic's time two days ago is not study of German.
+    library.put('sessions', session('s0', 'coding', 200, yesterday - 24 * 60 * MINUTE, { date: '2026-11-17' }))
+    await open(library)
+    expect(screen.getByLabelText('German streak: 2 days')).toBeTruthy()
+  })
+
   it('lists the sessions in time order with a duration chip', async () => {
     const library = setup()
     fill(library)

@@ -75,7 +75,7 @@ describe('Cards', () => {
   it('closes the open deck and clears the search and the filter on a switch', async () => {
     const { tiere } = withDecks(phone())
     await open(`/flashcards?deck=${tiere.id}`)
-    expect(await screen.findByRole('button', { name: 'Practise Tiere' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Extra practice: Tiere' })).toBeTruthy()
     await fireEvent.changeText(screen.getByLabelText('Search cards'), 'Hund')
     await press('Filter and sort')
     await press('Incomplete')
@@ -83,12 +83,12 @@ describe('Cards', () => {
     await press('Done')
     await switchTo('French')
     expect(await screen.findByRole('button', { name: 'chien, hound' })).toBeTruthy()
-    expect(button('Practise all decks')).toBeTruthy()
+    expect(button('Extra practice: all decks')).toBeTruthy()
     expect(button('Filter and sort')).toBeTruthy()
     // Back in German, the deck does not open again by itself.
     await switchTo('German')
     expect(await screen.findByRole('button', { name: 'der Hund, dog' })).toBeTruthy()
-    expect(button('Practise all decks')).toBeTruthy()
+    expect(button('Extra practice: all decks')).toBeTruthy()
     expect(screen.getByLabelText('Search cards').props.value).toBe('')
   })
 
@@ -114,7 +114,7 @@ describe('Cards', () => {
     expect(await screen.findByRole('button', { name: 'English A-Z' })).toBeTruthy()
     expect(button('Arabic A-Z')).toBeTruthy()
     await press('Done')
-    await press('Practise Animals')
+    await press('Extra practice: Animals')
     expect(await screen.findByRole('button', { name: 'Arabic to English' })).toBeTruthy()
   })
 })
@@ -153,15 +153,20 @@ describe('Practice', () => {
     const library = phone('fr')
     withDecks(library)
     await open('/flashcards')
-    await press('Practise all decks')
-    await press('Start')
+    await press('Extra practice: all decks')
+    await press('Start 1 question')
     expect(await screen.findByText('0 done · 1 left')).toBeTruthy()
     expect(screen.getAllByText(/ · in French$/)).not.toHaveLength(0)
     expect(tabs()).toEqual([])
     await press('Show answer')
     expect((await screen.findAllByRole('button', { name: 'Play French audio' })).length).toBeGreaterThan(0)
-    await press(/^Easy, /)
+    // A new word comes back once before it is done.
+    await press(/^I knew it, /)
     await waitFor(() => expect(library.list<PracticeRun>('practiceRuns')).toMatchObject([{ language: 'fr', reviewed: 1 }]))
+    expect(await screen.findByText('1 done · 1 left', {}, { timeout: 3000 })).toBeTruthy()
+    await press('Show answer')
+    await press(/^Easy, /)
+    await waitFor(() => expect(library.list<PracticeRun>('practiceRuns')).toMatchObject([{ language: 'fr', reviewed: 2 }]))
   })
 
   it('types in the language of the card, with the letters of German only there', async () => {
@@ -458,10 +463,10 @@ describe('Today', () => {
     await switchTo('English')
     expect(await screen.findByText('No English decks yet')).toBeTruthy()
     expect(word().getByText('Add flashcards and a learned word will show up here every day.')).toBeTruthy()
-    // Goals, sessions and the streak are the same in every language.
+    // Goals and sessions are the same in every language; the streak counts only study in this one.
     expect(within(screen.getByTestId('today-sessions')).getByText('Chapter 3')).toBeTruthy()
     expect(screen.getByText('Done')).toBeTruthy()
-    expect(screen.getByLabelText('Mathe streak: 1 day')).toBeTruthy()
+    expect(screen.queryByLabelText(/ streak: /)).toBeNull()
   })
 
   it('opens an empty deck in Cards, also a second time after switching away', async () => {

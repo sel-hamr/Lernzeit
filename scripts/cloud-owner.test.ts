@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { hashPassword, verifyPassword } from '../worker/src/password.ts'
-import { checkEmail, checkPassword, ownerFromEnv, wranglerArgs } from './cloud-owner.ts'
+import { checkEmail, checkPassword, ownerFromEnv, ownerSql, wranglerArgs } from './cloud-owner.ts'
+import type { StarterFile } from './starter-sql.ts'
 
 const FIXED_SALT = 'AAECAwQFBgcICQoLDA0ODw==' // the bytes 0..15
 // The same constant is asserted in worker/test/auth.test.ts inside Workers, so both runtimes agree.
@@ -39,6 +40,14 @@ describe('cloud:owner', () => {
     expect(() => checkPassword('short', 'short')).toThrow(/10 characters/)
     expect(() => checkPassword('long enough 1', 'long enough 2')).toThrow(/do not match/)
     expect(() => checkPassword('long enough', 'long enough')).not.toThrow()
+  })
+
+  it('clears the failed sign-ins of that email, by its SHA-256, and holds no password', async () => {
+    const starter = { format: 'lernzeit-starter', version: 1, topic: 'German', pack: { format: 'lernzeit-cards', version: 1, decks: [], cards: [] }, stories: [], questions: [], grammarTopics: [] } satisfies StarterFile
+    const sql = await ownerSql('owner@example.com', 'correct horse 1', starter, [])
+    const { createHash } = await import('node:crypto')
+    expect(sql).toMatch(new RegExp(`DELETE FROM oauth_hits WHERE bucket = 'sign-in-email' AND .*'${createHash('sha256').update('owner@example.com').digest('hex')}`))
+    expect(sql).not.toContain('correct horse 1')
   })
 
   it('runs wrangler on the remote database unless --local is passed', () => {

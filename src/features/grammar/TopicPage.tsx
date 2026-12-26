@@ -33,7 +33,7 @@ export default function TopicPage() {
         <EmptyState
           title="This topic does not exist"
           action={
-            <Link to="/grammar" className="font-medium text-sage-ink hover:text-ink">
+            <Link to="/grammar" className="font-medium text-accent-ink hover:text-ink">
               Back to grammar
             </Link>
           }
@@ -97,7 +97,7 @@ function Topic({ topic }: { topic: GrammarTopic }) {
       </header>
 
       {topic.summary && (
-        <p {...meaningText} className="text-body text-pretty text-ink-2">
+        <p {...meaningText} className="max-w-full self-start text-body text-pretty text-ink-2">
           <Inline text={topic.summary} />
         </p>
       )}
@@ -140,7 +140,7 @@ function Topic({ topic }: { topic: GrammarTopic }) {
                     {ex.de}
                   </span>
                   {ex.en && (
-                    <span {...meaningText} className="text-small text-muted">
+                    <span {...meaningText} className="max-w-full self-start text-small text-muted">
                       <Inline text={ex.en} />
                     </span>
                   )}
@@ -157,7 +157,7 @@ function Topic({ topic }: { topic: GrammarTopic }) {
         title="Exercises"
         aside={
           topic.exercises.length > 0 && (
-            <button type="button" aria-expanded={showExercises} onClick={() => setShowExercises(!showExercises)} className="flex items-center gap-1 text-small font-medium text-sage-ink hover:text-ink">
+            <button type="button" aria-expanded={showExercises} onClick={() => setShowExercises(!showExercises)} className="flex items-center gap-1 text-small font-medium text-accent-ink hover:text-ink">
               {showExercises ? 'Hide' : 'Show all'}
               <ChevronDown size={15} strokeWidth={1.8} className={clsx('transition-transform', showExercises && 'rotate-180')} />
             </button>
@@ -181,12 +181,12 @@ function Topic({ topic }: { topic: GrammarTopic }) {
                 <li key={e.id} className="text-body">
                   {form ? <Solved form={form} /> : <span {...learning}>{e.text}</span>}
                   {e.en && (
-                    <span {...meaningText} className="block text-small text-muted">
+                    <span {...meaningText} className="block w-fit max-w-full text-small text-muted">
                       <Inline text={e.en} />
                     </span>
                   )}
                   {e.why && (
-                    <span {...meaningText} className="block text-small text-ink-2">
+                    <span {...meaningText} className="block w-fit max-w-full text-small text-ink-2">
                       <Inline text={e.why} />
                     </span>
                   )}

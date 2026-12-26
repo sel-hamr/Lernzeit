@@ -4,10 +4,11 @@ import { definePlugin } from '@/app/plugin'
 
 export const docsPlugin = definePlugin({
   id: 'docs',
+  group: 'Plan',
   label: 'Docs',
   short: 'Docs',
   icon: FileText,
   path: '/docs',
-  description: 'Markdown you saved to read.',
+  description: 'Notes and summaries to read.',
   routes: [{ path: '/docs/*', page: lazy(() => import('./DocsRoutes')) }],
 })

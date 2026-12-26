@@ -47,8 +47,8 @@ const RADIUS = 32
  */
 export const CardStack = forwardRef<
   SwipeCardHandle,
-  { top: StackCard; next?: StackCard; flipped: boolean; more: boolean; onRate: (grade: Grade) => void; onLeave?: (grade: Grade) => void; onFlip?: () => void; pull?: SwipePull }
->(function CardStack({ top, next, flipped, more, onRate, onLeave, onFlip, pull }, ref) {
+  { top: StackCard; next?: StackCard; flipped: boolean; more: boolean; onRate: (grade: Grade) => void; onLeave?: (grade: Grade) => void; onFlip?: () => void; pull?: SwipePull; /** A word never seen before: right is "I knew it", left "New to me", up "Too easy". */ firstMeeting?: boolean }
+>(function CardStack({ top, next, flipped, more, onRate, onLeave, onFlip, pull, firstMeeting = false }, ref) {
   const { colors, shadow } = useTheme()
   // How far the top card has gone, 0..1: the cards behind grow into the place in front of them.
   const lift = useSharedValue(0)
@@ -75,6 +75,7 @@ export const CardStack = forwardRef<
           onLeave={onLeave}
           onFlip={onFlip}
           pull={pull}
+          firstMeeting={l.role === 'top' && firstMeeting}
         />
       ))}
     </View>
@@ -102,8 +103,9 @@ const SwipeCard = forwardRef<
     onLeave?: (grade: Grade) => void
     onFlip?: () => void
     pull?: SwipePull
+    firstMeeting: boolean
   }
->(function SwipeCard({ role, lift, front, back, flipped, onRate, onLeave, onFlip, pull }, ref) {
+>(function SwipeCard({ role, lift, front, back, flipped, onRate, onLeave, onFlip, pull, firstMeeting }, ref) {
   const { colors, topics, shadow, fonts } = useTheme()
   const reduced = useReducedMotion()
   const { width, height } = useWindowDimensions()
@@ -285,9 +287,9 @@ const SwipeCard = forwardRef<
           {edge(green.dot, 'rgba(95, 143, 78, 0.06)', goodEdge)}
           {edge(colors.danger, 'rgba(229, 72, 77, 0.06)', againEdge)}
           {edge(colors.accent, 'rgba(212, 242, 74, 0.14)', easyEdge)}
-          {stampView('Good', green.ink, goodStamp, styles.stampLeft)}
-          {stampView('Again', colors.dangerInk, againStamp, styles.stampRight)}
-          {stampView('Easy', colors.accentInk, easyStamp, styles.stampCenter)}
+          {stampView(firstMeeting ? 'I knew it' : 'Good', green.ink, goodStamp, styles.stampLeft)}
+          {stampView(firstMeeting ? 'New to me' : 'Again', colors.dangerInk, againStamp, styles.stampRight)}
+          {stampView(firstMeeting ? 'Too easy' : 'Easy', colors.accentInk, easyStamp, styles.stampCenter)}
         </>
       ) : null}
     </Animated.View>

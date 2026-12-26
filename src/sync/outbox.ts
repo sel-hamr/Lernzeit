@@ -13,6 +13,13 @@ import { nextAt } from '@lernzeit/core/syncRules'
 import type { LernzeitDB } from '@/db/db'
 
 const OUTBOX = 'outbox'
+const META = 'meta'
+
+/**
+ * `meta` key of the latest `updatedAt` pulled from the cloud (`rememberNewest`). It was `newestPulled` while
+ * the Worker still handed out times far ahead; a value kept from then is never read.
+ */
+export const NEWEST_PULLED_KEY = 'latestPulled'
 const syncedTables = new Set<string>(SYNC_TABLES)
 
 /** The transactions `applyRemote` opened. Their writes come from the server. */
@@ -50,17 +57,19 @@ function keysOf(table: DBCoreTable, req: DBCoreMutateRequest): PromiseLike<unkno
 
 function recording(down: DBCore, table: DBCoreTable): DBCoreTable {
   const outbox = down.table(OUTBOX)
+  const meta = down.table(META)
 
   /** Writes an entry for each synced id the write touched, in the write's transaction. */
   function record(trans: DBCoreTransaction, ids: string[]): PromiseLike<void> {
     if (ids.length === 0) return Dexie.Promise.resolve()
     const keys = ids.map((id) => [table.name, id])
-    return Dexie.Promise.resolve(outbox.getMany({ trans, keys }))
-      .then((previous: ({ at: number } | undefined)[]) => {
+    return Dexie.Promise.all([outbox.getMany({ trans, keys }), meta.get({ trans, key: NEWEST_PULLED_KEY })])
+      .then(([previous, newest]: [({ at: number } | undefined)[], { value: number } | undefined]) => {
         const now = Date.now()
         // `at` always moves forward, so the engine can tell an entry was rewritten while its push
-        // was in flight even when the clock has not ticked (or went back).
-        const values = ids.map((id, i) => ({ tbl: table.name, id, at: nextAt(previous[i]?.at, now) }))
+        // was in flight even when the clock has not ticked (or went back). It also comes after everything
+        // pulled: on a device whose clock is behind, an edit would lose to the version it changed.
+        const values = ids.map((id, i) => ({ tbl: table.name, id, at: nextAt(Math.max(previous[i]?.at ?? 0, newest?.value ?? 0), now) }))
         return outbox.mutate({ trans, type: 'put', values })
       })
       .then(() => {
@@ -96,10 +105,10 @@ export const syncMiddleware: Middleware<DBCore> = {
     return {
       ...down,
       // A write to a synced table writes its outbox entry in the same transaction, so the
-      // transaction must cover `outbox` too.
+      // transaction must cover `outbox` too, and `meta`, which its time is read from.
       transaction(stores, mode, options) {
-        const widen = mode === 'readwrite' && !stores.includes(OUTBOX) && stores.some((name) => syncedTables.has(name))
-        return down.transaction(widen ? [...stores, OUTBOX] : stores, mode, options)
+        const widen = mode === 'readwrite' && stores.some((name) => syncedTables.has(name))
+        return down.transaction(widen ? [...new Set([...stores, OUTBOX, META])] : stores, mode, options)
       },
       table(name) {
         const table = down.table(name)
@@ -107,6 +116,14 @@ export const syncMiddleware: Middleware<DBCore> = {
       },
     }
   },
+}
+
+/** Keeps the latest `updatedAt` of pulled changes, for the time of later local edits. Runs inside `applyRemote`. */
+export async function rememberNewest(database: LernzeitDB, changes: Iterable<{ updatedAt: number }>): Promise<void> {
+  const before = ((await database.meta.get(NEWEST_PULLED_KEY))?.value as number | undefined) ?? 0
+  let newest = before
+  for (const { updatedAt } of changes) newest = Math.max(newest, updatedAt)
+  if (newest > before) await database.meta.put({ key: NEWEST_PULLED_KEY, value: newest })
 }
 
 /** Every table a pulled change can touch, the outbox and the cursor's `meta`. */
@@ -119,7 +136,7 @@ const REMOTE_STORES = [...SYNC_TABLES, OUTBOX, 'meta']
  * transactions: a nested one would share, and so stop recording, its parent's transaction.
  */
 export function applyRemote<T>(database: LernzeitDB, fn: () => Promise<T>): Promise<T> {
-  return database.transaction('rw', REMOTE_STORES, (tx) => {
+  return database.transaction('rw', REMOTE_STORES, async (tx) => {
     remoteTransactions.add(tx.idbtrans as unknown as DBCoreTransaction)
     return fn()
   })

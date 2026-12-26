@@ -13,6 +13,7 @@ import {
   formatLines,
   groupTopics,
   interleave,
+  isEnglishTable,
   isKnown,
   levelGroups,
   mergeExercises,
@@ -25,11 +26,14 @@ import {
   parseRule,
   pathOrder,
   questionKey,
+  repeatMissed,
   REVIEW_DAYS,
   RETRY_MS,
+  roundProgress,
   spokenQuestion,
   topicProgress,
   type ExerciseQuestion,
+  type RoundItem,
 } from './grammar'
 import { DAY } from './time'
 
@@ -135,6 +139,13 @@ describe('the rule text', () => {
   })
 })
 
+describe('a table of English forms', () => {
+  it('is one whose rows hold no Arabic, whatever its header says', () => {
+    expect(isEnglishTable({ rows: [['I', 'am'], ['he, she, it', 'is']] })).toBe(true)
+    expect(isEnglishTable({ rows: [['محدد', 'the book']] })).toBe(false)
+  })
+})
+
 describe('questions', () => {
   it('turns a gap with choices into a question, choices shuffled', () => {
     const q = question('Ich helfe {{dem|den|der}} Mann.', 'I help the man.', 'helfen takes the dative.')
@@ -212,6 +223,28 @@ describe('a topic round', () => {
     expect(buildTopicRound({ topic: topic({ drill: { kind: 'gender' } }), exerciseStats: new Map(), cards, drillStats: [], random: first })).toHaveLength(8)
   })
 
+  it('repeats up to 4 exercises already answered in other topics, taking the topics in turn', () => {
+    const others = ['a', 'b'].map((id) => topic({ id, exercises: Array.from({ length: 5 }, (_, i) => ({ id: `${id}${i}`, text: `Satz {{${i}}}.` })) }))
+    const fresh = topic({ id: 'fresh', exercises: [{ id: 'f0', text: 'Satz {{f}}.' }] })
+    const own = topic({ exercises: exercises.slice(0, 8) })
+    // Topic a: four answered, one of them wrong. Topic b: two answered.
+    const stats = new Map([stat('a0', { lastAt: 1 }), stat('a1', { lastAt: 2 }), stat('a2', { score: 2, streak: 0, lastAt: 3 }), stat('a3', { lastAt: 4 }), stat('b0', { lastAt: 5 }), stat('b1', { lastAt: 6 })].map((s) => [s.id, s]))
+    const round = buildTopicRound({ topic: own, otherTopics: [own, fresh, ...others], exerciseStats: stats, cards: [], drillStats: [], random: first })
+    const asked = round.map((i) => i.question as ExerciseQuestion)
+    expect(asked).toHaveLength(12)
+    expect(asked.filter((q) => q.topicId !== 't1').map((q) => q.exerciseId)).toEqual(['a2', 'b0', 'a0', 'b1'])
+    // The round opens with the topic it is about.
+    expect(asked[0].topicId).toBe('t1')
+  })
+
+  it('repeats no more than half as many as the topic has, and none in a topic without exercises', () => {
+    const other = topic({ id: 'a', exercises })
+    const stats = new Map(exercises.map((e) => [e.id, stat(e.id)]))
+    const repeats = (own: number) =>
+      buildTopicRound({ topic: topic({ exercises: exercises.slice(0, own).map((e) => ({ ...e, id: `own-${e.id}` })) }), otherTopics: [other], exerciseStats: stats, cards: [], drillStats: [], random: first }).length - own
+    expect([0, 1, 6, 8].map(repeats)).toEqual([0, 0, 3, 4])
+  })
+
   it('takes only the linked tense from verb cards', () => {
     const verb: Card = {
       id: 'v', deckId: 'd', type: 'word', english: '', german: 'gehen', tags: [], createdAt: 1, updatedAt: 1,
@@ -223,6 +256,26 @@ describe('a topic round', () => {
 
   it('spreads extra items evenly', () => {
     expect(interleave<number | string>([1, 2, 3, 4, 5, 6], ['a', 'b'])).toEqual([1, 2, 'a', 3, 4, 'b', 5, 6])
+  })
+})
+
+describe('the end of a round', () => {
+  const items = (n: number): RoundItem[] => Array.from({ length: n }, (_, i) => ({ question: question(`Satz {{${i}}}.`), attempt: 0 })).map((item, i) => ({ ...item, question: { ...item.question, exerciseId: `e${i}` } }))
+
+  it('brings a missed question back once, not twice', () => {
+    const missed = repeatMissed(items(2), 0)
+    expect(missed.map((i) => [i.question.kind === 'exercise' && i.question.exerciseId, i.attempt])).toEqual([['e0', 0], ['e1', 0], ['e0', 1]])
+    expect(repeatMissed(missed, 2)).toBe(missed)
+  })
+
+  it('counts questions, not answers: misses add to what repeats and leave the total alone', () => {
+    let round = items(3)
+    expect(roundProgress(round, 0)).toEqual({ total: 3, done: 0, toRepeat: 0 })
+    round = repeatMissed(round, 0)
+    expect(roundProgress(round, 1)).toEqual({ total: 3, done: 0, toRepeat: 1 })
+    // The other two were right, and only the repeat is left.
+    expect(roundProgress(round, 3)).toEqual({ total: 3, done: 2, toRepeat: 1 })
+    expect(roundProgress(repeatMissed(round, 3), 4)).toEqual({ total: 3, done: 3, toRepeat: 0 })
   })
 })
 

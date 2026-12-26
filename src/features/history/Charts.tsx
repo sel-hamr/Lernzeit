@@ -48,10 +48,11 @@ function ChartTooltip({ active, payload, label, unit }: { active?: boolean; payl
 }
 
 /** Stacked bars: hours per topic per week or month. */
-export function HoursChart({ sessions, topics, today }: { sessions: Session[]; topics: TopicWithGoal[]; today: string }) {
+export function HoursChart({ sessions, topics: allTopics, today }: { sessions: Session[]; topics: TopicWithGoal[]; today: string }) {
   const [mode, setMode] = useState<'week' | 'month'>('week')
-  const data = useMemo(() => hoursByPeriod(sessions, topics, mode, today, mode === 'week' ? 12 : 12), [sessions, topics, mode, today])
-  const hasData = data.some((b) => topics.some((t) => Number(b[t.id]) > 0))
+  const data = useMemo(() => hoursByPeriod(sessions, allTopics, mode, today, 12), [sessions, allTopics, mode, today])
+  // A Topic with no hours here would only fill the legend.
+  const topics = allTopics.filter((t) => data.some((b) => Number(b[t.id]) > 0))
   return (
     <Section className="flex flex-col gap-4 px-6 pt-5 pb-4">
       <SectionHeader
@@ -80,29 +81,33 @@ export function HoursChart({ sessions, topics, today }: { sessions: Session[]; t
           ))}
         </div>
       )}
-      <div className="h-55" aria-hidden={!hasData}>
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} margin={{ top: 4, right: 4, bottom: 0, left: -18 }} barCategoryGap="28%">
-            <CartesianGrid vertical={false} stroke="var(--color-line)" />
-            <XAxis dataKey="label" tick={axisTick} tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={12} />
-            <YAxis tick={axisTick} tickLine={false} axisLine={false} allowDecimals={false} width={44} unit=" h" />
-            <Tooltip cursor={{ fill: 'var(--color-field)' }} content={(props) => <ChartTooltip active={props.active} payload={props.payload} label={props.label} unit="h" />} />
-            {topics.map((t, i) => (
-              <Bar
-                key={t.id}
-                dataKey={t.id}
-                name={t.name}
-                stackId="hours"
-                fill={dotColor(t.color)}
-                stroke="var(--color-main)"
-                strokeWidth={1}
-                radius={i === topics.length - 1 ? [4, 4, 0, 0] : 0}
-                isAnimationActive={false}
-              />
-            ))}
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
+      {topics.length === 0 ? (
+        <p className="py-6 text-center text-small text-muted">No study time in the {mode === 'week' ? 'last 12 weeks' : 'last 12 months'} yet.</p>
+      ) : (
+        <div className="h-55" aria-hidden>
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={data} margin={{ top: 4, right: 4, bottom: 0, left: 0 }} barCategoryGap="28%">
+              <CartesianGrid vertical={false} stroke="var(--color-line)" />
+              <XAxis dataKey="label" tick={axisTick} tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={12} />
+              <YAxis tick={axisTick} tickLine={false} axisLine={false} allowDecimals={false} width={40} unit=" h" />
+              <Tooltip cursor={{ fill: 'var(--color-field)' }} content={(props) => <ChartTooltip active={props.active} payload={props.payload} label={props.label} unit="h" />} />
+              {topics.map((t, i) => (
+                <Bar
+                  key={t.id}
+                  dataKey={t.id}
+                  name={t.name}
+                  stackId="hours"
+                  fill={dotColor(t.color)}
+                  stroke="var(--color-main)"
+                  strokeWidth={1}
+                  radius={i === topics.length - 1 ? [4, 4, 0, 0] : 0}
+                  isAnimationActive={false}
+                />
+              ))}
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      )}
       <table className="sr-only">
         <caption>Hours per topic</caption>
         <thead>
@@ -141,10 +146,10 @@ export function ReviewsChart({ logs, today }: { logs: ReviewLog[]; today: string
   return (
     <div className="h-37.5">
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} margin={{ top: 4, right: 4, bottom: 0, left: -24 }} barCategoryGap="22%">
+        <BarChart data={data} margin={{ top: 4, right: 4, bottom: 0, left: 0 }} barCategoryGap="22%">
           <CartesianGrid vertical={false} stroke="var(--color-line)" />
           <XAxis dataKey="label" tick={axisTick} tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={24} />
-          <YAxis tick={axisTick} tickLine={false} axisLine={false} allowDecimals={false} width={40} />
+          <YAxis tick={axisTick} tickLine={false} axisLine={false} allowDecimals={false} width={32} />
           <Tooltip cursor={{ fill: 'var(--color-field)' }} content={(props) => <ChartTooltip active={props.active} payload={props.payload} label={props.label} unit="reviews" />} />
           <Bar dataKey="reviews" name="Reviews" fill="var(--color-sage-dot)" radius={[4, 4, 0, 0]} isAnimationActive={false} />
         </BarChart>

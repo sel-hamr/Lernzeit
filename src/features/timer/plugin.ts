@@ -5,6 +5,7 @@ import { TimerBadge } from './TimerBadge'
 
 export const timerPlugin = definePlugin({
   id: 'timer',
+  group: 'Plan',
   label: 'Focus timer',
   short: 'Timer',
   icon: Timer,

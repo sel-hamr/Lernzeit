@@ -38,9 +38,9 @@ export function sessionCookie(response: Response): string {
   return `lz_session=${match[1]}`
 }
 
-/** Replaces every User with the first Admin (id 'owner', EMAIL, PASSWORD) and signs every browser and device out. */
+/** Replaces every User with the first Admin (id 'owner', EMAIL, PASSWORD) signs every browser and device out, and forgets failed tries per email. */
 export async function seedOwner(): Promise<void> {
-  await env.DB.batch([env.DB.prepare('DELETE FROM auth_tokens'), env.DB.prepare('DELETE FROM users')])
+  await env.DB.batch([env.DB.prepare('DELETE FROM auth_tokens'), env.DB.prepare('DELETE FROM users'), env.DB.prepare("DELETE FROM oauth_hits WHERE bucket = 'sign-in-email'")])
   await seedUser({ id: 'owner', email: EMAIL, role: 'admin' })
 }
 

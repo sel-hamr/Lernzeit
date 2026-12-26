@@ -76,9 +76,13 @@ One card can create up to 3 practice directions. Each can be turned on or off pe
 ### 3.4 Review session
 
 - Spaced repetition uses **ts-fsrs**.
-- There are 4 buttons: **Again / Hard / Good / Easy**, with keyboard shortcuts 1 / 2 / 3 / 4.
-- Daily limits are configurable per deck. Default: 15 new cards and 150 reviews.
-- The review page is never empty while cards exist. With nothing due, it starts a practice round of 20 cards ahead of schedule: studied cards that are due soonest first (cards held back by the review limit lead), then new cards past the new limit. Ratings still update FSRS, but the next due date is capped at 10 minutes (Again), 1 hour (Hard), 1 day (Good) or 2 days (Easy). A finished session offers **Practise more**. Cards rated in the last hour go to the end of a practice round, so another round brings other words.
+- There are 3 buttons: **Again / Good / Easy**, with keyboard shortcuts 1 / 2 / 3. Reviews rated Hard, from when there were 4, keep that rating.
+- Daily limits are configurable per deck. Default: 15 new cards and 150 reviews. Over all decks together, a day brings at most 10 new words.
+- A new word brings in one direction a day: its meaning first, then its picture, then saying it, of the directions its deck has. The next direction of a word already met comes on a later day, after everything that is due.
+- The first time a word is shown it says **New word** and has three answers: **New to me** (saved as Again), **I knew it** (saved as Good) and **Too easy** (saved as Easy).
+- **Extra practice** asks cards that are not due too: the directions are ticked, and the length is 20, 50 or all questions.
+- A round ends with the words rated Again, and a button to the next step of the day plan.
+- The review page is never empty while cards exist. With nothing due, it starts a practice round of 20 cards ahead of schedule: studied cards that are due soonest first (cards held back by the review limit lead), then new cards past the new limit. Ratings still update FSRS, but the next due date is capped at 10 minutes (Again), 1 day (Good) or 2 days (Easy). A finished session offers **Practise more**. Cards rated in the last hour go to the end of a practice round, so another round brings other words.
 - The same word (any direction) is never shown twice in a row while another word is left in the session. A card rated Again, or another direction of the word just shown, waits for the next word.
 - **Show answer** is on the Space key.
 - When the answer is shown, the German audio plays automatically. There is also a 🔊 button to replay it.
@@ -115,7 +119,7 @@ A small "+" button that is always visible.
 - Import from CSV into the current Learning language, with columns `text, meaning` or the languages' names (`german, english`; `french, english`; `english, arabic`), plus `kind, gender, plural, feminine, example, example_meaning, tags, deck` and the tenses. A row that does not fit the language is skipped with its line and reason, and a file for another language imports nothing ([docs/languages.md](docs/languages.md#backups-and-csv-import))
 - Export all data (cards, images, history, tasks) to one JSON backup file (version 2, with every Learning language and the current one), and import it back. Version 1 files still restore, as German. Before a restore the app says which languages the backup would delete, with counts
 - First visit: the sign-in page, then **What do you want to learn?** once, after the first sync, for a User with no current Learning language and no Progress from studying (`src/app/FirstLanguage.tsx`, [docs/languages.md](docs/languages.md#the-first-sign-in)); the app then opens on Today and the tour starts. The German starter `public/starter/german.json` (made by `scripts/make-starter.ts` from a backup, learning content only) is put into the cloud Library by `npm run cloud:owner`, not by the apps
-- **Settings → Tour → Take the tour** starts a tour of the app, which also starts by itself once a new User has picked what they learn, and names that language. It is built with driver.js (`src/app/Tour.tsx`, stops in `packages/core/src/tour.ts`). It dims the page and walks from page to page, pointing at one thing per stop: Today's daily goals; the deck tabs; Practise (with a drawn forgetting curve); the practice screen at `/flashcards/review?cards=all`, first the card ("answer from memory first"), then the rating buttons after the tour presses **Show answer** itself, with the real Again/Hard/Good gaps; Write with AI on Stories (the four steps); the story it opens on the list; the reader with its highlight colours; a word with a note, which the tour taps to open the note; and, where the reader is at least 1100 px wide, the word's card beside the story. Then the timer clock, Add task on the Board, the History stats, New doc on Docs, and Settings → AI connection, Flashcards and audio, and Features. Each stop has a "Why it helps" line. Stops are left out for features you turned off, practice without cards or with typing or listening mode on, reading without a story, and the word card on narrower screens. The tour opens the story highest in the Stories list that has word notes (`getTourFacts`). Rating a card is what saves a practice session, and the tour only reveals one, so nothing is saved; while it runs, the page under it gets no key presses, so Enter or Esc cannot rate a card or leave a page. A stop whose page action finds nothing (no word with a note) is skipped. Buttons or arrow keys move, Esc or × ends it, a click on the dimmed page does nothing. The `tour` key holds `pending` until the tour is finished or closed, then `seen`, so a reload mid-tour starts it again
+- **Settings → Tour → Take the tour** starts a tour of the app, which also starts by itself once a new User has picked what they learn, and names that language. It is built with driver.js (`src/app/Tour.tsx`, stops in `packages/core/src/tour.ts`). It dims the page and walks from page to page, pointing at one thing per stop. A new User gets a short tour of 5 stops: the day plan, answering a card, rating it, a word in a story, and the menu. **Settings → Tour** starts the full one: the day plan; the daily goals; the deck tabs; Extra practice (with a drawn forgetting curve); the practice screen at `/flashcards/review`, first the card ("answer from memory first"), then the rating buttons after the tour presses **Show answer** itself, with the real Again/Hard/Good gaps; Write with AI on Stories (the four steps, Admins only); the story it opens on the list; the reader with its highlight colours; a word with a note, which the tour taps to open the note; and, where the reader is at least 1100 px wide, the word's card beside the story. Then the timer clock, Add task on the Board, the History stats, New doc on Docs (Admins only), and Settings → Claude, Flashcards and audio, and Features. Most stops have a "Why it helps" line. Stops are left out for features you turned off, practice without cards or with typing or listening mode on, reading without a story, and the word card on narrower screens. The tour opens the last opened or added story that has word notes (`getTourFacts`). Rating a card is what saves a practice session, and the tour only reveals one, so nothing is saved; while it runs, the page under it gets no key presses, so Enter or Esc cannot rate a card or leave a page. A stop whose page action finds nothing (no word with a note) is skipped. Buttons or arrow keys move, Esc or × ends it, a click on the dimmed page does nothing. The `tour` key holds `pending` until the tour is finished or closed, then `seen`, so a reload mid-tour starts it again
 
 ---
 
@@ -313,7 +317,9 @@ type Task = {
 5. **Board**: the to-do kanban
 6. **Settings**
 
-On the computer, navigation is a sidebar on the left. On the phone, the sidebar becomes a bottom tab bar with the same 5 items: Today, Focus timer, Flashcards, History, Board.
+Added since: Grammar, Stories, Sentences, Questions and Docs, and on the web Genders, Story recall, Speak and Sounds ([docs/training.md](docs/training.md)).
+
+On the computer, navigation is a sidebar on the left: Today, then the groups **Learn**, **Train** and **Plan**, then Settings. On the phone, a bottom tab bar has Today, Cards, Stories and Timer, and a menu has the rest in the same groups. Signed out, the web shows a landing page at `/` and the sign-in page at `/login` and every other address.
 
 ---
 
@@ -322,6 +328,8 @@ On the computer, navigation is a sidebar on the left. On the phone, the sidebar 
 **Mockups:** the `design/` folder has a screenshot (`.png`) and an HTML page (`.html`) for each screen: `today`, `timer`, `flashcards` and `history`. Match them closely. The HTML files show the exact colors, sizes and spacing; read them for details. The numbers and words in them are example data only.
 
 The style is **calm and soft**: an off-white sidebar, a white main area, white rounded cards with thin borders, soft sage-green highlights, and dark pill-shaped main buttons. There is a lot of white space, no heavy shadows and no gradients. It should feel quiet and focused.
+
+> **Changed on 2026-12-24 (web):** the look is now denser and more neutral, after Linear. Where this section differs, `src/index.css` is right: neutral greys, one blue accent (`accent`) for the main action, focus and picks, green only for right or done, 20px page titles, 32px buttons with 8px corners (40px on touch), 10px cards. One main button per page. The sidebar groups its links under Learn, Train and Plan. The sign-in page keeps its photos and dark green pill button. The mockups in `design/` show the old look.
 
 ### 11.1 Colors (use as CSS variables / Tailwind theme)
 
@@ -350,7 +358,7 @@ The style is **calm and soft**: an off-white sidebar, a white main area, white r
 | `blue-dot` | `#6D7FAE` | AI topic dot |
 | `red-soft` | `#F7E5E0` | "High" priority chip background |
 | `red-ink` | `#9A3A2A` | "High" chip text, "Due today" |
-| `clock-red` | `#C8412F` | the timer's second hand, logo dot |
+| `clock-red` | `#C8412F` | the running second on the timer's dial |
 
 Each topic gets its own color set (dot, bar, soft block, border, text). New topics pick from a small list of soft colors in the same style.
 
@@ -408,16 +416,13 @@ Each topic gets its own color set (dot, bar, soft block, border, text). New topi
    - title "Today"
    - subtitle with the date and time left, for example "Wednesday, 14 October · 2:25 h left to reach your goals"
    - buttons: "Add card" (soft yellow) and "Start timer" (dark)
-2. **Stats strip**: one bordered card split into 2 parts by a thin vertical line, the same in every Learning language:
-   - "2:05 h / studied of 4:30 h today"
-   - "12 days / German streak"
-3. **Left column**:
-   - **Daily goals** card: one row per topic with the dot, name, "1:10 of 2:30 h", a rounded progress bar, "1:20 left", and an outlined "Start" button.
+2. **Day plan** ("Your German today"): four steps in order, the first one that waits with the page's one main button. A line says what was studied so far. With every step done, it says "German is done for today" and offers one Train feature.
+3. **Stats strip**: three parts: the time studied today ("25 min", of the goal if there is one), the streak of the Learning language ("3 days / German streak", any study counts), and the cards practised in it.
+4. **Left column**:
+   - **Daily goals** card: one row per topic with a goal or time today: the dot, name, "1:10 of 2:30 h", a rounded progress bar, "1:20 left", and an outlined "Start" button. When the Learning language has no goal, it offers "Set a goal: 10 min a day".
    - **Today's sessions** card: time range, topic, note, and a duration chip.
-4. **Right column**:
-   - **Language tabs**, above the two parts that follow them: the word of the day and the practice.
-   - **Word of the day** card: image on a soft background, the colored article plus the word, English and plural, and an example sentence.
-   - **Practice**: "12m / German flashcards practised · 38 cards".
+5. **Right column**:
+   - **Word of the day** card, in the Learning language: image on a soft background, the colored article plus the word, English and plural, and an example sentence.
    - **To do today** card: checkbox, title, and a priority chip.
 
 **Focus timer**
@@ -454,9 +459,9 @@ Each topic gets its own color set (dot, bar, soft block, border, text). New topi
 
 **Review session** (Phase 2), in the same style:
 - a big centered card with the image on top and the answer below, as described in section 3
-- 4 rating buttons at the bottom: Again / Hard / Good / Easy, each with its next interval
+- 3 rating buttons at the bottom: Again / Good / Easy, each with its next interval
 - Good is the dark button
-- On a phone the bottom tab bar is hidden while practising. The top row is one line: End, the cards done and left ("12 done · 1147 left"; a card that comes back in the round stays in "left") and the mute, typing and listening toggles (the Again/Hard/Good/Easy counts show on the computer only). The speed buttons and Edit card sit in a `⋯` menu on the card. The rating buttons are fixed to the bottom above the safe area, with Undo just above them, and the page keeps room for them. Once the answer shows, the picture shrinks and the question lines the answer repeats (such as "What is this in German?" and the hint) are hidden, so the answer fits without scrolling.
+- On a phone the bottom tab bar is hidden while practising. The top row is one line: End, the cards done and left ("12 done · 1147 left"; a card that comes back in the round stays in "left") and the mute, typing and listening toggles (the Again/Good/Easy counts show on the computer only). The speed buttons and Edit card sit in a `⋯` menu on the card. The rating buttons are fixed to the bottom above the safe area, with Undo just above them, and the page keeps room for them. Once the answer shows, the picture shrinks and the question lines the answer repeats (such as "What is this in German?" and the hint) are hidden, so the answer fits without scrolling.
 
 **History**
 1. **Header**: title "History", subtitle "Week of 5 October", and a week picker button.

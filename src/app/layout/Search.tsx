@@ -88,20 +88,28 @@ export function SearchBox({ inline = false, autoFocus = false, onDone }: { inlin
 
   const showList = query.trim().length > 0 && (inline || focused)
   const activeIndex = Math.min(active, Math.max(0, results.length - 1))
+  const optionId = (i: number) => `${listId}-${i}`
+  const list = useRef<HTMLDivElement>(null)
+  // The arrow keys can go past what a short window shows.
+  useEffect(() => {
+    list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' })
+  }, [activeIndex])
 
   return (
     <div className="relative">
-      <label className="flex h-10 items-center gap-2 rounded-img border border-line bg-main px-3 text-body text-muted transition-[border-color,box-shadow] hover:border-line-strong focus-within:border-sage-dot focus-within:ring-3 focus-within:ring-sage-dot/15">
-        <Search size={16} strokeWidth={1.8} aria-hidden />
+      <label className="flex h-(--control-md) items-center gap-2 rounded-img border border-line bg-main px-2.5 text-small text-muted transition-[border-color,box-shadow] hover:border-line-strong focus-within:border-accent focus-within:ring-3 focus-within:ring-accent/15">
+        <Search size={15} strokeWidth={1.8} aria-hidden />
         <input
           ref={inputRef}
           type="search"
           role="combobox"
           aria-expanded={showList}
           aria-controls={listId}
+          aria-autocomplete="list"
+          aria-activedescendant={showList && results.length ? optionId(activeIndex) : undefined}
           aria-label="Search cards, tasks and docs"
-          placeholder="Search cards, tasks, docs"
-          autoFocus={autoFocus}
+          placeholder="Search"
+          data-autofocus={autoFocus || undefined}
           value={query}
           onChange={(e) => {
             setQuery(e.target.value)
@@ -134,12 +142,14 @@ export function SearchBox({ inline = false, autoFocus = false, onDone }: { inlin
       </label>
       {showList && (
         <div
+          ref={list}
           id={listId}
           role="listbox"
+          aria-label="Search results"
           className={clsx(
             inline
               ? 'mt-3'
-              : 'absolute top-[calc(100%+6px)] left-0 z-40 w-95 max-w-[calc(100vw-32px)] animate-fade-in rounded-section border border-line bg-main p-1.5 shadow-popup',
+              : 'absolute top-[calc(100%+6px)] left-0 z-40 max-h-[calc(100dvh-112px)] w-95 max-w-[calc(100vw-32px)] animate-fade-in overflow-y-auto rounded-section border border-line bg-main p-1.5 shadow-popup',
           )}
         >
           {results.length === 0 ? (
@@ -150,6 +160,8 @@ export function SearchBox({ inline = false, autoFocus = false, onDone }: { inlin
                 key={r.kind === 'card' ? r.card.id : r.kind === 'task' ? r.task.id : r.doc.id}
                 type="button"
                 role="option"
+                id={optionId(i)}
+                tabIndex={-1}
                 aria-selected={i === activeIndex}
                 onMouseEnter={() => setActive(i)}
                 onMouseDown={(e) => e.preventDefault()}

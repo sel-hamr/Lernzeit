@@ -1,8 +1,7 @@
 import { cardText } from '@lernzeit/core/wordCards'
 import { hasArabic } from '@lernzeit/core/meaning'
 import type { LearningLanguage } from '@lernzeit/core/languages'
-import { directionsFor } from '@lernzeit/core/srs'
-import { ALL_DIRECTIONS } from '@lernzeit/core/practice'
+import { ALL_DIRECTIONS, roundSizes } from '@lernzeit/core/practice'
 import type { Card, Direction } from '@lernzeit/core/types'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { CalendarDays, Check, ChevronDown, ChevronRight, Copy, Ellipsis, FolderPlus, History, Play, Plus, Search, SearchX, SlidersHorizontal, Upload, X } from 'lucide-react-native'
@@ -20,12 +19,13 @@ import { useFirstSync } from '../sync/status'
 import { useTabBarSpace } from '../components/BottomBar'
 import { useLocalLibrary } from '../store/live'
 import { CHROME_FONT_SCALE, numbers, useTheme } from '../theme'
-import { Button, Chip, EmptyState, Field, IconButton, OptionRow, Sheet, Tile } from '../ui'
+import { Button, Chip, EmptyState, Field, IconButton, OptionRow, Segmented, Sheet, Tile } from '../ui'
 import { CardPicture, GermanLine } from './CardPicture'
-import { createDeck, INCOMPLETE_TAG, quickAddCard, useCards, useDecks } from './data'
+import { createDeck, INCOMPLETE_TAG, quickAddCard, useCards, useDecks, useReviews } from './data'
 import { directionName } from './directions'
 import { cardMatches } from './search'
 import { useCanEditLibrary } from '../libraryAccess'
+import { useReviewStep } from '../practice/due'
 
 type Filter = 'all' | 'incomplete' | 'nopicture'
 type Sort = 'newest' | 'oldest' | 'german' | 'english'
@@ -41,7 +41,7 @@ const FILTERS: [Filter, string][] = [
   ['nopicture', 'No picture'],
 ]
 
-/** The Cards tab: the Learning language tabs, the deck card with Practise, search with a filter button (show and sort in a sheet), one grouped card list and the floating Practise button (adding cards is in the ⋯ menu). */
+/** The Cards tab: the Learning language tabs, the deck card, search with a filter button (show and sort in a sheet), one grouped card list and the floating Extra practice and Review today’s words buttons (adding cards is in the ⋯ menu). */
 export function CardsScreen() {
   const { colors, type, spacing, radius, shadow, fonts, sizes } = useTheme()
   const router = useRouter()
@@ -82,6 +82,7 @@ export function CardsScreen() {
   }
 
   const deck = decks.find((d) => d.id === deckId)
+  const due = useReviewStep(deck?.id).total
   const firstSync = useFirstSync()
   const openCard = useCallback((id: string) => router.push(`/card/${id}`), [router])
   const counts = useMemo(() => {
@@ -111,7 +112,7 @@ export function CardsScreen() {
   const sortLabel = sorts(language).find(([s]) => s === sort)?.[1] ?? 'Newest'
   const filterLabel = FILTERS.find(([f]) => f === filter)?.[1] ?? 'All cards'
   const filtered = filter !== 'all' || sort !== 'newest'
-  const countLine = `${shown.length === total ? count(total, 'card') : `${shown.length} of ${count(total, 'card')}`}${sort === 'newest' ? '' : ` · ${sortLabel}`}`
+  const countLine = `${shown.length === total ? count(total, 'card') : `${shown.length} of ${count(total, 'card')}`}${sort === 'newest' ? '' : ` · ${sortLabel}`}${due ? ` · ${count(due, 'question')} to review today` : ''}`
   const header = (
     <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
       <LanguageTabs />
@@ -242,7 +243,7 @@ export function CardsScreen() {
             />
           )
         }
-        contentContainerStyle={{ paddingHorizontal: spacing.pageX, paddingTop: spacing.xs, paddingBottom: barSpace + sizes.fab }}
+        contentContainerStyle={{ paddingHorizontal: spacing.pageX, paddingTop: spacing.xs, paddingBottom: barSpace + sizes.fab * (due ? 2 : 1) }}
         refreshControl={refresh}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
@@ -254,21 +255,38 @@ export function CardsScreen() {
         removeClippedSubviews={Platform.OS === 'android'}
         renderItem={({ item, index }) => <CardRow card={item} first={index === 0} last={index === shown.length - 1} onOpen={openCard} />}
       />
+      <View pointerEvents="box-none" style={[styles.row, styles.fabs, { left: spacing.pageX, right: spacing.pageX, bottom: fabBottom, gap: spacing.sm }]}>
       <Pressable
         onPress={() => setPractise(true)}
         disabled={total === 0}
         haptic="tap"
         scaleTo={0.94}
         accessibilityRole="button"
-        accessibilityLabel={`Practise ${deck?.name ?? 'all decks'}`}
+        accessibilityLabel={`Extra practice: ${deck?.name ?? 'all decks'}`}
         accessibilityState={{ disabled: total === 0 }}
-        style={[styles.fab, { height: sizes.fab, backgroundColor: colors.accent, right: spacing.pageX, bottom: fabBottom, opacity: total ? 1 : 0.4, gap: spacing.sm }, shadow.float]}
+        style={[styles.fab, { height: sizes.fab, backgroundColor: due ? colors.card : colors.accent, opacity: total ? 1 : 0.4, gap: spacing.sm }, shadow.float]}
       >
-        <Play size={18} color={colors.onAccent} fill={colors.onAccent} />
-        <Text style={[type.button, { color: colors.onAccent, fontFamily: fonts.semibold }]} maxFontSizeMultiplier={CHROME_FONT_SCALE}>
-          Practise
+        {due ? null : <Play size={18} color={colors.onAccent} fill={colors.onAccent} />}
+        <Text style={[type.button, { color: due ? colors.ink : colors.onAccent, fontFamily: fonts.semibold }]} maxFontSizeMultiplier={CHROME_FONT_SCALE}>
+          Extra practice
         </Text>
       </Pressable>
+      {due ? (
+        <Pressable
+          onPress={() => router.push({ pathname: '/practice', params: { language: language.code, ...(deck ? { decks: deck.id } : {}) } })}
+          haptic="tap"
+          scaleTo={0.94}
+          accessibilityRole="button"
+          accessibilityLabel={`Review today’s words: ${deck?.name ?? 'all decks'}, ${count(due, 'question')}`}
+          style={[styles.fab, { height: sizes.fab, backgroundColor: colors.accent, gap: spacing.sm }, shadow.float]}
+        >
+          <Play size={18} color={colors.onAccent} fill={colors.onAccent} />
+          <Text style={[type.button, { color: colors.onAccent, fontFamily: fonts.semibold }]} maxFontSizeMultiplier={CHROME_FONT_SCALE}>
+            Review today’s words
+          </Text>
+        </Pressable>
+      ) : null}
+      </View>
 
       <Sheet open={deckSheet} onClose={() => setDeckSheet(false)} title="Deck">
         {[{ id: 'all', name: 'All decks', count: cards.length }, ...decks.map((d) => ({ id: d.id, name: d.name, count: counts.get(d.id) ?? 0 }))].map((d) => (
@@ -543,45 +561,60 @@ function NewDeckSheet({ open, onClose, onCreate }: { open: boolean; onClose: () 
   )
 }
 
-/** Practise a deck (or all): which directions, then every card of the deck in a round. */
+type Length = '20' | '50' | 'all'
+
+/** Extra practice: cards of a deck (or of all), due or not, in the directions and the length you pick. */
 function PractiseSheet({ open, onClose, deckId }: { open: boolean; onClose: () => void; deckId?: string }) {
   const { spacing, colors, type } = useTheme()
   const router = useRouter()
   const language = useLanguage()
   const decks = useDecks()
   const cards = useCards()
-  const available = useMemo(() => {
-    const chosen = deckId ? decks.filter((d) => d.id === deckId) : decks
-    const set = new Set<Direction>()
-    for (const c of cards) {
-      const d = chosen.find((x) => x.id === c.deckId)
-      if (d) for (const dir of directionsFor(c, d)) set.add(dir)
-    }
-    return ALL_DIRECTIONS.filter((d) => set.has(d))
-  }, [cards, decks, deckId])
+  const reviews = useReviews()
+  // Questions per direction, as the round counts them. A direction no card practises is left out.
+  const counts = useMemo(() => {
+    const here = new Set(cards.map((c) => c.id))
+    const map = new Map<Direction, number>()
+    for (const r of reviews) if ((!deckId || r.deckId === deckId) && here.has(r.cardId)) map.set(r.direction, (map.get(r.direction) ?? 0) + 1)
+    return map
+  }, [cards, reviews, deckId])
+  const available = ALL_DIRECTIONS.filter((d) => counts.has(d))
   const [off, setOff] = useState<Direction[]>([])
   const picked = available.filter((d) => !off.includes(d))
+  const total = picked.reduce((n, d) => n + (counts.get(d) ?? 0), 0)
+  const sizes = roundSizes(total)
+  // The length chosen, kept while the directions change what there is to ask. Every opening starts at 20.
+  const [chosen, setChosen] = useState<Length>('20')
+  if (!open && chosen !== '20') setChosen('20')
+  const size = chosen === 'all' ? total : Math.min(Number(chosen), total)
   const start = () => {
     onClose()
     const params: Record<string, string> = { cards: 'all', language: language.code }
     if (deckId) params.decks = deckId
-    if (picked.length && picked.length < available.length) params.dirs = picked.join(',')
+    if (picked.length < available.length) params.dirs = picked.join(',')
+    if (size < total) params.size = String(size)
     router.push({ pathname: '/practice', params })
   }
   return (
     <Sheet
       open={open}
       onClose={onClose}
-      title={`Practise ${deckId ? (decks.find((d) => d.id === deckId)?.name ?? 'deck') : 'all decks'}`}
-      footer={<Button label="Start" size="lg" icon={<Play size={15} color={colors.onPrimary} fill={colors.onPrimary} />} disabled={picked.length === 0} onPress={start} haptic="tap" />}
+      title={`Extra practice: ${deckId ? (decks.find((d) => d.id === deckId)?.name ?? 'deck') : 'all decks'}`}
+      footer={<Button label={total ? `Start ${count(size, 'question')}` : 'Start'} size="lg" icon={<Play size={15} color={colors.onPrimary} fill={colors.onPrimary} />} disabled={!total} onPress={start} haptic="tap" />}
     >
       <View style={{ gap: spacing.md, paddingHorizontal: spacing.md }}>
-        <Text style={[type.small, { color: colors.muted }]}>Every card, rated Again, Hard, Good or Easy. Easy finishes a card for the round.</Text>
+        <Text style={[type.small, { color: colors.muted }]}>More questions, also about words that are not due today.</Text>
         <View style={[styles.row, { flexWrap: 'wrap', gap: spacing.sm }]}>
           {available.map((d) => (
             <Chip key={d} label={directionName(d, language)} selected={!off.includes(d)} onPress={() => setOff(off.includes(d) ? off.filter((x) => x !== d) : [...off, d])} />
           ))}
         </View>
+        {sizes.length > 1 ? (
+          <View style={{ gap: spacing.sm }}>
+            <Text style={[type.small, { color: colors.muted }]}>How many questions?</Text>
+            <Segmented<Length> value={size === total ? 'all' : chosen} onChange={setChosen} options={sizes.map((n) => (n === total ? ['all', `All ${total}`] : [n === 20 ? '20' : '50', String(n)]) as [Length, string])} />
+          </View>
+        ) : null}
       </View>
     </Sheet>
   )
@@ -597,5 +630,7 @@ const styles = StyleSheet.create({
   chip: { height: 32, paddingLeft: 14, paddingRight: 10 },
   group: { paddingBottom: 4 },
   rowLine: { position: 'absolute', top: 0, right: 0, height: StyleSheet.hairlineWidth },
-  fab: { position: 'absolute', paddingHorizontal: 24, borderRadius: 28, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  // Side by side where both fit; on a narrow phone Review goes below, nearest the thumb.
+  fabs: { position: 'absolute', flexWrap: 'wrap', justifyContent: 'flex-end' },
+  fab: { paddingHorizontal: 20, borderRadius: 28, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
 })

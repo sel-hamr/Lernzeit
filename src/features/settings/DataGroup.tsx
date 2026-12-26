@@ -71,7 +71,7 @@ export function DataGroup() {
     try {
       parsed = JSON.parse(await file.text())
     } catch {
-      toast('That file is not valid JSON', { tone: 'error' })
+      toast('That file is not a Lernzeit backup', { tone: 'error' })
       return
     }
     setBusy('restore')
@@ -83,8 +83,8 @@ export function DataGroup() {
           <>
             {warning && <strong className="mb-3 block font-semibold text-red-ink">{warning}</strong>}
             {signedIn
-              ? 'This replaces the Library with the backup on every User’s devices, and your own Progress with the one in it. Everyone keeps their Progress on the cards the backup has.'
-              : 'This replaces your library on every device with the backup.'}
+              ? 'This replaces the shared cards, stories and grammar with the backup, for every user, and your own progress with the one in it. The others keep their progress on the cards the backup has.'
+              : 'This replaces everything on every device with the backup.'}
           </>
         ),
         confirmLabel: 'Replace my data',
@@ -104,8 +104,8 @@ export function DataGroup() {
     const ok = await confirm({
       title: 'Delete all data?',
       body: signedIn
-        ? 'This deletes the Library on every User’s devices: topics, decks, cards, stories, questions, grammar and docs, with everyone’s Progress on its cards, and all of your own Progress. Cloudflare can restore the last 7 days (see docs/cloud.md).'
-        : 'This deletes your whole library on every device: cards, progress, sessions, stories, tasks and docs. Cloudflare can restore the last 7 days (see docs/cloud.md).',
+        ? 'This deletes the shared topics, decks, cards, stories, questions, grammar and docs for every user, with everyone’s progress on the cards, and all of your own progress. For 7 days, whoever runs the cloud can still bring it back.'
+        : 'This deletes everything on every device: cards, progress, sessions, stories, tasks and docs. For 7 days, whoever runs the cloud can still bring it back.',
       confirmLabel: 'Delete everything',
       danger: true,
       requireText: 'reset',
@@ -124,8 +124,8 @@ export function DataGroup() {
 
   const resetProgress = async () => {
     const ok = await confirm({
-      title: 'Reset your Progress?',
-      body: 'This deletes your Progress on every device: card ratings, answers, scores, study sessions, goals, tasks and settings. The Library stays as it is.',
+      title: 'Reset your progress?',
+      body: 'This deletes your progress on every device: card ratings, answers, scores, study sessions, goals, tasks and settings. The cards, stories and grammar stay.',
       confirmLabel: 'Reset',
       danger: true,
     })
@@ -133,7 +133,7 @@ export function DataGroup() {
     setBusy('progress')
     try {
       await resetMyProgress()
-      toast('Your Progress was reset on every device.')
+      toast('Your progress was reset on every device.')
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Reset failed', { tone: 'error' })
     } finally {
@@ -142,7 +142,7 @@ export function DataGroup() {
   }
 
   return (
-    <Group title="Your data" description="Lernzeit works offline and keeps a copy of your library in this browser. Back it up now and then.">
+    <Group title="Your data" description="Lernzeit works offline and keeps a copy of everything in this browser. Back it up now and then.">
       <div className="flex flex-wrap gap-2">
         <Button variant="primary" icon={<Download size={15} strokeWidth={1.8} />} onClick={() => void exportData()}>
           Export backup
@@ -174,9 +174,9 @@ export function DataGroup() {
       <StorageInfo />
       {signedIn && (
         <div className="flex items-center justify-between gap-3 border-t border-line pt-4">
-          <span className="text-small text-muted">Start your own practice over. The Library stays.</span>
+          <span className="text-small text-muted">Start your own practice over. The cards and stories stay.</span>
           <Button variant="outline" size="sm" icon={<RotateCcw size={15} strokeWidth={1.8} />} disabled={busy !== null} onClick={() => void resetProgress()}>
-            {busy === 'progress' ? 'Resetting…' : 'Reset my Progress'}
+            {busy === 'progress' ? 'Resetting…' : 'Reset my progress'}
           </Button>
         </div>
       )}

@@ -15,7 +15,7 @@ export function TopicLink({ id, topics }: { id?: string; topics: TopicTitles }) 
   const title = id && topics.get(id)
   if (!id || !title) return null
   return (
-    <Link to={`/grammar/${id}`} dir="ltr" className="inline-flex items-center gap-1 text-small font-medium text-sage-ink hover:text-ink">
+    <Link to={`/grammar/${id}`} dir="ltr" className="inline-flex items-center gap-1 text-small font-medium text-accent-ink hover:text-ink">
       <ArrowRight size={13} strokeWidth={2} aria-hidden />
       {title}
     </Link>

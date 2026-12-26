@@ -33,6 +33,22 @@ const removeBuildServiceWorker: Plugin = {
   },
 }
 
+/** The cloud's address when it is a public one: the Worker there also serves this app. */
+function publicAddress(mode: string) {
+  const { LERNZEIT_CLOUD_URL = '' } = loadEnv(mode, fileURLToPath(new URL('.', import.meta.url)), 'LERNZEIT_')
+  return LERNZEIT_CLOUD_URL.startsWith('https://') ? LERNZEIT_CLOUD_URL.replace(/\/$/, '') : undefined
+}
+
+/** The Open Graph tags that need the whole address; the others are in index.html. Left out when it is not known. */
+export function addressTags(address: string | undefined): Plugin {
+  const tag = (property: string, content: string) => ({ tag: 'meta', attrs: { property, content }, injectTo: 'head' as const })
+  return {
+    name: 'lernzeit:address-tags',
+    apply: 'build',
+    transformIndexHtml: () => (address ? [tag('og:url', `${address}/`), tag('og:image', `${address}/pwa-512x512.png`), tag('og:image:alt', 'The Lernzeit logo')] : []),
+  }
+}
+
 /**
  * The app calls its cloud on its own origin, under /api, as it does when the Worker serves it. While
  * you work, /api goes on to LERNZEIT_CLOUD_URL (from .env), or to `npm run worker:dev` on port 8787.
@@ -58,7 +74,8 @@ export const NAVIGATE_FALLBACK_DENYLIST = [
 ]
 
 export default defineConfig(({ mode }) => ({
-  server: { proxy: cloudProxy(mode) },
+  // A test build or screenshot script in .scratch must not reload the page you work on.
+  server: { proxy: cloudProxy(mode), watch: { ignored: ['**/.scratch/**'] } },
   preview: { proxy: cloudProxy(mode) },
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
@@ -67,6 +84,7 @@ export default defineConfig(({ mode }) => ({
     react(),
     tailwindcss(),
     removeBuildServiceWorker,
+    addressTags(publicAddress(mode)),
     VitePWA({
       registerType: 'autoUpdate',
       // Registered from src/lib/updates.ts, which also checks for updates and reloads safely.
@@ -75,7 +93,7 @@ export default defineConfig(({ mode }) => ({
       manifest: {
         name: 'Lernzeit',
         short_name: 'Lernzeit',
-        description: 'Flashcards, daily goals, a focus timer and a to-do board for daily learning.',
+        description: 'Flashcards, short stories and grammar for German, French and English, a little every day.',
         lang: 'en',
         theme_color: '#F7F7F4',
         background_color: '#F7F7F4',
@@ -90,6 +108,8 @@ export default defineConfig(({ mode }) => ({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // The 3D laptop of the landing page is large and the app never needs it, so only that page loads it.
+        globIgnores: ['**/node_modules/**/*', '**/laptop-*.js'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: NAVIGATE_FALLBACK_DENYLIST,
         runtimeCaching: [

@@ -5,7 +5,7 @@
  * table's first column.
  */
 import { parseInline, parseRule } from '@lernzeit/core/grammar'
-import { hasArabic, meaningParts } from '@lernzeit/core/meaning'
+import { hasArabic, meaningRuns } from '@lernzeit/core/meaning'
 import { Fragment, useMemo, useRef, type ComponentRef } from 'react'
 import { ScrollView, StyleSheet, Text, View, type StyleProp, type TextProps, type TextStyle } from 'react-native'
 import { fonts as themeFonts, type as themeType, useTheme } from '../theme'
@@ -61,20 +61,24 @@ function ArabicInline({ text, style, align, ...props }: InlineProps) {
     // The mark first, so Android lays out a right-to-left paragraph even when it begins with English.
     <Text style={[style, { textAlign: align ?? 'right', writingDirection: 'rtl', letterSpacing: 0, lineHeight: Math.round(size * ARABIC_LINE_HEIGHT) }]} {...props}>
       {RLM}
-      {meaningParts(text).map((part, i) => {
-        const emphasis = [part.bold && { color: colors.accentInk }, part.italic && { fontStyle: 'italic' as const }]
-        if (part.latin)
-          return (
-            <Text key={i} style={[part.bold && { fontFamily: fonts.semibold }, ...emphasis]}>
-              {LRI + part.text + PDI}
+      {meaningRuns(text).map((run, i) => (
+        <Fragment key={i}>
+          {run.latin ? LRI : null}
+          {run.parts.map((part, j) => (
+            <Text
+              key={j}
+              style={[
+                part.latin ? part.bold && { fontFamily: fonts.semibold } : { fontFamily: part.bold ? fonts.arabic.semibold : family, fontSize: size * ARABIC_SCALE },
+                part.bold && { color: colors.accentInk },
+                part.italic && { fontStyle: 'italic' },
+              ]}
+            >
+              {part.text}
             </Text>
-          )
-        return (
-          <Text key={i} style={[{ fontFamily: part.bold ? fonts.arabic.semibold : family, fontSize: size * ARABIC_SCALE }, ...emphasis]}>
-            {part.text}
-          </Text>
-        )
-      })}
+          ))}
+          {run.latin ? PDI : null}
+        </Fragment>
+      ))}
     </Text>
   )
 }

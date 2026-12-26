@@ -1,7 +1,8 @@
 import type { Card, DrillStat, ExerciseStat, GrammarExercise, GrammarTopic, StoryLevel } from './types'
 import { bestCheck, checkAnswer } from './answer'
 import { ARABIC_FOR_CLAUDE, languageOf, learningLanguage, type LanguageCode } from './languages'
-import { checkDrill, orderByNeed, pickQuestion, pickRound, scoreAfter, shuffle, spokenAnswer, type DrillQuestion, type DrillResult } from './drills'
+import { checkDrill, orderByNeed, pickQuestion, pickRound, requeue, scoreAfter, shuffle, spokenAnswer, type DrillQuestion, type DrillResult } from './drills'
+import { hasArabic } from './meaning'
 import { parseLevel } from './stories'
 import { DAY, MINUTE } from './time'
 
@@ -16,6 +17,8 @@ import { DAY, MINUTE } from './time'
 export const EXERCISES_PER_ROUND = 12
 /** How many card questions join a round of a topic that has exercises; a topic without any asks ROUND_SIZE. */
 export const CARDS_PER_ROUND = 5
+/** How many exercises from other topics a topic's round repeats at most. */
+export const REPEATS_PER_ROUND = 4
 /** How many exercises one review round asks. */
 export const REVIEW_SIZE = 20
 /** Days until an exercise comes back, by how many times in a row you got it right. */
@@ -209,6 +212,11 @@ export function parseRule(text: string): RuleBlock[] {
   return blocks
 }
 
+/** A table whose rows hold only English forms ("he, she, it | is"). It keeps its columns left to right inside an Arabic rule. */
+export function isEnglishTable({ rows }: { rows: string[][] }): boolean {
+  return rows.every((row) => row.every((cell) => !hasArabic(cell)))
+}
+
 // In a module of its own so the meaning helpers can use it without importing all of grammar.
 export { parseInline, type InlinePart } from './inline'
 
@@ -355,17 +363,37 @@ const toQuestions = (topicId: string, exercises: GrammarExercise[], random: () =
   })
 
 /**
+ * Exercises you have already answered in other topics, to repeat in a topic's round: the ones you get
+ * wrong first, then longest ago first, taking the topics in turn.
+ */
+function exercisesToRepeat(topics: GrammarTopic[], stats: Map<string, ExerciseStat>, size: number): { topicId: string; exercise: GrammarExercise }[] {
+  const answered = topics.flatMap((t) => t.exercises.filter((e) => stats.has(e.id)).map((exercise) => ({ topicId: t.id, exercise })))
+  const taken = new Map<string, number>()
+  return orderByNeed(answered, (a) => stats.get(a.exercise.id))
+    .map((item) => {
+      const turn = taken.get(item.topicId) ?? 0
+      taken.set(item.topicId, turn + 1)
+      return { ...item, turn }
+    })
+    .sort((a, b) => a.turn - b.turn)
+    .slice(0, size)
+}
+
+/**
  * A round of a topic: its exercises, the ones you get wrong first, with
- * questions from your cards spread among them when the topic links a drill.
+ * questions from your cards spread among them when the topic links a drill,
+ * and a few exercises you have answered before from `otherTopics`.
  */
 export function buildTopicRound({
   topic,
+  otherTopics = [],
   exerciseStats,
   cards,
   drillStats,
   random = Math.random,
 }: {
   topic: GrammarTopic
+  otherTopics?: GrammarTopic[]
   exerciseStats: Map<string, ExerciseStat>
   cards: Card[]
   drillStats: DrillStat[]
@@ -386,7 +414,26 @@ export function buildTopicRound({
     })
   }
 
-  return interleave<RoundQuestion>(exercises, fromCards).map((question) => ({ question, attempt: 0 }))
+  // At most half as many as the topic's own, so the round stays about the topic.
+  const repeats = exercisesToRepeat(
+    otherTopics.filter((t) => t.id !== topic.id),
+    exerciseStats,
+    Math.min(REPEATS_PER_ROUND, Math.floor(exercises.length / 2)),
+  ).flatMap(({ topicId, exercise }) => toQuestions(topicId, [exercise], random))
+
+  return interleave<RoundQuestion>(interleave<RoundQuestion>(exercises, fromCards), repeats).map((question) => ({ question, attempt: 0 }))
+}
+
+/** Brings a missed question back later in the round, once: after a second miss it waits for the review. */
+export function repeatMissed(items: RoundItem[], index: number): RoundItem[] {
+  return items[index]?.attempt === 0 ? requeue(items, index) : items
+}
+
+/** How far a round is, in questions: `from` is the first item still to answer. Misses do not add to `total`. */
+export function roundProgress(items: RoundItem[], from: number): { total: number; done: number; toRepeat: number } {
+  const left = items.slice(from)
+  const total = items.filter((i) => i.attempt === 0).length
+  return { total, done: total - new Set(left.map((i) => questionKey(i.question))).size, toRepeat: left.filter((i) => i.attempt > 0).length }
 }
 
 /* ------------------------------------------------------------ Review ---- */

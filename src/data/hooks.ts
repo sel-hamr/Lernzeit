@@ -2,7 +2,8 @@ import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, KV_KEYS, mergeSettings } from '@/db/db'
 import type { ActiveTimer, Card, CardReview, Deck, DocFolder, DocWithReading, DrillStat, ExerciseStat, GrammarTopic, ImageFit, PracticeRun, QuestionResponse, QuestionWithAnswer, ReviewLog, Sentence, SentenceStudy, Session, Settings, StoryWithReading, Task, TopicWithGoal } from '@lernzeit/core/types'
-import { buildQueue, usageToday } from '@lernzeit/core/queue'
+import type { ReviewPlan } from '@lernzeit/core/practice'
+import { buildQueue, NEW_WORDS_PER_DAY, startedToday, usageToday } from '@lernzeit/core/queue'
 import { practiceDays, type PracticeDay } from '@lernzeit/core/practiceDays'
 import { browserVoices, onVoicesChanged } from '@/lib/speech'
 import { dateKey, nextMidnightMs } from '@lernzeit/core/time'
@@ -12,6 +13,7 @@ import { readTopics } from './topics'
 import { libraryTopics } from '@lernzeit/core/privateTopics'
 import { readDoc, readDocs } from './docs'
 import { readStories, readStory } from './stories'
+import { recentPracticeDays } from './practice'
 import { readQuestions } from './questions'
 
 export function useSettings(): Settings {
@@ -127,20 +129,36 @@ export function useLogsForCard(cardId: string | undefined): ReviewLog[] {
   return useLiveQuery(() => (cardId ? db.reviewLogs.where('cardId').equals(cardId).toArray() : []), [cardId]) ?? EMPTY
 }
 
-/** The ratings of the page's Learning language's cards since a day. A rating keeps the deck its card was in then, so its card decides. */
-export function useLogsSince(day: string): ReviewLog[] {
+/** The ratings of the page's Learning language's cards since a day, `undefined` while loading. A rating keeps the deck its card was in then, so its card decides. */
+function useLoadedLogsSince(day: string): ReviewLog[] | undefined {
   const logs = useLiveQuery(() => db.reviewLogs.where('day').aboveOrEqual(day).toArray(), [day])
   const cards = useCards()
   return useMemo(() => {
-    const ids = new Set(cards?.map((c) => c.id))
-    return (logs ?? EMPTY).filter((l) => ids.has(l.cardId))
+    if (!logs || !cards) return undefined
+    const ids = new Set(cards.map((c) => c.id))
+    return logs.filter((l) => ids.has(l.cardId))
   }, [logs, cards])
+}
+
+/** The same, with no ratings while loading. */
+export function useLogsSince(day: string): ReviewLog[] {
+  return useLoadedLogsSince(day) ?? EMPTY
 }
 
 /** Flashcard practice per day, newest first, from every review log: of every Learning language, so pair it with useCards. */
 export function usePracticeDays(): PracticeDay[] | undefined {
   const logs = useLiveQuery(() => db.reviewLogs.toArray(), [])
   return useMemo(() => logs && practiceDays(logs), [logs])
+}
+
+/** The newest `count` practice days of the page's Learning language. `undefined` while loading. */
+export function useRecentPracticeDays(count: number): PracticeDay[] | undefined {
+  const cards = useCards()
+  return useLiveQuery(async () => {
+    if (!cards) return undefined
+    const ids = new Set(cards.map((c) => c.id))
+    return recentPracticeDays(count, (id) => ids.has(id))
+  }, [cards, count])
 }
 
 /** The practice runs of the page's Learning language, newest first. */
@@ -279,39 +297,44 @@ export function useImage(imageId: string | undefined): { url?: string; fit?: Ima
 
 export interface StudyQueue {
   queue: CardReview[]
+  newWords: number
   newCount: number
   reviewCount: number
   learningCount: number
   total: number
-  byDeck: Map<string, number>
+  /** The cards that got a Direction for the first time today: their other Directions wait for another day. */
+  started: ReadonlySet<string>
   loaded: boolean
 }
 
-/** Today's review queue across the decks of the page's Learning language (or one deck), honouring daily limits. */
-export function useStudyQueue(deckId?: string, refreshMs = 60_000): StudyQueue {
+/**
+ * Today's review queue in the page's Learning language: what is due, and a few new words. `plan` keeps it
+ * to some decks and directions; keep the same object between renders.
+ */
+export function useStudyQueue(plan?: Pick<ReviewPlan, 'deckIds' | 'directions'>, refreshMs = 60_000): StudyQueue {
   const today = useToday()
   const now = useNow(refreshMs)
   const reviews = useReviews()
   const decks = useDecks()
   const cards = useCards()
-  const logs = useLogsSince(today)
+  const logs = useLoadedLogsSince(today)
   return useMemo(() => {
-    if (!reviews || !cards) {
-      return { queue: [], newCount: 0, reviewCount: 0, learningCount: 0, total: 0, byDeck: new Map(), loaded: false }
+    if (!reviews || !cards || !logs) {
+      return { queue: [], newWords: 0, newCount: 0, reviewCount: 0, learningCount: 0, total: 0, started: new Set<string>(), loaded: false }
     }
     const created = new Map(cards.map((c) => [c.id, c.createdAt]))
-    const selected = deckId ? decks.filter((d) => d.id === deckId) : decks
+    const usage = usageToday(logs, today, reviews)
     const { queue, counts } = buildQueue({
       reviews,
-      decks: selected,
-      usage: usageToday(logs, today),
+      decks,
+      usage,
       now,
-      createdAt: (id) => created.get(id) ?? 0,
+      createdAt: (id) => created.get(id),
+      newLimit: NEW_WORDS_PER_DAY,
+      plan,
     })
-    const byDeck = new Map<string, number>()
-    for (const r of queue) byDeck.set(r.deckId, (byDeck.get(r.deckId) ?? 0) + 1)
-    return { queue, ...counts, byDeck, loaded: true }
-  }, [reviews, cards, decks, logs, today, now, deckId])
+    return { queue, ...counts, started: startedToday(usage), loaded: true }
+  }, [reviews, cards, decks, logs, today, now, plan])
 }
 
 /** The browser's voices of a Learning language. They load asynchronously, so a change renders again. */

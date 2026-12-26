@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 /**
- * `npm run cloud:starter -- fr` (or `en`): adds the French or English Starter to the cloud Library,
+ * `npm run cloud:starter -- fr` (or `en`, `de`): adds the French, English or German Starter to the cloud Library,
  * through wrangler as `npm run cloud:owner` does (docs/languages.md, "French and English starters").
  *
  * It adds only records whose id was never in the Library, so it never brings back what an Admin
  * deleted or overwrites what an Admin edited, and running it again changes nothing (see
- * starter-add-sql.ts). Run it only after the Worker, the web app and every phone are updated: an
+ * starter-add-sql.ts). A Library with the first version of the file, in two Decks, gets its cards
+ * sorted into the Decks by theme, once. Run it only after the Worker, the web app and every phone are updated: an
  * older app must never receive French or English material (docs/languages.md, "Apps that are not
  * updated, and shipping").
  *
@@ -17,17 +18,21 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { wrangler, wranglerArgs } from './cloud-owner.ts'
-import { addStarterStatements } from './starter-add-sql.ts'
+import { addStarterStatements, splitStarterStatements } from './starter-add-sql.ts'
 import type { StarterFile } from './starter-sql.ts'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 
-/** The Starter file of each language this script adds. German goes in with `cloud:owner`. */
-export const STARTER_FILES: Record<string, string> = { fr: 'french.json', en: 'english.json' }
+/**
+ * The Starter file of each language this script adds. The first German one goes in with
+ * `cloud:owner`; here `de` adds what the file got since then.
+ */
+export const STARTER_FILES: Record<string, string> = { fr: 'french.json', en: 'english.json', de: 'german.json' }
 
-const USAGE = `Usage: npm run cloud:starter -- <fr|en> [--local]
+const USAGE = `Usage: npm run cloud:starter -- <fr|en|de> [--local]
 
-Adds the French (fr) or English (en) Starter to the Lernzeit cloud Library.
+Adds the French (fr), English (en) or German (de) Starter to the Lernzeit
+cloud Library.
 Only records whose id was never in the Library go in: what an Admin deleted
 does not come back, what an Admin edited is not overwritten, and running it
 again changes nothing. Run it only once every app is updated.
@@ -41,8 +46,8 @@ export function parseArgs(args: string[]): { language: string; local: boolean } 
   const local = args.includes('--local')
   const rest = args.filter((arg) => arg !== '--local')
   const unknown = rest.find((arg) => !(arg in STARTER_FILES))
-  if (unknown) return { error: `Unknown language or option ${unknown}: name fr or en.` }
-  if (rest.length !== 1) return { error: 'Name one language: fr or en.' }
+  if (unknown) return { error: `Unknown language or option ${unknown}: name fr, en or de.` }
+  if (rest.length !== 1) return { error: 'Name one language: fr, en or de.' }
   return { language: rest[0], local }
 }
 
@@ -61,7 +66,8 @@ function main(args: string[]): number {
   const dir = mkdtempSync(join(tmpdir(), 'lernzeit-starter-'))
   const file = join(dir, 'starter.sql')
   try {
-    writeFileSync(file, addStarterStatements(starter, Date.now(), crypto.randomUUID()).join(';\n') + ';\n')
+    const now = Date.now()
+    writeFileSync(file, [...addStarterStatements(starter, now, crypto.randomUUID()), ...splitStarterStatements(starter, now)].join(';\n') + ';\n')
     const status = wrangler(wranglerArgs(file, local))
     if (status !== 0) {
       console.error(`wrangler failed (exit ${status}). Running it again adds only what is still missing.`)

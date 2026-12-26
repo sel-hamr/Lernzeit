@@ -30,7 +30,7 @@ export function useTodayView(): TodayScreenView {
   )
   const topics = useLiveQuery(TOPIC_TABLES, readTopics, [])
   const sessions = useLiveQuery(['sessions'], (library) => library.list<Session>('sessions'), [])
-  // The word of the day and the practice are the current Learning language's; time and streaks count every one.
+  // The word of the day and the practice are the current Learning language's; time counts every one.
   const cards = useCards()
   const reviews = useReviews()
   const practiceRuns = useInLanguage(useLiveQuery(['practiceRuns'], (library) => library.list<PracticeRun>('practiceRuns'), []))

@@ -1,22 +1,26 @@
 import { useMemo, useState } from 'react'
-import clsx from 'clsx'
+import { Link } from 'react-router'
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Flame } from 'lucide-react'
-import { LanguageTabs } from '@/components/LanguageTabs'
 import { Chip, Dot, EmptyState, PageHeader, Section, SectionHeader, StatStrip } from '@/components/ui/primitives'
+import { buttonClass } from '@/components/ui/buttonClass'
 import { TextSelect } from '@/components/ui/form'
-import { useReviews, useAllSessions, useCards, useLanguage, useLogsSince, usePracticeRuns, useToday, useTopics } from '@/data/hooks'
+import { useActiveTimer, useReviews, useAllSessions, useCards, useLanguage, useLogsSince, useNow, usePracticeRuns, useToday, useTopics } from '@/data/hooks'
+import { liveMinutesToday } from '@/data/progress'
 import { useStreaks } from '@/data/stats'
-import { describeGoals, earliestDay, indexMinutes } from '@lernzeit/core/goals'
+import { useMediaQuery } from '@/lib/browser'
+import { describeGoals, earliestDay, indexMinutes, minutesOn } from '@lernzeit/core/goals'
 import { allGoalsStreak, topicWeek, weekSummary } from '@lernzeit/core/history'
 import { formatPracticeTime, practiceTotals } from '@lernzeit/core/practice'
 import { State } from '@lernzeit/core/srs'
-import { TOPIC_COLOR_NAME } from '@/lib/colors'
-import { addDays, formatDayMonth, formatHM, formatHours, startOfWeek, weekDays } from '@lernzeit/core/time'
+import { count } from '@lernzeit/core/text'
+import { addDays, formatDayMonth, formatHM, formatMinutesShort, MINUTE, startOfWeek, weekDays } from '@lernzeit/core/time'
 import { WeekCalendar } from './WeekCalendar'
 import { useWeekZoom } from './weekZoom'
 import { Heatmap } from './Heatmap'
 import { HoursChart, ReviewsChart } from './Charts'
 import { DayDialog } from './DayDialog'
+import { hasGoal, topicsToShow, withOwnColors } from './shownTopics'
+import { GOALS_ID } from '@/features/settings/goalsCard'
 
 function weekLabel(monday: string, thisMonday: string): string {
   if (monday === thisMonday) return 'This week'
@@ -29,10 +33,10 @@ function WeekPicker({ monday, thisMonday, onChange }: { monday: string; thisMond
   if (!options.includes(monday)) options.push(monday)
   return (
     <div className="flex items-center gap-1.5">
-      <button type="button" aria-label="Previous week" onClick={() => onChange(addDays(monday, -7))} className="flex size-10 items-center justify-center rounded-row border border-line-strong bg-main hover:bg-soft">
+      <button type="button" aria-label="Previous week" onClick={() => onChange(addDays(monday, -7))} className="flex size-(--control-md) items-center justify-center rounded-row border border-line-strong bg-main hover:bg-soft">
         <ChevronLeft size={16} strokeWidth={1.8} />
       </button>
-      <div className="relative flex h-10 items-center gap-2 rounded-row border border-line-strong bg-main px-3.5 text-body hover:bg-soft">
+      <div className="relative flex h-(--control-md) items-center gap-2 rounded-row border border-line-strong bg-main px-3 text-small hover:bg-soft">
         <CalendarDays size={16} strokeWidth={1.7} aria-hidden />
         <span className="whitespace-nowrap">{weekLabel(monday, thisMonday)}</span>
         <ChevronDown size={14} strokeWidth={2} aria-hidden />
@@ -49,7 +53,7 @@ function WeekPicker({ monday, thisMonday, onChange }: { monday: string; thisMond
         aria-label="Next week"
         disabled={monday >= thisMonday}
         onClick={() => onChange(addDays(monday, 7))}
-        className="flex size-10 items-center justify-center rounded-row border border-line-strong bg-main hover:bg-soft disabled:opacity-40"
+        className="flex size-(--control-md) items-center justify-center rounded-row border border-line-strong bg-main hover:bg-soft disabled:opacity-40"
       >
         <ChevronRight size={16} strokeWidth={1.8} />
       </button>
@@ -75,16 +79,15 @@ function FlashcardStats({ today }: { today: string }) {
     { value: cards?.length ?? 0, label: 'total cards' },
     { value: learned, label: 'cards learned' },
     { value: formatPracticeTime(practised.ms), label: 'practised, 30 days' },
-    { value: retention === null ? '—' : `${retention}%`, label: 'retention, 30 days' },
+    { value: retention === null ? '—' : `${retention}%`, label: 'remembered, 30 days' },
   ]
   return (
     <Section className="flex flex-col gap-5 px-6 pt-5 pb-4">
       <SectionHeader title={`${language.name} flashcards`} subtitle={`${reviewsToday} ${reviewsToday === 1 ? 'review' : 'reviews'} today · ${logs.length} in the last 30 days`} />
-      <LanguageTabs />
       <div className="grid grid-cols-2 gap-px overflow-hidden rounded-row border border-line bg-line sm:grid-cols-4">
         {tiles.map((t) => (
           <div key={t.label} className="flex flex-col gap-1 bg-main px-4 py-3.5">
-            <span className="text-[26px] leading-none tracking-[-0.02em] tabular-nums">{t.value}</span>
+            <span className="text-stat font-medium tracking-[-0.02em] tabular-nums">{t.value}</span>
             <span className="text-small text-muted">{t.label}</span>
           </div>
         ))}
@@ -104,9 +107,20 @@ export default function HistoryPage() {
   const [openDay, setOpenDay] = useState<string | null>(null)
   const [zoom, setZoom] = useWeekZoom()
   const [heatTopic, setHeatTopic] = useState('all')
-  const topics = useTopics()
-  const allTopics = useTopics(true)
+  const activeTopics = useTopics()
+  const storedTopics = useTopics(true)
   const sessions = useAllSessions()
+  const timer = useActiveTimer()
+  const now = useNow(MINUTE)
+  // Zooming the week takes a wheel or a trackpad, which a phone does not have.
+  const canZoom = useMediaQuery('(hover: hover) and (pointer: fine)')
+  // The Topics in use come first, so an archived one never takes their colour.
+  const allTopics = useMemo(() => withOwnColors([...storedTopics].sort((a, b) => Number(a.archived) - Number(b.archived))), [storedTopics])
+  const topics = useMemo(() => {
+    const active = new Set(activeTopics.map((t) => t.id))
+    return topicsToShow(allTopics.filter((t) => active.has(t.id)), sessions ?? [])
+  }, [activeTopics, allTopics, sessions])
+  const goalTopics = topics.filter(hasGoal)
   const streaks = useStreaks()
 
   const days = useMemo(() => weekDays(monday), [monday])
@@ -122,9 +136,13 @@ export default function HistoryPage() {
 
   if (!sessions) return <div className="h-60" aria-busy="true" />
 
-  const pct = summary.totalGoal ? Math.round((summary.totalMinutes / summary.totalGoal) * 100) : 0
-  const colorNames = topics.map((t) => `${t.name} in ${TOPIC_COLOR_NAME[t.color].toLowerCase()}`).join(', ')
   const isPast = monday < thisMonday
+  // The running timer counts, as in "Worked today"; it is saved as a session once it stops.
+  const studied = summary.totalMinutes + (monday === thisMonday ? liveMinutesToday(timer, now) : 0)
+  const pct = summary.totalGoal ? Math.round((studied / summary.totalGoal) * 100) : 0
+  const studyDays = days.filter((day) => minutesOn(index, day) > 0 || (day === today && studied > summary.totalMinutes)).length
+  // Topics studied this week, or with a Goal to compare with.
+  const weekTopics = topicsToShow(topics, weekSessions)
 
   return (
     <>
@@ -133,18 +151,22 @@ export default function HistoryPage() {
       <div data-tour="history-stats">
         <StatStrip
           items={[
-            { value: `${formatHours(summary.totalMinutes)} hrs`, label: isPast ? 'studied that week' : 'studied this week' },
-            { value: `${pct}%`, label: `of the ${formatHours(summary.totalGoal)} h weekly goal` },
-            { value: `${summary.allHitDays} of ${monday === thisMonday ? summary.countedDays || 7 : 7}`, label: 'days with every goal hit' },
+            { value: formatMinutesShort(studied), label: isPast ? 'studied that week' : 'studied this week' },
+            ...(summary.totalGoal
+              ? [
+                  { value: `${pct}%`, label: `of the ${formatMinutesShort(summary.totalGoal)} weekly goal` },
+                  { value: summary.countedDays ? `${summary.allHitDays} of ${summary.countedDays}` : '—', label: 'days with every goal hit' },
+                ]
+              : [{ value: count(studyDays, 'day'), label: 'with study time' }]),
           ]}
         />
       </div>
 
       <Section className="flex flex-col gap-4 px-6 pt-5 pb-6">
         <div className="flex flex-wrap justify-between gap-3">
-          <SectionHeader title="Your week" subtitle={topics.length ? `${colorNames}. A check means every goal was hit. Tap a day for details, Ctrl + scroll to zoom.` : 'Add topics in Settings to set goals.'} />
+          <SectionHeader title="Your week" subtitle={['Choose a day for its details.', goalTopics.length > 0 && 'A check means every goal was hit.', canZoom && 'Ctrl + scroll zooms.'].filter(Boolean).join(' ')} />
           <div className="flex flex-wrap items-center gap-3.5 text-chip text-muted">
-            {topics.map((t) => (
+            {weekTopics.map((t) => (
               <span key={t.id} className="flex items-center gap-1.5">
                 <span className="size-3 rounded-[3px] border" style={{ background: `var(--t-${t.color}-soft)`, borderColor: `var(--t-${t.color}-border)` }} />
                 {t.name}
@@ -157,11 +179,20 @@ export default function HistoryPage() {
 
       <div className="flex flex-wrap items-start gap-5">
         <Section className="flex min-w-0 flex-[3_1_420px] flex-col px-6 pt-5 pb-2">
-          <SectionHeader title="Daily goals" subtitle={`How often you hit each goal ${isPast ? 'that week' : 'this week'}`} className="pb-3" />
-          {topics.length === 0 ? (
-            <EmptyState title="No goals yet">Add a topic with a daily goal in Settings.</EmptyState>
+          <SectionHeader title="Daily goals" subtitle={goalTopics.length > 0 && `How often you hit each goal ${isPast ? 'that week' : 'this week'}`} className="pb-3" />
+          {goalTopics.length === 0 ? (
+            <EmptyState
+              title="No goal yet"
+              action={
+                <Link to={`/settings#${GOALS_ID}`} className={buttonClass({ variant: 'outline' })}>
+                  Set a daily goal
+                </Link>
+              }
+            >
+              A small goal, such as 10 minutes a day, is enough to start.
+            </EmptyState>
           ) : (
-            topics.map((t) => {
+            goalTopics.map((t) => {
               const week = topicWeek(t, index, days, today)
               const streak = streaks?.get(t.id)
               return (
@@ -173,12 +204,14 @@ export default function HistoryPage() {
                     </span>
                     <span className="text-small text-muted">
                       {week.note}
-                      {streak && ` · streak ${streak.current} ${streak.current === 1 ? 'day' : 'days'}, best ${streak.longest}`}
+                      {streak && streak.longest > 0 && ` · streak ${streak.current} ${streak.current === 1 ? 'day' : 'days'}, best ${streak.longest}`}
                     </span>
                   </div>
-                  <Chip tone="topic" color={t.color}>
-                    Hit {week.hits} of {week.counted || 7}
-                  </Chip>
+                  {week.counted > 0 && (
+                    <Chip tone="topic" color={t.color}>
+                      Hit {week.hits} of {week.counted}
+                    </Chip>
+                  )}
                 </div>
               )
             })
@@ -188,13 +221,15 @@ export default function HistoryPage() {
         <Section className="flex min-w-0 flex-[2_1_300px] flex-col gap-3 px-6 py-5">
           <div className="flex items-baseline justify-between gap-3">
             <h2 className="text-section font-semibold">Last 16 weeks</h2>
-            <span className={clsx('flex items-center gap-1 text-small', heatStreak > 0 ? 'text-sage-ink' : 'text-muted')}>
-              {heatStreak > 0 && <Flame size={14} strokeWidth={1.8} />}
-              Streak {heatStreak} {heatStreak === 1 ? 'day' : 'days'}
-            </span>
+            {heatStreak > 0 && (
+              <span className="flex items-center gap-1 text-small text-sage-ink">
+                <Flame size={14} strokeWidth={1.8} aria-hidden />
+                Streak {count(heatStreak, 'day')}
+              </span>
+            )}
           </div>
           <TextSelect label="Heatmap topic" value={heatTopicId ?? 'all'} onChange={setHeatTopic} className="-ml-1.5 self-start">
-            <option value="all">All goals</option>
+            <option value="all">All topics</option>
             {topics.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.name}

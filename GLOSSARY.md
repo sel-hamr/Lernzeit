@@ -45,8 +45,28 @@ _Avoid_: Part of speech, word type, category
 One way a card is asked, such as picture→German or English→German. Its label names the card's two languages, so an English card has Arabic→English. A **Deck** in the **Library** says which directions its cards have, and a **User** ticks which of them to practise when starting a **Practice round**.
 
 **Practice round**:
-One pass through every card of a **Deck** in the ticked **Directions**, with no daily limit. Each rating sends the card back later in the round or takes it out, and the round ends when every card is out. The ratings are the **User's** **Progress**.
+One pass through cards of a **Deck**, or of all of them, in the ticked **Directions**, due or not. The **User** picks how many questions it asks; the app calls it Extra practice. Each rating sends the card back later in the round or takes it out, and the round ends when every card is out.
 _Avoid_: Session, review session
+
+**Review**:
+The cards that spaced repetition brings back today, with a few new words, in short rounds. It covers every **Deck** of the **Learning language**. A **Practice round** also takes cards that are not due.
+_Avoid_: Due session, daily practice
+
+**New word**:
+A word whose card the **User** has never rated in any **Direction**. It brings in one **Direction** a day, and its first showing asks only whether the **User** knew it.
+_Avoid_: New card, unseen card
+
+**Day plan**:
+The steps **Today** offers in the current **Learning language**: a **Review**, a story, grammar and **Questions**. It is worked out from **Progress** and is not stored.
+_Avoid_: Daily plan, checklist
+
+**Train**:
+The group of features that practise one skill each, beside the **Day plan**: noun genders, recalling the words of a story, speaking and telling similar sounds apart.
+_Avoid_: Games, exercises, drills
+
+**Contrast**:
+Two sounds of a **Learning language** that are easy to mix up, such as u and ü, practised with pairs of words that differ only in them.
+_Avoid_: Minimal pair, sound pair
 
 **Slip**:
 A typed answer that counts as right although its spelling is not exact, such as a missing accent. The **User** is told what differs. What counts as one depends on the **Learning language**.
@@ -73,7 +93,7 @@ How many minutes a **User** wants to study each day. Each **User** sets their ow
 _Avoid_: Target, quota
 
 **Streak**:
-How many days in a row a **User** reached a **Topic's** **Goal**. A day with no **Goal** neither breaks nor adds to it. It belongs to the **Topic**, not to a **Learning language**.
+How many days in a row a **User** kept at it. A **Topic's** streak counts days on which its **Goal** was reached, and a day with no **Goal** neither breaks nor adds to it. A **Learning language's** streak counts days with any study in it, with or without a **Goal**.
 
 **Topic**:
 A subject that **Study sessions**, **Goals** and **Tasks** count toward, such as "Deutsch". A **Topic** in the **Library** is made by an **Admin** and can hold **Decks** of any **Learning language**. Every **Topic** shows whichever language is being studied.

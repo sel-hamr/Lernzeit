@@ -5,13 +5,13 @@ export function LetterButtons({ onLetter }: { onLetter: (letter: string) => void
   const { letters } = useLanguage()
   if (!letters.length) return null
   return (
-    <div className="flex flex-wrap justify-center gap-1.5">
+    <div className="flex flex-wrap justify-center gap-1.5 pointer-coarse:gap-x-2 pointer-coarse:gap-y-3">
       {letters.map((ch) => (
         <button
           key={ch}
           type="button"
           onClick={() => onLetter(ch)}
-          className="h-7 min-w-8 rounded-md border border-line bg-main px-1.5 text-small text-ink hover:bg-field"
+          className="touch-target h-7 min-w-8 rounded-md border border-line bg-main px-1.5 text-small text-ink hover:bg-field"
         >
           {ch}
         </button>

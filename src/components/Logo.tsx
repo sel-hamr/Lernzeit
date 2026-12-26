@@ -5,7 +5,7 @@ import { useId } from 'react'
 // (keyframes in index.css). Source: design/brand/sel-hamr/build.mjs
 
 // Electric blue unless --logo-face overrides it (e.g. white on the login photo).
-export function LogoMark({ size = 26 }: { size?: number }) {
+export function LogoMark({ size = 22 }: { size?: number }) {
   const id = `logo-eyes${useId().replace(/[^\w-]/g, '')}` // React ids contain ':' or '«', which break url(#…)
   return (
     <svg width={size} height={size} viewBox="4 4 56 56" aria-hidden="true">
@@ -21,11 +21,12 @@ export function LogoMark({ size = 26 }: { size?: number }) {
   )
 }
 
-export function Logo() {
+/** `large` is the sign-in page's; the sidebar has the small one. */
+export function Logo({ large = false }: { large?: boolean }) {
   return (
-    <div className="flex items-center gap-2.5 px-2 py-1">
-      <LogoMark />
-      <span className="text-[20px] font-semibold tracking-[-0.01em]">Lernzeit</span>
+    <div className={large ? 'flex items-center gap-2.5 px-2 py-1' : 'flex items-center gap-2 px-1.5 py-1'}>
+      <LogoMark size={large ? 26 : 22} />
+      <span className={large ? 'text-[20px] font-semibold tracking-[-0.01em]' : 'text-[16px] font-semibold tracking-[-0.01em]'}>Lernzeit</span>
     </div>
   )
 }

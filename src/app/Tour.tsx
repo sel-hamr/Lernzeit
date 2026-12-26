@@ -6,40 +6,49 @@ import 'driver.js/dist/driver.css'
 import './tour.css'
 import { useFeedback } from '@/components/ui/feedback'
 import { getTourFacts, getTourState, markTourSeen } from '@/data/tour'
-import { tourRoute, tourStops, tourTarget, type TourAction, type TourStop } from '@lernzeit/core/tour'
+import { stopsFor, tourRoute, tourStops, tourTarget, type TourAction, type TourStop } from '@lernzeit/core/tour'
+import { useCanEditLibrary } from './libraryAccess'
 import { useFeatures } from './plugins'
 
 /** Lets the page settle, and a toast appear, before the tour dims it. */
 const START_DELAY_MS = 450
-/** How long a page may take to load and show what a stop points at. */
+/** The longest a page may take to load. */
 const WAIT_FOR_PAGE_MS = 4000
+/** How long a page that has loaded may take to show what a stop points at, before the stop is skipped. */
+const WAIT_FOR_TARGET_MS = 600
 /** Pages grow as their data loads; the highlight follows them for this long. */
 const SETTLE_MS = 1200
 /** Where the story reader puts the word panel beside the story (ReaderPage). */
 const WIDE_READER = '(min-width: 1100px)'
 
+interface RunningTour {
+  destroy: () => void
+}
+
 interface TourContext {
   enabledFeatures: string[]
+  canEdit: boolean
   navigate: NavigateFunction
   toast: (message: string) => void
 }
 
 /**
- * Runs the tour of the app while it is pending: once a new User has picked what
- * they learn, or when Settings asks for it. It walks from page to page, and finishing or closing it marks it seen.
+ * Runs the tour of the app while it is pending: the short one once a new User has picked what
+ * they learn, the full one when Settings asks for it. It walks from page to page, and finishing or closing it marks it seen.
  */
 export function TourEngine() {
   const state = useLiveQuery(() => getTourState(), [], undefined)
   const features = useFeatures()
+  const canEdit = useCanEditLibrary()
   const navigate = useNavigate()
   const { toast } = useFeedback()
-  const context = useRef<TourContext>({ enabledFeatures: [], navigate, toast })
+  const context = useRef<TourContext>({ enabledFeatures: [], canEdit, navigate, toast })
   /** The running tour, or 'starting' while it reads what this browser has. */
-  const running = useRef<Driver | 'starting' | null>(null)
+  const running = useRef<RunningTour | 'starting' | null>(null)
   const mounted = useRef(true)
 
   useEffect(() => {
-    context.current = { enabledFeatures: features.map((f) => f.id), navigate, toast }
+    context.current = { enabledFeatures: features.map((f) => f.id), canEdit, navigate, toast }
   })
 
   useEffect(() => {
@@ -48,7 +57,8 @@ export function TourEngine() {
       running.current = 'starting'
       void getTourFacts().then((facts) => {
         if (!mounted.current) return
-        const stops = tourStops(context.current.enabledFeatures, { ...facts, wide: window.matchMedia(WIDE_READER).matches })
+        const { enabledFeatures, canEdit } = context.current
+        const stops = tourStops(enabledFeatures, { ...facts, canEdit, wide: window.matchMedia(WIDE_READER).matches }, stopsFor(window.location.pathname))
         running.current = startTour(stops, context.current, () => {
           running.current = null
         })
@@ -69,11 +79,13 @@ export function TourEngine() {
   return null
 }
 
-function startTour(stops: TourStop[], { navigate, toast }: TourContext, onEnd: () => void): Driver {
+function startTour(stops: TourStop[], { navigate, toast }: TourContext, onEnd: () => void): RunningTour {
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const last = stops.length - 1
   let finished = false
   let moving = false
+  /** Closed by the User, or by signing out while a page still loaded. */
+  let ended = false
   let shown: number | undefined
   let stopSettling: (() => void) | undefined
 
@@ -88,28 +100,50 @@ function startTour(stops: TourStop[], { navigate, toast }: TourContext, onEnd: (
 
   /**
    * Opens the page of a stop, does what it needs there (such as tapping a
-   * word), then shows it once its target is there. A stop whose action finds
-   * nothing to act on is skipped, in the direction you were going.
+   * word), then shows it once its target is there. A stop that finds nothing
+   * to act on or to point at is skipped, in the direction you were going.
    */
   const go = async (index: number, step: 1 | -1) => {
     if (moving) return
     moving = true
     try {
-      let i = index
-      for (; i > 0 && i < last; i += step) {
+      for (let i = index; i >= 0 && i <= last; i += step) {
+        const { prepare: action, target } = stops[i]
         open(stops[i])
-        const action = stops[i].prepare
-        if (!action || (await prepare(action))) break
+        if (action && !(await prepare(action))) continue
+        if (target && !(await waitFor(target))) continue
+        if (ended) return
+        if (tour.isActive()) tour.moveTo(i)
+        else tour.drive(i)
+        return
       }
-      // Past the stops in between, only the welcome or the send-off is left; they need nothing.
-      if (i <= 0 || i >= last) {
-        i = step === 1 ? last : 0
-        open(stops[i])
+      if (ended) return
+      // Nothing is left that way: going on ends the tour, and going back returns to the stop you were on.
+      if (step === 1) finish()
+      else if (shown !== undefined) {
+        moving = false
+        await go(shown, 1)
       }
-      if (tour.isActive()) tour.moveTo(i)
     } finally {
       moving = false
     }
+  }
+
+  const finish = () => {
+    finished = true
+    end()
+  }
+
+  /** driver.js says it was destroyed only when it had shown a stop, so this can also be called without it. */
+  const end = () => {
+    if (ended) return
+    ended = true
+    tour.destroy()
+    stopSettling?.()
+    window.removeEventListener('keydown', holdKeys, { capture: true })
+    onEnd()
+    void markTourSeen()
+    if (!finished) toast('You can take the tour again any time from Settings')
   }
 
   // The page under the tour must not act on keys: Enter would rate a card on
@@ -133,7 +167,6 @@ function startTour(stops: TourStop[], { navigate, toast }: TourContext, onEnd: (
     popoverOffset: 14,
     // The tour shows the page; clicking into it would leave the tour behind.
     disableActiveInteraction: true,
-    waitForElement: WAIT_FOR_PAGE_MS,
     showProgress: true,
     progressText: '{{current}} of {{total}}',
     nextBtnText: 'Next',
@@ -143,12 +176,8 @@ function startTour(stops: TourStop[], { navigate, toast }: TourContext, onEnd: (
     popoverClass: 'lz-tour',
     onNextClick: () => {
       const index = tour.getActiveIndex() ?? 0
-      if (index >= last) {
-        finished = true
-        tour.destroy()
-      } else {
-        void go(index + 1, 1)
-      }
+      if (index >= last) finish()
+      else void go(index + 1, 1)
     },
     onPrevClick: () => {
       const index = tour.getActiveIndex() ?? 0
@@ -156,23 +185,17 @@ function startTour(stops: TourStop[], { navigate, toast }: TourContext, onEnd: (
     },
     onPopoverRender: (popover, { state }) => {
       const index = state.activeIndex ?? 0
-      decorate(popover, { index, from: shown ?? index, total: stops.length }, () => tour.destroy())
+      decorate(popover, { index, from: shown ?? index, total: stops.length }, end)
       shown = index
     },
     onHighlighted: (element) => {
       stopSettling?.()
       stopSettling = element ? followLayout(tour, element) : undefined
     },
-    onDestroyed: () => {
-      stopSettling?.()
-      window.removeEventListener('keydown', holdKeys, { capture: true })
-      onEnd()
-      void markTourSeen()
-      if (!finished) toast('You can take the tour again any time from Settings')
-    },
+    onDestroyed: end,
   })
-  tour.drive()
-  return tour
+  void go(0, 1)
+  return { destroy: end }
 }
 
 /** Does a stop's action on its page. False when there is nothing to act on, so the stop is skipped. */
@@ -211,29 +234,32 @@ function settle(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 80))
 }
 
-/** The first element matching `selector`, once the page shows one, or null after a while. */
-function waitFor<T extends Element>(selector: string, ms = WAIT_FOR_PAGE_MS): Promise<T | null> {
-  return new Promise((resolve) => {
-    const found = document.querySelector<T>(selector)
-    if (found) return resolve(found)
-    const observer = new MutationObserver(() => {
-      const el = document.querySelector<T>(selector)
-      if (!el) return
-      clearTimeout(timer)
-      observer.disconnect()
-      resolve(el)
-    })
-    const timer = setTimeout(() => {
-      observer.disconnect()
-      resolve(null)
-    }, ms)
-    observer.observe(document.body, { childList: true, subtree: true })
-  })
+/** The first element matching `selector` that takes up room: a phone has the sidebar too, hidden. */
+function shownElement<T extends Element>(selector: string): T | undefined {
+  return [...document.querySelectorAll<T>(selector)].find((el) => el.getClientRects().length > 0)
+}
+
+/**
+ * The element matching `selector`, once the page shows it. Null when the page has loaded without it,
+ * so nobody looks at a dimmed page for something that never comes.
+ */
+async function waitFor<T extends Element>(selector: string, ms = WAIT_FOR_TARGET_MS): Promise<T | null> {
+  const start = Date.now()
+  let idleSince = start
+  for (;;) {
+    const found = shownElement<T>(selector)
+    if (found) return found
+    const now = Date.now()
+    if (document.querySelector('main [aria-busy="true"]')) idleSince = now
+    if (now - idleSince >= ms || now - start >= WAIT_FOR_PAGE_MS) return null
+    await settle()
+  }
 }
 
 function toStep(stop: TourStop, index: number, last: number): DriveStep {
   return {
-    element: stop.target,
+    // Found again when it is shown: a page may have drawn it anew.
+    element: stop.target && (() => shownElement(stop.target!) ?? document.body),
     data: { id: stop.id },
     popover: {
       title: stop.title,
@@ -241,7 +267,7 @@ function toStep(stop: TourStop, index: number, last: number): DriveStep {
       side: stop.side,
       align: stop.align,
       // The first stop asks whether to go on; Not now is added in decorate().
-      ...(index === 0 && { showButtons: ['next', 'close'], nextBtnText: 'Show me around' }),
+      ...(index === 0 && { showButtons: ['next', 'close'], nextBtnText: stop.target ? 'Next' : 'Show me around' }),
       ...(index === last && { showButtons: ['next', 'previous'] }),
     },
   }

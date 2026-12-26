@@ -181,7 +181,7 @@ authorize.post('/authorize', async (c) => {
     )
     if (!check.ok && check.reason === 'too_many') {
       // No form and no new handle: trying again means opening the page again, which is limited too.
-      const refused = tooMany(TOO_MANY_ATTEMPTS)
+      const refused = tooMany(check.message)
       for (const cookie of approved.headers.getSetCookie()) refused.headers.append('Set-Cookie', cookie)
       return refused
     }
@@ -199,7 +199,7 @@ authorize.post('/authorize', async (c) => {
       return showConsent(details, next.handle, headers, 'Wrong email or password', 401)
     }
 
-    await check.forgetAttempt.run()
+    await c.env.DB.batch(check.forgetAttempt)
     const client = await oauth.lookupClient(approved.request.clientId)
     const props: McpProps = { userId: check.user.id, passwordSetAt: check.user.passwordSetAt }
     const { redirectTo } = await oauth.completeAuthorization({

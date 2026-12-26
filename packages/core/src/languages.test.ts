@@ -22,9 +22,9 @@ describe('the Learning languages', () => {
 
   it('name the two languages of a card in its practice directions', () => {
     const labels = (code: 'de' | 'fr' | 'en') => (['imageToDe', 'enToDe', 'deToEn', 'cloze'] as const).map((d) => directionLabel(d, learningLanguage(code)))
-    expect(labels('de')).toEqual(['Image → German', 'English → German', 'German → English', 'Cloze'])
-    expect(labels('fr')).toEqual(['Image → French', 'English → French', 'French → English', 'Cloze'])
-    expect(labels('en')).toEqual(['Image → English', 'Arabic → English', 'English → Arabic', 'Cloze'])
+    expect(labels('de')).toEqual(['See a picture, say the word', 'English → German', 'German → English', 'Fill the gap'])
+    expect(labels('fr')).toEqual(['See a picture, say the word', 'English → French', 'French → English', 'Fill the gap'])
+    expect(labels('en')).toEqual(['See a picture, say the word', 'Arabic → English', 'English → Arabic', 'Fill the gap'])
   })
 })
 

@@ -20,7 +20,7 @@ import { ImagePicker } from './ImagePicker'
 const TYPE_OPTIONS: { value: CardType; label: string }[] = [
   { value: 'word', label: 'Word' },
   { value: 'sentence', label: 'Sentence' },
-  { value: 'cloze', label: 'Cloze' },
+  { value: 'cloze', label: 'Fill the gap' },
 ]
 
 const KIND_OPTIONS: { value: Kind; label: string }[] = [
@@ -489,7 +489,7 @@ function CardForm({ card, request, onDone }: { card?: Card; request: CardEditorR
                 href={`https://www.google.com/search?tbm=isch&q=${encodeURIComponent(photoQuery)}`}
                 target="_blank"
                 rel="noreferrer"
-                className="mb-2.5 inline-flex items-center gap-1 text-small text-sage-ink hover:text-ink"
+                className="mb-2.5 inline-flex items-center gap-1 text-small text-accent-ink hover:text-ink"
               >
                 Search photos <ExternalLink size={13} strokeWidth={1.8} />
               </a>

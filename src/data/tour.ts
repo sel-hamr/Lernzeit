@@ -21,9 +21,9 @@ export async function queueTour(database: LernzeitDB = db): Promise<void> {
  * The User's current Learning language, and what the tour can show in it in
  * this browser: cards to practise, the story to open (the first in the Stories
  * list that has word notes, else the first), and whether practice asks you to
- * recall or to type. `wide` is the screen's business, so the caller adds it.
+ * recall or to type. `wide` is the screen's business and `canEdit` the account's, so the caller adds them.
  */
-export async function getTourFacts(database: LernzeitDB = db): Promise<Omit<TourFacts, 'wide'>> {
+export async function getTourFacts(database: LernzeitDB = db): Promise<Omit<TourFacts, 'wide' | 'canEdit'>> {
   // In the order of the Stories page: last opened or added first.
   const [code, decks, cards, stories, settings] = await Promise.all([
     getLearningLanguage(database),
@@ -34,7 +34,7 @@ export async function getTourFacts(database: LernzeitDB = db): Promise<Omit<Tour
   ])
   const listed = inLanguage(stories, code)
   const story = listed.find((s) => s.words?.length) ?? listed[0]
-  return { language: code, cards: inDecksOf(cards, decks, code).length > 0, story: story?.id, recall: !settings.typingMode && !settings.listeningMode }
+  return { language: code, cards: inDecksOf(cards, decks, code).length > 0, story: story?.id, notes: !!story?.words?.length, recall: !settings.typingMode && !settings.listeningMode }
 }
 
 /** The tour was finished or closed, so it does not start by itself again. */

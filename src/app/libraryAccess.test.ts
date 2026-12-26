@@ -26,7 +26,7 @@ import DocsRoutes from '@/features/docs/DocsRoutes'
 import SettingsPage from '@/features/settings/SettingsPage'
 import { TodayPage } from '@/features/today/TodayPage'
 import { LoginPage } from '@/features/login/LoginPage'
-import { MergeDialog } from '@/features/login/MergeDialog'
+import { MergeScreen } from '@/features/login/MergeScreen'
 import { finishMerge, getMergeProgress } from '@/sync/account'
 import { setFetch } from '@/sync/api'
 import { setSyncStatus } from '@/sync/status'
@@ -75,7 +75,7 @@ describe('Flashcards', () => {
   it('offers a Normal user practice, but no adding, editing or importing', async () => {
     const page = await show(LibraryPage, 'normal', '/?deck=d1&card=c1')
     await page.findText('Hund')
-    expect(page.controls()).toEqual(expect.arrayContaining(['Practise deck', 'Practise card', 'Select', 'Practice history']))
+    expect(page.controls()).toEqual(expect.arrayContaining(['Extra practice', 'Practise card', 'Pick cards', 'Practice history']))
     for (const edit of EDITS) expect(page.controls()).not.toContain(edit)
   })
 
@@ -83,7 +83,7 @@ describe('Flashcards', () => {
     for (const viewer of ['admin', 'local'] as const) {
       const page = await show(LibraryPage, viewer, '/?deck=d1&card=c1')
       await page.findText('Hund')
-      expect(page.controls()).toEqual(expect.arrayContaining(['Import cards', 'Add card', 'Deck settings', 'Edit card', 'Practise deck']))
+      expect(page.controls()).toEqual(expect.arrayContaining(['Import cards', 'Add card', 'Deck settings', 'Edit card', 'Extra practice']))
       page.unmount()
       screen = undefined
     }
@@ -143,7 +143,7 @@ describe('Questions', () => {
   it('lets a Normal user practise and write their own answer, with no writing or editing questions', async () => {
     const list = await show(QuestionsPage, 'normal')
     await list.findText('Sich vorstellen')
-    expect(list.controls()).toContain('Practise all')
+    expect(list.controls()).toContain('Answer 1 question')
     for (const edit of ['New question', 'Starter questions', 'Add a question to Sich vorstellen']) expect(list.controls()).not.toContain(edit)
     await list.click('Show questions')
     await list.findText('Wie heißt du?')
@@ -216,7 +216,7 @@ describe('Docs', () => {
 
     const reader = await show(DocsRoutes, 'normal', '/docs/doc1', '/docs/*')
     await reader.findText('Lies jeden Tag.')
-    expect(reader.controls()).toEqual(expect.arrayContaining(['Mark as read', 'Pin', 'Copy Markdown']))
+    expect(reader.controls()).toEqual(expect.arrayContaining(['Mark as read', 'Pin', 'Copy text']))
     for (const edit of DOC_EDITS) expect(reader.controls()).not.toContain(edit)
     reader.unmount()
 
@@ -281,17 +281,47 @@ describe('the sync state in Settings', () => {
 })
 
 describe('the sign-in page', () => {
+  /** Signed in on this browser, with its library not in the cloud yet: only then does a merge run. */
+  const signedInNotMerged = () => db.meta.put({ key: 'account', value: { email: 'someone@lernzeit.test', merged: false, role: 'admin' } })
+
   it('invites you to carry on learning, whatever the language', async () => {
     const page = await show(LoginPage, 'local')
     await page.findText('Sign in to carry on learning.')
+  })
+
+  it('gives way to the app’s frame while the library loads, and says when the session ended', async () => {
+    const server = createTestServer()
+    let answer = () => {}
+    const held = new Promise<void>((done) => (answer = done))
+    setFetch(async (...args) => {
+      await held
+      return server.fetch(...args)
+    })
+    await signedInNotMerged()
+    try {
+      const page = await show(MergeScreen, 'admin')
+      await page.findText('Getting your library ready…')
+      await page.findText('Reading your cloud library')
+      expect(page.container.querySelector('#login-email')).toBeNull()
+      page.unmount()
+      setSyncStatus({ state: 'signedOut' })
+      await (await show(LoginPage, 'local')).findText('Your session has ended.')
+    } finally {
+      answer()
+      await vi.waitFor(() => expect(getMergeProgress().state).not.toBe('running'))
+      finishMerge()
+      setSyncStatus({ state: 'idle' })
+      setFetch()
+    }
   })
 
   it('lets an app that is too old to join the cloud open on its own data', async () => {
     const server = createTestServer()
     server.updateNeeded = true
     setFetch(server.fetch)
+    await signedInNotMerged()
     try {
-      const page = await show(MergeDialog, 'admin')
+      const page = await show(MergeScreen, 'admin')
       await page.findText('Update Lernzeit to keep syncing. Your changes are safe on this device.')
       await page.findText('Update needed')
       await page.click('Use offline for now')

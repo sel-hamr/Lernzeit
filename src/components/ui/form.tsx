@@ -1,9 +1,10 @@
 import { forwardRef, useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 import clsx from 'clsx'
 import { ChevronDown } from 'lucide-react'
+import { onArrowPick } from './keyboard'
 
 const control =
-  'w-full rounded-img border border-line bg-main px-3 text-body text-ink outline-none transition-[border-color,box-shadow] placeholder:text-muted hover:border-line-strong focus:border-sage-dot focus:ring-3 focus:ring-sage-dot/15 focus-visible:outline-none disabled:opacity-60'
+  'w-full rounded-img border border-line bg-main px-3 text-body text-ink outline-none transition-[border-color,box-shadow] placeholder:text-muted hover:border-line-strong focus:border-accent focus:ring-3 focus:ring-accent/15 focus-visible:outline-none disabled:opacity-60'
 
 export function Field({ label, hint, error, children, htmlFor, className }: { label: ReactNode; hint?: ReactNode; error?: ReactNode; children: ReactNode; htmlFor?: string; className?: string }) {
   return (
@@ -18,7 +19,7 @@ export function Field({ label, hint, error, children, htmlFor, className }: { la
 }
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...rest }, ref) {
-  return <input ref={ref} className={clsx(control, 'h-10', className)} {...rest} />
+  return <input ref={ref} className={clsx(control, 'h-(--control-md)', className)} {...rest} />
 })
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(function Textarea({ className, ...rest }, ref) {
@@ -28,7 +29,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<H
 export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(function Select({ className, children, ...rest }, ref) {
   return (
     <div className={clsx('relative', className)}>
-      <select ref={ref} className={clsx(control, 'h-10 appearance-none pr-9')} {...rest}>
+      <select ref={ref} className={clsx(control, 'h-(--control-md) appearance-none pr-9')} {...rest}>
         {children}
       </select>
       <ChevronDown size={14} strokeWidth={2} className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted" />
@@ -58,7 +59,7 @@ export function SelectRow({
 }) {
   const id = useId()
   return (
-    <div className={clsx('relative flex h-12 items-center gap-2.5 rounded-row bg-field px-3.5 text-body transition-colors', !disabled && 'hover:bg-track', disabled && 'opacity-60')}>
+    <div className={clsx('relative flex h-10 items-center gap-2.5 rounded-row bg-field px-3 text-small max-md:h-11 transition-colors', !disabled && 'hover:bg-track', disabled && 'opacity-60')}>
       <label htmlFor={id} className="w-22.5 shrink-0 text-muted">
         {label}
       </label>
@@ -80,7 +81,7 @@ export function SelectRow({
 export function Switch({ checked, onChange, label, description, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: ReactNode; description?: ReactNode; disabled?: boolean }) {
   const id = useId()
   return (
-    <div className="flex items-center justify-between gap-4 py-1">
+    <div className="flex items-center justify-between gap-4 py-1 pointer-coarse:min-h-10">
       <label htmlFor={id} className="flex min-w-0 flex-col gap-0.5">
         <span className="text-body font-medium">{label}</span>
         {description && <span className="text-small text-muted">{description}</span>}
@@ -93,14 +94,14 @@ export function Switch({ checked, onChange, label, description, disabled }: { ch
         disabled={disabled}
         onClick={() => onChange(!checked)}
         className={clsx(
-          'relative h-6 w-10 shrink-0 rounded-full transition-colors duration-200',
-          checked ? 'bg-button-dark' : 'bg-line-strong',
+          'touch-target h-5 w-8.5 shrink-0 rounded-full transition-colors duration-200',
+          checked ? 'bg-accent' : 'bg-line-strong',
         )}
       >
         <span
           className={clsx(
-            'absolute top-0.5 left-0.5 size-5 rounded-full bg-main shadow-tab transition-transform duration-200',
-            checked && 'translate-x-4',
+            'absolute top-0.5 left-0.5 size-4 rounded-full bg-[#fff] shadow-tab transition-transform duration-200',
+            checked && 'translate-x-3.5',
           )}
         />
       </button>
@@ -108,7 +109,7 @@ export function Switch({ checked, onChange, label, description, disabled }: { ch
   )
 }
 
-/** Pill tab group on bg-field (Flashcards deck tabs, filters, toggles). */
+/** Tab group on bg-field (filters, toggles). One stop for Tab; the arrow keys pick. */
 export function Segmented<T extends string>({
   options,
   value,
@@ -124,8 +125,11 @@ export function Segmented<T extends string>({
   className?: string
   size?: 'sm' | 'md'
 }) {
+  const values = options.map((o) => o.value)
+  // With nothing picked yet, Tab still has to reach the group.
+  const stop = values.includes(value) ? value : values[0]
   return (
-    <div role="tablist" aria-label={label} className={clsx('flex max-w-full gap-0.5 overflow-x-auto rounded-row bg-field p-1 scrollbar-none', className)}>
+    <div role="tablist" aria-label={label} onKeyDown={(e) => onArrowPick(e, values, value, onChange)} className={clsx('flex max-w-full gap-0.5 overflow-x-auto rounded-row bg-field p-0.5 scrollbar-none', className)}>
       {options.map((o) => {
         const active = o.value === value
         return (
@@ -134,10 +138,11 @@ export function Segmented<T extends string>({
             type="button"
             role="tab"
             aria-selected={active}
+            tabIndex={o.value === stop ? 0 : -1}
             onClick={() => onChange(o.value)}
             className={clsx(
-              'flex shrink-0 items-center gap-1.5 rounded-[9px] text-small whitespace-nowrap transition-[background-color,color,box-shadow] duration-150',
-              size === 'md' ? 'h-8.5 px-3.5' : 'h-8 px-3',
+              'flex shrink-0 items-center gap-1.5 rounded-[6px] text-small whitespace-nowrap transition-[background-color,color,box-shadow] duration-150',
+              size === 'md' ? 'h-7 px-3 max-md:h-9 pointer-coarse:h-9' : 'h-6.5 px-2.5 max-md:h-8 pointer-coarse:h-9',
               active ? 'bg-main font-medium text-ink shadow-tab' : 'text-ink-2 hover:text-ink',
             )}
           >
@@ -153,7 +158,7 @@ export function Segmented<T extends string>({
 /** Compact select shown as plain text with a chevron ("Due first ⌄"). */
 export function TextSelect({ value, onChange, children, label, className }: { value: string; onChange: (v: string) => void; children: ReactNode; label: string; className?: string }) {
   return (
-    <div className={clsx('relative inline-flex h-8.5 items-center', className)}>
+    <div className={clsx('relative inline-flex h-(--control-sm) items-center', className)}>
       <select
         aria-label={label}
         value={value}
@@ -183,7 +188,7 @@ export function DurationInput({ minutes, onChange, id, max = 24 * 60 }: { minute
         value={h}
         aria-label="Hours"
         onChange={(e) => set(Number(e.target.value) || 0, m)}
-        className={clsx(control, 'h-10 w-16 text-center tabular-nums')}
+        className={clsx(control, 'h-(--control-md) w-16 text-center tabular-nums')}
       />
       <span className="text-small text-muted">h</span>
       <input
@@ -195,14 +200,14 @@ export function DurationInput({ minutes, onChange, id, max = 24 * 60 }: { minute
         value={m}
         aria-label="Minutes"
         onChange={(e) => set(h, Math.min(59, Number(e.target.value) || 0))}
-        className={clsx(control, 'h-10 w-16 text-center tabular-nums')}
+        className={clsx(control, 'h-(--control-md) w-16 text-center tabular-nums')}
       />
       <span className="text-small text-muted">min</span>
     </div>
   )
 }
 
-/** A pill that stays pressed while its option is on (the reader's Translation, practice's English). */
+/** A button that stays pressed while its option is on (the reader's Translation, practice's English). */
 export function PillToggle({ pressed, onChange, icon, children }: { pressed: boolean; onChange: (value: boolean) => void; icon: ReactNode; children: ReactNode }) {
   return (
     <button
@@ -210,7 +215,7 @@ export function PillToggle({ pressed, onChange, icon, children }: { pressed: boo
       aria-pressed={pressed}
       onClick={() => onChange(!pressed)}
       className={clsx(
-        'inline-flex h-8.5 items-center gap-1.5 rounded-full border px-3 text-small transition-colors',
+        'touch-target inline-flex h-(--control-sm) items-center gap-1.5 rounded-row border px-2.5 text-small transition-colors',
         pressed ? 'border-line-strong bg-field font-medium text-ink' : 'border-line text-muted hover:text-ink',
       )}
     >

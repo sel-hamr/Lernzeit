@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties } from 'react'
+import { Link } from 'react-router'
 import clsx from 'clsx'
-import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react'
+import { ArrowLeft, ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react'
 import { Logo } from '@/components/Logo'
 import { useMediaQuery } from '@/lib/browser'
 
@@ -16,6 +17,16 @@ const SLIDE_MS = 7000
 
 const roundButton =
   'flex size-10 items-center justify-center rounded-full border border-[#fff]/50 text-[#fff] backdrop-blur-sm transition-colors hover:bg-[#fff]/15'
+
+/** Back to the landing page. Not `/`, which shows the sign-in page to the installed app and after a session ended. */
+export function AboutLink({ className }: { className?: string }) {
+  return (
+    <Link to="/welcome" className={clsx('flex h-10 items-center gap-1.5 text-body font-medium transition-colors', className)}>
+      <ArrowLeft size={16} strokeWidth={1.8} aria-hidden />
+      About Lernzeit
+    </Link>
+  )
+}
 
 /** Full-screen photos that crossfade, with the proverbs over them. Phones get the bars and logo at the top instead of the buttons. */
 export function LoginSlides() {
@@ -70,8 +81,9 @@ export function LoginSlides() {
       <div className="flex min-h-70 min-w-0 flex-1 flex-col justify-between gap-6 bg-linear-to-t from-[#0c1412]/90 via-[#0c1412]/30 to-[#0c1412]/55 px-5 pt-[calc(14px+env(safe-area-inset-top))] pb-13 text-[#fff] lg:justify-end lg:gap-7 lg:to-[#0c1412]/5 lg:p-12">
         <div className="flex flex-col gap-2 lg:hidden">
           {bars}
-          <div className="-ml-2" style={{ '--logo-face': '#fff' } as CSSProperties}>
-            <Logo />
+          <div className="-ml-2 flex items-center justify-between" style={{ '--logo-face': '#fff' } as CSSProperties}>
+            <Logo large />
+            <AboutLink className="text-[#fff]" />
           </div>
         </div>
         <div key={index} className="flex max-w-160 animate-rise flex-col gap-1.5 [animation-duration:700ms] lg:gap-3">

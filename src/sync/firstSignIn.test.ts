@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getSettings, LernzeitDB } from '@/db/db'
 import { SYNC_TABLES, imageMeta } from '@lernzeit/core/sync'
 import type { Card, CardReview, Deck, Direction, ReviewLog, StoredImage, Topic } from '@lernzeit/core/types'
+import { signedIn } from '@/test/cloud'
 import { SYNC_HEADERS, createTestServer, type TestServer } from '@/test/syncServer'
 import { setFetch } from './api'
 import { stopSync, syncNow } from './engine'
@@ -44,13 +45,14 @@ async function snapshot(database: LernzeitDB) {
 
 const live = (tbl: string) => [...server.records.values()].filter((r) => r.tbl === tbl && !r.deleted)
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(1_000)
   server = createTestServer()
   setFetch(server.fetch)
   a = new LernzeitDB(`merge-a-${counter}`)
   b = new LernzeitDB(`merge-b-${counter++}`)
+  await Promise.all([signedIn(a, false), signedIn(b, false)])
 })
 
 afterEach(async () => {

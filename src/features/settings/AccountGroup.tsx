@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { KeyRound, LogOut, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
+import { LongList } from '@/components/ui/LongList'
 import { Chip, type ChipTone } from '@/components/ui/primitives'
 import { useFeedback } from '@/components/ui/feedback'
 import { db } from '@/db/db'
@@ -69,7 +70,7 @@ export function AccountGroup() {
     <Group
       id={ACCOUNT_ID}
       title="Account"
-      description="Your library syncs with your Lernzeit cloud. This browser keeps a copy, so it works offline too."
+      description="Your cards and progress are the same on every device. This browser keeps a copy, so it works offline too."
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-px">
@@ -119,7 +120,8 @@ function Devices() {
     listDevices().then(
       (list) => {
         if (!current) return
-        setDevices(list)
+        // This browser first, so it always shows.
+        setDevices([...list].sort((a, b) => Number(b.current) - Number(a.current)))
         setError(undefined)
       },
       (err: unknown) => current && setError(failureMessage(err)),
@@ -132,7 +134,7 @@ function Devices() {
   const remove = async (device: SignedInDevice) => {
     const ok = await confirm({
       title: `Remove ${device.name}?`,
-      body: 'It is signed out and has to sign in again to sync. Its own copy of the library stays on it.',
+      body: 'It is signed out and has to sign in again to sync. Its own copy of your cards stays on it.',
       confirmLabel: 'Remove',
       danger: true,
     })
@@ -146,25 +148,33 @@ function Devices() {
   }
 
   return (
-    <div className="flex flex-col border-t border-line pt-4">
-      <span className="pb-1 text-small font-medium">Signed in</span>
-      {error && <p className="py-2 text-small text-muted">{error}</p>}
-      {devices?.map((device) => (
-        <div key={device.id} className="flex items-center gap-3 border-t border-line py-3 first-of-type:border-t-0">
-          <div className="flex min-w-0 flex-1 flex-col gap-px">
-            <span className="flex items-center gap-2 truncate text-body">
-              {device.name}
-              {device.current && <Chip tone="sage">This browser</Chip>}
-            </span>
-            <span className="text-chip text-muted">Last used {timeAgo(device.lastUsedAt)}</span>
-          </div>
-          {!device.current && (
-            <Button size="sm" variant="ghost" onClick={() => void remove(device)}>
-              Remove
-            </Button>
+    <div className="flex flex-col gap-2 border-t border-line pt-4">
+      <span className=" text-small font-medium">Signed in</span>
+      {error && <p className="text-small text-muted">{error}</p>}
+      {devices && (
+        <LongList items={devices} title="Signed in" noun="device" labelOf={(device) => device.name}>
+          {(list) => (
+            <div className="flex flex-col">
+              {list.map((device) => (
+                <div key={device.id} className="flex items-center gap-3 border-t border-line py-3 first:border-t-0">
+                  <div className="flex min-w-0 flex-1 flex-col gap-px">
+                    <span className="flex items-center gap-2 truncate text-body">
+                      {device.name}
+                      {device.current && <Chip tone="sage">This browser</Chip>}
+                    </span>
+                    <span className="text-chip text-muted">Last used {timeAgo(device.lastUsedAt)}</span>
+                  </div>
+                  {!device.current && (
+                    <Button size="sm" variant="ghost" onClick={() => void remove(device)}>
+                      Remove
+                    </Button>
+                  )}
+                </div>
+              ))}
+            </div>
           )}
-        </div>
-      ))}
+        </LongList>
+      )}
     </div>
   )
 }

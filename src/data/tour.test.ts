@@ -39,7 +39,7 @@ describe('tour state', () => {
   })
 
   it('knows when there is nothing to practise or read', async () => {
-    expect(await getTourFacts(database)).toEqual({ language: 'de', cards: false, story: undefined, recall: true })
+    expect(await getTourFacts(database)).toEqual({ language: 'de', cards: false, story: undefined, notes: false, recall: true })
   })
 
   it('opens the story highest in the list that has word notes', async () => {
@@ -49,7 +49,7 @@ describe('tour state', () => {
       { ...base, id: 'new-plain', title: 'New', createdAt: 3 },
       { ...base, id: 'opened-noted', title: 'Opened', createdAt: 2, openedAt: 5, words: [{ word: 'Tag', note: { meaning: 'day' } }] },
     ] as never)
-    expect((await getTourFacts(database)).story).toBe('opened-noted')
+    expect(await getTourFacts(database)).toMatchObject({ story: 'opened-noted', notes: true })
   })
 
   it('falls back to the first story when none has notes', async () => {
@@ -58,7 +58,7 @@ describe('tour state', () => {
       { ...base, id: 'older', title: 'Older', createdAt: 1 },
       { ...base, id: 'newer', title: 'Newer', createdAt: 2 },
     ] as never)
-    expect((await getTourFacts(database)).story).toBe('newer')
+    expect(await getTourFacts(database)).toMatchObject({ story: 'newer', notes: false })
   })
 
   it('is about the current Learning language', async () => {

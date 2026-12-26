@@ -37,6 +37,9 @@ const hostNodes = (tree: unknown): HostNode[] => {
   return [node, ...(node.children ?? []).flatMap(hostNodes)]
 }
 
+/** All the text shown, in order. */
+const shownText = (tree: unknown): string => (typeof tree === 'string' ? tree : Array.isArray(tree) ? tree.map(shownText).join('') : tree ? shownText((tree as HostNode).children ?? []) : '')
+
 beforeEach(() => setSyncStatus({ state: 'idle' }))
 
 describe('Meaning', () => {
@@ -97,9 +100,21 @@ describe('Meaning', () => {
 describe('Inline in Arabic', () => {
   it('keeps bold English in Geist, isolated, and the Arabic around it in Naskh', async () => {
     await render(<Inline text="نستعمل **the** قبل الاسم." style={type.body} />)
-    const english = textNode('\u2066the\u2069')
+    expect(shownText(screen.toJSON())).toContain('\u2066the\u2069')
+    const english = textNode('the')
     expect(styleOf(english).fontFamily).toBe(fonts.semibold)
     expect(styleOf(textNode('نستعمل ')).fontFamily).toBe(fonts.arabic.regular)
+  })
+
+  it.each([
+    ['في السؤال: **Are** you a student?', 'Are you a student?'],
+    ['للنفي نضيف not: I am **not** tired.', 'I am not tired.'],
+  ])('keeps an English sentence with a bold word in one left-to-right run: %s', async (text, sentence) => {
+    await render(<Inline text={text} style={type.body} />)
+    // One isolate around the whole sentence: with one per piece, right to left turns their order around.
+    expect(shownText(screen.toJSON())).toContain(`\u2066${sentence}\u2069`)
+    const bold = screen.getAllByText(/^(Are|not)$/).at(-1)!
+    expect(styleOf(bold).fontFamily).toBe(fonts.semibold)
   })
 
   it('leaves text without Arabic as it was', async () => {

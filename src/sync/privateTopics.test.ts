@@ -6,6 +6,7 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LernzeitDB } from '@/db/db'
+import { signedIn } from '@/test/cloud'
 import { createTestServer, type TestServer } from '@/test/syncServer'
 import { createPrivateTopic, createTopic, deleteTopic, logManualSession, readTopics, updateTopic } from '@/data/topics'
 import { uniformGoals } from '@lernzeit/core/goals'
@@ -35,6 +36,7 @@ beforeEach(async () => {
   admin = new LernzeitDB(`private-admin-${counter}`)
   sam = new LernzeitDB(`private-sam-${counter}`)
   laptop = new LernzeitDB(`private-laptop-${counter++}`)
+  await Promise.all([signedIn(admin), signedIn(sam), signedIn(laptop)])
   await createTopic({ name: 'Deutsch', color: 'blue', goals: uniformGoals(30) }, admin)
   await sync(admin)
   await sync(sam)

@@ -1,7 +1,8 @@
 import { SELF } from 'cloudflare:test'
 import { env } from 'cloudflare:workers'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { adminStatements } from '../../scripts/cloud-owner-sql.ts'
+import { adminStatements, forgetTriesStatement } from '../../scripts/cloud-owner-sql.ts'
+import { emailHash } from '../src/email.ts'
 import { hashPassword } from '../src/password.ts'
 import { EMAIL, PASSWORD, deviceToken, login, seedOwner, seedUser } from './helpers.ts'
 
@@ -10,7 +11,7 @@ const NEW_PASSWORD = 'a new password 2'
 
 async function runCloudOwner(email: string, password: string, newId = 'new-admin'): Promise<void> {
   const stored = await hashPassword(password)
-  await env.DB.batch(adminStatements(email, stored, Date.now(), newId).map((sql) => env.DB.prepare(sql)))
+  await env.DB.batch([...adminStatements(email, stored, Date.now(), newId), forgetTriesStatement(await emailHash(email))].map((sql) => env.DB.prepare(sql)))
 }
 
 async function statusOf(token: string): Promise<unknown> {
@@ -46,6 +47,26 @@ describe('npm run cloud:owner', () => {
     expect((await login({ email: EMAIL, password: NEW_PASSWORD })).status).toBe(200)
     expect(await statusOf(sam)).toEqual({ signedIn: true, email: 'sam@example.com', role: 'admin' })
   })
+
+  it('lets them in at once from an address that had used up its tries for that email, and forgets no other email’s', async () => {
+    const tries = async (email: string, ip: string) => {
+      for (let attempt = 1; attempt <= 20; attempt++) {
+        await login({ email, password: 'wrong password' }, ip)
+        if (attempt % 10 === 0) await env.DB.prepare('DELETE FROM login_attempts').run()
+      }
+    }
+    const v4 = '198.51.100.7'
+    const v6 = '2001:db8:c:1::1'
+    await tries(EMAIL, v4)
+    await tries(EMAIL, v6)
+    await tries('sam@example.com', v4)
+    expect((await login({ email: EMAIL, password: PASSWORD }, v4)).status).toBe(429)
+
+    await runCloudOwner(EMAIL, NEW_PASSWORD)
+    expect((await login({ email: EMAIL, password: NEW_PASSWORD }, v4)).status).toBe(200)
+    expect((await login({ email: EMAIL, password: NEW_PASSWORD }, v6)).status).toBe(200)
+    expect((await login({ email: 'sam@example.com', password: PASSWORD }, v4)).status).toBe(429)
+  }, 30_000)
 
   it('keeps the User and their id, so their synced data stays theirs', async () => {
     await runCloudOwner(EMAIL, NEW_PASSWORD)

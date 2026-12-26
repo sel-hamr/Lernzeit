@@ -34,16 +34,20 @@ import {
 } from '@lernzeit/core/sync'
 import { count, listed } from '@lernzeit/core/text'
 import type { Settings, StoredImage } from '@lernzeit/core/types'
-import { getImage, pull, push, putImage } from './api'
+import { SignedOutError, getImage, pull, push, putImage } from './api'
 import { CURSOR_KEY, IMAGE_REFUSALS, MISSING_IMAGES_KEY, PUSH_REFUSALS, refusedBy, type MissingImage } from './engine'
 import { acceptablePulled, batchChanges, changeBytes, refusal, splitOnRefusal } from '@lernzeit/core/syncRules'
-import { applyRemote } from './outbox'
+import { applyRemote, rememberNewest } from './outbox'
+import { accountEmail, assertAccount } from './owner'
 import { readRole } from './role'
 
 /** `meta` key set once this browser's library is in the cloud. Until then the sync engine must not run. */
 export const MERGED_KEY = 'merged'
 
 export type MergeSummary = FoldResult['summary']
+
+/** How many images download at the same time. */
+const IMAGE_DOWNLOADS = 6
 
 const keyOf = (tbl: string, id: string) => `${tbl}/${id}`
 
@@ -73,6 +77,9 @@ interface Refused {
  * outbox unfolded.
  */
 export async function mergeIntoCloud(database: LernzeitDB = db, onStep?: (step: string) => void): Promise<MergeSummary> {
+  const email = await accountEmail(database)
+  // Signed out meanwhile: the session may still work (signing out offline), so do not ask the cloud.
+  if (email === undefined) throw new SignedOutError()
   // Theme, voice and reminders must not ride along in the shared settings the cloud may replace.
   await moveDeviceSettings(database)
 
@@ -112,7 +119,7 @@ export async function mergeIntoCloud(database: LernzeitDB = db, onStep?: (step: 
   }
 
   onStep?.('Saving')
-  await replaceLocal(database, cloud, finalCursor, downloaded, missing, refused, unconfirmed)
+  await replaceLocal(database, email, cloud, finalCursor, downloaded, missing, refused, unconfirmed)
   const mustWin = new Set(fold.mustWin.map(({ tbl, id }) => keyOf(tbl, id)))
   return { added: addedBy(sent, cloud, (key) => !liveBefore.has(key) || mustWin.has(key)), folded: fold.summary.folded }
 }
@@ -296,15 +303,20 @@ async function downloadImages(database: LernzeitDB, cloud: CloudState): Promise<
   const downloaded = new Map<string, Blob>()
   const missing = new Set<string>()
   const here = new Set(await database.images.toCollection().primaryKeys())
-  for (const change of cloud.values()) {
-    if (change.tbl !== 'images' || change.deleted || here.has(change.id)) continue
-    try {
-      downloaded.set(change.id, await getImage(change.id))
-    } catch (error) {
-      if (!refusedBy(error, [404])) throw error
-      missing.add(change.id)
+  const wanted = [...cloud.values()].filter((change) => change.tbl === 'images' && !change.deleted && !here.has(change.id))
+  // Several at a time: a new browser downloads them all, and one by one was most of the wait.
+  const next = wanted.values()
+  const worker = async () => {
+    for (const { id } of next) {
+      try {
+        downloaded.set(id, await getImage(id))
+      } catch (error) {
+        if (!refusedBy(error, [404])) throw error
+        missing.add(id)
+      }
     }
   }
+  await Promise.all(Array.from({ length: IMAGE_DOWNLOADS }, worker))
   return { downloaded, missing }
 }
 
@@ -317,6 +329,7 @@ async function downloadImages(database: LernzeitDB, cloud: CloudState): Promise<
  */
 function replaceLocal(
   database: LernzeitDB,
+  email: string,
   cloud: CloudState,
   cursor: string,
   downloaded: Map<string, Blob>,
@@ -325,6 +338,8 @@ function replaceLocal(
   unconfirmed: Upload[],
 ): Promise<void> {
   return applyRemote(database, async () => {
+    await assertAccount(database, email)
+    await rememberNewest(database, cloud.values())
     const live = [...cloud.values()].filter((change) => !change.deleted)
     const liveImages = live.filter((change) => change.tbl === 'images')
     const keptImages = new Set([

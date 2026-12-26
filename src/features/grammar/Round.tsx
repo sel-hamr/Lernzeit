@@ -4,7 +4,7 @@ import clsx from 'clsx'
 import { ArrowRight, BookA, Check, Delete, Lightbulb, MessageCircle, Volume2, X } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { LetterButtons } from '@/components/LetterButtons'
-import { EmptyState, Kbd } from '@/components/ui/primitives'
+import { Chip, EmptyState, Kbd } from '@/components/ui/primitives'
 import { CardImage } from '@/components/CardImage'
 import { Diff } from '@/components/Diff'
 import { CardGerman } from '@/components/GermanWord'
@@ -16,7 +16,7 @@ import { useActiveStudyTime, useStudyTopicId, type ActiveRun } from '@/data/stud
 import { recordGrammarTime } from '@/data/timer'
 import type { Card, Gender, GrammarTopic } from '@lernzeit/core/types'
 import { isTypingTarget } from '@/lib/browser'
-import { asksWordForm, drillPlaceholder, drillTenseLabel, genderPrompt, personLabel, requeue, WORD_FORM_ASK, type DrillResult } from '@lernzeit/core/drills'
+import { asksWordForm, drillPlaceholder, drillTenseLabel, genderPrompt, personLabel, WORD_FORM_ASK, type DrillResult } from '@lernzeit/core/drills'
 import type { LanguageCode } from '@lernzeit/core/languages'
 import {
   askClaudePrompt,
@@ -25,6 +25,8 @@ import {
   EXERCISE_KIND,
   filledSentence,
   questionKey,
+  repeatMissed,
+  roundProgress,
   spokenQuestion,
   type ExerciseQuestion,
   type RoundItem,
@@ -88,6 +90,8 @@ export interface RoundProps {
   cards: Map<string, Card>
   /** Show which topic each exercise is from (in a review). */
   showTopic?: boolean
+  /** The topic the round is about. An exercise from another one is marked as a repeat. */
+  mainTopicId?: string
   /** Names the study session, e.g. the topic's title. */
   timeId: string
   timeTitle: string
@@ -98,7 +102,7 @@ export interface RoundProps {
 }
 
 /** A practice or review round: one question at a time, wrong answers come back, a summary at the end. */
-export function Round({ title, exit, exitLabel, initial, topics, cards, showTopic, timeId, timeTitle, empty, summary, onAgain }: RoundProps) {
+export function Round({ title, exit, exitLabel, initial, topics, cards, showTopic, mainTopicId, timeId, timeTitle, empty, summary, onAgain }: RoundProps) {
   const learning = useLearningText()
   const { code } = useLanguage()
   const navigate = useNavigate()
@@ -148,7 +152,7 @@ export function Round({ title, exit, exitLabel, initial, topics, cards, showTopi
       setResult(checked)
       setGiven(value)
       if (item.attempt === 0) setFirstTry((m) => new Map(m).set(questionKey(question), { question, correct: checked.correct }))
-      if (!checked.correct) setItems((list) => requeue(list, at))
+      if (!checked.correct) setItems((list) => repeatMissed(list, at))
       if (question.kind === 'exercise') void saveExerciseAnswer(question.topicId, question.exerciseId, checked.correct)
       else void saveDrillAnswer(question.cardId, question.kind, checked.correct)
       if (settings.autoPlayAudio) autoSay(spoken)
@@ -230,9 +234,11 @@ export function Round({ title, exit, exitLabel, initial, topics, cards, showTopi
     )
   }
 
+  const progress = roundProgress(items, result ? at + 1 : at)
+  const isRepeat = !!mainTopicId && question.kind === 'exercise' && question.topicId !== mainTopicId
   const label =
     question.kind === 'exercise'
-      ? [EXERCISE_KIND[question.form.type], showTopic && topic?.title].filter(Boolean).join(' · ')
+      ? [EXERCISE_KIND[question.form.type], (showTopic || isRepeat) && topic?.title].filter(Boolean).join(' · ')
       : question.kind === 'verbs'
         ? `Your verbs · ${drillTenseLabel(code, question.tense)}`
         : <>
@@ -240,11 +246,14 @@ export function Round({ title, exit, exitLabel, initial, topics, cards, showTopi
           </>
 
   return (
-    <Shell title={title} exit={exit} progress={at / items.length} position={`${at + 1} / ${items.length}`}>
+    <Shell title={title} exit={exit} progress={progress.done / progress.total} position={positionText(progress)}>
       <article key={`${questionKey(question)}:${at}`} className="flex animate-flip-in flex-col items-center gap-4 rounded-flash border border-line bg-main p-3 pb-6 text-center shadow-panel sm:p-4 sm:pb-7">
         <div className="flex w-full items-center justify-between gap-3 px-1 text-chip text-muted">
-          <span {...learning} className="min-w-0 truncate">
-            {label}
+          <span className="flex min-w-0 items-center gap-2">
+            {isRepeat && <Chip tone="soft">Repeat</Chip>}
+            <span {...learning} className="min-w-0 truncate">
+              {label}
+            </span>
           </span>
           <button
             type="button"
@@ -296,7 +305,7 @@ export function Round({ title, exit, exitLabel, initial, topics, cards, showTopi
               autoCapitalize="none"
               spellCheck={false}
               {...learning}
-              className="h-12 rounded-row border border-line-strong bg-main px-4 text-center text-[18px] outline-none transition-colors focus:border-sage-dot"
+              className="h-12 rounded-row border border-line-strong bg-main px-4 text-center text-[18px] outline-none transition-colors focus:border-accent"
             />
             <LetterButtons
               onLetter={(ch) => {
@@ -377,6 +386,11 @@ export function Round({ title, exit, exitLabel, initial, topics, cards, showTopi
       </div>
     </Shell>
   )
+}
+
+/** "3 of 8 done · 1 to try again": the number of questions never grows, whatever you miss. */
+function positionText({ total, done, toRepeat }: { total: number; done: number; toRepeat: number }): string {
+  return [`${done} of ${total} done`, toRepeat > 0 && `${toRepeat} to try again`].filter(Boolean).join(' · ')
 }
 
 function placeholderOf(question: RoundQuestion, language: LanguageCode): string {
@@ -575,12 +589,13 @@ function CardPrompt({ question, card, answered }: { question: Exclude<RoundQuest
   )
 }
 
-/** What a wrong answer was: nothing, the wrong word, the wrong choice, or just not quite right. */
+/** What a wrong answer was: nothing, the wrong word, or not quite right. A wrong choice is told the right one. */
 function wrongLabel(question: RoundQuestion, given: string | null): string {
   if (!given?.trim()) return 'The answer'
   if (question.kind === 'exercise' && question.form.type === 'mistake') return 'Not that word'
-  const picked = question.kind === 'gender' || (question.kind === 'exercise' && question.form.type === 'gap' && question.form.options)
-  return picked ? `Not ${given}` : 'Not quite'
+  if (question.kind === 'gender') return `Not quite: ${question.answer}`
+  if (question.kind === 'exercise' && question.form.type === 'gap' && question.form.options) return `Not quite: ${question.form.answers[0]}`
+  return 'Not quite'
 }
 
 function Feedback({ question, result, given, typed }: { question: RoundQuestion; result: DrillResult; given: string | null; typed: string }) {
@@ -652,7 +667,7 @@ function Explain({ question, topic, given, correct }: { question: ExerciseQuesti
         </p>
       )}
       {href && (
-        <a href={href} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 self-start text-small font-medium text-sage-ink hover:text-ink">
+        <a href={href} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 self-start text-small font-medium text-accent-ink hover:text-ink">
           <MessageCircle size={14} strokeWidth={1.8} />
           {correct ? 'Ask Claude for more examples' : 'Ask Claude why'}
         </a>
@@ -672,7 +687,8 @@ function Shell({ title, exit, progress, position, children }: { title: string; e
         <span {...learning} className="min-w-0 truncate text-small font-medium">
           {title}
         </span>
-        <span className="min-w-12 text-right text-small text-muted tabular-nums">{position}</span>
+        {/* As wide as End, so the title stays in the middle. */}
+        <span aria-hidden className="w-12 shrink-0" />
       </div>
       <div
         className="h-1 overflow-hidden rounded-full bg-track"
@@ -684,6 +700,7 @@ function Shell({ title, exit, progress, position, children }: { title: string; e
       >
         <div className="h-full rounded-full bg-sage-bar transition-[width] duration-300" style={{ width: `${progress * 100}%` }} />
       </div>
+      {position && <p className="-mt-3 text-center text-small text-muted tabular-nums">{position}</p>}
       {children}
     </div>
   )

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Copy } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
+import { LongList } from '@/components/ui/LongList'
 import { Input } from '@/components/ui/form'
 import { useFeedback } from '@/components/ui/feedback'
 import { failureMessage } from '@/sync/account'
@@ -16,7 +17,7 @@ export function ClaudeGroup() {
   const { toast } = useFeedback()
   const { url, error } = useConnectorUrl()
   const shown = url ?? (error ? 'The address could not be loaded' : 'Loading…')
-  const command = `claude mcp add --transport http lernzeit ${url ?? '<connector address>'}`
+  const command = `claude mcp add --transport http lernzeit ${url ?? '<address>'}`
 
   const copy = async (text: string, what: string) => {
     try {
@@ -31,11 +32,11 @@ export function ClaudeGroup() {
     <Group
       id={CLAUDE_ID}
       title="Claude"
-      description="Connect Claude to your library. It adds cards, decks, stories and docs to your cloud, so it works from your phone too, with no computer running."
+      description="Claude is an AI assistant. Once connected, it can save sentences for you and add cards, stories and docs, if your account may change them."
     >
       <div className="flex flex-col gap-2">
         <label htmlFor="mcp-url" className="text-small font-medium">
-          Connector address
+          Lernzeit’s address for Claude
         </label>
         <div className="flex gap-2">
           <Input id="mcp-url" readOnly value={shown} spellCheck={false} onFocus={(e) => e.currentTarget.select()} className="min-w-0 flex-1" />
@@ -52,7 +53,7 @@ export function ClaudeGroup() {
           <span>Open Settings → Connectors → Add custom connector, paste the address, then sign in with your Lernzeit email and password.</span>
         </div>
         <div className="flex flex-col gap-1.5">
-          <span className="text-body font-medium text-ink">Claude Code</span>
+          <span className="text-body font-medium text-ink">Claude Code, for developers</span>
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <code className="min-w-0 max-w-full flex-1 overflow-x-auto rounded-row bg-field px-3 py-2 text-chip whitespace-nowrap">{command}</code>
             <Button size="sm" variant="soft" icon={<Copy size={15} strokeWidth={1.8} />} disabled={!url} onClick={() => void copy(command, 'Command')}>
@@ -108,7 +109,7 @@ function ConnectedApps() {
   const disconnect = async (app: ConnectedApp) => {
     const ok = await confirm({
       title: `Disconnect ${app.clientName}?`,
-      body: 'It can no longer reach your library. Connect it again, with your Lernzeit email and password, to let it back in. What it already saved stays.',
+      body: 'It can no longer reach Lernzeit. Connect it again, with your Lernzeit email and password, to let it back in. What it already saved stays.',
       confirmLabel: 'Disconnect',
       danger: true,
     })
@@ -122,21 +123,29 @@ function ConnectedApps() {
   }
 
   return (
-    <div className="flex flex-col border-t border-line pt-4">
-      <span className="pb-1 text-small font-medium">Connected apps</span>
-      {error && <p className="py-2 text-small text-muted">Connected apps could not be loaded. {error}</p>}
-      {!error && apps?.length === 0 && <p className="py-2 text-small text-muted">No AI apps connected yet.</p>}
-      {apps?.map((app) => (
-        <div key={app.id} className="flex items-center gap-3 border-t border-line py-3 first-of-type:border-t-0">
-          <div className="flex min-w-0 flex-1 flex-col gap-px">
-            <span className="truncate text-body">{app.clientName}</span>
-            <span className="text-chip text-muted">Connected {connectedOn(app.createdAt)}</span>
-          </div>
-          <Button size="sm" variant="ghost" onClick={() => void disconnect(app)}>
-            Disconnect
-          </Button>
-        </div>
-      ))}
+    <div className="flex flex-col gap-2 border-t border-line pt-4">
+      <span className=" text-small font-medium">Connected apps</span>
+      {error && <p className="text-small text-muted">Connected apps could not be loaded. {error}</p>}
+      {!error && apps?.length === 0 && <p className="text-small text-muted">No AI apps connected yet.</p>}
+      {apps && (
+        <LongList items={apps} title="Connected apps" noun="app" labelOf={(app) => app.clientName}>
+          {(list) => (
+            <div className="flex flex-col">
+              {list.map((app) => (
+                <div key={app.id} className="flex items-center gap-3 border-t border-line py-3 first:border-t-0">
+                  <div className="flex min-w-0 flex-1 flex-col gap-px">
+                    <span className="truncate text-body">{app.clientName}</span>
+                    <span className="text-chip text-muted">Connected {connectedOn(app.createdAt)}</span>
+                  </div>
+                  <Button size="sm" variant="ghost" onClick={() => void disconnect(app)}>
+                    Disconnect
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+        </LongList>
+      )}
     </div>
   )
 }

@@ -63,7 +63,7 @@ function AnswerEditor({ open, question, onClose }: EditorProps & { question: Que
     <Dialog
       open={open}
       onClose={onClose}
-      title="Your answer"
+      title="Your saved answer"
       description={question.question}
       footer={
         <>
@@ -188,7 +188,7 @@ function QuestionEditor({ open, question, set: startSet, onClose, onDeleted }: E
         <Field label="Your answer" htmlFor="question-mine" hint="Your real answer, about your life. This is the one you practise.">
           <Textarea id="question-mine" rows={2} value={myAnswer} onChange={(e) => setMyAnswer(e.target.value)} placeholder={examplesFit ? 'Ich bin Softwareentwickler.' : undefined} {...learning} />
         </Field>
-        <Field label="Suggested answer (optional)" htmlFor="question-suggested" hint="An example answer that shows the sentence pattern.">
+        <Field label="Example answer (optional)" htmlFor="question-suggested" hint="Shows how such a sentence is built.">
           <Textarea id="question-suggested" rows={2} value={suggested} onChange={(e) => setSuggested(e.target.value)} placeholder={examplesFit ? 'Ich arbeite als Lehrerin.' : undefined} {...learning} />
         </Field>
         <Field label="Useful words (optional)" htmlFor="question-words" hint="Separate them with commas. Practice offers them as hints, with the words of your answer.">

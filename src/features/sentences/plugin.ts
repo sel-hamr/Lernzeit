@@ -4,6 +4,7 @@ import { definePlugin } from '@/app/plugin'
 
 export const sentencesPlugin = definePlugin({
   id: 'sentences',
+  group: 'Learn',
   label: 'Sentences',
   short: 'Sentences',
   icon: TextQuote,

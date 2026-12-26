@@ -40,7 +40,7 @@ describe('Flashcards', () => {
   it('offers a Normal user practice and history, but no adding, editing or importing', async () => {
     const { cardId } = signedInAs('normal')
     await renderRouter(routes, { initialUrl: '/flashcards' })
-    expect(await screen.findByRole('button', { name: 'Practise all decks' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Extra practice: all decks' })).toBeTruthy()
     await fireEvent.press(screen.getByRole('button', { name: 'More' }))
     expect(await screen.findByRole('button', { name: 'Practice days' })).toBeTruthy()
     expect(button('Practice history')).toBeTruthy()

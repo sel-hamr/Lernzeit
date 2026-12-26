@@ -8,10 +8,10 @@ import { useTheme } from '../theme'
 import { Button, Tile } from '../ui'
 
 const tourSteps = (language: string) => [
-  { title: 'Today', text: 'Your daily goals and the time you studied. Each topic has a goal per weekday, and a bar fills as you study.' },
-  { title: 'Cards', text: `Your ${language} flashcards by deck. Tap Practise to go through a deck: show the answer, then rate it Again, Hard, Good or Easy. Add cards from the ⋯ menu.` },
+  { title: 'Today', text: 'Your plan for the day, in short steps: review your words, read a story, practise grammar and answer questions. The big button is always the next step. Your daily goals and the time you studied are here too.' },
+  { title: 'Cards', text: `Your ${language} flashcards by deck. Review today’s words asks what is due, with a few new words. Extra practice asks more, due or not. Guess, show the answer, then say how well you knew it.` },
   { title: 'Timer', text: 'Pick a topic and start a countdown, pomodoro or free timer. It keeps running when the app is closed and rings when the time is up.' },
-  { title: 'Menu', text: 'The Menu button at the right end of the bottom bar holds Grammar, Questions, Docs and Settings. Settings has topics, goals, reminders, backup and this walkthrough.' },
+  { title: 'Menu', text: 'The Menu button at the right end of the bottom bar holds Grammar, Sentences, Questions, Docs and Settings. Settings has topics, goals, reminders, backup and this walkthrough.' },
 ]
 
 /** Whether the walkthrough should show: it is pending, or this phone has data from before it existed and has not seen it. */

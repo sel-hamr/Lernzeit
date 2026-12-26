@@ -40,7 +40,15 @@ export function adminStatements(email: string, stored: StoredPassword, now: numb
 }
 
 /**
- * Everything `npm run cloud:owner` runs: the Starters for an empty Library first, while there is no
+ * Clears the failed sign-ins counted for the email with this hash (`emailHash`), from every address, as an
+ * Admin's password reset does (worker/src/rateLimit.ts `forgetEmailTries`): the new password works at once.
+ */
+export function forgetTriesStatement(hash: string): string {
+  return `DELETE FROM oauth_hits WHERE bucket = 'sign-in-email' AND substr(ip, 1, ${hash.length + 1}) = ${sqlString(`${hash} `)}`
+}
+
+/**
+ * What `npm run cloud:owner` runs, but `forgetTriesStatement`: the Starters for an empty Library first, while there is no
  * User yet, then the Admin. `others` are added only while the German `starter` is being set up.
  */
 export function cloudOwnerStatements(email: string, stored: StoredPassword, now: number, newId: string, starter: StarterFile, others: StarterFile[] = []): string[] {

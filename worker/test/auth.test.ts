@@ -188,6 +188,80 @@ describe('sign-in', () => {
     expect((await login({ email: EMAIL, password: PASSWORD }, ip)).status).toBe(429)
   })
 
+  it('an IPv6 network counts as one address, whichever of its addresses each try comes from', async () => {
+    for (let attempt = 1; attempt <= 10; attempt++) {
+      expect((await login({ email: EMAIL, password: 'wrong password' }, `2001:db8:1:2::${attempt.toString(16)}`)).status).toBe(401)
+    }
+    expect((await login({ email: EMAIL, password: PASSWORD }, '2001:0DB8:0001:0002:ffff::1')).status).toBe(429)
+    expect((await login({ email: EMAIL, password: PASSWORD }, '2001:db8:1:3::1')).status).toBe(200)
+  })
+
+  /** Moves the failed tries of every address out of its 15 minutes, as time would. */
+  const fifteenMinutesLater = () => env.DB.prepare('UPDATE login_attempts SET at = at - 900000').run()
+
+  it('nobody can lock a User out: however many tries others fail for their email, they sign in from their own address', async () => {
+    const stranger = freshIp()
+    for (let round = 0; round < 4; round++) {
+      for (let attempt = 1; attempt <= 10; attempt++) await login({ email: EMAIL, password: 'wrong password' }, stranger)
+      await fifteenMinutesLater()
+    }
+    for (let attempt = 1; attempt <= 40; attempt++) await login({ email: EMAIL, password: 'wrong password' })
+    expect((await login({ email: EMAIL, password: PASSWORD })).status).toBe(200)
+  }, 30_000)
+
+  it('one address gets 20 failed tries an hour for one email, known or not, and can still sign in as another User', async () => {
+    await seedUser({ id: 'sam', email: 'sam@example.com', role: 'normal' })
+    for (const email of [EMAIL, 'nobody@example.com']) {
+      const ip = freshIp()
+      for (let attempt = 1; attempt <= 20; attempt++) {
+        expect((await login({ email: attempt % 2 ? email : ` ${email.toUpperCase()}`, password: 'wrong password' }, ip)).status).toBe(401)
+        if (attempt % 10 === 0) await fifteenMinutesLater()
+      }
+      const blocked = await login({ email, password: PASSWORD }, ip)
+      expect(blocked.status).toBe(429)
+      expect(await blocked.json()).toEqual({ error: 'Too many attempts for this email. Try again in an hour.' })
+      expect((await login({ email: 'sam@example.com', password: PASSWORD }, ip)).status).toBe(200)
+    }
+    // The table keeps no email.
+    const { results } = await env.DB.prepare("SELECT ip FROM oauth_hits WHERE bucket = 'sign-in-email'").all<{ ip: string }>()
+    expect(results).toHaveLength(40)
+    expect(results.some(({ ip }) => ip.includes('@'))).toBe(false)
+  }, 30_000)
+
+  it('one IPv6 /48 gets 60 failed tries an hour for one email, whichever of its networks they come from; other networks are not held up', async () => {
+    const from = (network: string, n: number) => `2001:db8:${network}:${n.toString(16)}::1`
+    for (let n = 1; n <= 60; n++) expect((await login({ email: EMAIL, password: 'wrong password' }, from('a', n))).status).toBe(401)
+    const blocked = await login({ email: EMAIL, password: PASSWORD }, from('a', 61))
+    expect(blocked.status).toBe(429)
+    expect(await blocked.json()).toEqual({ error: 'Too many attempts for this email. Try again in an hour.' })
+    expect((await login({ email: EMAIL, password: PASSWORD }, from('b', 1))).status).toBe(200)
+    expect((await login({ email: EMAIL, password: PASSWORD })).status).toBe(200)
+    // Another User in the same /48 signs in, as often as they like.
+    await seedUser({ id: 'sam', email: 'sam@example.com', role: 'normal' })
+    for (let n = 1; n <= 62; n++) expect((await login({ email: 'sam@example.com', password: PASSWORD }, from('a', 100))).status).toBe(200)
+  }, 30_000)
+
+  it('a sign-in that works, and a password an Admin resets, clear the failed tries for that email', async () => {
+    await seedUser({ id: 'sam', email: 'sam@example.com', role: 'normal' })
+    const ip = freshIp()
+    const fail = async (tries: number) => {
+      for (let attempt = 1; attempt <= tries; attempt++) await login({ email: 'sam@example.com', password: 'wrong password' }, ip)
+      await fifteenMinutesLater()
+    }
+    const count = async () => (await env.DB.prepare("SELECT COUNT(*) AS n FROM oauth_hits WHERE bucket = 'sign-in-email'").first<{ n: number }>())?.n
+    await fail(8)
+    expect((await login({ email: 'sam@example.com', password: PASSWORD }, ip)).status).toBe(200)
+    expect(await count()).toBe(0)
+
+    await fail(10)
+    await fail(10)
+    expect((await login({ email: 'sam@example.com', password: PASSWORD }, ip)).status).toBe(429)
+    const admin = sessionCookie(await login({ email: EMAIL, password: PASSWORD }))
+    const reset = await SELF.fetch('https://x/api/users/sam/password', { method: 'POST', headers: { Cookie: admin, 'Content-Type': 'application/json' }, body: JSON.stringify({ password: 'a new password' }) })
+    expect(reset.status).toBe(204)
+    expect((await login({ email: 'sam@example.com', password: 'a new password' }, ip)).status).toBe(200)
+  }, 30_000)
+
   it('successful logins do not count toward the limit', async () => {
     const ip = freshIp()
     for (let attempt = 1; attempt <= 12; attempt++) {

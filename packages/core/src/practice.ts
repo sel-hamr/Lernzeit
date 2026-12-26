@@ -12,6 +12,13 @@ export interface ReviewPlan {
   deckIds: string[]
   directions: Direction[]
   scope: 'due' | 'all'
+  /** The most questions a round of every card holds; left out, it asks them all. */
+  size?: number
+}
+
+/** The lengths Extra practice offers for `total` questions, shortest first and `total` itself last. The first is the default. */
+export function roundSizes(total: number): number[] {
+  return [...[20, 50].filter((size) => size < total), total]
 }
 
 const isDirection = (value: string): value is Direction => (ALL_DIRECTIONS as string[]).includes(value)
@@ -19,10 +26,12 @@ const isDirection = (value: string): value is Direction => (ALL_DIRECTIONS as st
 /** The plan in the review page's address. `deck=` is the older one-deck link. */
 export function readPlan(params: URLSearchParams): ReviewPlan {
   const list = (key: string) => (params.get(key) ?? '').split(',').filter(Boolean)
+  const size = Number(params.get('size'))
   return {
     deckIds: [...new Set([...list('decks'), ...list('deck')])],
     directions: [...new Set(list('dirs').filter(isDirection))],
     scope: params.get('cards') === 'all' ? 'all' : 'due',
+    ...(Number.isInteger(size) && size > 0 ? { size } : {}),
   }
 }
 
@@ -35,6 +44,7 @@ export function planHref(plan: ReviewPlan, available: Direction[]): string {
   if (plan.deckIds.length) params.set('decks', plan.deckIds.join(','))
   if (plan.directions.length && !available.every((d) => plan.directions.includes(d))) params.set('dirs', plan.directions.join(','))
   if (plan.scope === 'all') params.set('cards', 'all')
+  if (plan.size) params.set('size', String(plan.size))
   const query = params.toString().replaceAll('%2C', ',')
   return query ? `/flashcards/review?${query}` : '/flashcards/review'
 }
@@ -55,6 +65,14 @@ export type RoundRatings = Record<string, Grade>
 /** Records a rating. A card that comes back replaces its earlier one. */
 export function addRating(ratings: RoundRatings, reviewId: string, grade: Grade): RoundRatings {
   return { ...ratings, [reviewId]: grade }
+}
+
+/**
+ * The words to look at again after a round: rated Again or Hard at any time in it, each once, in the order
+ * they were missed. A better rating later in the round does not take a word off the list.
+ */
+export function addMissed(cardIds: string[], cardId: string, grade: Grade): string[] {
+  return grade > 2 || cardIds.includes(cardId) ? cardIds : [...cardIds, cardId]
 }
 
 /** How many cards stand at each rating. */

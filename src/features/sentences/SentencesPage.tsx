@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import clsx from 'clsx'
 import { ArrowLeft, ArrowRight, Ellipsis, Search, TextQuote, Trash2, Volume2 } from 'lucide-react'
-import { LanguageTabs } from '@/components/LanguageTabs'
+import { LanguageLink } from '@/components/LanguagePicker'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
 import { EmptyState, PageHeader, Section } from '@/components/ui/primitives'
 import { useFeedback } from '@/components/ui/feedback'
 import { KeepLanguage } from '@/app/learningLanguage'
 import { useFeatures } from '@/app/plugins'
+import { useCanEditLibrary } from '@/app/libraryAccess'
 import { useGrammarTopics, useLanguage, useLearningText, useMeaningText, useNow, useSentences, useSentenceStudies, useSettings } from '@/data/hooks'
 import { deleteSentence, markSentenceSeen } from '@/data/sentences'
 import { useActiveStudyTime, useStudyTopicId } from '@/data/studyTime'
@@ -17,12 +18,13 @@ import { useSay } from '@/components/useSay'
 import { WordPanel } from '@/features/stories/WordPanel'
 import { useVocabulary, type Vocabulary } from '@/features/stories/vocabulary'
 import { isTypingTarget, useMediaQuery } from '@/lib/browser'
-import { languageOf, type LanguageCode } from '@lernzeit/core/languages'
+import { languageOf } from '@lernzeit/core/languages'
 import type { Sentence, SentenceStudy } from '@lernzeit/core/types'
 import { annotate } from '@lernzeit/core/reader'
 import { matchesSentenceSearch, noSentencesText, seenLabel, sentenceOrder, sentencePieces, withArrivals } from '@lernzeit/core/sentences'
 import { count } from '@lernzeit/core/text'
 import { AddWithClaudeButton, ClaudeCheck } from './ClaudeCheck'
+import { EXAMPLE_SENTENCE } from './exampleSentence'
 import { SentenceNote, TopicLink, type TopicTitles } from './SentenceNote'
 import { Inline } from '@/features/grammar/RuleText'
 
@@ -30,20 +32,18 @@ import { Inline } from '@/features/grammar/RuleText'
 const WIDE = '(min-width: 1100px)'
 
 /**
- * Only the tabs here switch the page. A switch on another device leaves the open Sentence, and a word
+ * The page keeps the language it opened in. A switch on another device leaves the open Sentence, and a word
  * being added from it, where they are, and shows once the User comes back.
  */
 export default function SentencesPage() {
-  const current = useLanguage()
-  const [code, setCode] = useState(current.code)
   return (
-    <KeepLanguage key={code} language={code}>
-      <Sentences onSwitch={setCode} />
+    <KeepLanguage>
+      <Sentences />
     </KeepLanguage>
   )
 }
 
-function Sentences({ onSwitch }: { onSwitch: (code: LanguageCode) => void }) {
+function Sentences() {
   const language = useLanguage()
   const sentences = useSentences()
   const studies = useSentenceStudies()
@@ -53,22 +53,61 @@ function Sentences({ onSwitch }: { onSwitch: (code: LanguageCode) => void }) {
     <>
       <PageHeader
         title="Sentences"
-        subtitle={sentences?.length ? `${count(sentences.length, 'sentence')} · tap any word for its note` : undefined}
-        actions={<AddWithClaudeButton />}
+        subtitle={
+          <>
+            <LanguageLink />
+            {!!sentences?.length && ` · ${count(sentences.length, 'sentence')} · tap any word for its note`}
+          </>
+        }
+        actions={!!sentences?.length && <AddWithClaudeButton />}
       />
-      <LanguageTabs onSwitch={onSwitch} />
       {!loaded ? (
         <div className="h-60" aria-busy="true" />
       ) : sentences.length ? (
         <Study sentences={sentences} studies={studies} />
       ) : (
-        <div className="rounded-section border border-line">
-          <EmptyState icon={<TextQuote size={20} strokeWidth={1.6} />} title={`No ${language.name} sentences yet`} action={<ClaudeCheck />}>
-            {noSentencesText(language.code)}
+        <Section className="flex flex-wrap items-center gap-x-8 gap-y-4 p-5 sm:p-7">
+          <EmptyState icon={<TextQuote size={20} strokeWidth={1.6} />} title={`No ${language.name} sentences yet`} action={<ClaudeCheck />} className="min-w-0 flex-[1_1_280px]">
+            {noSentencesText(language.code)} Claude is an AI assistant with its own app and website.
           </EmptyState>
-        </div>
+          <Example />
+        </Section>
       )}
     </>
+  )
+}
+
+/** What a saved Sentence looks like, so the User knows what they get before connecting anything. */
+function Example() {
+  const learning = useLearningText()
+  const meaningText = useMeaningText()
+  const example = EXAMPLE_SENTENCE[useLanguage().code]
+  return (
+    <figure className="flex min-w-0 flex-[1.4_1_300px] flex-col gap-4 rounded-row border border-line bg-soft p-4 sm:p-5">
+      <figcaption className="text-chip text-muted">Example</figcaption>
+      <div className="flex flex-col gap-1">
+        <p {...learning} className="text-[20px] leading-snug font-medium text-pretty">
+          {example.text}
+        </p>
+        <p {...meaningText} className="w-fit text-body text-ink-2">
+          {example.translation}
+        </p>
+      </div>
+      <dl className="flex flex-col gap-3 border-t border-line pt-4">
+        {example.notes.map((note) => (
+          <div key={note.word} className="grid gap-x-4 gap-y-0.5 sm:grid-cols-[112px_1fr]">
+            <dt {...learning} className="text-body font-medium">
+              {note.word}
+            </dt>
+            <dd {...meaningText} className="w-fit text-small text-pretty text-ink-2">
+              <span className="font-medium text-sage-ink">{note.meaning}</span>
+              <br />
+              <Inline text={note.why} />
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </figure>
   )
 }
 
@@ -127,7 +166,7 @@ function Study({ sentences, studies }: { sentences: Sentence[]; studies: Sentenc
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
-        <label className="flex h-10 min-w-50 flex-1 items-center gap-2 rounded-img border border-line bg-main px-3 text-body text-muted transition-[border-color,box-shadow] hover:border-line-strong focus-within:border-sage-dot focus-within:ring-3 focus-within:ring-sage-dot/15">
+        <label className="flex h-(--control-md) min-w-50 flex-1 items-center gap-2 rounded-img border border-line bg-main px-3 text-body text-muted transition-[border-color,box-shadow] hover:border-line-strong focus-within:border-accent focus-within:ring-3 focus-within:ring-accent/15">
           <Search size={16} strokeWidth={1.8} aria-hidden />
           <input
             type="search"
@@ -206,6 +245,8 @@ function SentenceCard({
   const vocabulary = useVocabulary()
   const grammarTopics = useGrammarTopics()
   const features = useFeatures()
+  // Only those who change the Library add a word as a card.
+  const canEdit = useCanEditLibrary()
   const wide = useMediaQuery(WIDE)
   const [selected, setSelected] = useState<number>()
   // The note can be closed while its word stays selected, with its card beside the Sentence.
@@ -273,7 +314,7 @@ function SentenceCard({
                     className={clsx(
                       '-mx-px rounded-sm px-px leading-[1.35] transition-colors duration-150 hover:bg-field',
                       w.cardIds.length > 0 && 'underline decoration-muted decoration-dotted decoration-2 underline-offset-[6px]',
-                      isOn(w) && 'bg-sage outline-2 outline-offset-1 outline-sage-dot',
+                      isOn(w) && 'bg-sage outline-2 outline-offset-1 outline-accent',
                     )}
                   >
                     {w.text}
@@ -311,8 +352,8 @@ function SentenceCard({
 
         {note && word && !noteClosed && !cardOpen && (
           <SentenceNote word={word.text} note={note} topics={topics} onSpeak={say} onClose={closeNote}>
-            {!wide && (
-              <button type="button" onClick={() => setCardOpen(true)} className="text-small font-medium text-sage-ink hover:text-ink">
+            {!wide && (word.cardIds.length > 0 || canEdit) && (
+              <button type="button" onClick={() => setCardOpen(true)} className="text-small font-medium text-accent-ink hover:text-ink">
                 {word.cardIds.length ? 'Show card' : 'Add to a deck'}
               </button>
             )}

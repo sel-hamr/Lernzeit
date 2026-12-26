@@ -8,11 +8,11 @@ import { deckButtonLabel } from './labels'
 export type { DeckTab }
 
 const TAB_GAP = 2 // gap-0.5
-const PILL_PADDING = 8 // p-1 on both sides
+const BAR_PADDING = 4 // p-0.5 on both sides
 
 const tabClass = (active: boolean) =>
   clsx(
-    'flex h-8.5 shrink-0 items-center gap-1.5 rounded-[9px] px-3.5 text-small whitespace-nowrap transition-[background-color,color,box-shadow] duration-150',
+    'flex h-7 shrink-0 items-center gap-1.5 rounded-[6px] px-2.5 text-small whitespace-nowrap transition-[background-color,color,box-shadow] duration-150',
     active ? 'bg-main font-medium text-ink shadow-tab' : 'text-ink-2 hover:text-ink',
   )
 
@@ -50,7 +50,7 @@ export function DeckTabs({ tabs, value, onChange }: { tabs: DeckTab[]; value: st
       const items = [...measure.children] as HTMLElement[]
       const more = items.pop()!.offsetWidth
       const widths = items.map((el) => el.offsetWidth)
-      const available = bar.clientWidth - PILL_PADDING
+      const available = bar.clientWidth - BAR_PADDING
       setSize((prev) =>
         prev && prev.more === more && prev.available === available && prev.widths.length === widths.length && prev.widths.every((w, i) => w === widths[i])
           ? prev
@@ -87,14 +87,14 @@ export function DeckTabs({ tabs, value, onChange }: { tabs: DeckTab[]; value: st
         aria-expanded={phoneOpen}
         aria-label={`Deck: ${current.text}`}
         onClick={() => setPhoneOpen(true)}
-        className="flex h-10.5 w-full min-w-0 items-center gap-2 rounded-row bg-field px-3.5 text-small text-ink transition-colors hover:bg-track md:hidden"
+        className="flex h-(--control-md) w-full min-w-0 items-center gap-2 rounded-row bg-field px-3.5 text-small text-ink transition-colors hover:bg-track md:hidden"
       >
         <span className="min-w-0 truncate font-medium">{current.name}</span>
         <span className="shrink-0 text-chip text-muted tabular-nums">· {current.count}</span>
         <ChevronDown size={15} strokeWidth={1.8} aria-hidden className="ml-auto shrink-0 text-muted" />
       </button>
 
-      <div ref={barRef} role="tablist" aria-label="Decks" className="hidden w-full min-w-0 gap-0.5 overflow-hidden rounded-row bg-field p-1 md:flex">
+      <div ref={barRef} role="tablist" aria-label="Decks" className="hidden w-full min-w-0 gap-0.5 overflow-hidden rounded-row bg-field p-0.5 md:flex">
         {shown.map((i) => {
           const tab = tabs[i]
           return (

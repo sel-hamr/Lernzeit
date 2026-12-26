@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import clsx from 'clsx'
 import { ArrowRight, BookA, Check, ChevronRight, Plus, RotateCcw } from 'lucide-react'
-import { LanguageTabs } from '@/components/LanguageTabs'
+import { LanguageLink } from '@/components/LanguagePicker'
 import { Meaning } from '@/components/Meaning'
 import { Button } from '@/components/ui/Button'
 import { buttonClass } from '@/components/ui/buttonClass'
@@ -14,7 +14,7 @@ import type { ExerciseStat, GrammarTopic } from '@lernzeit/core/types'
 import { useStoredToggle } from '@/lib/browser'
 import { dueExercises, groupTopics, levelGroups, nextTopic, topicProgress, type TopicProgress } from '@lernzeit/core/grammar'
 import { count } from '@lernzeit/core/text'
-import { formatNextReview, MINUTE } from '@lernzeit/core/time'
+import { MINUTE } from '@lernzeit/core/time'
 import { practicePath, topicPath } from './paths'
 import { Inline } from './RuleText'
 import { TopicEditorDialog } from './TopicEditor'
@@ -34,7 +34,7 @@ function TopicRow({ topic, progress }: { topic: GrammarTopic; progress: TopicPro
             {topic.english && <Meaning text={topic.english} className="text-small text-muted" />}
           </span>
           {topic.summary && (
-            <span {...meaningText} className="text-small text-pretty text-muted">
+            <span {...meaningText} className="max-w-full self-start text-small text-pretty text-muted">
               <Inline text={topic.summary} />
             </span>
           )}
@@ -82,7 +82,7 @@ function StatusMark({ progress }: { progress: TopicProgress }) {
   )
 }
 
-/** The next topic on your path, and today's review. */
+/** The next topic on your path, and the review when exercises are due. */
 function Course({ topics, stats, progressOf }: { topics: GrammarTopic[]; stats: ExerciseStat[]; progressOf: (t: GrammarTopic) => TopicProgress }) {
   const learning = useLearningText()
   const navigate = useNavigate()
@@ -90,11 +90,10 @@ function Course({ topics, stats, progressOf }: { topics: GrammarTopic[]; stats: 
   const statsById = useMemo(() => new Map(stats.map((s) => [s.id, s])), [stats])
   const next = nextTopic(topics, statsById)
   const due = dueExercises(topics, stats, now).length
-  const nextDue = stats.length ? Math.min(...stats.map((s) => s.due ?? s.lastAt)) : undefined
   const progress = next && progressOf(next)
 
   return (
-    <div className="grid gap-3 md:grid-cols-[3fr_2fr]">
+    <div className={clsx('grid gap-3', due > 0 && 'md:grid-cols-[3fr_2fr]')}>
       <Section className="flex flex-col gap-3.5 px-5 py-5">
         <div className="text-small font-medium text-muted">{progress?.status === 'learning' ? 'Continue' : 'Next on your path'}</div>
         {next && progress ? (
@@ -136,30 +135,21 @@ function Course({ topics, stats, progressOf }: { topics: GrammarTopic[]; stats: 
         )}
       </Section>
 
-      <Section className="flex flex-col gap-3.5 px-5 py-5">
-        <div className="text-small font-medium text-muted">Review</div>
-        <div className="flex items-baseline gap-2">
-          <span className="text-[32px] leading-none font-semibold tabular-nums">{due}</span>
-          <span className="text-body text-muted">{due === 1 ? 'exercise due' : 'exercises due'}</span>
-        </div>
-        <p className="text-small text-pretty text-muted">
-          {due
-            ? 'Exercises come back days after you get them right, and soon after a mistake, so they stay learned.'
-            : nextDue
-              ? `Nothing due. The next one is due ${formatNextReview(nextDue, now).toLowerCase()}.`
-              : 'Practise a topic, and its exercises come back here to stay learned.'}
-        </p>
-        <Link
-          to="/grammar/review"
-          aria-disabled={!due}
-          tabIndex={due ? undefined : -1}
-          onClick={(e) => !due && e.preventDefault()}
-          className={clsx(buttonClass({ variant: due ? 'primary' : 'outline' }), 'mt-auto self-start', !due && 'pointer-events-none opacity-45')}
-        >
-          <RotateCcw size={15} strokeWidth={1.8} />
-          Start review
-        </Link>
-      </Section>
+      {due > 0 && (
+        <Section className="flex flex-col gap-3.5 px-5 py-5">
+          <div className="text-small font-medium text-muted">Review</div>
+          <div className="flex items-baseline gap-2">
+            <span className="text-[32px] leading-none font-semibold tabular-nums">{due}</span>
+            <span className="text-body text-muted">{due === 1 ? 'exercise due' : 'exercises due'}</span>
+          </div>
+          <p className="text-small text-pretty text-muted">Exercises come back days after you get them right, and soon after a mistake.</p>
+          {/* The page's main button is the topic's, while there is one to learn. */}
+          <Link to="/grammar/review" className={clsx(buttonClass({ variant: next ? 'outline' : 'primary' }), 'mt-auto self-start')}>
+            <RotateCcw size={15} strokeWidth={1.8} />
+            Start review
+          </Link>
+        </Section>
+      )}
     </div>
   )
 }
@@ -178,14 +168,22 @@ export default function GrammarPage() {
   const progressOf = (t: GrammarTopic) => progress.get(t.id) ?? topicProgress(t, statsById)
   const groups = useMemo(() => (bySection ? groupTopics(topics ?? []) : levelGroups(topics ?? [])), [topics, bySection])
 
-  const total = topics?.length ?? 0
+  // The page opens whole: cards that came in after the list would push it down.
+  if (!topics || !stats) return <div className="h-60" aria-busy="true" />
+
+  const total = topics.length
   const mastered = [...progress.values()].filter((p) => p.status === 'mastered').length
 
   return (
     <>
       <PageHeader
         title="Grammar"
-        subtitle={total ? `${mastered} of ${count(total, 'topic')} mastered` : undefined}
+        subtitle={
+          <>
+            <LanguageLink />
+            {total > 0 && ` · ${mastered} of ${count(total, 'topic')} mastered`}
+          </>
+        }
         actions={
           canEdit && (
             <Button variant="soft" icon={<Plus size={16} strokeWidth={1.8} />} onClick={() => setEditing(true)}>
@@ -195,9 +193,7 @@ export default function GrammarPage() {
         }
       />
 
-      <LanguageTabs />
-
-      {topics && !total ? (
+      {!total ? (
         <div className="rounded-section border border-line">
           <EmptyState
             icon={<BookA size={20} strokeWidth={1.6} />}
@@ -217,7 +213,7 @@ export default function GrammarPage() {
         </div>
       ) : (
         <>
-          {topics && stats && <Course topics={topics} stats={stats} progressOf={progressOf} />}
+          <Course topics={topics} stats={stats} progressOf={progressOf} />
 
           <Segmented
             label="Show topics"

@@ -7,7 +7,7 @@ import { DurationInput, Field, Input, Switch } from '@/components/ui/form'
 import { useFeedback } from '@/components/ui/feedback'
 import type { TopicColor, TopicWithGoal, WeekGoals } from '@lernzeit/core/types'
 import { createPrivateTopic, createTopic, deleteTopic, updateTopic } from '@/data/topics'
-import { useTopics } from '@/data/hooks'
+import { useLanguage, useTopics } from '@/data/hooks'
 import { nextTopicColor, TOPIC_COLOR_NAME, TOPIC_COLORS, topicVars } from '@/lib/colors'
 import { uniformGoals } from '@lernzeit/core/goals'
 import { WEEKDAY_LONG, WEEKDAYS } from '@lernzeit/core/time'
@@ -38,6 +38,7 @@ export function TopicDialog({ topicId, makePrivate = false, open, onClose }: { t
 
 function TopicForm({ topic, isPrivate, goalOnly, usedColors, onDone }: { topic?: TopicWithGoal; isPrivate: boolean; goalOnly: boolean; usedColors: TopicColor[]; onDone: () => void }) {
   const { toast, confirm } = useFeedback()
+  const language = useLanguage()
   const [name, setName] = useState(topic?.name ?? '')
   const [color, setColor] = useState<TopicColor>(topic?.color ?? nextTopicColor(usedColors))
   const [goals, setGoals] = useState<WeekGoals>(topic?.goalMinutes ?? uniformGoals(60))
@@ -93,7 +94,7 @@ function TopicForm({ topic, isPrivate, goalOnly, usedColors, onDone }: { topic?:
                 setName(e.target.value)
                 setError('')
               }}
-              placeholder="German"
+              placeholder={language.name}
               maxLength={40}
             />
           </Field>
@@ -122,7 +123,7 @@ function TopicForm({ topic, isPrivate, goalOnly, usedColors, onDone }: { topic?:
         </>
       )}
       <div className="flex flex-col gap-3 rounded-row bg-field px-4 py-3.5">
-        <Switch label="Different goal per weekday" description="For example more German on Saturdays." checked={perDay} onChange={setPerDay} />
+        <Switch label="Different goal per weekday" description="For example more on Saturdays." checked={perDay} onChange={setPerDay} />
         {perDay ? (
           <div className="flex flex-col gap-2 pt-1">
             {WEEKDAYS.map((d) => (

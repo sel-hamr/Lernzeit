@@ -9,10 +9,11 @@ import { Hono, type Context } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { createMiddleware } from 'hono/factory'
 import type { Role } from '@lernzeit/core/roles'
-import { normalEmail } from './email.ts'
+import { emailHash, normalEmail } from './email.ts'
 import type { AppEnv } from './env.ts'
 import { jsonFields, requireJson } from './http.ts'
 import { MAX_PASSWORD_LENGTH, PBKDF2_ITERATIONS, readNewPassword, verifyPassword, type StoredPassword } from './password.ts'
+import { EMAIL_LIMIT, EMAIL_NETWORK_LIMIT, countHit, forgetEmailTries, limitedAddress, widerNetwork } from './rateLimit.ts'
 import { setPassword } from './users.ts'
 
 export const SESSION_COOKIE = 'lz_session'
@@ -34,13 +35,13 @@ const MAX_TOKEN_LENGTH = 128
 const NO_USER: StoredPassword = { hash: 'A'.repeat(43) + '=', salt: 'A'.repeat(22) + '==', iterations: PBKDF2_ITERATIONS }
 
 export const TOO_MANY_ATTEMPTS = 'Too many attempts. Try again in 15 minutes.'
+const TOO_MANY_FOR_EMAIL = 'Too many attempts for this email. Try again in an hour.'
 const WRONG = { error: 'Wrong email or password' }
 const SIGNED_OUT = { error: 'Signed out' }
-const TOO_MANY = { error: TOO_MANY_ATTEMPTS }
 
-/** Where a sign-in attempt comes from, for the rate limit. */
+/** Where a request comes from, for the rate limits (an IPv6 address as its network, see limitedAddress). */
 export function clientIp(request: Request): string {
-  return request.headers.get('CF-Connecting-IP') ?? 'unknown'
+  return limitedAddress(request.headers.get('CF-Connecting-IP') ?? 'unknown')
 }
 
 export interface User {
@@ -68,9 +69,11 @@ export async function tooManyFailures(db: D1Database, ip: string): Promise<boole
 }
 
 export type PasswordCheck =
-  /** `forgetAttempt` takes this attempt off the rate limit again; run it with whatever the sign-in writes. */
-  | { ok: true; user: User; forgetAttempt: D1PreparedStatement }
-  | { ok: false; reason: 'wrong' | 'too_many' }
+  /** `forgetAttempt` takes this attempt off the rate limits again; run it with whatever the sign-in writes. */
+  | { ok: true; user: User; forgetAttempt: D1PreparedStatement[] }
+  | { ok: false; reason: 'wrong' }
+  /** `message` says how long to wait. */
+  | { ok: false; reason: 'too_many'; message: string }
 
 /**
  * Checks a password against a User (found by email, or by id when the page asks only for the
@@ -78,6 +81,9 @@ export type PasswordCheck =
  * the device sign-in and the OAuth authorize page all count against the same limit. The email is
  * taken as typed and read as it is stored (normalEmail); one that is not an address matches no
  * User, so it is a wrong try like any other.
+ *
+ * Failed tries also count per address and email together, whether or not the email has a User, at a
+ * slower limit (EMAIL_LIMIT), which the right password clears, and per IPv6 /48 and email (EMAIL_NETWORK_LIMIT).
  */
 export async function checkPassword(db: D1Database, ip: string, who: { email: string } | { id: string }, password: string): Promise<PasswordCheck> {
   const now = Date.now()
@@ -90,16 +96,37 @@ export async function checkPassword(db: D1Database, ip: string, who: { email: st
     db.prepare('SELECT COUNT(*) AS n FROM login_attempts WHERE ip = ?').bind(ip),
   ])
   const attempt = (inserted.results[0] as { id: number }).id
-  const forgetAttempt = db.prepare('DELETE FROM login_attempts WHERE rowid = ?').bind(attempt)
+  const forgetAddress = db.prepare('DELETE FROM login_attempts WHERE rowid = ?').bind(attempt)
   if ((counted.results[0] as { n: number }).n > MAX_FAILED_ATTEMPTS) {
-    await forgetAttempt.run()
-    return { ok: false, reason: 'too_many' }
+    await forgetAddress.run()
+    return { ok: false, reason: 'too_many', message: TOO_MANY_ATTEMPTS }
+  }
+  // Only the hash is kept: the table must not become a list of emails people tried.
+  const email = 'id' in who ? null : normalEmail(who.email)
+  const triesFor = 'id' in who ? `id:${who.id}` : email === null ? null : await emailHash(email)
+  const forgetAttempt = [forgetAddress]
+  if (triesFor !== null) {
+    const network = widerNetwork(ip)
+    const forgetTry = await countHit(db, EMAIL_LIMIT, `${triesFor} ${ip}`)
+    const forgetNetworkTry = forgetTry && network ? await countHit(db, EMAIL_NETWORK_LIMIT, `${triesFor} ${network}`) : undefined
+    if (!forgetTry || forgetNetworkTry === null) {
+      await db.batch(forgetTry ? [forgetAddress, forgetTry] : [forgetAddress])
+      return { ok: false, reason: 'too_many', message: TOO_MANY_FOR_EMAIL }
+    }
+    // Of the /48, which others share, only this try goes.
+    forgetAttempt.push(forgetEmailTries(db, `${triesFor} ${ip}`), ...(forgetNetworkTry ? [forgetNetworkTry] : []))
   }
 
   const user = await storedUser(db, who)
   const matches = password.length <= MAX_PASSWORD_LENGTH && (await verifyPassword(password, user ?? NO_USER))
   if (!user || !matches) return { ok: false, reason: 'wrong' }
   return { ok: true, user: { id: user.id, email: user.email, role: user.role, passwordSetAt: user.passwordSetAt }, forgetAttempt }
+}
+
+/** Clears the failed tries for the User's email from every address: an Admin gave them a new password, to use now. */
+export async function forgetFailedTries(db: D1Database, userId: string): Promise<void> {
+  const user = await db.prepare('SELECT email FROM users WHERE id = ?').bind(userId).first<{ email: string }>()
+  if (user) await forgetEmailTries(db, await emailHash(user.email)).run()
 }
 
 /** The User with their stored password, by id or by email as typed (none when it is not an address). */
@@ -187,7 +214,7 @@ auth.post('/login', requireJson, async (c) => {
 
   const db = c.env.DB
   const check = await checkPassword(db, clientIp(c.req.raw), { email: login.email }, login.password)
-  if (!check.ok) return check.reason === 'too_many' ? c.json(TOO_MANY, 429) : c.json(WRONG, 401)
+  if (!check.ok) return check.reason === 'too_many' ? c.json({ error: check.message }, 429) : c.json(WRONG, 401)
   const { user } = check
 
   const now = Date.now()
@@ -196,7 +223,7 @@ auth.post('/login', requireJson, async (c) => {
   const kind = login.device ? 'device' : 'web'
   const name = login.device ? login.device.name : 'Web browser'
   const statements = [
-    check.forgetAttempt,
+    ...check.forgetAttempt,
     db
       .prepare('INSERT INTO auth_tokens (token_hash, user_id, kind, name, created_at, last_used_at) VALUES (?, ?, ?, ?, ?, ?)')
       .bind(tokenHash, user.id, kind, name, now, now),
@@ -266,8 +293,8 @@ auth.post('/password', requireUser, requireJson, async (c) => {
 
   const db = c.env.DB
   const check = await checkPassword(db, clientIp(c.req.raw), { id: c.get('userId') }, current)
-  if (!check.ok) return check.reason === 'too_many' ? c.json(TOO_MANY, 429) : c.json({ error: 'The current password is wrong.' }, 403)
-  await check.forgetAttempt.run()
+  if (!check.ok) return check.reason === 'too_many' ? c.json({ error: check.message }, 429) : c.json({ error: 'The current password is wrong.' }, 403)
+  await db.batch(check.forgetAttempt)
   // requireUser found a session, so the request carries a token.
   await setPassword(db, check.user.id, next.password, await sha256Hex(presentedToken(c)!))
   return c.body(null, 204)

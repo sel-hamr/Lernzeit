@@ -128,7 +128,7 @@ function ThemeIdeas({ theme, onChange }: { theme: string; onChange: (theme: stri
 function ConnectionNote() {
   const connection = useClaudeConnection()
   const link = (text: string) => (
-    <Link to={`/settings#${CLAUDE_ID}`} className="font-medium text-sage-ink underline-offset-2 hover:underline">
+    <Link to={`/settings#${CLAUDE_ID}`} className="font-medium text-accent-ink underline-offset-2 hover:underline">
       {text}
     </Link>
   )
@@ -174,7 +174,7 @@ function PracticeWords({ words, pick, all, onShuffle, canShuffle }: { words: str
           )}
         </span>
         {canShuffle && (
-          <button type="button" onClick={onShuffle} className="flex items-center gap-1 text-small text-sage-ink transition-colors hover:text-ink">
+          <button type="button" onClick={onShuffle} className="flex items-center gap-1 text-small text-accent-ink transition-colors hover:text-ink">
             <Shuffle size={13} strokeWidth={2} aria-hidden />
             Other words
           </button>
@@ -194,7 +194,7 @@ function Step({ n, done, children }: { n: number; done?: boolean; children: Reac
         aria-hidden
         className={clsx(
           'flex size-6 shrink-0 items-center justify-center rounded-full text-chip font-semibold',
-          done ? 'bg-sage-dot text-on-dark' : 'bg-field text-ink-2',
+          done ? 'bg-accent text-on-accent' : 'bg-field text-ink-2',
         )}
       >
         {done ? <Check size={13} strokeWidth={2.5} /> : n}
@@ -330,7 +330,7 @@ function AiStoryForm({ onClose }: { onClose: () => void }) {
               aria-expanded={showPrompt}
               aria-controls="ai-prompt"
               onClick={() => setShowPrompt((v) => !v)}
-              className="flex items-center gap-1 text-small text-sage-ink transition-colors hover:text-ink"
+              className="flex items-center gap-1 text-small text-accent-ink transition-colors hover:text-ink"
             >
               {showPrompt ? 'Hide the prompt' : 'See the prompt'}
               <ChevronDown size={14} strokeWidth={2} aria-hidden className={clsx('transition-transform', showPrompt && 'rotate-180')} />

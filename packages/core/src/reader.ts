@@ -80,6 +80,58 @@ export function sentenceAt(paragraph: string, offset: number): string {
   return paragraph.trim()
 }
 
+/** The end of a sentence with its closing quotes: French and Arabic may write a space before », and Arabic asks with ؟. */
+const SENTENCE_BREAK_RE = /[.!?…؟]+(?:["'“”’)\]]|\s*»)*(?=\s|$)/gu
+/** A full stop that ends a title or a German date, not the sentence: Mr. Smith, Dr. Müller, am 3. Mai. */
+const ABBREVIATION_RE = /(?:^|[^\p{L}\d])(?:Mr|Mrs|Ms|Dr|Prof|St|M|Nr|\d{1,2})\.$/u
+/** Goes on with the sentence before it: „Hallo?“, sagte Anna / "Hello?" said Anna. */
+const CONTINUES_RE = /^[^\p{L}\d]*(?:\p{Ll}|[,;:–—])/u
+
+/** The sentences of a paragraph; a quote stays with its "said Anna". */
+export function splitSentences(paragraph: string): { text: string; start: number }[] {
+  const sentences: { text: string; start: number }[] = []
+  let start = 0
+  const add = (end: number) => {
+    const raw = paragraph.slice(start, end)
+    const text = raw.trim()
+    const previous = sentences.at(-1)
+    if (text && previous && CONTINUES_RE.test(text)) previous.text = paragraph.slice(previous.start, end).trim()
+    else if (text) sentences.push({ text, start: start + raw.indexOf(text) })
+    start = end
+  }
+  for (const match of paragraph.matchAll(SENTENCE_BREAK_RE)) {
+    const end = match.index + match[0].length
+    if (!ABBREVIATION_RE.test(paragraph.slice(start, end))) add(end)
+  }
+  add(paragraph.length)
+  return sentences
+}
+
+/** What the text around a word means: its sentence, or its whole paragraph when the sentences do not line up. */
+export interface PassageMeaning {
+  of: 'sentence' | 'paragraph'
+  text: string
+  translation: string
+}
+
+/** The meaning of the passage a word at `offset` stands in, from its paragraph's translation. */
+export function passageMeaning(paragraph: string, translation: string | undefined, offset: number): PassageMeaning | undefined {
+  if (!translation?.trim()) return undefined
+  const sentences = splitSentences(paragraph)
+  const translated = splitSentences(translation)
+  const at = sentences.findLastIndex((s) => s.start <= offset)
+  if (at === -1 || sentences.length !== translated.length) return { of: 'paragraph', text: paragraph, translation: translation.trim() }
+  return { of: 'sentence', text: sentences[at].text, translation: translated[at].text }
+}
+
+/** Where a word can be looked up in the Meaning language of its Learning language. */
+export function dictionaryLink(word: string, language: LanguageCode): { name: string; href: string } {
+  if (language === 'de') return { name: 'LEO', href: `https://dict.leo.org/englisch-deutsch/${encodeURIComponent(word)}` }
+  // Dictionaries have je and Anna, not "j'" and "Anna's".
+  const entry = joinedWords(lookupKey(word), language)[0] ?? word
+  return { name: 'WordReference', href: `https://www.wordreference.com/${language === 'fr' ? 'fren' : 'enar'}/${encodeURIComponent(entry)}` }
+}
+
 /* -------------------------------------------------------------- Forms ---- */
 
 /** Sentence cards longer than this ("Wie spät ist es jetzt?") are not looked for in stories. */
@@ -479,4 +531,15 @@ export function coverage(paragraphs: Piece[][], statusOf: (piece: Piece) => Word
     }
   }
   return result
+}
+
+/** How many different words of a text the User has not studied yet. The forms of one card count once. */
+export function countNewWords(paragraphs: Piece[][], statusOf: (piece: Piece) => WordStatus): number {
+  const words = new Set<string>()
+  for (const piece of paragraphs.flat()) {
+    if (!piece.words) continue
+    const status = statusOf(piece)
+    if (status === 'new' || status === 'unknown') words.add(piece.cardIds[0] ?? lookupKey(piece.text))
+  }
+  return words.size
 }

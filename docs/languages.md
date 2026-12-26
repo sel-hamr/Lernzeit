@@ -1,8 +1,8 @@
 # Learning languages
 
-> Status: the web and Android switch between the three languages ([issue 83](https://github.com/sel-hamr/Lernzeit/issues/83)). That covers how material knows its language, the switch and the pages that follow it, the first sign-in, backups, and apps that are not updated. Cards hold what each language needs, with the Kind picker in the editor and the rules in `packages/core/src/wordCards.ts`, typed answers are checked by their language's rules in `packages/core/src/answer.ts`, stories and Sentences are read by their language's words and forms, word notes follow their language, and grammar drills ask about French and English cards ([issue 84](https://github.com/sel-hamr/Lernzeit/issues/84)). Arabic meanings show from the right in Noto Naskh Arabic, with the helpers in `packages/core/src/meaning.ts` ([issue 85](https://github.com/sel-hamr/Lernzeit/issues/85), stage 1). Each language is read by a device voice of its own, chosen per language in `packages/core/src/voices.ts`, and Thorsten is gone (issue 85, stage 2). A User can pick an OpenRouter voice once the owner sets the key and voices ([cloud.md](cloud.md#openrouter-voices)), with the rules in `packages/core/src/openRouterVoices.ts` and the Worker's side in `worker/src/voices.ts` (issue 85, stage 3). Claude's tools name the language of what they add and read the current one, with neutral field names and the card rules of core ([mcp.md](mcp.md#learning-languages), [issue 86](https://github.com/sel-hamr/Lernzeit/issues/86), stage 1), and the guide, tool descriptions and prompts are written for each language (stage 2). The story prompt is one template filled in per language, each language has 16 theme ideas of its own beside 73 shared ones, the grammar page's "Ask Claude" and Sentences' "Add with Claude" name the current language, English is explained in simple Modern Standard Arabic, and the story form remembers its choices per language (stage 3). A CSV file imports into the current Learning language, with its rows checked by the card rules, and each Deck of a card pack carries its language, in `packages/core/src/csv.ts` and `packages/core/src/cardPack.ts` (stage 4). The French and English Starters are finished files, `public/starter/french.json` and `public/starter/english.json`, held to `create_cards`' rules by `scripts/starters.test.ts`, with review tables for the owner in [starters/](starters/) ([issue 87](https://github.com/sel-hamr/Lernzeit/issues/87), stages 1 and 2). `npm run cloud:starter -- fr` (or `en`) adds a Starter to a Library that has others, and `cloud:owner` puts all three in a new one ([cloud.md](cloud.md#add-the-french-or-english-starter), stage 3). The pages that described German only now name French and English (stage 4). What is left is the owner's release, in [the order below](#apps-that-are-not-updated-and-shipping): merging the branch, testing the new APK against a local Worker, deploying the Worker and the web app, installing the APK on every phone, then running `cloud:starter` for French and English.
+> Status: the web and Android switch between the three languages ([issue 83](https://github.com/sel-hamr/Lernzeit/issues/83)). That covers how material knows its language, the switch and the pages that follow it, the first sign-in, backups, and apps that are not updated. Cards hold what each language needs, with the Kind picker in the editor and the rules in `packages/core/src/wordCards.ts`, typed answers are checked by their language's rules in `packages/core/src/answer.ts`, stories and Sentences are read by their language's words and forms, word notes follow their language, and grammar drills ask about French and English cards ([issue 84](https://github.com/sel-hamr/Lernzeit/issues/84)). Arabic meanings show from the right in Noto Naskh Arabic, with the helpers in `packages/core/src/meaning.ts` ([issue 85](https://github.com/sel-hamr/Lernzeit/issues/85), stage 1). Each language is read by a device voice of its own, chosen per language in `packages/core/src/voices.ts`, and Thorsten is gone (issue 85, stage 2). A User can pick an OpenRouter voice once the owner sets the key and voices ([cloud.md](cloud.md#openrouter-voices)), with the rules in `packages/core/src/openRouterVoices.ts` and the Worker's side in `worker/src/voices.ts` (issue 85, stage 3). Claude's tools name the language of what they add and read the current one, with neutral field names and the card rules of core ([mcp.md](mcp.md#learning-languages), [issue 86](https://github.com/sel-hamr/Lernzeit/issues/86), stage 1), and the guide, tool descriptions and prompts are written for each language (stage 2). The story prompt is one template filled in per language, each language has 16 theme ideas of its own beside 73 shared ones, the grammar page's "Ask Claude" and Sentences' "Add with Claude" name the current language, English is explained in simple Modern Standard Arabic, and the story form remembers its choices per language (stage 3). A CSV file imports into the current Learning language, with its rows checked by the card rules, and each Deck of a card pack carries its language, in `packages/core/src/csv.ts` and `packages/core/src/cardPack.ts` (stage 4). The French and English Starters are finished files, `public/starter/french.json` and `public/starter/english.json`, held to `create_cards`' rules by `scripts/starters.test.ts`, with review tables for the owner in [starters/](starters/) ([issue 87](https://github.com/sel-hamr/Lernzeit/issues/87), stages 1 and 2). `npm run cloud:starter -- fr` (or `en`, `de`) adds the new records of a Starter to a Library that has others, and `cloud:owner` puts all three in a new one ([cloud.md](cloud.md#add-a-starters-new-records), stage 3). The pages that described German only now name French and English (stage 4). What is left is the owner's release, in [the order below](#apps-that-are-not-updated-and-shipping): merging the branch, testing the new APK against a local Worker, deploying the Worker and the web app, installing the APK on every phone, then running `cloud:starter` for French and English.
 
-Learn German, French and English in one Lernzeit, with one login and one shared Library. You see one **Learning language** at a time and switch between them with tabs. Switching changes the material you see and keeps your **Progress** in every language.
+Learn German, French and English in one Lernzeit, with one login and one shared Library. You see one **Learning language** at a time and switch between them in Settings (on Android, with tabs). Switching changes the material you see and keeps your **Progress** in every language.
 
 | Learning language | Code | Meaning language | Voice |
 |---|---|---|---|
@@ -30,8 +30,8 @@ Every decision here was made in a ticket of [Wayfinder: Several Learning languag
 
 | Follows it | Stays the same |
 |---|---|
-| Flashcards, stories, Questions, grammar, Sentences, Practice days | Tasks, Docs, all Topics |
-| Card stats, the word of the day, Android's "Your decks" | Goals, study time, streaks, reminders, the timer |
+| Flashcards, stories, Questions, grammar, Sentences, Practice days, [Train](training.md) | Tasks, Docs, all Topics |
+| Card stats, the word of the day, the streak on the web's Today, Android's "Your decks" | Goals, study time, History's and Android's streaks, reminders, the timer |
 
 ## The switch
 
@@ -42,10 +42,14 @@ Flashcards
 [ German ]  French   English
 ```
 
-**Where the tabs are**
+**Where you switch on the web**
+
+In **Settings → Learning language**, and nowhere else. Flashcards, Grammar, Stories, Sentences, Questions and Today's plan name the language under or in their title, and that name leads to the setting. Settings lists the first decks of the language, and all of them in a drawer (as it does every long list there: topics, features, Users, signed-in browsers and connected apps). There are no tabs on the pages.
+
+**Where the tabs are on Android**
 
 - **Flashcards, Grammar, Stories, Sentences and Questions:** under the page's title, which stays "Flashcards".
-- **Today:** above the parts that follow the switch, not at the top of the page.
+- **Today:** in the head of the day plan ("Your German today"), which follows the switch. So does the word of the day.
 - **History:** on the Flashcards box, the only part there that follows it.
 - **Nowhere else:** not in the sidebar, header, bottom bar or menu, nor on Focus timer, Board, Docs, an open story or grammar topic, or a Practice round.
 
@@ -71,11 +75,11 @@ The app does not open without signing in, on the web or Android. A new User is a
 │  What do you want to learn?                  │
 │                                              │
 │  German    Explained in English              │
-│            898 cards, 107 stories            │
+│            1163 cards, 115 stories           │
 │  French    Explained in English              │
-│            145 cards, 5 stories              │
+│            885 cards, 13 stories             │
 │  English   Explained in Arabic               │
-│            No material yet                   │
+│            877 cards, 13 stories             │
 │                                              │
 │  You can switch any time.                    │
 └──────────────────────────────────────────────┘
@@ -87,7 +91,7 @@ The app does not open without signing in, on the web or Android. A new User is a
 - It does not ask for a Goal: a Goal belongs to a Topic, and a Topic has no language.
 - **Who sees it:** a User with no current Learning language saved and no Progress from studying (ratings, answers, study time), checked after the first sync. The choice syncs, so another device does not ask again. Nothing in the Library counts, nor do Sentences and Tasks, so Claude can add material before the pick. Study time that Claude logs for the User does count.
 - **When the cloud cannot say** (offline, an error, an app that needs an update, or a first merge that was put off), the app opens in German and the next start asks. It never takes away an app that is already open. A User who has picked or studied on the device never waits for the sync.
-- The app then opens on Today. On the web the tour starts by itself, once. Android's walkthrough shows once per phone, as today. Where the tour names German, it names the chosen language.
+- The app then opens on Today. On the web a short tour of 5 stops starts by itself, once; the full one is in Settings. Android's walkthrough shows once per phone, as today. Where the tour names German, it names the chosen language.
 
 **Users who exist today** stay in German and are not asked. One who has never studied anything sees the screen once.
 
@@ -224,6 +228,7 @@ An answer is **right**, a **Slip** (counts as right, with a note) or **wrong**. 
 - **British and American** spelling comes from a short list in the code. It covers spelling only: `flat` is wrong when the card says `apartment`.
 - **Arabic meanings** test the English, not Arabic spelling. Right with no note: `ال` added or missing, vowel marks missing, `ا` for `أ إ آ`, `ه` for `ة`, `ى` for `ي`. `يذهب` for `ذهب` stays wrong.
 - `،` and `؛` separate meanings, like `,` `;` `/`.
+- A hint in brackets may be left out: `you` is right for "you (informal)".
 
 ### Tap-a-word and "how much of this story you know"
 
@@ -258,7 +263,8 @@ Arabic runs right to left and starts at the right edge, under its English. The i
 - **Stories:** each translation is under its paragraph, aligned right, on a laptop too.
 - **Word notes and Sentences:** translation, meaning, tip, rule, why, form and position are aligned right. The tip's icon moves to its right.
 - **Grammar:** paragraphs, lists and their bullets run from the right. In a table the first column is the rightmost. Examples and exercises have the English on the left and the Arabic under it on the right.
-- **What stays left to right:** the English word and text, `partOfSpeech`, `forms`, buttons, menus and labels.
+- **English inside Arabic text** reads as one piece from left to right, also when a word in it is bold: "I am **not** tired", never "tired not I am".
+- **What stays left to right:** a table of English forms, the English word and text, `partOfSpeech`, `forms`, buttons, menus and labels.
 - **Typing a meaning:** the field runs right to left. After a mistake the wrong letters are marked by the checking rules above, and the whole right answer is shown under them.
 - **Font:** Noto Naskh Arabic, bundled on the web and Android. English letters and digits inside Arabic stay in Geist. Arabic is about 16% larger than the English beside it, with a line height of about 1.75 and no letter spacing.
 - **English inside Arabic** keeps its own direction, and is bold in notes and rules.
@@ -270,8 +276,9 @@ Arabic runs right to left and starts at the right edge, under its English. The i
 *From [Today, Goals and streaks with several languages](https://github.com/sel-hamr/Lernzeit/issues/69).*
 
 - **Time is counted all together.** Goals, today's total, Today's sessions, the week, the heatmap, the hours charts, the time stats and the reminders cover every Topic. Switching changes none of them.
-- **The streak on Today stays the first Topic's.** A day of only French breaks a "German" streak. A User who wants one streak over both keeps their Decks in one Topic. Android names the Topic next to the streak, as the web does.
-- **"Flashcards practised" on Today** (web) names the language: "French flashcards practised · 0 cards". It adds up today's practice runs in it.
+- **The streak on the web's Today is the Learning language's** ("3 days · German streak"): the days in a row with any study in it, with or without a Goal. A today without study yet does not break it. A day of only French adds nothing to the German one. Time on Genders and Sentences names no language, so it counts only when all they hold is in this one (`studyDays` in `packages/core/src/activity.ts`).
+- **History and Android keep the Topic's streak**, the days in a row its Goal was reached. Android names the Topic next to it.
+- **The cards practised on Today** (web) name the language: "0 French cards practised". It adds up today's practice runs in it.
 - **The Flashcards box in History** names the language in its title ("French flashcards"). A review log takes its language from its card, and a log whose card is gone is left out.
 - **The word of the day and Android's "Your decks"** follow the switch, with today's empty states when a language has no cards.
 - **Study time** for Questions, grammar and Sentences still goes to the Topic of the first Deck that has one, whatever its language, so French Questions may count toward "German".
@@ -415,20 +422,21 @@ Each text is one shared template in English, filled in per Learning language.
 
 *From [How the French and English starter material gets into the Library](https://github.com/sel-hamr/Lernzeit/issues/73).*
 
-Each **Starter** is a file next to the German one: `public/starter/french.json` and `public/starter/english.json`. They come from the old packs, in `src/languages/` at `69f84cc^`: 145 cards, 5 stories and 16 Questions each, for A1 and A2, with 7 French and 6 English grammar topics.
+Each **Starter** is a file next to the German one: `public/starter/french.json` and `public/starter/english.json`. They began as the old packs, in `src/languages/` at `69f84cc^`, with 145 cards in two Decks each. Now French has 885 cards in 49 Decks and English 877 in 48, by theme as in German, with 13 stories and 28 Questions each, and 21 French and 22 English grammar topics, from A1 to B1. German has 1163 cards in 69 Decks, 115 stories, 50 Questions and 31 grammar topics. What changed and why is in [the Starter audit](starters/audit-2026-12-26.md); no native speaker has read them yet. No Deck has the name of one in another language, so Claude can find it by name.
 
 **Getting in**
 
-- The owner runs `npm run cloud:starter -- fr` (or `en`, and `--local`). It writes to D1 through wrangler, as `cloud:owner` does.
-- It adds only records whose id was never in the Library. What an Admin deleted does not come back, what an Admin edited is not overwritten, and it can be run again safely. After Delete all data it adds nothing.
+- The owner runs `npm run cloud:starter -- fr` (or `en`, or `de` for what is new in the German one, and `--local`). It writes to D1 through wrangler, as `cloud:owner` does.
+- It adds only records whose id was never in the Library. What an Admin deleted does not come back, what an Admin edited is not overwritten, and it can be run again safely. After Delete all data it adds nothing. The one change it makes to records that are there is to sort the first version's two Decks into the Decks by theme, once ([cloud.md](cloud.md#add-a-starters-new-records)).
 - Every Deck, story, Question and grammar topic it writes stores its language. The packs' ids (`fr-0025`) are kept.
-- Decks and stories count toward a Topic named "French" or "English". The script uses an existing one with that name, or makes it.
+- Decks and stories count toward a Topic named "French" or "English". The script uses an existing one with that name, or makes it, each language in a colour of its own. German material goes to the Topic its Decks are in, under any name.
+- **A correction to a record that is already there never arrives this way.** An Admin makes it, from the tables in [the Starter audit](starters/audit-2026-12-26.md#corrections-to-apply-by-hand).
 - On a new database, `cloud:owner` fills the empty Library with all three Starters.
 
 **The content** is finished before it goes in, because the script never changes a record that is already there:
 
-- **French:** `nounGender` on about 60 nouns, `feminine` where it differs, verb forms and four tenses on about 32 verbs, irregular plurals.
-- **English:** only the Arabic meanings are kept. Verb forms on about 31 verbs, irregular plurals, and the Arabic for 120 word examples are added. Verb meanings move from the present (`يذهب`) to the past form (`ذهب`), and `،` between meanings becomes `; `.
+- **French:** `nounGender` on nouns, `feminine` where it differs, verb forms and four tenses on verbs, irregular plurals.
+- **English:** verb forms, irregular plurals, and the Arabic of every example. A verb's meaning is in the past form (`ذهب`), and meanings are separated with `; `.
 - Claude completes and proofreads it, an automated test holds the files to the same rules as `create_cards` (`scripts/starters.test.ts`), and the owner reads a review table and approves it: [French](starters/french-review.md), [English](starters/english-review.md). After an edit to a file, `node scripts/starter-review.ts public/starter/french.json docs/starters/french-review.md` writes its table again.
 - Each file names its `language` at the top and on every Deck, story, Question and grammar topic, and its `topic`. A word that is both a noun and a verb (`work`) is two cards.
 

@@ -52,17 +52,15 @@ export function annotateStory(story: Pick<Story, 'text' | 'translation'>, vocabu
 
 export const percent = (part: number, total: number): number => (total ? Math.round((part / total) * 100) : 0)
 
-export type DifficultyTone = 'lime' | 'accent' | 'neutral' | 'danger'
+export type DifficultyTone = 'lime' | 'accent'
 
-/** How hard the story is for you now: easy from about 95 % familiar words, good practice from 85 %. */
+/** How hard the story is for you now: easy from about 95 % familiar words, good practice from 85 %. Below that it says nothing, as on the web. */
 export function difficulty(c: Coverage): { label: string; tone: DifficultyTone } | null {
   if (!c.words) return null
   const familiar = (c.known + c.learning) / c.words
   if (familiar >= 0.95) return { label: 'Easy read', tone: 'lime' }
   if (familiar >= 0.85) return { label: 'Good challenge', tone: 'accent' }
-  // Names are never in a deck, so this bar sits a little lower.
-  if ((c.words - c.unknown) / c.words >= 0.8) return { label: 'Study its words first', tone: 'neutral' }
-  return { label: 'Hard for now', tone: 'danger' }
+  return null
 }
 
 export const readLabel = (readCount: number): string | undefined => (readCount <= 0 ? undefined : readCount === 1 ? 'Read once' : `Read ${readCount} times`)

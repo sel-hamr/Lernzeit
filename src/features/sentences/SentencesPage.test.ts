@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db/db'
 import { setFetch } from '@/sync/api'
 import { setLearningLanguage } from '@/data/learningLanguage'
-import { renderPage, type Screen } from '@/test/screen'
+import { renderPage, type Screen, type Viewer } from '@/test/screen'
 import type { GrammarTopic, Sentence, SentenceWord } from '@lernzeit/core/types'
 import { DAY } from '@lernzeit/core/time'
 import SentencesPage from './SentencesPage'
@@ -63,8 +63,8 @@ function cloudWith(apps: number) {
   setFetch(async () => new Response(JSON.stringify(Array.from({ length: apps }, (_, i) => ({ id: `app-${i}`, clientName: 'Claude', createdAt: 1 }))), { status: 200 }))
 }
 
-const show = async () => {
-  screen = await renderPage(createElement(SentencesPage), { viewer: 'normal', path: '/sentences' })
+const show = async (viewer: Viewer = 'normal') => {
+  screen = await renderPage(createElement(SentencesPage), { viewer, path: '/sentences' })
   return screen
 }
 
@@ -91,8 +91,9 @@ describe('with no Sentences', () => {
     await page.findText('No German sentences yet')
     await page.findText('Give Claude a German sentence and it saves it here, corrected, with a note on every word.')
     await vi.waitFor(() => expect(page.controls()).toContain('Open Claude'))
-    expect(page.controls()).toContain('Add with Claude')
-    expect(text()).toContain('save_sentence')
+    // One way on, and what a saved Sentence looks like.
+    expect(page.controls()).not.toContain('Add with Claude')
+    expect(text()).toContain('Ich gebe dem Kind einen Apfel.')
   })
 
   it('opens Claude with a sentence of the current Learning language', async () => {
@@ -103,12 +104,8 @@ describe('with no Sentences', () => {
     await page.findText('Give Claude a French sentence and it saves it here, corrected, with a note on every word.')
     await page.findText('Claude opens with “Save this French sentence to Lernzeit:”.')
     await page.click('Open Claude')
-    await page.click('Add with Claude')
     const url = `https://claude.ai/new?q=${encodeURIComponent('Save this French sentence to Lernzeit: ')}`
-    expect(open.mock.calls).toEqual([
-      [url, '_blank', 'noopener'],
-      [url, '_blank', 'noopener'],
-    ])
+    expect(open.mock.calls).toEqual([[url, '_blank', 'noopener']])
     open.mockRestore()
   })
 
@@ -117,7 +114,28 @@ describe('with no Sentences', () => {
     const page = await show()
     await vi.waitFor(() => expect(page.controls()).toContain('Connect Claude'))
     expect(page.controls()).not.toContain('Open Claude')
-    expect(page.controls()).toContain('Add with Claude')
+    expect(page.controls()).not.toContain('Add with Claude')
+  })
+})
+
+describe('adding another Sentence', () => {
+  beforeEach(() => db.sentences.put(train))
+
+  it('opens Claude from the header', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    const page = await show()
+    await page.findText('Are you getting on here?')
+    await vi.waitFor(() => expect(page.controls()).toContain('Add with Claude'))
+    await page.click('Add with Claude')
+    expect(open).toHaveBeenCalledWith(`https://claude.ai/new?q=${encodeURIComponent('Save this German sentence to Lernzeit: ')}`, '_blank', 'noopener')
+    open.mockRestore()
+  })
+
+  it('says that Claude has to be connected, while it is not', async () => {
+    cloudWith(0)
+    const page = await show()
+    await page.findText('Connect Claude to add more')
+    expect(page.controls()).not.toContain('Add with Claude')
   })
 })
 
@@ -170,6 +188,20 @@ describe('studying', () => {
     await page.findText('Dativ of ich: the person who receives')
     expect(text()).toContain('before das Salz')
     expect(page.controls().filter((name) => name === 'Der Dativ')).toHaveLength(2)
+  })
+
+  it('offers to add a word without a card to those who can change the Library only', async () => {
+    for (const [viewer, offered] of [['normal', false], ['admin', true]] as const) {
+      const page = await show(viewer)
+      await page.findText('Are you getting on here?')
+      await page.click('hier')
+      await page.findText('Why hier looks like this.')
+      expect(page.controls().includes('Add to a deck'), viewer).toBe(offered)
+      page.unmount()
+      // Seen once: put it first again for the next viewer.
+      await db.sentenceStudy.delete('train')
+    }
+    screen = undefined
   })
 
   it('narrows Previous and Next to the Sentences that match the search', async () => {

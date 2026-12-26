@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { NAVIGATE_FALLBACK_DENYLIST } from './vite.config'
+import { addressTags, NAVIGATE_FALLBACK_DENYLIST } from './vite.config'
 
 /** The paths wrangler.jsonc sends to the Worker before the static files (`assets.run_worker_first`). */
 function workerFirstPaths(): string[] {
@@ -26,5 +26,14 @@ describe('the service worker', () => {
 
   it('still answers the app routes with the app page', () => {
     for (const path of ['/', '/flashcards', '/settings?group=claude', '/docs/readme', '/tokenizer', '/mcpx']) expect(denied(path), path).toBe(false)
+  })
+})
+
+describe('the link preview', () => {
+  const tags = (address?: string) => (addressTags(address).transformIndexHtml as unknown as () => { attrs: { property: string; content: string } }[])().map(({ attrs }) => attrs)
+
+  it('names whole addresses, and none when the public address is not known', () => {
+    expect(tags('https://lernzeit.test')).toContainEqual({ property: 'og:image', content: 'https://lernzeit.test/pwa-512x512.png' })
+    expect(tags()).toEqual([])
   })
 })

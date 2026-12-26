@@ -6,11 +6,11 @@ Save the sentences you want to remember, and study them until you do. You give C
 
 A **Sentence** is part of a User's own **Progress** ([ADR 0002](adr/0002-sentences-are-progress.md)). Only that User sees it, every User can save them, Normal users included, and it is not a card and not in the Library.
 
-Each Sentence stores its [Learning language](languages.md), which never changes. Tabs under the title switch between German, French and English, and the page shows only the Sentences of the current Learning language. Claude names the language of each Sentence it saves, from the sentence itself (`create_sentences` takes a required `language`).
+Each Sentence stores its [Learning language](languages.md), which never changes. The page shows only the Sentences of the current Learning language. You switch it in Settings, on Android with tabs under the title. Claude names the language of each Sentence it saves, from the sentence itself (`create_sentences` takes a required `language`).
 
 ## Saving a Sentence
 
-1. Open **Sentences** and press **Add with Claude**.
+1. Open **Sentences** and press **Add with Claude** (**Open Claude** while you have no Sentences).
 2. Claude opens with "Save this German sentence to Lernzeit: ", naming the current Learning language ("Save this French sentence to Lernzeit: "). Finish it with your sentence, and where you met it if you like. If the sentence is really in another of the three languages, Claude saves it in its own language and says so.
 3. Claude checks the sentence. If something was wrong, it saves the corrected sentence and tells you in the chat what it changed. The wrong version is not kept.
 4. Claude saves it through the [Claude connector](mcp.md), and it shows up after the next sync.
@@ -94,26 +94,24 @@ Sentences are studied, not tested. There is no typing, rating, word ordering or 
 - **Tap a word** to open its note inside the card, not in a popup: meaning, form, position, forms, tip and the grammar topic link.
 - **The matching flashcard is shown separately**, as in the story reader. Words that match a card get a dotted underline.
   - Wide screens (1100px and up): a panel beside the Sentence uses the reader's word panel. It shows the card with New / Learning / Known and **Open card**, or "Not in your decks yet" with **Add card** for Admins.
-  - Narrow screens: the note has **Show card** (or **Add to a deck**), which opens it in a dialog.
+  - Narrow screens: the note has **Show card**, which opens it in a dialog. For a word without a card, Admins get **Add to a deck** there; a Normal user gets no button.
 - **Search**: the box above the card narrows which Sentences Previous and Next go through ("2 of 5 matching"). It matches the Sentence and the translation, in the current Learning language. There is no separate list page.
 - **Order**: never-seen Sentences first, newest of those first, then the ones seen longest ago, so every Sentence comes back in turn.
 - **Seen**: a Sentence counts as seen once it is on screen, at most once per local day. There is no button. The card shows "Seen 4 times · last 3 days ago", or "New".
 - **Delete**: the ⋯ menu on the card, with a confirmation first. The next Sentence then shows.
-- **Switching**: only this page's own tabs switch it. When another device switches, the open Sentence and a word being added from it stay, and the new Learning language shows once you come back to the page. Tapping the tab that is shown keeps the User in it.
+- **Switching**: on the web you switch in Settings, on Android with this page's own tabs. When another device switches, the open Sentence and a word being added from it stay, and the new Learning language shows once you come back to the page. Tapping the tab that is shown keeps the User in it.
 - **Study time**: active time on the page is saved as a **Study session**, the same way story reading is. It goes to the same Topic that Questions practice uses, unless a timer is already running for it. A new setting, **Count sentence study as study time**, controls it and is on by default.
 
 ## Where it is in the app
 
 - **Feature** `sentences`: labelled "Sentences" (its short label too), at `/sentences`, with the `TextQuote` icon.
-- **Menu order**: Today, Timer, Flashcards, Grammar, Stories, **Sentences**, Questions, Docs, History, Board. It sits next to Stories because it uses the reader's word panel.
+- **Menu**: under **Learn**, between Stories and Questions. It sits next to Stories because it uses the reader's word panel.
 - **Phone**: in the menu. The bottom bar stays Today, Cards, Stories, Timer. The bar stays visible on the page.
 - **Settings → Features**: a switch, on by default, with the description "Your own sentences, with a note on every word." Turning it off removes the page from the menu and deletes nothing. Claude can still save Sentences.
-- **Empty state**: "No German sentences yet" (or French, or English), then "Give Claude a German sentence and it saves it here, corrected, with a note on every word.", naming the current Learning language ("Give Claude an English sentence…"). Below that is the same Claude check as in Stories' **Write with AI**:
-  - not connected: a **Connect Claude** link to Settings → Claude
+- **Empty page**: "No German sentences yet" (or French, or English), then what Claude does with a sentence and that Claude is an AI assistant with its own app and website. Beside it is an **example** of a saved Sentence with notes on its words, so you see what you get before you connect anything. There is one button:
+  - not connected: **Connect Claude**, which leads to Settings → Claude. "You do this once. It takes about a minute."
   - connected: **Open Claude**, which opens a chat with "Save this German sentence to Lernzeit: " (or French, or English) for the User to finish
-
-  It also mentions the `save_sentence` prompt in the connector's menu.
-- **Add with Claude**: the page header always has this button. It does the same as the empty state, so adding the second Sentence is as easy to find as the first.
+- **Add with Claude**: once there is a Sentence, the page header has this button. While Claude is not connected it is a link, **Connect Claude to add more**.
 - **Left unchanged**: Today, the ⌘K search (the page has its own search, so there is no `?sentence=` link) and the starter tour.
 
 ### Android

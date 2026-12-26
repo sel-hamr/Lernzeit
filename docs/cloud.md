@@ -46,7 +46,7 @@ The **Library** is one copy every User shares. **Progress** is everything one Us
 In D1 the Library is one partition and each User's Progress is a partition of their own (`worker/src/partition.ts`). A device pulls the Library and its own User's Progress, never another User's, so Users never see each other's Progress. Admins cannot see it either.
 
 - **Editing a Library card keeps everyone's Progress on it.** Moving a card to another deck keeps it too.
-- **Deleting a Library card deletes every User's Progress on it** (its reviews, review logs and drill scores).
+- **Deleting a Library card deletes every User's Progress on it** (its reviews, review logs and drill scores). Progress a device sends later, because it had not heard of the delete, stays in the cloud, since a restore may be bringing the card back; the apps leave it out of reviews while the card is gone.
 - **New cards start new for everyone.** After each sync, a device makes its User's reviews for Library cards they have none for yet, such as cards an Admin just added or a direction an Admin turned on.
 - **Normal users cannot change the Library, not even privately.** The only thing they make is a Private topic.
 
@@ -56,13 +56,13 @@ A Private topic is a Topic a User makes for themselves, in **Settings → Topics
 
 ### Library changes from a Normal user
 
-A Normal user's devices never offer to change the Library. A Library change can still be waiting on a device, for example one made offline while the User was an Admin and sent after an Admin made them a Normal user. The Worker refuses it, the app splits the push down to that change, and it stays on the device as **can't be uploaded** (see [Changes the cloud refuses](#changes-the-cloud-refuses)), with the reason *"…is in the Library, which only Admins change."* Everything else keeps syncing.
+A Normal user's devices never offer to change the Library. A Library change can still be waiting on a device, for example one made offline while the User was an Admin and sent after an Admin made them a Normal user. The web app does not send it, and the Worker refuses it from any app, which then splits the push down to that change. It stays on the device as **can't be uploaded** (see [Changes the cloud refuses](#changes-the-cloud-refuses)), with the reason *"…is in the Library, which only Admins change."* Everything else keeps syncing.
 
 ## How sync works
 
 The app always reads and writes its own copy. Each change is also written to an outbox, and sync sends the outbox to the cloud and pulls what other devices changed.
 
-- **Newest change wins, per record.** Two devices that edit the same card keep the later edit. A card edited on your laptop and a task added on your phone both survive, because they are different records.
+- **Newest change wins, per record.** Two devices that edit the same card keep the later edit. Each device stamps its changes with its own clock; a time more than 5 seconds ahead of the cloud's is brought back to the cloud's, so a device with a fast clock does not beat edits made after it. A record stored with a later time before that rule is handed out with the cloud's time too, and gives way to the next edit. In the web app, an edit made on a device whose clock is behind still counts as later than everything that device had pulled. One case is left: changes made offline on a device whose clock is ahead count as made when they are uploaded, so they can beat an edit made in between. A device whose change lost gets the winning version at its next sync. A card edited on your laptop and a task added on your phone both survive, because they are different records.
 - **Deletes travel too.** Deleting a card, task or doc on one device removes it on the others.
 - **When it runs:** on start, when you return to the tab, when the browser comes back online, 2 seconds after a change, and every 60 seconds.
 - The sidebar has a **Sync** row with the state, and **Settings → Account** has the email, when it last synced, and **Sync now**.
@@ -124,6 +124,7 @@ When both browsers were used before signing in, the merge decides record by reco
 | Doc folders, docs and their images | Doc reading state (read, pinned, position) | Theme |
 | | Goals, Private topics, Tasks and Study sessions | Reminders and their times |
 | | The current Learning language, and the other settings (features on and off, timer lengths) | The tour state |
+| | | Results of Story recall, Speak and Sounds ([training.md](training.md#what-is-saved-and-where)) |
 
 Only the device that started a timer rings when it ends, so two open browsers do not both play the bell.
 
@@ -131,9 +132,11 @@ Only the device that started a timer rings when it ends, so two open browsers do
 
 **Settings → Account** lists the browsers that are signed in, with when each was last used. **Remove** signs one out: it has to sign in again to sync, and its own copy stays on it.
 
-**Sign out** on this browser signs it out and clears its copy of the Library and Progress. It syncs first. If some changes could not be uploaded, it asks **Sign out anyway?**, because signing out would lose them.
+**Sign out** on this browser signs it out and clears its copy of the Library and Progress. It syncs first. If some changes could not be uploaded, it asks **Sign out anyway?**, because signing out would lose them. The app then opens on the landing page.
 
-Sign-in is rate limited: after 10 failed tries from one address, it refuses for 15 minutes.
+A session can also end by itself: after **Remove**, a password reset or a password change on another device. The browser then keeps its data, with every change not yet uploaded, and shows the sign-in page. Signing in again as the same User carries on where it stopped. While that data is there, **another User cannot sign in on that browser**, because the first User's Progress would go into their account. The sign-in page says whose data it is with most of the email hidden, and offers **Remove the data**, which first says how many changes were not uploaded, and whether Recall, Sounds and Speak results (kept only on that browser) are there, since both would be lost. A browser whose session ended under an app from before this rule does not know whose data it has: there the person can also say it is theirs.
+
+Sign-in is rate limited: after 10 failed tries from one address, it refuses that address for 15 minutes (an IPv6 address counts as its /64 network). After 20 failed tries in an hour from one address for one email, it refuses that email from that address until they are an hour old. Signing in clears that count for the address. One IPv6 /48, which holds many /64 networks, gets 60 failed tries an hour for one email in all. A password reset by an Admin, or `npm run cloud:owner`, clears both counts for that email. There is no limit per email over all addresses, because a stranger who knows an email could use it to lock its User out; only someone on the same address or the same /48 can use up a User's tries there.
 
 ## Restore and reset
 
@@ -177,7 +180,7 @@ Every User changes their own password in **Settings → Account → Change passw
 
 ## Change an Admin's password from the command line
 
-If no Admin can sign in any more, run `npm run cloud:owner` again with the same email and type a new password. It keeps all of that User's data and **signs that User's devices out**, so each one signs in again. Other Users stay signed in. Apps connected to the MCP endpoint, such as Claude, are disconnected too: their next call is refused, and they ask for the new password.
+If no Admin can sign in any more, run `npm run cloud:owner` again with the same email and type a new password. It keeps all of that User's data and **signs that User's devices out**, so each one signs in again. It also clears the failed sign-ins counted for that email, so the new password works at once; an address refused for 10 failed tries still waits its 15 minutes. Other Users stay signed in. Apps connected to the MCP endpoint, such as Claude, are disconnected too: their next call is refused, and they ask for the new password.
 
 ## Create an Admin
 
@@ -187,20 +190,25 @@ npm run cloud:owner
 
 It makes the email an Admin: a new email becomes a new Admin, and an existing one (even a Normal user) becomes an Admin with the new password. It asks for the email and a password of at least 10 characters (typed twice, hidden). Only a hash of the password is stored.
 
-On a fresh database, the first Admin also gets the three Starters put into the empty Library: German (`public/starter/german.json`), French and English (`french.json`, `english.json`, see [languages.md](languages.md#french-and-english-starters)). Each brings its decks, cards (German's with their pictures), stories, questions and grammar topics, under a Topic of its own ("German", "French", "English"), with the ids in the file. They belong to no User and hold nobody's Progress, so every User sees them on their first sign-in. A database that already has Users or Library records is left alone: running `cloud:owner` again, even after **Delete all data**, does not bring a Starter back. The apps never add one themselves.
+On a fresh database, the first Admin also gets the three Starters put into the empty Library: German (`public/starter/german.json`), French and English (`french.json`, `english.json`, see [languages.md](languages.md#french-and-english-starters)). Each brings its decks, cards (German's with their pictures), stories, questions and grammar topics, under a Topic of its own ("German", "French", "English") in its own colour, with the ids in the file. They belong to no User and hold nobody's Progress, so every User sees them on their first sign-in. A database that already has Users or Library records is left alone: running `cloud:owner` again, even after **Delete all data**, does not bring a Starter back. The apps never add one themselves.
 
-## Add the French or English Starter
+## Add a Starter's new records
 
-A database set up before the French and English Starters existed gets them with:
+A database set up before the French and English Starters existed, or before a Starter grew, gets what is new with:
 
 ```bash
 npm run cloud:starter -- fr
 npm run cloud:starter -- en
+npm run cloud:starter -- de
 ```
 
 Run it only after the Worker, the web app and every phone are updated (the order is in [languages.md](languages.md#apps-that-are-not-updated-and-shipping)): an older app must never receive French or English material. Add `--local` for the local database.
 
-It adds only records whose id was never in the Library (`scripts/starter-add-sql.ts`). A deleted record stays as a tombstone, so what an Admin deleted does not come back, a card whose Deck was deleted is not added, what an Admin edited is not overwritten, and after **Delete all data** it adds nothing. Running it again changes nothing, not even the change counter, so it is safe to run after cards are added to a file. Each Deck, story, Question and grammar topic stores its Learning language. Decks and stories count toward the Library's Topic named "French" or "English" (in any case), which the script makes, last in the list, when there is none. New Decks go after the Library's. Everything it adds is stamped with one new change number, so every device pulls it on its next sync.
+It adds only records whose id was never in the Library (`scripts/starter-add-sql.ts`). A deleted record stays as a tombstone, so what an Admin deleted does not come back, a card whose Deck was deleted is not added, what an Admin edited is not overwritten, and after **Delete all data** it adds nothing. Running it again changes nothing, not even the change counter, so it is safe to run after cards are added to a file. Each Deck, story, Question and grammar topic stores its Learning language. Decks and stories count toward the Library's Topic named "French" or "English" (in any case), which the script makes, last in the list and in a colour of its own, when there is none. German ones count toward the Topic of the German Starter under any name. New Decks go after the Library's. Everything it adds is stamped with one new change number, so every device pulls it on its next sync.
+
+**It never corrects a record that is already there.** An Admin makes those corrections, from the tables in [the Starter audit](starters/audit-2026-12-26.md#corrections-to-apply-by-hand). Before `-- de`, run the count query [there](starters/audit-2026-12-26.md#how-this-reaches-a-library): a Library that was not filled by `cloud:owner` may hold the same German words under other ids and would get them twice.
+
+The first version of the French and English files had two Decks ("French Words" and "French Everyday Sentences"). In a Library that has it, the command also moves each card still in its first Deck to its Deck by theme, with every User's reviews, and then renames the two. This happens once: a first Deck that has another name is left alone, and so is a card an Admin moved.
 
 For the local database add `--local`:
 
