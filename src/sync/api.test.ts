@@ -1,7 +1,6 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LernzeitDB } from '@/db/db'
-import { signedIn } from '@/test/cloud'
 import { OfflineError, disconnectApp, getImage, listConnectedApps, mcpInfo, pull, push, putImage, setFetch } from './api'
 import { stopSync, syncNow, withLock } from './engine'
 import { getSyncStatus } from './status'
@@ -71,7 +70,7 @@ describe('requests that get no answer', () => {
   })
 
   it('a hung sync ends as offline and lets go of the sync lock', async () => {
-    const database = await signedIn(new LernzeitDB('api-hung-sync'))
+    const database = new LernzeitDB('api-hung-sync')
     const { fetch, signals } = hanging()
     setFetch(fetch)
     const run = syncNow(database)

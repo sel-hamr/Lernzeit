@@ -7,17 +7,13 @@ import { Button } from '@/components/ui/Button'
 import { KeepLanguage } from '@/app/learningLanguage'
 import { useReviews, useLanguage } from '@/data/hooks'
 import type { Deck, Direction } from '@lernzeit/core/types'
-import { ALL_DIRECTIONS, planHref, roundSizes } from '@lernzeit/core/practice'
+import { ALL_DIRECTIONS, planHref } from '@lernzeit/core/practice'
 import { directionLabel } from '@lernzeit/core/srs'
-import { count } from '@lernzeit/core/text'
-import { Segmented } from '@/components/ui/form'
 
-type Length = '20' | '50' | 'all'
-
-/** Extra practice: cards of a deck, or of every deck when `deck` is undefined, due or not, in the practice directions and the length you pick. The round is in the Learning language this opened in. */
+/** Practises every card of a deck, or of every deck when `deck` is undefined, in the practice directions you tick. The round is in the Learning language this opened in. */
 export function PractiseDialog({ deck, open, onClose }: { deck?: Deck; open: boolean; onClose: () => void }) {
   return (
-    <Dialog open={open} onClose={onClose} title={`Extra practice: ${deck?.name ?? 'all decks'}`} description="More questions, also about words that are not due today." size="sm">
+    <Dialog open={open} onClose={onClose} title={deck ? `Practise ${deck.name}` : 'Practise all decks'} description="Pick the practice directions." size="sm">
       {open && (
         <KeepLanguage>
           <PractiseForm deck={deck} onClose={onClose} />
@@ -43,11 +39,6 @@ function PractiseForm({ deck, onClose }: { deck?: Deck; onClose: () => void }) {
   const directions = available.filter((d) => ticked.has(d))
   const total = directions.reduce((n, d) => n + (counts.get(d) ?? 0), 0)
 
-  const sizes = roundSizes(total)
-  // The length chosen, kept while the ticks change what there is to ask.
-  const [chosen, setChosen] = useState<Length>('20')
-  const size = chosen === 'all' ? total : Math.min(Number(chosen), total)
-
   const toggle = (d: Direction) =>
     setTicked((set) => {
       const next = new Set(set)
@@ -56,7 +47,7 @@ function PractiseForm({ deck, onClose }: { deck?: Deck; onClose: () => void }) {
     })
 
   const start = () => {
-    navigate(planHref({ deckIds: deck ? [deck.id] : [], directions, scope: 'all', ...(size < total ? { size } : {}) }, available), { state: { language: language.code } })
+    navigate(planHref({ deckIds: deck ? [deck.id] : [], directions, scope: 'all' }, available), { state: { language: language.code } })
     onClose()
   }
 
@@ -90,7 +81,7 @@ function PractiseForm({ deck, onClose }: { deck?: Deck; onClose: () => void }) {
                 aria-hidden
                 className={clsx(
                   'flex size-5 shrink-0 items-center justify-center rounded-md border transition-colors',
-                  on ? 'border-accent bg-accent text-on-accent' : 'border-line-strong bg-main',
+                  on ? 'border-button-dark bg-button-dark text-on-dark' : 'border-line-strong bg-main',
                 )}
               >
                 {on && <Check size={13} strokeWidth={2.6} />}
@@ -101,23 +92,12 @@ function PractiseForm({ deck, onClose }: { deck?: Deck; onClose: () => void }) {
           )
         })}
       </div>
-      {sizes.length > 1 && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-body">How many questions?</span>
-          <Segmented<Length>
-            label="How many questions"
-            value={size === total ? 'all' : chosen}
-            onChange={setChosen}
-            options={sizes.map((n) => (n === total ? { value: 'all', label: `All ${total}` } : { value: n === 20 ? '20' : '50', label: String(n) }))}
-          />
-        </div>
-      )}
       <div className="flex justify-end gap-2">
         <Button variant="ghost" onClick={onClose}>
           Cancel
         </Button>
         <Button variant="primary" disabled={!total} onClick={start}>
-          {total ? `Start ${count(size, 'question')}` : 'Start'}
+          {total ? `Practise ${total} ${total === 1 ? 'question' : 'questions'}` : 'Practise'}
         </Button>
       </div>
     </div>

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /*
  * The pages next to Flashcards that follow the User's current Learning language (docs/languages.md):
- * they show only its material, and a switch on another device interrupts
+ * their tabs switch it, they show only its material, and a switch on another device interrupts
  * nothing that is open. Flashcards has its own test, src/features/flashcards/learningLanguage.test.ts.
  */
 import 'fake-indexeddb/auto'
@@ -78,20 +78,24 @@ const switchElsewhere = (code: LanguageCode) =>
 const text = () => screen!.container.textContent ?? ''
 const field = (selector: string) => screen!.container.querySelector<HTMLInputElement | HTMLTextAreaElement>(selector)
 const submit = (selector: string) => act(async () => field(selector)!.form!.requestSubmit())
+/** The Learning language tabs, the open one marked. */
+const tabs = () => [...screen!.container.querySelectorAll('[aria-label="Learning language"] [role="tab"]')].map((t) => (t.getAttribute('aria-selected') === 'true' ? `[${t.textContent}]` : t.textContent))
 
 describe('Stories', () => {
-  it('shows only the stories of the current language', async () => {
+  it('has the tabs and shows only the stories of the current language', async () => {
     const page = await show(StoriesPage)
     await page.findText('Im Park')
+    expect(tabs()).toEqual(['[German]', 'French', 'English'])
     expect(text()).toContain('1 story')
     expect(text()).not.toContain('Au parc')
 
-    await switchElsewhere('fr')
+    await page.click('French')
     await page.findText('Au parc')
+    expect(tabs()).toEqual(['German', '[French]', 'English'])
     expect(text()).not.toContain('Im Park')
     expect(await getLearningLanguage()).toBe('fr')
 
-    await switchElsewhere('en')
+    await page.click('English')
     await page.findText('No English stories yet')
     expect(text()).not.toMatch(/Im Park|Au parc/)
     expect(page.controls()).toContain('Write a story')
@@ -113,10 +117,11 @@ describe('Stories', () => {
     expect((await db.stories.toArray()).find((s) => s.title === 'In the park')).toMatchObject({ language: 'en' })
   })
 
-  it('keeps an open story and its words in its own language, whatever is current', async () => {
+  it('keeps an open story and its words in its own language, without tabs', async () => {
     await setLearningLanguage('fr')
     const page = await show(ReaderPage, { path: '/stories/parc', route: '/stories/:storyId' })
     await page.findText('Au parc')
+    expect(tabs()).toEqual([])
     await switchElsewhere('de')
     await page.click('chien')
     await page.findText('Open card')
@@ -138,24 +143,25 @@ describe('Stories', () => {
     await page.click('Open card')
     // The User goes to French with the card: German Flashcards could not show it.
     await page.findText('Practice directions')
-    expect(await getLearningLanguage()).toBe('fr')
+    expect(tabs()).toEqual(['German', '[French]', 'English'])
     expect(page.controls()).toContain('Practise card')
   })
 })
 
 describe('Questions', () => {
-  it('shows only the questions and sets of the current language', async () => {
+  it('has the tabs and shows only the questions and sets of the current language', async () => {
     const page = await show(QuestionsPage)
     await page.findText('Arbeit')
+    expect(tabs()).toEqual(['[German]', 'French', 'English'])
     expect(text()).toContain('1 question')
     expect(text()).not.toContain('Travail')
 
-    await switchElsewhere('fr')
+    await page.click('French')
     await page.findText('Travail')
     expect(text()).toContain('2 questions')
     expect(text()).not.toContain('Arbeit')
 
-    await switchElsewhere('en')
+    await page.click('English')
     await page.findText('No English questions yet')
     expect(page.controls()).toContain('Write a question')
   })
@@ -168,9 +174,8 @@ describe('Questions', () => {
     await page.click('Show questions')
     await page.findText('Wie geht es dir?')
     await switchElsewhere('fr')
-    // The French question may stand above the sets as the next one to answer; its set stays closed.
     expect(page.controls()).toContain('Show questions')
-    expect(page.controls()).not.toContain('Hide questions')
+    expect(text()).not.toContain('Comment vas-tu ?')
   })
 
   it('saves a new question in the language its editor opened in, though another device switches meanwhile', async () => {
@@ -198,7 +203,8 @@ describe('Questions', () => {
     await page.click('Skip')
     await page.findText('2 of 2')
     await page.click('Skip')
-    await page.findText('No answers this time')
+    await page.findText('Practice complete')
+    expect(tabs()).toEqual([])
   })
 
   it('names the Meaning language on the button that shows a meaning', async () => {
@@ -213,30 +219,26 @@ describe('Questions', () => {
 })
 
 describe('Grammar', () => {
-  it('shows only the topics of the current language', async () => {
+  it('has the tabs and shows only the topics of the current language', async () => {
     const page = await show(GrammarPage)
     await page.findText('Der Dativ')
+    expect(tabs()).toEqual(['[German]', 'French', 'English'])
     expect(text()).toContain('0 of 1 topic mastered')
     expect(text()).not.toContain('Les articles')
 
-    await switchElsewhere('fr')
+    await page.click('French')
     await page.findText('Les articles')
     expect(text()).not.toContain('Der Dativ')
 
-    await switchElsewhere('en')
+    await page.click('English')
     await page.findText('No English grammar topics yet')
     expect(page.controls()).toContain('Write a topic')
   })
 
-  it('offers the review when an exercise of the current language is due, not of another', async () => {
-    await db.exerciseStats.bulkPut([answered('dativ', Date.now() + 10 * DAY), answered('articles', 1)])
+  it('says when the next exercise of the current language is due, not of another', async () => {
+    await db.exerciseStats.bulkPut([answered('dativ', Date.now() + 10 * DAY), answered('articles', Date.now() + 2 * DAY)])
     const page = await show(GrammarPage)
-    await page.findText('Der Dativ')
-    expect(page.controls()).not.toContain('Start review')
-
-    await switchElsewhere('fr')
-    await page.findText('1exercise due')
-    expect(page.controls()).toContain('Start review')
+    await page.findText('The next one is due in 10 days.')
   })
 
   it('saves a new topic in the language its editor opened in, though another device switches meanwhile', async () => {
@@ -262,13 +264,14 @@ describe('Grammar', () => {
     const page = await show(TopicPage, { path: '/grammar/present', route: '/grammar/:topicId' })
     await page.findText('vais, vas, va, allons, allez, vont')
     expect(text()).not.toContain('gehst')
+    expect(tabs()).toEqual([])
     expect(page.container.querySelector('h1')?.lang).toBe('fr-FR')
   })
 
   it('practises a topic to the end of the round when another device switches', async () => {
     await setLearningLanguage('fr')
     const page = await show(TopicPracticePage, { path: '/grammar/articles/practice', route: '/grammar/:topicId/practice' })
-    await page.findText('0 of 2 done')
+    await page.findText('1 / 2')
     await page.fill('input', 'L')
     await switchElsewhere('de')
     expect(field('input')?.value).toBe('L')
@@ -279,7 +282,7 @@ describe('Grammar', () => {
     await db.exerciseStats.bulkPut([answered('dativ', 1), answered('articles', 1)])
     await setLearningLanguage('fr')
     const page = await show(GrammarReviewPage)
-    await page.findText('0 of 1 done')
+    await page.findText('1 / 1')
     await page.findText('chat dort')
     await switchElsewhere('de')
     expect(text()).toContain('chat dort')
@@ -294,22 +297,22 @@ describe('Sentences', () => {
     await page.findText('Give Claude an English sentence and it saves it here, corrected, with a note on every word.')
   })
 
-  it('shows only the Sentences of the current language', async () => {
+  it('has the tabs and shows only the Sentences of the current language', async () => {
     const page = await show(SentencesPage, { viewer: 'normal' })
     await page.findText('Gib mir das Salz.')
+    expect(tabs()).toEqual(['[German]', 'French', 'English'])
     expect(text()).toContain('1 of 1')
 
-    page.unmount()
-    await setLearningLanguage('fr')
-    const french = await show(SentencesPage, { viewer: 'normal' })
-    await french.findText('Passe-moi le sel.')
+    await page.click('French')
+    await page.findText('Passe-moi le sel.')
+    expect(tabs()).toEqual(['German', '[French]', 'English'])
     expect(text()).not.toContain('Salz')
-    expect(french.controls()).toContain('Play the French sentence')
-    french.unmount()
-    await setLearningLanguage('en')
-    const english = await show(SentencesPage, { viewer: 'normal' })
-    await english.findText('No English sentences yet')
-    await vi.waitFor(() => expect(english.controls()).toContain('Open Claude'))
+    expect(page.controls()).toContain('Play the French sentence')
+    expect(await getLearningLanguage()).toBe('fr')
+
+    await page.click('English')
+    await page.findText('No English sentences yet')
+    expect(page.controls()).toContain('Add with Claude')
   })
 
   it('names the language it searches', async () => {
@@ -330,6 +333,12 @@ describe('Sentences', () => {
     await switchElsewhere('fr')
     expect(field('input[placeholder="Meaning"]')?.value).toBe('salt')
     expect(text()).toContain('Gib mir das Salz.')
+    expect(tabs()).toEqual(['[German]', 'French', 'English'])
+    // The tab shown still switches: the User stays in German everywhere.
+    await page.click('German')
+    await vi.waitFor(async () => expect(await getLearningLanguage()).toBe('de'))
+    expect(field('input[placeholder="Meaning"]')?.value).toBe('salt')
+    await switchElsewhere('fr')
     // The page the User goes to next is in the new language, and so is this one when they come back.
     page.unmount()
     const again = await show(SentencesPage)
@@ -359,53 +368,54 @@ describe('Today and History', () => {
     await db.tasks.put(task)
   })
 
-  it('Today names and follows the language in the day plan, the word of the day and the practice', async () => {
+  it('Today has the tabs above the word of the day and the practice, which name and follow the language', async () => {
     const page = await show(TodayPage)
     await page.findText('Hund')
-    await page.findText('3 German cards practised')
-    // The plan comes first. The goals below stay as they are.
-    await page.findText('1 new word')
-    before('Your German today', 'Daily goals')
+    await page.findText('German flashcards practised · 3 cards')
+    // Not at the top of the page: the goals come first, and stay as they are.
+    before('Daily goals', 'GermanFrenchEnglish')
+    before('GermanFrenchEnglish', 'Word of the day')
+    before('GermanFrenchEnglish', 'flashcards practised')
 
-    await switchElsewhere('fr')
+    await page.click('French')
     await page.findText('chien')
-    await page.findText('1 French card practised')
+    await page.findText('French flashcards practised · 1 card')
     expect(text()).not.toContain('Hund')
-    expect(box('Your French today')).toBeTruthy()
 
-    await switchElsewhere('en')
-    await page.findText('0 English cards practised')
+    await page.click('English')
+    await page.findText('English flashcards practised · 0 cards')
     await page.findText('Add flashcards and a learned word will show up here every day.')
     expect(text()).not.toMatch(/Hund|chien/)
   })
 
-  it('Today shows the same goals, sessions and tasks in every language, and the streak of the current one', async () => {
+  it('Today shows the same goals, sessions, streak and tasks in every language', async () => {
     const page = await show(TodayPage)
-    await Promise.all(['Chapter 3', 'Buy a notebook', '1 dayGerman streak'].map(page.findText))
-    // The offer to set a goal names the language; the goals themselves are the same.
-    const same = () => [box('Daily goals'), box("Today's sessions"), box('To do today'), text().match(/25 minstudied today, of 1:00 h/)?.[0]]
+    await Promise.all(['Chapter 3', 'Buy a notebook', 'Mathe streak'].map(page.findText))
+    const same = () => [box('Daily goals'), box("Today's sessions"), box('To do today'), text().match(/0:25 h.*?h today/)?.[0], text().match(/\d+ days?Mathe streak/)?.[0]]
     const german = same()
     expect(german.every(Boolean)).toBe(true)
-    await switchElsewhere('en')
-    await page.findText('0 daysEnglish streak')
+    await page.click('English')
+    await page.findText('English flashcards practised')
     expect(same()).toEqual(german)
   })
 
-  it('History names and follows the language in its Flashcards box only', async () => {
+  it('History has the tabs on the Flashcards box only, which names and follows the language', async () => {
     const page = await show(HistoryPage)
     await page.findText('German flashcards')
     await page.findText('1 review today · 1 in the last 30 days')
+    expect(tabs()).toEqual(['[German]', 'French', 'English'])
+    expect(box('German flashcards')).toContain('GermanFrenchEnglish')
     expect(box('German flashcards')).toContain('3 minpractised, 30 days')
     await page.findText('Hit 0 of')
     const same = () => ['Your week', 'Daily goals', 'Last 16 weeks'].map(box)
     const german = same()
     expect(german.every(Boolean)).toBe(true)
 
-    await switchElsewhere('fr')
+    await page.click('French')
     await page.findText('French flashcards')
     expect(box('French flashcards')).toContain('1 minpractised, 30 days')
     expect(same()).toEqual(german)
-    await switchElsewhere('en')
+    await page.click('English')
     await page.findText('0 reviews today · 0 in the last 30 days')
   })
 })

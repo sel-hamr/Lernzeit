@@ -5,7 +5,6 @@ import { LibraryPage } from './LibraryPage'
 
 export const flashcardsPlugin = definePlugin({
   id: 'flashcards',
-  group: 'Learn',
   label: 'Flashcards',
   short: 'Cards',
   icon: Copy,

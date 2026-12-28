@@ -1,8 +1,8 @@
 import { useMemo } from 'react'
 import clsx from 'clsx'
-import { isEnglishTable, parseInline, parseRule } from '@lernzeit/core/grammar'
+import { parseInline, parseRule } from '@lernzeit/core/grammar'
 import { useMeaningText } from '@/data/hooks'
-import { hasArabic, meaningRuns, type MeaningPart } from '@lernzeit/core/meaning'
+import { hasArabic, meaningParts } from '@lernzeit/core/meaning'
 
 /**
  * Text with **bold** and *italic*. In Arabic, each run of English is isolated so it keeps its own
@@ -13,7 +13,7 @@ export function Inline({ text }: { text: string }) {
   if (hasArabic(text)) return <ArabicInline text={text} />
   return (
     <bdi>
-      <StyledParts parts={parseInline(text)} />
+      <LatinInline text={text} />
     </bdi>
   )
 }
@@ -21,26 +21,40 @@ export function Inline({ text }: { text: string }) {
 function ArabicInline({ text }: { text: string }) {
   return (
     <>
-      {meaningRuns(text).map((run, i) =>
-        run.latin ? (
-          <bdi key={i} lang="en" dir="ltr">
-            <StyledParts parts={run.parts} />
+      {meaningParts(text).map((part, i) => {
+        const shown = part.latin ? (
+          <bdi lang="en" dir="ltr">
+            {part.text}
           </bdi>
         ) : (
-          <StyledParts key={i} parts={run.parts} />
-        ),
-      )}
+          part.text
+        )
+        if (part.bold)
+          return (
+            <strong key={i} className={clsx('font-semibold text-sage-ink', part.italic && 'italic')}>
+              {shown}
+            </strong>
+          )
+        if (part.italic) return <em key={i}>{shown}</em>
+        return <span key={i}>{shown}</span>
+      })}
     </>
   )
 }
 
-function StyledParts({ parts }: { parts: MeaningPart[] }) {
+function LatinInline({ text }: { text: string }) {
   return (
     <>
-      {parts.map((part, i) => {
+      {parseInline(text).map((part, i) => {
+        if (part.bold && part.italic)
+          return (
+            <strong key={i} className="font-semibold text-sage-ink italic">
+              {part.text}
+            </strong>
+          )
         if (part.bold)
           return (
-            <strong key={i} className={clsx('font-semibold text-sage-ink', part.italic && 'italic')}>
+            <strong key={i} className="font-semibold text-sage-ink">
               {part.text}
             </strong>
           )
@@ -53,8 +67,7 @@ function StyledParts({ parts }: { parts: MeaningPart[] }) {
 
 /**
  * A topic's explanation: paragraphs, lists, tables and headings, in the Meaning language. In Arabic
- * it all runs from the right: bullets, and a table's first column. A table of English forms keeps its
- * columns left to right.
+ * it all runs from the right: bullets, and a table's first column.
  */
 export function RuleText({ text }: { text: string }) {
   const blocks = useMemo(() => parseRule(text), [text])
@@ -92,14 +105,12 @@ export function RuleText({ text }: { text: string }) {
           <div key={i} className="overflow-x-auto">
             {/* The border sits on a wrapper, so the rounded corners do not clip the cells' lines. */}
             <div className="w-full min-w-max overflow-hidden rounded-row border border-line">
-              <table dir={isEnglishTable(block) ? 'ltr' : undefined} className="w-full border-collapse text-small">
+              <table className="w-full border-collapse text-small">
                 <thead>
                   <tr className="border-b border-line bg-field">
                     {block.header.map((cell, j) => (
                       <th key={j} className="border-e border-line px-3 py-2 text-start font-medium text-ink-2 last:border-e-0">
-                        <bdi dir={hasArabic(cell) ? 'rtl' : undefined}>
-                          <Inline text={cell} />
-                        </bdi>
+                        <Inline text={cell} />
                       </th>
                     ))}
                   </tr>
