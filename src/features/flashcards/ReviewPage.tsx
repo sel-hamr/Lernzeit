@@ -25,15 +25,13 @@ import { parseCloze, stripCloze, wordKind } from '@lernzeit/core/german'
 import { cardText, cardTitle, isPluralOnly } from '@lernzeit/core/wordCards'
 import type { LanguageCode } from '@lernzeit/core/languages'
 import { readPicked } from '@lernzeit/core/picked'
-import { addDeckTime, addMissed, addRating, countRatings, inPlan, readPlan, type RoundRatings } from '@lernzeit/core/practice'
-import { buildPickedQueue, buildPracticeQueue, comesBackSoon, deckReturn, isFirstMeeting, metCards, pickNextReview, requeueAfterRating, returnLabel, REVIEW_ROUND_SIZE, studiesAhead } from '@lernzeit/core/queue'
+import { addDeckTime, addRating, countRatings, inPlan, readPlan, type RoundRatings } from '@lernzeit/core/practice'
+import { buildPickedQueue, buildPracticeQueue, comesBackSoon, deckReturn, pickNextReview, requeueAfterRating, returnLabel, studiesAhead } from '@lernzeit/core/queue'
 import { stopSpeaking } from '@/data/voice'
 import { useAutoSay, useSay } from '@/components/useSay'
-import { answersFor, directionLabel, directionsFor, GRADE_LABEL, intervalLabel, keepsSlipping, OFFERED_GRADES, previewGrades, type OfferedGrade } from '@lernzeit/core/srs'
+import { directionLabel, directionsFor, GRADE_LABEL, GRADES } from '@lernzeit/core/srs'
 import { dateKey, MINUTE } from '@lernzeit/core/time'
-import { count } from '@lernzeit/core/text'
 import { roundProgress } from './labels'
-import { NextPlanStep, WordsToRepeat } from './RoundSummary'
 
 interface Progress {
   /** The round's id, which its saved practice session keeps. */
@@ -54,13 +52,11 @@ interface Progress {
   lastAt: number
   decks: Record<string, PracticeDeckTime>
   ratings: RoundRatings
-  /** The cards rated Again or Hard at any time in the round, for its summary. */
-  missed: string[]
 }
 
 /** A new round before its first card is picked. */
 function startRound(kind: PracticeKind, main: string[], now: number): Omit<Progress, 'current'> {
-  return { roundId: newId(), kind, main, learning: [], reviewed: 0, correct: 0, activeMs: 0, startedAt: now, lastAt: now, decks: {}, ratings: {}, missed: [] }
+  return { roundId: newId(), kind, main, learning: [], reviewed: 0, correct: 0, activeMs: 0, startedAt: now, lastAt: now, decks: {}, ratings: {} }
 }
 
 interface HistoryEntry {
@@ -123,7 +119,7 @@ function PictureQuestion({ card, compact }: { card: Card; compact: boolean }) {
             {wordKind(card)} · <Meaning text={card.english} />
           </span>
         ) : (
-          <button type="button" onClick={() => setHint(true)} className="text-small text-accent-ink underline-offset-2 hover:underline">
+          <button type="button" onClick={() => setHint(true)} className="text-small text-sage-ink underline-offset-2 hover:underline">
             Show a hint
           </button>
         )}
@@ -319,21 +315,14 @@ function Highlighted({ sentence, word }: { sentence: string; word: string }) {
   )
 }
 
-const repeatsCard = (card: Card, text: string, language: LanguageCode) => [card.german, card.english, cardText(card, language)].some((t) => sameText(text, t))
-
-/** The card's example sentence, unless it only repeats the card. */
-function exampleOf(card: Card, language: LanguageCode): string | undefined {
-  const example = card.exampleDe?.trim()
-  return example && !repeatsCard(card, example, language) ? example : undefined
-}
-
-/** The example sentence under a word's answer. */
+/** The example sentence under a word's answer. Skipped when it only repeats the card. */
 function Example({ card, onSpeak }: { card: Card; onSpeak: (text: string) => void }) {
   const language = useLanguage()
   const meaningText = useMeaningText()
-  const de = exampleOf(card, language.code)
+  const de = card.exampleDe?.trim()
   const en = card.exampleEn?.trim()
-  if (!de) return null
+  const repeats = (text?: string) => !!text && [card.german, card.english, cardText(card, language.code)].some((t) => sameText(text, t))
+  if (!de || repeats(de)) return null
   return (
     <figure className="mt-1 flex w-full flex-col gap-1.5 rounded-row border border-line bg-soft px-4 py-3.5 text-start">
       <div className="flex items-start gap-3">
@@ -342,7 +331,7 @@ function Example({ card, onSpeak }: { card: Card; onSpeak: (text: string) => voi
           <p lang={language.speech} dir="auto" className="text-[18px] leading-snug text-pretty">
             <Highlighted sentence={de} word={cardTitle(card, language.code).word} />
           </p>
-          {en && !repeatsCard(card, en, language.code) && (
+          {en && !repeats(en) && (
             <p {...meaningText} className="text-[15px] leading-snug text-pretty text-muted">
               <Inline text={en} />
             </p>
@@ -361,30 +350,23 @@ function Example({ card, onSpeak }: { card: Card; onSpeak: (text: string) => voi
   )
 }
 
-function Answer({ card, review, listening, firstMeeting, onSpeak }: { card: Card; review: CardReview; listening: boolean; firstMeeting: boolean; onSpeak: (text: string) => void }) {
+function Answer({ card, review, listening, onSpeak }: { card: Card; review: CardReview; listening: boolean; onSpeak: (text: string) => void }) {
   const language = useLanguage()
   const meaningText = useMeaningText()
   const showImage = (listening || review.direction === 'deToEn') && hasPicture(card) && card.type === 'word'
-  // A card that keeps slipping always shows its example: a word in a sentence sticks better than alone.
-  const slipping = keepsSlipping(review)
   if (review.direction === 'deToEn' && !listening) {
-    // So does a word met for the first time.
-    const withExample = (slipping || firstMeeting) && !!exampleOf(card, language.code)
     return (
-      <>
-        <div className="flex flex-col items-center gap-1.5 text-center" {...meaningText}>
-          <div className={clsx('font-semibold tracking-[-0.01em]', card.type === 'word' ? 'text-[26px]' : 'text-[20px] leading-snug')}>
-            <Meaning text={card.english} />
-          </div>
-          {/* The word and its meaning are centred; the example's translation starts at its language's edge. */}
-          {card.exampleEn && !withExample && (
-            <div className="w-full text-start text-[15px] leading-snug text-pretty text-muted">
-              <Inline text={card.exampleEn} />
-            </div>
-          )}
+      <div className="flex flex-col items-center gap-1.5 text-center" {...meaningText}>
+        <div className={clsx('font-semibold tracking-[-0.01em]', card.type === 'word' ? 'text-[26px]' : 'text-[20px] leading-snug')}>
+          <Meaning text={card.english} />
         </div>
-        {withExample && <Example card={card} onSpeak={onSpeak} />}
-      </>
+        {/* The word and its meaning are centred; the example's translation starts at its language's edge. */}
+        {card.exampleEn && (
+          <div className="w-full text-start text-[15px] leading-snug text-pretty text-muted">
+            <Inline text={card.exampleEn} />
+          </div>
+        )}
+      </div>
     )
   }
   return (
@@ -418,7 +400,7 @@ function Answer({ card, review, listening, firstMeeting, onSpeak }: { card: Card
         )}
         {card.verbForms && <span lang={language.speech}>{card.verbForms}</span>}
       </div>
-      {(card.type === 'word' || slipping) && <Example card={card} onSpeak={onSpeak} />}
+      {card.type === 'word' && <Example card={card} onSpeak={onSpeak} />}
     </div>
   )
 }
@@ -443,7 +425,7 @@ function Round() {
   const query = params.toString()
   const plan = useMemo(() => readPlan(new URLSearchParams(query)), [query])
   const picked = useMemo(() => readPicked(locationState), [locationState])
-  const study = useStudyQueue(plan, 3_600_000)
+  const study = useStudyQueue(undefined, 3_600_000)
   const cards = useCards()
   const decks = useDecks()
   const allReviews = useReviews()
@@ -458,8 +440,6 @@ function Round() {
   const [typed, setTyped] = useState('')
   const [check, setCheck] = useState<CheckResult | null>(null)
   const [busy, setBusy] = useState(false)
-  // When the answer was shown, for the waits under the rating buttons.
-  const [previewAt, setPreviewAt] = useState(0)
   const shownAt = useRef(0)
   const runId = useRef(newId())
   const topicTime = useRef(new Map<string, { start: number; ms: number }>())
@@ -477,14 +457,14 @@ function Round() {
   )
 
   // A round of cards to study ahead of schedule, so there is always a word to practise.
-  // With `every`, the round takes the plan's decks and directions whole, or `plan.size` questions of them.
+  // With `every`, the round holds every card of the plan's decks and directions.
   const practiceIds = useCallback(
     (every = false) => {
       const reviews = (allReviews ?? []).filter((r) => inPlan(r, plan))
-      const createdAt = (id: string) => cardById.get(id)?.createdAt
-      return buildPracticeQueue({ reviews, decks, now: Date.now(), createdAt, ...(every ? { size: plan.size ?? Infinity } : { started: study.started }) }).map((r) => r.id)
+      const createdAt = (id: string) => cardById.get(id)?.createdAt ?? 0
+      return buildPracticeQueue({ reviews, decks, now: Date.now(), createdAt, size: every ? Infinity : undefined }).map((r) => r.id)
     },
-    [allReviews, decks, plan, cardById, study.started],
+    [allReviews, decks, plan, cardById],
   )
 
   // The cards picked in Flashcards, in each direction their deck practises.
@@ -498,9 +478,6 @@ function Round() {
     return buildPickedQueue({ reviews: allReviews ?? [], cardIds: picked, directions }).map((r) => r.id)
   }, [picked, allReviews, cardById, deckById])
 
-  // What is due today of the plan's decks and directions, with the day's new words.
-  const dueIds = useMemo(() => study.queue.map((r) => r.id), [study.queue])
-
   // Take a snapshot of the queue once, so the session does not shift under you.
   useEffect(() => {
     if (progress || !study.loaded || !cards || !allReviews) return
@@ -509,6 +486,7 @@ function Round() {
     if (cards.length && !decks.length) return
     let ids: string[]
     let kind: PracticeKind
+    const due = study.queue.filter((r) => inPlan(r, plan)).map((r) => r.id)
     if (picked) {
       ids = pickedIds()
       kind = 'picked'
@@ -521,8 +499,8 @@ function Round() {
     } else if (plan.scope === 'all') {
       ids = practiceIds(true)
       kind = 'all'
-    } else if (dueIds.length) {
-      ids = dueIds.slice(0, REVIEW_ROUND_SIZE)
+    } else if (due.length) {
+      ids = due
       kind = 'due'
     } else {
       ids = practiceIds()
@@ -532,15 +510,12 @@ function Round() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time snapshot once data has loaded
     setProgress(pickNext(startRound(kind, ids, now), now))
     shownAt.current = now
-  }, [progress, study.loaded, dueIds, plan, cards, allReviews, decks, picked, pickedIds, cardParam, deckById, practiceIds, pickNext])
+  }, [progress, study, plan, cards, allReviews, decks, picked, pickedIds, cardParam, deckById, practiceIds, pickNext])
 
-  // Starts another round once a session ends: the picked cards or every card again, what is still due, or a practice round.
+  // Starts another round once a session ends: the picked cards or every card again, or a practice round.
   // Undo history belongs to the round before. The round opens with a different word from the one that ended the last.
-  const again: PracticeKind = picked ? 'picked' : plan.scope === 'all' ? 'all' : dueIds.length ? 'due' : 'practice'
-  const nextRound = useCallback(() => {
-    if (again === 'picked') return pickedIds()
-    return again === 'due' ? dueIds.slice(0, REVIEW_ROUND_SIZE) : practiceIds(again === 'all')
-  }, [again, pickedIds, practiceIds, dueIds])
+  const again: PracticeKind = picked ? 'picked' : plan.scope === 'all' ? 'all' : 'practice'
+  const nextRound = useCallback(() => (again === 'picked' ? pickedIds() : practiceIds(again === 'all')), [again, pickedIds, practiceIds])
   const practiseMore = useCallback(() => {
     const lastId = history.at(-1)?.previous.id
     setHistory([])
@@ -573,13 +548,6 @@ function Round() {
   const review = progress?.current ? reviewById.get(progress.current) : undefined
   const card = review ? cardById.get(review.cardId) : undefined
   const deck: Deck | undefined = card ? deckById.get(card.deckId) : undefined
-  // The very first time a word is shown: it says so, and asks only whether the word is known. Kept still
-  // while a rating is saved, or the answers would change under the finger once the card is no longer new.
-  const met = useMemo(() => metCards(allReviews ?? []), [allReviews])
-  const isFirst = !!review && isFirstMeeting(review, met)
-  const [firstMeeting, setFirstMeeting] = useState(isFirst)
-  if (!busy && firstMeeting !== isFirst) setFirstMeeting(isFirst)
-  const answers = useMemo(() => answersFor(firstMeeting), [firstMeeting])
   const listening = settings.listeningMode
   const typing = settings.typingMode || listening
 
@@ -608,28 +576,23 @@ function Round() {
     if (card && germanShown) say(cardText(card, language.code), rate)
   }
 
-  // A new card, or the same card back again: its turn in the round, as on Android. The answer state resets
-  // while rendering, so the card is never drawn with the answer of its last turn showing.
-  const turnKey = progress?.current ? `${progress.current}:${progress.reviewed}` : null
-  const [shownTurn, setShownTurn] = useState(turnKey)
-  if (shownTurn !== turnKey) {
-    setShownTurn(turnKey)
+  // New card on screen: reset, and in listening mode play it.
+  // Leaving a card stops its audio, so a word still being read never plays over the next question.
+  const currentId = progress?.current ?? null
+  useEffect(() => {
+    shownAt.current = Date.now()
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset per card
     setRevealed(false)
     setTyped('')
     setCheck(null)
-  }
-  // Then its time starts, and in listening mode it plays.
-  // Leaving a card stops its audio, so a word still being read never plays over the next question.
-  useEffect(() => {
-    shownAt.current = Date.now()
-    const listen = turnKey && listening ? setTimeout(autoPlay, 250) : undefined
-    if (turnKey && typing) setTimeout(() => inputRef.current?.focus(), 30)
+    const listen = currentId && listening ? setTimeout(autoPlay, 250) : undefined
+    if (currentId && typing) setTimeout(() => inputRef.current?.focus(), 30)
     return () => {
       clearTimeout(listen)
       stopSpeaking()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [turnKey])
+  }, [currentId])
 
   const reveal = useCallback(() => {
     if (!card || !review || revealed) return
@@ -637,7 +600,6 @@ function Round() {
       const result = checkCardAnswer(typed, expectedAnswer(card, review.direction, listening, language.code), language.code)
       setCheck(result)
     }
-    setPreviewAt(Date.now())
     setRevealed(true)
     if (settings.autoPlayAudio && !listening) autoPlay()
     inputRef.current?.blur()
@@ -661,7 +623,7 @@ function Round() {
         const topicId = deck?.topicId
         setHistory((h) => [...h.slice(-30), { progress, previous: result.previous, logId: result.logId, topicId, durationMs }])
 
-        // Practising a deck or picked cards brings a card back by its rating (Again soon, Good later);
+        // Practising a deck or picked cards brings a card back by its rating (Again soon, Hard later);
         // other rounds bring back cards still being learned when FSRS has them due within minutes.
         const learning = [...progress.learning]
         let main = progress.main
@@ -676,7 +638,6 @@ function Round() {
           reviewed: progress.reviewed + 1,
           correct: progress.correct + (g > 1 ? 1 : 0),
           ratings: addRating(progress.ratings, review.id, g),
-          missed: addMissed(progress.missed, review.cardId, g),
           activeMs: progress.activeMs + durationMs,
           lastAt: now,
           decks: addDeckTime(progress.decks, review.deckId, durationMs, g > 1),
@@ -722,16 +683,10 @@ function Round() {
     }
   }, [history, busy, saveRound])
 
-  // What Space and Enter save: what the typed answer earned, else the main button (a new word is new to you).
-  const suggested: Grade | null = check ? (check.verdict === 'wrong' ? 1 : 3) : null
-  const mainGrade: Grade = suggested ?? (firstMeeting ? 1 : 3)
-
-  // Space shows the answer, the numbers rate, Z undoes, Escape leaves.
+  // Space shows the answer, 1–4 rate, Z undoes, Escape leaves.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.altKey) return
-      // An open dialog (Edit card, Search) has the keys: Escape closes it, not the round.
-      if (document.querySelector('dialog[open]')) return
       if ((e.key === 'z' || e.key === 'Z') && (e.ctrlKey || !isTypingTarget(e.target))) {
         if (isTypingTarget(e.target) && !e.ctrlKey) return
         e.preventDefault()
@@ -748,34 +703,29 @@ function Round() {
         if ((e.target as HTMLElement).closest('button') && e.code === 'Space') return
         e.preventDefault()
         if (!revealed) reveal()
-        else void grade(mainGrade)
+        else if (check) void grade(check.verdict === 'wrong' ? 1 : 3)
+        else void grade(3)
         return
       }
       if (e.key === 'Enter' && revealed && check) {
         e.preventDefault()
-        void grade(mainGrade)
+        void grade(check.verdict === 'wrong' ? 1 : 3)
         return
       }
-      const answer = answers[Number(e.key) - 1]
-      if (revealed && answer) {
+      if (revealed && ['1', '2', '3', '4'].includes(e.key)) {
         e.preventDefault()
-        void grade(answer.grade)
+        void grade(Number(e.key) as Grade)
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [reveal, grade, undo, revealed, check, answers, mainGrade, navigate])
+  }, [reveal, grade, undo, revealed, check, navigate])
 
   if (!progress) return <div className="h-60" aria-busy="true" />
 
   const remaining = (progress.current ? 1 : 0) + progress.main.length + progress.learning.length
   const pct = progress.reviewed + remaining ? progress.reviewed / (progress.reviewed + remaining) : 1
-  // More is due today than one round holds: the round says so, or it would not match the number on Today.
-  const waiting = progress.kind === 'due' ? dueIds.filter((id) => !inRound(progress, id)).length : 0
-  // A review says when FSRS brings the card back; `previewAt` keeps the times still while the answer shows.
-  const intervals = review && revealed && progress.kind === 'due' ? previewGrades(review.fsrs, previewAt) : null
-  // The blue button: Good, or for a word never seen, that it is new.
-  const main: Grade = firstMeeting ? 1 : 3
+  const suggested: Grade | null = check ? (check.verdict === 'wrong' ? 1 : 3) : null
   const answerInMeaning = !!card && !!review && !expectedAnswer(card, review.direction, listening, language.code).inLearningLanguage
 
   // Mute turns off the audio that plays when the answer is shown (the same switch as in Settings).
@@ -806,15 +756,18 @@ function Round() {
 
   return (
     <div className="mx-auto flex w-full max-w-160 flex-col gap-3 md:gap-5">
-      {/* One line: End, the questions left, and the toggles. Desktop counts the ratings under the bar. */}
+      {/* One line on phones: End, cards done and left, and the toggles. Desktop counts the ratings. */}
       <div className="flex items-center justify-between gap-3">
         <Link to="/flashcards" className="flex shrink-0 items-center gap-1.5 text-small text-muted hover:text-ink">
           <X size={16} strokeWidth={1.8} /> End
         </Link>
         {progress.current && (
           <>
-            <span className="text-small font-medium whitespace-nowrap text-muted tabular-nums md:hidden">{roundProgress(progress.reviewed, remaining)}<span className="sr-only"> questions</span></span>
-            <span className="hidden text-small font-medium text-muted tabular-nums md:inline">{count(remaining, 'question')} left</span>
+            <span className="text-small font-medium whitespace-nowrap text-muted tabular-nums md:hidden">{roundProgress(progress.reviewed, remaining)}</span>
+            <div className="hidden items-center gap-3 text-small font-medium tabular-nums md:flex">
+              <RatingCounts ratings={progress.ratings} />
+              <span className="text-muted">· {remaining} left</span>
+            </div>
           </>
         )}
         {toggles}
@@ -822,25 +775,16 @@ function Round() {
       <div className="h-1 overflow-hidden rounded-full bg-track" role="progressbar" aria-valuenow={Math.round(pct * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Session progress">
         <div className="h-full rounded-full bg-sage-bar transition-[width] duration-300" style={{ width: `${pct * 100}%` }} />
       </div>
-      {progress.current && (
-        <div className={clsx('items-center justify-between gap-3 text-chip text-muted tabular-nums md:-mt-2 md:flex', waiting ? 'flex' : 'hidden')}>
-          <div className="hidden gap-3 font-medium md:flex">
-            <RatingCounts ratings={progress.ratings} />
-          </div>
-          {waiting > 0 && <span>{count(waiting, 'more question')} today after this round</span>}
-        </div>
-      )}
 
       {!progress.current || !card || !review ? (
         <SessionDone
           reviewed={progress.reviewed}
           correct={progress.correct}
           activeMs={progress.activeMs}
-          missed={progress.missed.flatMap((id) => cardById.get(id) ?? [])}
+          ratings={progress.ratings}
           kind={progress.kind}
           filtered={plan.deckIds.length > 0 || plan.directions.length > 0}
           onUndo={history.length ? () => void undo() : undefined}
-          stillDue={again === 'due' ? dueIds.length : 0}
           onPractise={canPractise ? practiseMore : undefined}
         />
       ) : (
@@ -869,13 +813,6 @@ function Round() {
               </div>
             </div>
 
-            {firstMeeting && (
-              <p className="flex items-center gap-2 px-1 text-small text-muted">
-                <span className="rounded-full bg-sage px-2.5 py-0.5 text-chip font-medium text-sage-ink">New word</span>
-                {!revealed && 'Guess, then look'}
-              </p>
-            )}
-
             <Prompt card={card} review={review} listening={listening} compact={revealed} onPlay={play} />
 
             {typing && (
@@ -903,7 +840,7 @@ function Round() {
                     'h-12 rounded-row border bg-main px-4 text-[17px] outline-none transition-colors',
                     // Arabic starts at the right edge, as it is read.
                     answerInMeaning && meaningText.dir ? 'text-right' : 'text-center',
-                    !check && 'border-line-strong focus:border-accent',
+                    !check && 'border-line-strong focus:border-sage-dot',
                     check?.verdict === 'exact' && 'border-sage-border bg-sage',
                     check?.verdict === 'close' && 'border-(--t-sand-border) bg-(--t-sand-soft)',
                     check?.verdict === 'wrong' && 'border-red-soft bg-red-soft',
@@ -920,17 +857,10 @@ function Round() {
               </form>
             )}
 
-            {/* There before the answer is checked, so a screen reader hears the verdict arrive. */}
-            {typing && (
-              <div role="status" className={clsx(!check && 'sr-only')}>
-                {check && <Verdict check={check} typed={typed} inMeaning={answerInMeaning} />}
-              </div>
-            )}
-
             {revealed && (
               <div className="flex animate-fade-in flex-col gap-3 border-t border-line pt-3 md:gap-4 md:pt-5">
-                {keepsSlipping(review) && <span className="self-center rounded-full bg-(--t-sand-soft) px-3 py-1 text-chip font-medium text-(--t-sand-ink)">Keeps slipping</span>}
-                <Answer card={card} review={review} listening={listening} firstMeeting={firstMeeting} onSpeak={say} />
+                {check && <Verdict check={check} typed={typed} inMeaning={answerInMeaning} />}
+                <Answer card={card} review={review} listening={listening} onSpeak={say} />
               </div>
             )}
           </article>
@@ -947,11 +877,11 @@ function Round() {
               {!revealed ? (
                 <Button data-tour="practice-show" variant="primary" size="lg" className="w-full max-md:h-14" onClick={reveal}>
                   {typing ? 'Check' : 'Show answer'}
-                  <span className="hidden font-normal sm:inline">{typing ? 'Enter' : 'Space'}</span>
+                  <span className="hidden opacity-60 sm:inline">{typing ? 'Enter' : 'Space'}</span>
                 </Button>
               ) : (
-                <div data-tour="practice-rate" className="grid grid-cols-3 gap-2">
-                  {answers.map(({ grade: g, label }, i) => (
+                <div data-tour="practice-rate" className="grid grid-cols-4 gap-2">
+                  {GRADES.map((g) => (
                     <button
                       key={g}
                       type="button"
@@ -959,24 +889,23 @@ function Round() {
                       onClick={() => void grade(g)}
                       className={clsx(
                         'flex h-14 flex-col items-center justify-center gap-0.5 rounded-row border text-body font-medium transition-[background-color,transform] active:scale-[0.98]',
-                        g === main ? 'border-accent bg-accent text-on-accent hover:border-accent-hover hover:bg-accent-hover' : 'border-line-strong bg-main hover:bg-soft',
-                        g === 1 && !firstMeeting && 'text-red-ink',
-                        suggested === g && 'ring-2 ring-accent ring-offset-2 ring-offset-main',
+                        g === 3 ? 'border-button-dark bg-button-dark text-on-dark hover:border-button-dark-hover hover:bg-button-dark-hover' : 'border-line-strong bg-main hover:bg-soft',
+                        g === 1 && 'text-red-ink',
+                        suggested === g && 'ring-2 ring-sage-dot ring-offset-2 ring-offset-main',
                       )}
                     >
                       <span className="flex items-center gap-1.5">
-                        {label}
-                        <span className={clsx('hidden text-chip sm:inline', g !== main && 'text-muted')}>{i + 1}</span>
+                        {GRADE_LABEL[g]}
+                        <span className="hidden text-chip opacity-50 sm:inline">{g}</span>
                       </span>
-                      {practisesDeck(progress.kind) && <span className={clsx('text-chip', g !== main && 'text-muted')}>{returnLabel(deckReturn(progress.main, review.id, g))}</span>}
-                      {intervals && <span className={clsx('text-chip tabular-nums', g !== main && 'text-muted')}>{intervalLabel(intervals[g].due, previewAt)}</span>}
+                      {practisesDeck(progress.kind) && <span className={clsx('text-chip', g === 3 ? 'opacity-70' : 'text-muted')}>{returnLabel(deckReturn(progress.main, review.id, g))}</span>}
                     </button>
                   ))}
                 </div>
               )}
               <div className="-order-1 flex h-7 items-center justify-between text-chip text-muted md:order-none md:h-auto md:pt-2.5">
                 <span className="hidden gap-1.5 md:flex">
-                  <Kbd>Space</Kbd> show / {answers.find((a) => a.grade === mainGrade)!.label.toLowerCase()} · <Kbd>1</Kbd>–<Kbd>{answers.length}</Kbd> rate · <Kbd>Z</Kbd> undo
+                  <Kbd>Space</Kbd> show / good · <Kbd>1</Kbd>–<Kbd>4</Kbd> rate · <Kbd>Z</Kbd> undo
                 </span>
                 {history.length > 0 && (
                   <button type="button" onClick={() => void undo()} className="ml-auto flex h-7 items-center gap-1 px-1 hover:text-ink md:h-auto md:px-0">
@@ -1041,29 +970,27 @@ function Verdict({ check, typed, inMeaning }: { check: CheckResult; typed: strin
   )
 }
 
-/** Whether a review is still to come in this round, or on screen. */
-const inRound = (p: Progress, id: string) => p.current === id || p.main.includes(id) || p.learning.some((l) => l.id === id)
-
 /** How a typed word looks, in the placeholder: with its article, or bare in English. */
 const TYPING_EXAMPLE: Record<LanguageCode, string> = { de: ', e.g. der Hund', fr: ', e.g. le chien', en: '' }
 
 /** Practising a deck or picked cards: a rating says when the card comes back in the session. */
 const practisesDeck = (kind: PracticeKind) => kind === 'all' || kind === 'picked'
 
-const RATING_COLOR: Record<OfferedGrade, string> = { 1: 'text-red-ink', 3: 'text-sage-ink', 4: 'text-blue-ink' }
+const RATING_COLOR: Record<Grade, string> = { 1: 'text-red-ink', 2: 'text-(--t-sand-ink)', 3: 'text-sage-ink', 4: 'text-blue-ink' }
 
-/** "Again 2 · Good 9 · Easy 3": the cards at each latest rating. */
-function RatingCounts({ ratings }: { ratings: RoundRatings }) {
+/** "Again 2 · Hard 1 · Good 9 · Easy 3": the cards at each latest rating. Phones show the first letter unless `long`. */
+function RatingCounts({ ratings, long }: { ratings: RoundRatings; long?: boolean }) {
   const counts = countRatings(ratings)
-  return OFFERED_GRADES.map((g) => (
+  return GRADES.map((g) => (
     <span key={g} className={RATING_COLOR[g]} title={GRADE_LABEL[g]}>
-      {GRADE_LABEL[g]} {counts[g]}
+      <span className={clsx(!long && 'hidden sm:inline')}>{GRADE_LABEL[g]}</span>
+      {!long && <span className="sm:hidden">{GRADE_LABEL[g][0]}</span>} {counts[g]}
     </span>
   ))
 }
 
 const DONE_TITLE: Record<PracticeKind, string> = {
-  due: 'Review done',
+  due: 'Session complete',
   practice: 'Practice round done',
   all: 'Deck done',
   picked: 'Your cards are done',
@@ -1074,23 +1001,19 @@ function SessionDone({
   reviewed,
   correct,
   activeMs,
-  missed,
+  ratings,
   kind,
   filtered,
-  stillDue,
   onUndo,
   onPractise,
 }: {
   reviewed: number
   correct: number
   activeMs: number
-  /** The words rated Again or Hard, in the order they were missed. */
-  missed: Card[]
+  ratings: RoundRatings
   kind: PracticeKind
   /** The Review dialog chose some of the decks or directions. */
   filtered: boolean
-  /** Cards still due today, which another round brings. */
-  stillDue: number
   onUndo?: () => void
   onPractise?: () => void
 }) {
@@ -1098,9 +1021,6 @@ function SessionDone({
   const language = useLanguage()
   const { openCardEditor } = useUI()
   const canEdit = useCanEditLibrary()
-  // The last answer's button is gone, so the keyboard and a screen reader go on from the summary's title.
-  const title = useRef<HTMLHeadingElement>(null)
-  useEffect(() => title.current?.focus(), [])
   // Picked cards that were all deleted before the round began.
   if (reviewed === 0 && kind === 'picked') {
     return (
@@ -1169,45 +1089,31 @@ function SessionDone({
         <Check size={26} strokeWidth={2} />
       </div>
       <div className="flex flex-col gap-1">
-        <h2 ref={title} tabIndex={-1} className="text-[22px] font-semibold tracking-[-0.01em] outline-none">{DONE_TITLE[kind]}</h2>
+        <h2 className="text-[22px] font-semibold tracking-[-0.01em]">{DONE_TITLE[kind]}</h2>
         <p className="text-body text-muted tabular-nums">
           {reviewed} {reviewed === 1 ? 'review' : 'reviews'} in {minutes} min · {Math.round((correct / reviewed) * 100)}% correct
         </p>
-        {kind === 'due' && !stillDue && <p className="text-body text-pretty text-muted">Nothing else is due today. Each card comes back just before you would forget it.</p>}
       </div>
-      {missed.length > 0 && <WordsToRepeat cards={missed} />}
+      <div className="flex items-center gap-4 text-body font-medium tabular-nums">
+        <RatingCounts ratings={ratings} long />
+      </div>
       <div className="flex flex-wrap justify-center gap-2 pt-2">
         {onUndo && (
           <Button variant="ghost" icon={<Undo2 size={15} strokeWidth={1.8} />} onClick={onUndo}>
             Undo last
           </Button>
         )}
-        {kind === 'due' ? (
-          <>
-            {!stillDue && onPractise && (
-              <Button variant="outline" onClick={onPractise}>
-                Practise more
-              </Button>
-            )}
-            {stillDue && onPractise ? (
-              <Button variant="primary" onClick={onPractise}>
-                Keep going · {count(stillDue, 'question')} left
-              </Button>
-            ) : (
-              <NextPlanStep />
-            )}
-          </>
+        <Button variant="outline" onClick={() => navigate('/flashcards')}>
+          Flashcards
+        </Button>
+        {onPractise ? (
+          <Button variant="primary" onClick={onPractise}>
+            {kind === 'picked' || kind === 'all' ? 'Practise again' : 'Practise more'}
+          </Button>
         ) : (
-          <>
-            {onPractise && (
-              <Button variant="outline" onClick={() => navigate('/flashcards')}>
-                Flashcards
-              </Button>
-            )}
-            <Button variant="primary" onClick={onPractise ?? (() => navigate('/flashcards'))}>
-              {!onPractise ? 'Back to flashcards' : kind === 'practice' ? 'Practise more' : 'Practise again'}
-            </Button>
-          </>
+          <Button variant="primary" onClick={() => navigate('/')}>
+            Today
+          </Button>
         )}
       </div>
     </div>

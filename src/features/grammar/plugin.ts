@@ -4,7 +4,6 @@ import { definePlugin } from '@/app/plugin'
 
 export const grammarPlugin = definePlugin({
   id: 'grammar',
-  group: 'Learn',
   label: 'Grammar',
   short: 'Grammar',
   icon: BookA,

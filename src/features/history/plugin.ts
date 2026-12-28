@@ -4,7 +4,6 @@ import { definePlugin } from '@/app/plugin'
 
 export const historyPlugin = definePlugin({
   id: 'history',
-  group: 'Plan',
   label: 'History',
   short: 'History',
   icon: CalendarDays,

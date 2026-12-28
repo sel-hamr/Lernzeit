@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { useLocation } from 'react-router'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, KV_KEYS, mergeSettings } from '@/db/db'
 import { getDeviceId } from '@/sync/device'
@@ -16,8 +15,6 @@ import { useAccount } from '@/sync/account'
 import { showNotification } from '@/lib/notify'
 import { playEndSound } from '@/lib/sound'
 import { formatHM, formatMinutesShort, formatTimer, parseTimeOfDay } from '@lernzeit/core/time'
-import { useFeatures } from '@/app/plugins'
-import { pageTitle } from '@/app/layout/nav'
 import { elapsedMs, isPaused, isPhaseComplete, ownsTimer, phaseEndAt, remainingMs } from '@lernzeit/core/timer'
 
 /**
@@ -28,8 +25,6 @@ export function TimerEngine() {
   const timer = useActiveTimer()
   const settings = useSettings()
   const topics = useTopics(true)
-  const features = useFeatures()
-  const title = pageTitle(features, useLocation())
   const busy = useRef(false)
   const [deviceId, setDeviceId] = useState<string>()
   useEffect(() => {
@@ -75,10 +70,10 @@ export function TimerEngine() {
     }
   }, [timer, deviceId, settings.endSound, topics])
 
-  // The browser tab names the page, with the countdown before it while the timer runs.
+  // Show the countdown in the browser tab title.
   useEffect(() => {
     if (!timer) {
-      document.title = title
+      document.title = 'Lernzeit'
       return
     }
     const topicName = topics.find((t) => t.id === timer.topicId)?.name ?? ''
@@ -87,12 +82,12 @@ export function TimerEngine() {
       const left = remainingMs(timer, now)
       const shown = formatTimer(left ?? elapsedMs(timer, now))
       const label = timer.phase === 'break' ? 'Break' : topicName
-      document.title = [isPaused(timer) && 'Paused', shown, label, title].filter(Boolean).join(' · ')
+      document.title = `${isPaused(timer) ? 'Paused · ' : ''}${shown} · ${label} — Lernzeit`
     }
     update()
     const id = setInterval(update, 1000)
     return () => clearInterval(id)
-  }, [timer, topics, title])
+  }, [timer, topics])
 
   return null
 }
@@ -212,7 +207,7 @@ export function SessionNoteDialog() {
         <label htmlFor="session-note" className="text-body font-semibold">
           What did you learn?
         </label>
-        <Input id="session-note" data-autofocus value={note} onChange={(e) => setNote(e.target.value)} placeholder="One line about this session" maxLength={200} />
+        <Input id="session-note" autoFocus value={note} onChange={(e) => setNote(e.target.value)} placeholder="One line about this session" maxLength={200} />
       </form>
     </Dialog>
   )

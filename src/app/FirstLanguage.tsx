@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronRight } from 'lucide-react'
@@ -8,7 +8,6 @@ import { Logo } from '@/components/Logo'
 import { pickFirstLanguage, readFirstLanguageFacts } from '@/data/firstLanguage'
 import { db } from '@/db/db'
 import { useSyncStatus } from '@/sync/status'
-import { AppSkeleton } from './layout/AppSkeleton'
 
 /**
  * Opens the app, or first asks a new User what they want to learn (docs/languages.md, "The first
@@ -24,15 +23,24 @@ export function FirstLanguage({ syncs, children }: { syncs: boolean; children: R
   if (opening === 'app' && !opened) setOpened(true)
 
   if (opened) return children
-  return opening === 'ask' ? <Question /> : <AppSkeleton />
+  // Reading this browser takes a moment; showing the wait meanwhile would flash it.
+  if (!opening) return null
+  return opening === 'ask' ? <Question /> : <Waiting />
+}
+
+function Waiting() {
+  return (
+    <main className="flex min-h-dvh items-center justify-center bg-main p-6" aria-busy="true">
+      <p role="status" className="animate-fade-in text-body text-muted">
+        Getting your library ready…
+      </p>
+    </main>
+  )
 }
 
 /** The question. It has no Skip and no close: a pick opens the app, and leaving without one asks again next time. */
 function Question() {
   const navigate = useNavigate()
-  useEffect(() => {
-    document.title = 'What do you want to learn? · Lernzeit'
-  }, [])
   const library = useLiveQuery(async () => {
     const [decks, cards, stories, questions, grammarTopics] = await Promise.all([db.decks.toArray(), db.cards.toArray(), db.stories.toArray(), db.questions.toArray(), db.grammarTopics.toArray()])
     return { decks, cards, stories, questions, grammarTopics }

@@ -9,7 +9,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LernzeitDB } from '@/db/db'
 import type { Doc, DocWithReading, Question, Story, StoryWithReading } from '@lernzeit/core/types'
 import { DOC_ROOT } from '@lernzeit/core/docs'
-import { signedIn } from '@/test/cloud'
 import { createTestServer, type TestServer } from '@/test/syncServer'
 import { readQuestions, saveMyAnswer } from '@/data/questions'
 import { markDocOpened, readDocs, setDocPinned, setDocPosition, setDocStatus } from '@/data/docs'
@@ -32,14 +31,13 @@ async function sync(database: LernzeitDB) {
   await syncNow(database)
 }
 
-beforeEach(async () => {
+beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(1_000)
   server = createTestServer()
   setFetch(server.fetch)
   admin = new LernzeitDB(`personal-admin-${counter}`)
   sam = new LernzeitDB(`personal-sam-${counter++}`)
-  await Promise.all([signedIn(admin), signedIn(sam)])
 })
 
 afterEach(async () => {

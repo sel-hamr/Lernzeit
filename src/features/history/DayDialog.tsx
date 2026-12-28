@@ -5,14 +5,12 @@ import { useFeedback } from '@/components/ui/feedback'
 import type { Session, TopicWithGoal } from '@lernzeit/core/types'
 import { deleteSession } from '@/data/timer'
 import { goalFor, isGoalHit } from '@lernzeit/core/goals'
-import { formatClock, formatHM, formatLongDate, formatMinutesShort } from '@lernzeit/core/time'
+import { formatClock, formatHM, formatLongDate } from '@lernzeit/core/time'
 
 /** Day view: each topic's goal, time done, hit or missed, and that day's sessions and notes. */
 export function DayDialog({ day, sessions, topics, today, onClose }: { day: string | null; sessions: Session[]; topics: TopicWithGoal[]; today: string; onClose: () => void }) {
   const { confirm, toast } = useFeedback()
   const list = day ? sessions.filter((s) => s.date === day).sort((a, b) => a.start - b.start) : []
-  // A Topic with no goal and no time that day has nothing to say.
-  const shown = day ? topics.filter((t) => goalFor(t, day) > 0 || list.some((s) => s.topicId === t.id)) : []
   const topicMap = new Map(topics.map((t) => [t.id, t]))
 
   const remove = async (s: Session) => {
@@ -27,7 +25,7 @@ export function DayDialog({ day, sessions, topics, today, onClose }: { day: stri
       {day && (
         <div className="flex flex-col gap-5">
           <div className="flex flex-col">
-            {shown.map((t) => {
+            {topics.map((t) => {
               const goal = goalFor(t, day)
               const done = list.filter((s) => s.topicId === t.id).reduce((sum, s) => sum + s.minutes, 0)
               const hit = isGoalHit(done, goal)
@@ -37,7 +35,7 @@ export function DayDialog({ day, sessions, topics, today, onClose }: { day: stri
                   <Dot color={t.color} />
                   <span className="flex-1 font-medium">{t.name}</span>
                   <span className="text-muted tabular-nums">
-                    {goal ? `${formatHM(done)} of ${formatHM(goal)} h` : formatMinutesShort(done)}
+                    {formatHM(done)} {goal ? `of ${formatHM(goal)} h` : 'h · no goal'}
                   </span>
                   {goal > 0 &&
                     (hit ? (
@@ -79,7 +77,7 @@ export function DayDialog({ day, sessions, topics, today, onClose }: { day: stri
                       type="button"
                       aria-label="Delete session"
                       onClick={() => void remove(s)}
-                      className="flex size-10 items-center justify-center rounded-full text-muted opacity-60 hover:bg-red-soft hover:text-red-ink hover:opacity-100 focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
+                      className="flex size-8 items-center justify-center rounded-full text-muted opacity-60 hover:bg-red-soft hover:text-red-ink hover:opacity-100 focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
                     >
                       <Trash2 size={15} strokeWidth={1.8} />
                     </button>

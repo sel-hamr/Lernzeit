@@ -22,14 +22,12 @@ import { useFirstSync } from '../sync/status'
 import { numbers, useTheme } from '../theme'
 import { useActiveTimer, useNow } from '../timer/hooks'
 import { Badge, Button, EmptyState, GroupedList, Row, SectionHeader, Tile } from '../ui'
-import { DayPlan } from './DayPlan'
 import { deckCarousel, type CarouselDeck } from './decks'
 import { heroLine, practisedLabel, type WeekBar } from './hero'
-import { useStudyStreak } from './useStudyStreak'
 import { useTodayView, type TodayScreenView } from './useTodayView'
 
 /**
- * Today: the hero with today's time, then the Learning language tabs over what follows them (the day plan, your decks
+ * Today: the hero with today's time, then the Learning language tabs over what follows them (your decks
  * and the word of the day), the goals and the sessions, live from the local store.
  */
 export function TodayScreen() {
@@ -46,7 +44,6 @@ export function TodayScreen() {
       </FadeInUp>
       <FadeInUp index={1} style={{ gap: spacing.cardGap }}>
         <LanguageTabs />
-        <DayPlan />
         {/* Another language's decks start at the first one again. */}
         <Decks key={code} today={view.today} lastPractised={view.lastPractised} />
       </FadeInUp>
@@ -93,7 +90,7 @@ function RunningTimer({ view }: { view: TodayView }) {
   )
 }
 
-/** Time studied today: the big number, a ring for the goals, a line of encouragement, this week and the way to the timer (a soft button: the main one is the day plan's). */
+/** Time studied today: the big number, a ring for the goals, a line of encouragement, this week and the way to the timer. */
 function Hero({ view }: { view: TodayScreenView }) {
   const { colors, type, spacing, radius, shadow, fonts } = useTheme()
   const router = useRouter()
@@ -105,7 +102,7 @@ function Hero({ view }: { view: TodayScreenView }) {
     <View style={[{ backgroundColor: colors.card, borderRadius: radius.card, padding: spacing.xl, gap: spacing.lg }, shadow.card]}>
       <View style={styles.between}>
         <Text style={[type.small, { color: colors.muted }]}>Studied today</Text>
-        <StreakChip today={view.today} />
+        <StreakChip {...view.streak} />
       </View>
       <View style={styles.between}>
         <View style={{ gap: 2, flex: 1 }}>
@@ -123,23 +120,23 @@ function Hero({ view }: { view: TodayScreenView }) {
       </View>
       <Text style={[type.body, { color: colors.ink2 }]}>{heroLine(totalDone, totalGoal, totalLeft)}</Text>
       <WeekStrip bars={view.week} />
-      {timerOn ? <Button label={timer ? 'Open the timer' : 'Start studying'} variant="soft" icon={<Play size={15} color={colors.ink} fill={colors.ink} />} onPress={() => router.navigate('/timer')} /> : null}
+      {timerOn ? <Button label={timer ? 'Open the timer' : 'Start studying'} icon={<Play size={15} color={colors.onPrimary} fill={colors.onPrimary} />} onPress={() => router.navigate('/timer')} /> : null}
     </View>
   )
 }
 
-/** "German · 3-day streak" on a warm chip: the days in a row with any study in the Learning language; nothing before the first day. */
-function StreakChip({ today }: { today: string }) {
-  const { name } = useLanguage()
-  const days = useStudyStreak(today)
+/** "Mathe · 3-day streak" on a warm chip, with the Topic whose Goal it counts; nothing before the first day. */
+function StreakChip({ days, topicName }: TodayView['streak']) {
   const { topics, type, radius, fonts } = useTheme()
   if (days <= 0) return null
   return (
-    <View style={[styles.chip, styles.shrink, { backgroundColor: topics.clay.soft, borderRadius: radius.pill }]} accessible accessibilityLabel={`${name} streak: ${count(days, 'day')}`}>
+    <View style={[styles.chip, styles.shrink, { backgroundColor: topics.clay.soft, borderRadius: radius.pill }]} accessible accessibilityLabel={`${topicName ?? 'Goal'} streak: ${count(days, 'day')}`}>
       <Flame size={13} strokeWidth={2} color={topics.clay.ink} />
-      <Text style={[type.chip, styles.shrink, { color: topics.clay.ink }]} numberOfLines={1}>
-        {name}
-      </Text>
+      {topicName ? (
+        <Text style={[type.chip, styles.shrink, { color: topics.clay.ink }]} numberOfLines={1}>
+          {topicName}
+        </Text>
+      ) : null}
       <Text style={[type.chip, numbers, { color: topics.clay.ink, fontFamily: fonts.semibold }]}>{`${days}-day streak`}</Text>
     </View>
   )

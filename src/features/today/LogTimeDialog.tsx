@@ -4,7 +4,6 @@ import { Button } from '@/components/ui/Button'
 import { DurationInput, Field, Input, Select } from '@/components/ui/form'
 import { useFeedback } from '@/components/ui/feedback'
 import { useTopics } from '@/data/hooks'
-import { useLanguageTopicId } from '@/data/streak'
 import { logManualSession } from '@/data/topics'
 import { dateKey, formatClock, formatMinutesShort, MINUTE, parseDateKey, parseTimeOfDay } from '@lernzeit/core/time'
 
@@ -20,14 +19,13 @@ export function LogTimeDialog({ request, onClose }: { request: { topicId?: strin
 function LogTimeForm({ initialTopicId, onDone }: { initialTopicId?: string; onDone: () => void }) {
   const topics = useTopics()
   const { toast } = useFeedback()
-  const languageTopic = useLanguageTopicId()
-  const [topicId, setTopicId] = useState(initialTopicId ?? '')
+  const [topicId, setTopicId] = useState(initialTopicId ?? topics[0]?.id ?? '')
   const [minutes, setMinutes] = useState(30)
   const [day, setDay] = useState(() => dateKey())
   const [start, setStart] = useState(() => formatClock(Date.now() - 30 * MINUTE))
   const [note, setNote] = useState('')
   const [saving, setSaving] = useState(false)
-  const effectiveTopic = topicId || languageTopic || topics[0]?.id || ''
+  const effectiveTopic = topicId || topics[0]?.id || ''
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()

@@ -9,14 +9,12 @@
  */
 import { CURSOR_KEY, db, type LernzeitDB, type OutboxEntry } from '@/db/db'
 import { reviewsToWrite } from '@lernzeit/core/cardProgress'
-import { MAX_PUSH_BYTES, MAX_PUSH_CHANGES, SYNC_TABLES, imageMeta, isLibraryTable, type ImageMeta, type PullResponse, type SyncChange, type SyncTable } from '@lernzeit/core/sync'
+import { MAX_PUSH_BYTES, MAX_PUSH_CHANGES, SYNC_TABLES, imageMeta, type ImageMeta, type PullResponse, type SyncChange, type SyncTable } from '@lernzeit/core/sync'
 import { acceptablePulled, batchChanges, changeBytes, pendingNewer, refusal, splitOnRefusal } from '@lernzeit/core/syncRules'
 import type { StoredImage } from '@lernzeit/core/types'
 import { ApiError, OfflineError, ResyncNeededError, SignedOutError, UpdateNeededError, getImage, pull, push, putImage } from './api'
 import { MERGED_KEY, mergeIntoCloud } from './firstSignIn'
-import { applyRemote, onLocalChange, rememberNewest } from './outbox'
-import { accountEmail, assertAccount } from './owner'
-import { readRole } from './role'
+import { applyRemote, onLocalChange } from './outbox'
 import { setSyncStatus, type SyncStatus } from './status'
 
 export interface SyncResult {
@@ -74,12 +72,12 @@ export function refusedBy(error: unknown, statuses: number[]): error is ApiError
  * Pushes the outbox as it is now; entries written while this runs go up next time. A change the
  * cloud refuses is parked in the outbox and the rest still go. Returns how many changes went up.
  */
-async function pushOutbox(database: LernzeitDB, email: string): Promise<number> {
+async function pushOutbox(database: LernzeitDB): Promise<number> {
   // Oldest first.
   const queued = (await database.outbox.toArray()).sort((x, y) => x.at - y.at)
   let pushed = 0
   for (let i = 0; i < queued.length; i += MAX_PUSH_CHANGES) {
-    const { outgoing, refused } = await readOutgoing(database, email, queued.slice(i, i + MAX_PUSH_CHANGES))
+    const { outgoing, refused } = await readOutgoing(database, queued.slice(i, i + MAX_PUSH_CHANGES))
     await park(database, refused)
     for (const batch of batchChanges(outgoing, MAX_PUSH_CHANGES, MAX_PUSH_BYTES)) pushed += await send(database, await uploadImages(database, batch))
   }
@@ -108,15 +106,12 @@ async function readRows(database: LernzeitDB, records: { tbl: string; id: string
  * Each entry's record as it is now, read with the entry in one transaction so the two agree, and
  * the entries the cloud would refuse. Entries parked before are left out until their record changes or the app starts again.
  */
-function readOutgoing(database: LernzeitDB, email: string, queued: OutboxEntry[]): Promise<{ outgoing: Outgoing[]; refused: Refused[] }> {
-  return database.transaction('r', [...SYNC_TABLES, database.outbox, database.meta], async () => {
-    await assertAccount(database, email)
+function readOutgoing(database: LernzeitDB, queued: OutboxEntry[]): Promise<{ outgoing: Outgoing[]; refused: Refused[] }> {
+  return database.transaction('r', [...SYNC_TABLES, database.outbox], async () => {
     const found = await database.outbox.bulkGet(queued.map((e) => [e.tbl, e.id]))
     // Gone: a pulled change settled it since the outbox was read.
     const entries = found.filter((entry): entry is OutboxEntry => entry !== undefined && entry.stuck === undefined && syncTables.has(entry.tbl))
     const rows = await readRows(database, entries)
-    // The cloud would refuse each of these alone, after halving the push down to it.
-    const libraryClosed = (await readRole(database)) === 'normal'
     const outgoing: Outgoing[] = []
     const refused: Refused[] = []
     for (const [i, entry] of entries.entries()) {
@@ -129,7 +124,7 @@ function readOutgoing(database: LernzeitDB, email: string, queued: OutboxEntry[]
         blob = (row as StoredImage).blob
         change = { tbl, id: entry.id, data: imageMeta(row as StoredImage), updatedAt: entry.at, deleted: false }
       } else change = { tbl, id: entry.id, data: row, updatedAt: entry.at, deleted: false }
-      const reason = libraryClosed && isLibraryTable(tbl) ? 'This is in the Library, which only Admins change.' : refusal(change, blob)
+      const reason = refusal(change, blob)
       if (reason) refused.push({ entry, reason })
       else outgoing.push({ entry, change, blob, bytes: changeBytes(change) })
     }
@@ -202,14 +197,14 @@ function park(database: LernzeitDB, refused: Refused[]): Promise<void> {
 // ---- Pull ----
 
 /** Pulls page after page until the server has no more. Returns how many changes were written here. */
-async function pullAll(database: LernzeitDB, email: string): Promise<number> {
+async function pullAll(database: LernzeitDB): Promise<number> {
   let cursor = ((await database.meta.get(CURSOR_KEY))?.value as string | undefined) ?? ''
   let pulled = 0
   for (;;) {
     const page = await pull(cursor)
     // A failed download throws here, before the page is applied, so the cursor stays put.
     const { blobs, missing } = await downloadImages(database, page)
-    pulled += await applyPage(database, email, page, blobs, missing)
+    pulled += await applyPage(database, page, blobs, missing)
     // A page that did not move the cursor would only be asked for again.
     if (!page.more || page.cursor === cursor) return pulled
     cursor = page.cursor
@@ -242,9 +237,8 @@ async function downloadImages(database: LernzeitDB, page: PullResponse): Promise
  * Writes one page and its cursor in one transaction. An image whose bytes the server no longer has
  * is left out and its record kept in `meta.missingImages`. Returns how many changes it wrote.
  */
-function applyPage(database: LernzeitDB, email: string, page: PullResponse, blobs: Map<string, Blob>, missing: Set<string>): Promise<number> {
+function applyPage(database: LernzeitDB, page: PullResponse, blobs: Map<string, Blob>, missing: Set<string>): Promise<number> {
   return applyRemote(database, async () => {
-    await assertAccount(database, email)
     const changes = page.changes.filter(acceptablePulled)
     const keys = changes.map((change): [string, string] => [change.tbl, change.id])
     const entries = await database.outbox.bulkGet(keys)
@@ -279,7 +273,6 @@ function applyPage(database: LernzeitDB, email: string, page: PullResponse, blob
       if (entries[i]) settled.push(keys[i])
     })
 
-    await rememberNewest(database, changes)
     // A page holds each record at most once, so the order of these writes does not matter.
     await Promise.all([
       ...[...puts].map(([tbl, rows]) => database.table(tbl).bulkPut(rows)),
@@ -301,9 +294,8 @@ function applyPage(database: LernzeitDB, email: string, page: PullResponse, blob
  * writes are, so they stay on this device until the User practises them: a fresh review pushed from
  * here could otherwise replace one the User practised on another device that has not synced yet.
  */
-function makeMissingReviews(database: LernzeitDB, email: string): Promise<void> {
+function makeMissingReviews(database: LernzeitDB): Promise<void> {
   return applyRemote(database, async () => {
-    await assertAccount(database, email)
     const cursor = (await database.meta.get(CURSOR_KEY))?.value
     if (cursor === (await database.meta.get(REVIEWS_CURSOR_KEY))?.value) return
     const [cards, decks, reviews] = await Promise.all([database.cards.toArray(), database.decks.toArray(), database.reviews.toArray()])
@@ -327,7 +319,7 @@ async function unpark(database: LernzeitDB): Promise<void> {
  * bytes are back. An image this device has written or deleted since (it is here, or waits in the
  * outbox) is no longer noted: this device's version stands. Ids without their record stay noted.
  */
-async function retryMissingImages(database: LernzeitDB, email: string): Promise<void> {
+async function retryMissingImages(database: LernzeitDB): Promise<void> {
   const noted = ((await database.meta.get(MISSING_IMAGES_KEY))?.value as MissingImage[] | undefined) ?? []
   if (noted.length === 0) return
   const ids = noted.map(missingId)
@@ -343,7 +335,6 @@ async function retryMissingImages(database: LernzeitDB, email: string): Promise<
     }
   }
   await applyRemote(database, async () => {
-    await assertAccount(database, email)
     const keep: MissingImage[] = []
     const puts: StoredImage[] = []
     for (const image of noted) {
@@ -381,9 +372,6 @@ function statusFor(error: unknown): SyncStatus {
 }
 
 async function run(database: LernzeitDB): Promise<SyncResult> {
-  // Signed out while this sync waited its turn. The cookie may still work (signing out offline), so do not ask.
-  const email = await accountEmail(database)
-  if (email === undefined) throw new SignedOutError()
   setSyncStatus({ state: 'syncing' })
   const first = firstSinceStart.delete(database.name)
   try {
@@ -391,18 +379,18 @@ async function run(database: LernzeitDB): Promise<SyncResult> {
     let pushed = 0
     let pushFailure: unknown
     try {
-      pushed = await pushOutbox(database, email)
+      pushed = await pushOutbox(database)
     } catch (error) {
       // Offline, signed out or too old, a pull would fail the same way. After any other failure this
       // device still takes in the other devices' changes.
       if (error instanceof OfflineError || error instanceof SignedOutError || error instanceof UpdateNeededError) throw error
       pushFailure = error ?? new Error('The push failed.')
     }
-    const pulled = await pullAll(database, email).catch((error) => (error instanceof ResyncNeededError ? resync(database, email) : Promise.reject(error)))
-    await makeMissingReviews(database, email)
+    const pulled = await pullAll(database).catch((error) => (error instanceof ResyncNeededError ? resync(database) : Promise.reject(error)))
+    await makeMissingReviews(database)
     if (first) {
       try {
-        await retryMissingImages(database, email)
+        await retryMissingImages(database)
       } catch (error) {
         // Tried again on the next sync.
         firstSinceStart.add(database.name)
@@ -421,15 +409,12 @@ async function run(database: LernzeitDB): Promise<SyncResult> {
 /**
  * The cloud went back past this device's cursor (see ResyncNeededError): forgets the cursor and that
  * this browser merged, then merges again, which uploads what the cloud lost and takes in the rest.
- * Without `merged`, a merge cut short here runs again on the next start (MergeScreen) rather
+ * Without `merged`, a merge cut short here runs again on the next start (the merge dialog) rather
  * than a sync from the beginning, which would leave the records the cloud lost only on this device.
  * Returns 0: the merge replaced the library rather than pulling changes into it.
  */
-async function resync(database: LernzeitDB, email: string): Promise<number> {
-  await database.transaction('rw', database.meta, async () => {
-    await assertAccount(database, email)
-    await database.meta.bulkDelete([CURSOR_KEY, MERGED_KEY])
-  })
+async function resync(database: LernzeitDB): Promise<number> {
+  await database.meta.bulkDelete([CURSOR_KEY, MERGED_KEY])
   await mergeIntoCloud(database)
   return 0
 }

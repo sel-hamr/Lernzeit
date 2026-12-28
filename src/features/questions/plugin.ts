@@ -4,7 +4,6 @@ import { definePlugin } from '@/app/plugin'
 
 export const questionsPlugin = definePlugin({
   id: 'questions',
-  group: 'Learn',
   label: 'Questions',
   short: 'Q&A',
   icon: MessageCircleQuestionMark,
